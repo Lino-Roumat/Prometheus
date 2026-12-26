@@ -252,7 +252,7 @@ test('the side panel takes the screen, and a page really runs in it', async ({ a
   await expect(panel).toHaveCount(0)
   await say(phone, `Write this:\n${PLAYGROUND}`)
   await finished(phone)
-  await answer(phone).getByRole('button', { name: 'Wave playground' }).tap()
+  await answer(phone).getByRole('button', { name: /^Wave playground/ }).tap()
   const inside = panel.frameLocator('iframe')
   await inside.getByRole('slider', { name: 'Wave height' }).fill('9')
   await expect(inside.getByText('Height 9')).toBeVisible()
