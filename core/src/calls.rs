@@ -244,7 +244,9 @@ impl App {
                 crate::inside::undo(&self.answers, &given::<Id>(args)?.id).await?;
                 Ok(Value::Null)
             }
+            "preview_version" => answer(store.preview_version(&given::<Id>(args)?.id)?),
             "show_version" => {
+                let _one = self.answers.one.lock().unwrap_or_else(|e| e.into_inner());
                 let id = given::<Id>(args)?.id;
                 self.answers.check_free(&store.message(&id)?.chat_id)?;
                 self.show(&store.show_version(&id)?)

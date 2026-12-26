@@ -3,7 +3,7 @@
 import type { ComponentType } from 'react'
 import type { View } from '../store'
 import { text } from '../text'
-import { Fetching, Listing, Reading, Searching, Trying } from './agent'
+import { Fetching, Listing, Trying } from './agent'
 
 const t = text.tour
 
@@ -24,14 +24,11 @@ export interface Tour {
 }
 
 export const tours: Tour[] = [
+  { version: '1.25.2', stops: [{ words: t.search, at: 'search' }] },
   { version: '1.25.1', stops: [{ words: t.checks, picture: Trying }] },
   { version: '1.25.0', stops: [
     { words: t.tries.page, picture: Trying },
     { words: t.tries.list, picture: Listing },
     { words: t.tries.quick, picture: Fetching },
-  ] },
-  { version: '1.24.0', stops: [
-    { words: t.agent.read, picture: Reading },
-    { words: t.agent.find, picture: Searching },
   ] },
 ]

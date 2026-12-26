@@ -8,6 +8,7 @@ use serde::Serialize;
 pub struct Found {
     pub chat_id: String,
     pub title: String,
+    pub message_id: Option<String>,
     /// The words around the match. Empty when the title itself matched.
     pub excerpt: String,
     pub updated_at: i64,
@@ -36,12 +37,12 @@ impl Store {
         let Some(q) = query(text) else { return Ok(vec![]) };
         let db = self.db();
         let mut stmt = db.prepare(
-            "SELECT w.chat_id, c.title, CASE w.message_id WHEN '' THEN '' ELSE snippet(words, 0, '', '', '…', 16) END, c.updated_at
+            "SELECT w.chat_id, c.title, CASE w.message_id WHEN '' THEN '' ELSE snippet(words, 0, '', '', '…', 16) END, c.updated_at, NULLIF(w.message_id, '')
              FROM words w JOIN chats c ON c.id = w.chat_id
              WHERE words MATCH ?1
-             ORDER BY w.message_id = '' DESC, c.updated_at DESC, rank",
+             ORDER BY w.message_id = '' DESC, c.updated_at DESC, rank, w.rowid",
         )?;
-        let rows = stmt.query_map([q], |r| Ok(Found { chat_id: r.get(0)?, title: r.get(1)?, excerpt: r.get(2)?, updated_at: r.get(3)? }))?;
+        let rows = stmt.query_map([q], |r| Ok(Found { chat_id: r.get(0)?, title: r.get(1)?, excerpt: r.get(2)?, updated_at: r.get(3)?, message_id: r.get(4)? }))?;
         // one line per chat: its best match
         let mut out: Vec<Found> = vec![];
         for row in rows {

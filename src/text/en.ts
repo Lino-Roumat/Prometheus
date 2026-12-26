@@ -88,6 +88,14 @@ export const en = {
 
   search: {
     title: 'Search your chats',
+    earlier: 'Another version of this chat',
+    about: 'You’re reading a different version. Choose Continue here to send your next message in this version.',
+    wait: 'Wait for the current answer to finish before switching versions.',
+    loading: 'Opening the matching version…',
+    back: 'Back to current version',
+    resume: 'Continue here',
+    you: 'You',
+    reply: 'Answer',
     placeholder: 'Search your chats',
     none: 'Nothing found. Try fewer or other words.',
   },
