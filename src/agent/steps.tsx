@@ -65,9 +65,16 @@ const why = (s: Step, or: string) => {
   return w ? w[0]!.toUpperCase() + w.slice(1) : or
 }
 /** What went wrong in a page that was tried out. */
-const troubles = (s: Step) => {
-  const all = value(s, 'trouble')
+const lines = (s: Step, key: string) => {
+  const all = value(s, key)
   return Array.isArray(all) ? all.filter((w) => typeof w === 'string') : []
+}
+function pageResult(s: Step) {
+  const name = path(s)
+  if (lines(s, 'trouble').length) return t.foundTrouble(name)
+  if (s.state !== 'done' || value(s, 'unopened')) return t.notTried(name)
+  if (lines(s, 'blocked').length) return t.offline(name)
+  return value(s, 'played') ? t.played(name) : t.tried(name)
 }
 const code = (s: Step) => value(s, 'code')
 
@@ -126,12 +133,18 @@ export const agentKinds: Record<string, Kind> = {
     mood: 'test',
     icon: 'flask',
     now: (s) => t.trying(path(s)),
-    line: (s) => (s.state !== 'done' ? (troubles(s).length ? t.foundTrouble : t.notTried) : value(s, 'unopened') ? t.notTried : value(s, 'played') ? t.played : t.tried)(path(s)),
+    line: (s) => {
+      const n = number(s, 'skippedCount')
+      return n ? t.withSkipped(pageResult(s), n) : pageResult(s)
+    },
     more: more((s) => {
       const [returned, seen] = [field(s, 'returned'), field(s, 'seen')]
-      return (troubles(s).length > 0 || returned || seen) && (
+      const [trouble, blocked, skipped] = [lines(s, 'trouble'), lines(s, 'blocked'), lines(s, 'skipped')]
+      return (trouble.length > 0 || blocked.length > 0 || skipped.length > 0 || returned || seen) && (
         <>
-          {troubles(s).map((w) => <div key={w}>{w}</div>)}
+          {trouble.map((w) => <div key={w}>{w}</div>)}
+          {blocked.length > 0 && <div>{t.blocked(blocked)}</div>}
+          {skipped.length > 0 && <div>{t.skipped(skipped, number(s, 'skippedCount'))}</div>}
           {returned && <>{t.itReturned}<pre className="output">{returned}</pre></>}
           {seen && <>{t.itShows}<pre className="output">{seen}</pre></>}
         </>

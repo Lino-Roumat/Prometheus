@@ -16,5 +16,5 @@ export function appsIn(steps: Step[]): Step[] {
 }
 
 export const playKinds: Record<string, Kind> = {
-  [SHOW]: { mood: 'build', icon: 'play', now: () => t.making, line: (s) => (s.state === 'done' ? t.made(nameOf(s)) : value(s, 'trouble') ? t.notYet(nameOf(s)) : t.notMade), more: (s) => field(s, 'command') },
+  [SHOW]: { mood: 'build', icon: 'play', now: () => t.making, line: (s) => (s.state === 'done' ? (value(s, 'incomplete') ? t.preview : t.made)(nameOf(s)) : value(s, 'trouble') ? t.notYet(nameOf(s)) : t.notMade), more: (s) => field(s, 'command') },
 }

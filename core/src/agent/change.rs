@@ -4,6 +4,7 @@ use super::look::{spec, word};
 use super::pages::matters;
 use super::place::{is_secret, plain, Place};
 use super::session::{exists, Did, Session, State};
+use super::show::is_page;
 use super::text::{difference, replace, why, Text};
 use super::undo::Had;
 use crate::events::Event;
@@ -220,7 +221,12 @@ impl Tool for Delete {
             };
             gone.map_err(|e| why(&place.name, &e))?;
             state.seen.remove(&place.name);
-            state.untried.remove(&place.name);
+            if is_page(&place.name) {
+                state.untried.remove(&place.name);
+                state.checks.remove(&place.name);
+            } else if matters(&place.name) {
+                state.untried.insert(place.name.clone());
+            }
             Ok((format!("Deleted {}.", place.name), json!({ "path": place.name, "kind": "deleted", "copied": copied })))
         })
         .await

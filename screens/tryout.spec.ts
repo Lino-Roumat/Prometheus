@@ -128,3 +128,34 @@ read('a', '.env'); read('b', 'README.md')
   await expect(answer(page)).toContainText('A small boat.')
   await expect(answer(page)).not.toContainText('abcdefgh12345')
 })
+
+test.describe('page checks with errors', () => {
+  test.use({ broken: true })
+  test('an offline image does not hide a script error or allow a repeated Play request', async ({ page, open }) => {
+    test.setTimeout(60_000)
+    await open('strata')
+    await folder(page)
+    const show: [string, object] = ['show_app', { name: 'Boat', page: 'index.html' }]
+    await ask(page, uses(
+      ['write_file', { path: 'index.html', text: '<h1>Boat</h1><img src="https://example.invalid/photo.png"><script>missingItem.draw()</script>' }],
+      ['try_page', { page: 'index.html' }], show, show,
+    ))
+    await unfold(page)
+    await steps(page).getByRole('button', { name: 'Found a problem in index.html' }).click()
+    await expect(steps(page)).toContainText('missingItem is not defined')
+    await expect(steps(page)).toContainText('Blocked offline')
+    await expect(steps(page)).not.toContainText('nothing broke')
+    await expect(answer(page).getByRole('region', { name: 'What you can open' })).toHaveCount(0)
+  })
+})
+
+test('the last automatic check names pages left out of the batch', async ({ page, open }) => {
+  test.setTimeout(75_000)
+  await open('strata')
+  await folder(page)
+  const files = ['a.html', 'b.html', 'c.html', 'd.html']
+  await ask(page, uses(...files.map((path): [string, object] => ['write_file', { path, text: '<h1>Boat</h1>' }])))
+  await unfold(page)
+  await steps(page).getByRole('button', { name: /1 other page skipped/ }).click()
+  await expect(steps(page)).toContainText('Ask to test d.html')
+})

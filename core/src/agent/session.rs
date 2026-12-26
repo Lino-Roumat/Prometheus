@@ -1,7 +1,7 @@
 //! What one answer does in a project's folder. The copy for undo is made before its first change, and
 //! what changed is worked out when it is over, whoever changed it.
 
-use super::pages::Pages;
+use super::pages::{Check, Pages};
 use super::place::{is_secret, plain, Folder, Place};
 use super::programs::Programs;
 use super::text::Text;
@@ -11,7 +11,7 @@ use crate::problem::Problem;
 use crate::store::Store;
 use crate::tools::{At, Outcome};
 use serde_json::{json, Value};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -44,6 +44,10 @@ pub struct State {
     pub made: HashSet<String>,
     /// What pages are made of, and changed since they were tried out.
     pub untried: BTreeSet<String>,
+    /// A check belongs to the page, even when several pages use the same changed file.
+    pub checks: BTreeMap<String, Check>,
+    /// The last automatic check is also where we report the pages outside the batch.
+    pub skipped: Option<(String, Vec<String>)>,
     /// Files with passwords the person let it open.
     pub allowed: HashSet<String>,
 }
