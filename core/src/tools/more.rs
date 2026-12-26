@@ -26,17 +26,18 @@ struct Kits {
 
 pub(crate) struct More {
     now: Mutex<Kits>,
-    /// All of them, to be told when the answer is over.
+    /// Those that are not there from the beginning, to be told when the answer is over.
     all: Tools,
     /// The same for the whole answer, or the model app would read everything again.
     spec: ToolSpec,
 }
 
 /// Those tools the chat used before are there at once, because it most likely goes on with them. The others wait.
+/// All of them can be asked for, because with little memory even those may have to go, see `core/src/chat/fit.rs`.
 pub(crate) fn waiting(kits: Vec<Kit>, used: &HashSet<String>) -> Tools {
-    let kits = kits.into_iter().filter(|k| !k.tools.is_empty());
-    let (known, waiting): (Vec<Kit>, Vec<Kit>) = kits.partition(|k| k.tools.iter().any(|t| used.contains(t.spec().name)));
-    let mut out: Tools = known.into_iter().flat_map(|k| k.tools).collect();
+    let waiting: Vec<Kit> = kits.into_iter().filter(|k| !k.tools.is_empty()).collect();
+    let is_known = |k: &&Kit| k.tools.iter().any(|t| used.contains(t.spec().name));
+    let mut out: Tools = waiting.iter().filter(is_known).flat_map(|k| k.tools.clone()).collect();
     if !waiting.is_empty() {
         let names: Vec<&str> = waiting.iter().map(|k| k.name).collect();
         let lines: String = waiting.iter().map(|k| format!("\n- {}: {}", k.name, k.about)).collect();
@@ -45,7 +46,7 @@ pub(crate) fn waiting(kits: Vec<Kit>, used: &HashSet<String>) -> Tools {
             about: format!("Gives you more tools. Call it first when the person asks for one of these:{lines}"),
             inputs: json!({ "type": "object", "properties": { "for": { "type": "string", "enum": names } }, "required": ["for"] }),
         };
-        let all = waiting.iter().flat_map(|k| k.tools.clone()).collect();
+        let all = waiting.iter().filter(|k| !is_known(k)).flat_map(|k| k.tools.clone()).collect();
         out.push(Arc::new(More { now: Mutex::new(Kits { waiting, fresh: vec![] }), all, spec }));
     }
     out
@@ -135,7 +136,7 @@ mod tests {
         tools[0].called(super::super::CALCULATE);
         assert_eq!(names(&tools[0].brings()), [super::super::CALCULATE]);
         assert!(tools[0].brings().is_empty(), "only once");
-        assert_eq!(names(&waiting(kits(), &HashSet::from([super::super::CALCULATE.to_string()]))), [super::super::CALCULATE]);
+        assert_eq!(names(&waiting(kits(), &HashSet::from([super::super::CALCULATE.to_string()]))), [super::super::CALCULATE, MORE]);
         assert!(waiting(vec![], &HashSet::new()).is_empty());
     }
 }

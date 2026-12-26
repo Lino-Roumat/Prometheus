@@ -118,13 +118,12 @@ impl Tool for Run {
     }
     fn spec(&self) -> ToolSpec {
         let shell = self.session.runner.as_ref().map_or("", |r| r.shell());
-        let about = format!("Runs a command in {shell}, in the project's folder: tests, builds, the app itself, git. It can only write inside the project, has no internet and gets no typed answers. Set internet to true for downloads and for publishing; the person is asked first.");
+        let about = format!("Runs a command in {shell}, in the project's folder: tests, builds, the app itself, git. It can only write inside the project and gets no typed answers.");
         let inputs = json!({
-            "command": { "type": "string", "description": "The command line" },
-            "why": { "type": "string", "description": "What it is for, in a few plain words for a person who does not code" },
-            "folder": { "type": "string", "description": "Where to start, from the project's folder" },
-            "internet": { "type": "boolean", "description": "True when it needs the internet" },
-            "seconds": { "type": "integer", "description": "How long to wait before going on while it still runs. 60 unless given; use about 5 for a server that never ends." },
+            "command": { "type": "string" },
+            "why": { "type": "string", "description": "What it is for, in a few plain words for the person" },
+            "internet": { "type": "boolean", "description": "True for downloads and publishing. The person is asked first." },
+            "seconds": { "type": "integer", "description": "How long to wait for its end, 60 unless given. Then it goes on beside you. Use 5 for a server." },
         });
         spec("run", &about, inputs, &["command", "why"])
     }
@@ -198,10 +197,10 @@ impl Tool for CheckProgram {
     }
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "program": { "type": "integer", "description": "Its number" },
-            "seconds": { "type": "integer", "description": "How long to wait for it to end. 10 unless given." },
+            "program": { "type": "integer" },
+            "seconds": { "type": "integer", "description": "How long to wait for its end, 10 unless given" },
         });
-        spec("check_program", "Shows what a program that still runs has written since the last look, and waits for it a while.", inputs, &["program"])
+        spec("check_program", "Shows what a program that still runs has written since the last look.", inputs, &["program"])
     }
     fn repeats(&self) -> bool {
         true
@@ -223,7 +222,7 @@ impl Tool for StopProgram {
         Deed::Looked
     }
     fn spec(&self) -> ToolSpec {
-        spec("stop_program", "Stops a program that still runs.", json!({ "program": { "type": "integer", "description": "Its number" } }), &["program"])
+        spec("stop_program", "Stops a program that still runs.", json!({ "program": { "type": "integer" } }), &["program"])
     }
     fn starting(&self, inputs: &Value) -> Value {
         numbered(inputs)

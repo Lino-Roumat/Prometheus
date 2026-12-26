@@ -275,7 +275,8 @@ impl Job {
 
     /// Adds the tools that waited until now.
     fn more(&self, tools: &mut Tools, bench: &mut Bench) {
-        let new: Tools = tools.iter().flat_map(|t| t.brings()).collect();
+        let mut new: Tools = tools.iter().flat_map(|t| t.brings()).collect();
+        new.retain(|n| tools.iter().all(|t| t.spec().name != n.spec().name));
         if !new.is_empty() {
             tools.extend(new);
             bench.hold.beside(bench.desk.route.memory, tools);

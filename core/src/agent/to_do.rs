@@ -130,10 +130,10 @@ impl ToDo {
 impl Tool for ToDo {
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "steps": { "type": "array", "items": { "type": "string" }, "description": "All steps in order, each in a few plain words. Only to begin the list." },
-            "done": { "type": "array", "items": { "type": "integer" }, "description": "The numbers of steps that are done now" },
+            "steps": { "type": "array", "items": { "type": "string" }, "description": "All steps in order, each in a few plain words. Only once." },
+            "done": { "type": "array", "items": { "type": "integer" }, "description": "Numbers of the steps that are done now" },
         });
-        spec(TO_DO, "Your list for a job with three or more parts. The person sees it. Write it once before you begin, then tick off each step when it is done, together with your next call.", inputs, &[])
+        spec(TO_DO, "Your list for a job with three or more parts, which the person sees. Write it before you begin. Tick off a step when it is done, together with your next call.", inputs, &[])
     }
     fn alongside(&self) -> bool {
         true

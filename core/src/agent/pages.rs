@@ -245,9 +245,9 @@ impl Tool for TryPage {
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
             "page": { "type": "string", "description": "Its file, such as index.html" },
-            "script": { "type": "string", "description": "JavaScript that plays the page and returns what you want to know. It runs in the page and may use await press('ArrowUp'), await click('#start') and await wait(500), such as: await click('#start'); await wait(2000); return score" },
+            "script": { "type": "string", "description": "JavaScript that plays the page and returns what you want to know, such as: await click('#start'); await press('ArrowUp'); await wait(500); return score" },
         });
-        spec(TRY, "Opens a page or game of the project out of sight and says what it shows and what goes wrong. Without script it presses all buttons and keys. With script you check that it does what it should.", inputs, &["page"])
+        spec(TRY, "Opens a page or game of the project out of sight, and says what it shows and what goes wrong. With a script you check that it does what it should. Without one, all buttons and keys are pressed.", inputs, &["page"])
     }
     fn starting(&self, i: &Value) -> Value {
         json!({ "path": word(i, "page"), "itself": i["itself"] == true })

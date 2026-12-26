@@ -5,6 +5,7 @@
 //! "Use:" asks for tools, as in "Use: look_up {"word":"tides"} + look_up {"word":"moon"} then look_up {}",
 //! where "+" is at the same time and "then" is after reading what was found. It ends by saying what it found,
 //! or nothing at all if the question holds "silent". A tool after "cut" is asked for with too many words.
+//! What stands after "when told" is asked for only once Prometheus said that something is missing.
 //! Anything else is repeated back.
 //! "Tries: a | b | c" gives another answer each time it is asked with Max, see max.rs. What it asks for after
 //! "Review:" is asked for when it looks over its work.
@@ -56,11 +57,14 @@ fn bare(q: &str) -> &str {
     q.strip_prefix("[The threads of this project now:").and_then(|q| q.split_once("]\n\n")).map_or(q, |(_, q)| q)
 }
 
+/// How it begins when a model wants to end and something is missing.
+const MISSING: [&str; 2] = ["Not done yet.", "These steps of your list"];
+
 /// What Prometheus says itself to keep a model going, see core/src/chat/rounds.rs, and what the person clicked, see
 /// core/src/chat/prompt.rs. The question before it is still the one to answer.
 fn is_aside(m: &Value) -> bool {
     let said = bare(m["content"].as_str().unwrap_or(""));
-    ["Now answer my question", "Your call of ", "You were cut off", "That was the last step", "These calls keep repeating", "Not done yet.", "These steps of your list", "My answers:", "I have answered your questions"].iter().chain(&max::ASIDES).any(|a| said.starts_with(a))
+    ["Now answer my question", "Your call of ", "You were cut off", "That was the last step", "These calls keep repeating", "My answers:", "I have answered your questions"].iter().chain(&MISSING).chain(&max::ASIDES).any(|a| said.starts_with(a))
 }
 
 /// More than a model with this memory can hold, counted less kindly than Prometheus does.
@@ -119,7 +123,10 @@ fn uses(b: &Value, q: &str) -> Option<Vec<Line>> {
     let q = bare(q).split("\n\n[What you already did").next()?;
     // what was pointed at is for the model, not for the tool
     let q = q.split("\n\n```part ").next()?;
-    let next = max::part(b, q).split_once("Use:")?.1.split(" then ").nth(found(b).len()).filter(|_| may)?;
+    let q = max::part(b, q).split_once("Use:")?.1;
+    let (first, more) = q.split_once(" when told ").unwrap_or((q, ""));
+    let told = !more.is_empty() && b["messages"].as_array().unwrap().iter().any(|m| m["role"] == "user" && MISSING.iter().any(|a| m["content"].as_str().unwrap_or("").starts_with(a)));
+    let next = first.split(" then ").chain(more.split(" then ").filter(|_| told)).nth(found(b).len()).filter(|_| may)?;
     let mut out: Vec<Line> = words("Let me look. ").collect();
     out.extend(next.split(" + ").enumerate().map(|(n, c)| {
         let (name, inputs) = c.trim().trim_start_matches("cut ").split_once(' ').unwrap_or((c.trim(), ""));

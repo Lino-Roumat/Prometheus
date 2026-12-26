@@ -89,14 +89,13 @@ impl Tool for ShowApp {
     }
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "name": { "type": "string", "description": "What the app is called" },
-            "command": { "type": "string", "description": "What starts it, such as python game.py. Leave it out for a page that needs no server." },
-            "page": { "type": "string", "description": "For a web app: its file, such as index.html, or the address its server listens on, such as http://localhost:3000" },
-            "console": { "type": "boolean", "description": "True when the person reads and types in a text window" },
-            "folder": { "type": "string", "description": "Where the command starts, from the project's folder" },
-            "internet": { "type": "boolean", "description": "True when the app itself needs the internet" },
+            "name": { "type": "string", "description": "What it is called" },
+            "command": { "type": "string", "description": "What starts it, such as python game.py. None for a page that needs no server." },
+            "page": { "type": "string", "description": "Its file, such as index.html, or the address of its server" },
+            "console": { "type": "boolean", "description": "True when the person types in a text window" },
+            "internet": { "type": "boolean", "description": "True when the app needs the internet" },
         });
-        let about = "Gives the person a Play button that opens the app, game or page you made. Use it once at the end, when there is something to open and you checked that it works. It does not start it now.";
+        let about = "Gives the person a Play button that opens the app, game or page you made. Use it once at the end, when you checked that it works. It starts nothing now.";
         spec(SHOW, about, inputs, &["name"])
     }
     fn starting(&self, i: &Value) -> Value {

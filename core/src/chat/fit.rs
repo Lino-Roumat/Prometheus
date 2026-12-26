@@ -4,7 +4,6 @@
 
 use super::journal;
 use crate::problem::{Problem, Result};
-use crate::tools::more::MORE;
 use crate::tools::Tools;
 use crate::wire::Turn;
 
@@ -42,7 +41,7 @@ pub(super) fn described(tools: &Tools) -> u64 {
 /// conversation needs room for what was read and done there.
 pub(super) fn make_room(tools: &mut Tools, memory: Option<u64>) {
     if memory.is_some_and(|m| described(tools) > m / 3) {
-        tools.retain(|t| !t.spec().name.ends_with(crate::inside::NAMED) && ![crate::cards::QUIZ, MORE].contains(&t.spec().name));
+        tools.retain(|t| !t.spec().name.ends_with(crate::inside::NAMED) && t.spec().name != crate::cards::QUIZ);
     }
 }
 
