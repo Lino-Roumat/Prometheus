@@ -12,8 +12,7 @@
   const wait = (ms) => new Promise((go) => window.setTimeout(go, ms))
 
   /** A window that is not in view draws nothing and counts time in whole seconds, so there a worker beats the time. */
-  __prometheus.tried = () => {
-    if (!document.hidden) return
+  __prometheus.clock = () => {
     const waiting = new Map()
     let last = 0
     const beat = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'])))

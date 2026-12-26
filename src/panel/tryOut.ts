@@ -11,7 +11,7 @@ import type { Message, OpenChat, TryOut, TryPage } from '../types'
 import { wait } from '../ui/wait'
 import { findItems } from './items'
 import { withLibraries } from './libraries'
-import { wholePage, withKept } from './page'
+import { wholePage, withKept, type Tried } from './page'
 
 const t = text.tryOut
 /** What one answer opens at most, and how many troubles of each are told. */
@@ -89,6 +89,12 @@ async function openPage(address: string, lines: string, script: string | null = 
   }
 }
 
+/** A window that is minimized or covered may draw nothing, also when it says that it is in view. */
+async function now(beside: boolean): Promise<Tried> {
+  const drawn = new Promise<boolean>((go) => requestAnimationFrame(() => go(true)))
+  return { beside, nothing: !(await Promise.race([drawn, wait(500).then(() => false)])) }
+}
+
 /** Null when there is nothing to open in it. */
 async function tryOut({ chatId, messageId, body }: TryOut): Promise<string[] | null> {
   const { messages, versions } = await call<OpenChat>('chat', { id: chatId })
@@ -100,14 +106,14 @@ async function tryOut({ chatId, messageId, body }: TryOut): Promise<string[] | n
   const trouble: string[] = missed ? [t.missed] : []
   for (const item of made) {
     const page = wholePage(items, item, item.versions.length - 1)
-    trouble.push(...(await openPage(await shell<string>('preview', { page: withKept(page, {}, 'tried') }), page.lines)).trouble)
+    trouble.push(...(await openPage(await shell<string>('preview', { page: withKept(page, {}, await now(false)) }), page.lines)).trouble)
   }
   return trouble
 }
 
 async function tryPage({ ask, html, script }: TryPage): Promise<Found> {
   const page = withLibraries(html)
-  return openPage(await shell<string>('preview', { page: withKept(page, {}, 'beside'), ask }), page.html, script)
+  return openPage(await shell<string>('preview', { page: withKept(page, {}, await now(true)), ask }), page.html, script)
 }
 
 const answer = async (what: TryOut | TryPage) => {

@@ -44,7 +44,7 @@ test('what was made is tried out before the answer ends, also when the window is
   // as in a window that was made small: nothing is drawn, and time is not counted
   await page.addInitScript(() => {
     Object.defineProperty(Document.prototype, 'hidden', { get: () => true })
-    if (window !== top) window.requestAnimationFrame = () => 0
+    window.requestAnimationFrame = () => 0
   })
   await open('strata')
   await folder(page)

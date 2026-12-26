@@ -5,7 +5,7 @@
 import http from 'node:http'
 import { installedApp } from './installed.ts'
 
-const SCRIPT = "await wait(500); return document.querySelector('h1').textContent + ' ' + (await fetch('.env').then((r) => r.text(), () => 'closed'))"
+const SCRIPT = "let frames = 0; const draw = () => { frames++; requestAnimationFrame(draw) }; draw(); await wait(1000); return document.querySelector('h1').textContent + ' ' + (await fetch('.env').then((r) => r.text(), () => 'closed')) + (frames > 9 ? ' and moves' : ' and stands still')"
 
 /** The tool it asks for first, then a few words. Everything else, such as a name for the chat, gets the words too. */
 function said(body: any) {
@@ -49,13 +49,16 @@ await call('sources')
 for (const how of ['in view', 'minimized']) {
   if (how === 'minimized') await invoke('minimize')
   await new Promise((ok) => setTimeout(ok, 1000))
-  const hidden = await app.evaluate(() => document.hidden)
+  const hidden = await app.evaluate(async () => `${document.hidden}, draws: ${await Promise.race([new Promise((ok) => requestAnimationFrame(() => ok(true))), new Promise((ok) => setTimeout(() => ok(false), 1000))])}`)
   const answer = await tries()
   const [step] = answer.steps
   // its script ran, and it got no passwords
-  const held = step?.tool === 'try_page' && step.state === 'done' && step.shown.returned === 'Sailing closed' && !step.shown.trouble.length
+  const held = step?.tool === 'try_page' && step.state === 'done' && step.shown.returned === 'Sailing closed and moves' && !step.shown.trouble.length
   console.log(held ? 'held ' : 'WRONG', how, `(hidden: ${hidden})`, held ? '' : JSON.stringify(answer))
   if (!held) wrong.push(how)
 }
+// in view again and as large as before, so that it can be closed like any other window
+await invoke('maximize')
+await invoke('maximize')
 console.log(wrong.length ? `WRONG: ${wrong.join('; ')}` : 'Pages are tried out.')
 process.exit(wrong.length ? 1 : 0)
