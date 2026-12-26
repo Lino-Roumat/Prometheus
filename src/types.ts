@@ -241,7 +241,10 @@ export interface Preset {
   keys: string
 }
 
+export type SearchHit = Found & { query: string }
+
 export interface Found {
+  messageId: string | null
   chatId: string
   title: string
   excerpt: string

@@ -7,7 +7,7 @@ import { keepOwn, withOwn } from './phone/own'
 import { onPhone } from './phone/on'
 import { makers, openers, phoneWatchers } from './ears'
 import type { GitHubStatus } from './github/types'
-import type { Apps, Chat, CoreEvent, Effort, Message, OpenChat, Preset, Problem, Progress, Project, Question, Settings, Source, Start, Step, Update } from './types'
+import type { Apps, Chat, CoreEvent, Effort, Message, OpenChat, Preset, Problem, Progress, Project, Question, SearchHit, Settings, Source, Start, Step, Update } from './types'
 import { addWords, putStep } from './words'
 
 export type View = 'home' | 'chat' | 'settings' | 'projects' | 'project' | 'memory' | 'creations' | 'archive'
@@ -29,6 +29,7 @@ export interface State {
   /** Steps that wait for the person, in any chat. */
   asking: Question[]
   opening: boolean
+  hit?: SearchHit
   /** The conversation the person is using. */
   open: OpenChat | null
   /** The conversations side by side, `open` among them. Empty without a split screen. It stays while the person
@@ -242,8 +243,7 @@ function onEvent(e: CoreEvent) {
   if (e.type === 'step') {
     heard++
     noteQuestion(e.chatId, e.step)
-    // what it wrote the call for has begun
-    if (open) change(open, e.messageId, open.running && { ...open.running, calling: null }, (m) => putStep(m, e.step))
+    if (open) change(open, e.messageId, open.running && { ...open.running, calling: null }, (m) => putStep(m, e.step)) // the call is written
     return
   }
   const progress: Progress = { messageId: e.messageId, phase: e.type === 'phase' ? e.phase : null, behind: e.type === 'phase' ? e.behind : null, calling: e.type === 'calling' ? { tool: e.tool, shown: e.shown } : null }
@@ -320,12 +320,12 @@ export function take(open: OpenChat, change: Partial<State> = {}) {
 }
 
 /** Leads to a chat. In a split screen it takes the place of the one in use, unless it is there already. */
-export function show(open: OpenChat) {
+export function show(open: OpenChat, hit?: SearchHit) {
   navigation++
   const { split, view } = state
   const at = split.some((o) => o.chat.id === open.chat.id) ? open.chat.id : view === 'chat' ? state.open?.chat.id : null
   const next = split.map((o) => (o.chat.id === at ? open : o))
-  take(open, { opening: false, open, split: next.includes(open) ? next : [], view: 'chat', projectId: null, fileId: null })
+  take(open, { opening: false, hit, open, split: next.includes(open) ? next : [], view: 'chat', projectId: null, fileId: null })
 }
 
 /** Shows what the person did in a chat, without taking them away from another one beside it. */
@@ -363,7 +363,7 @@ export async function reach(id: string, then: (open: OpenChat) => void) {
 
 export async function openChat(id: string) {
   const beside = state.view === 'chat' && state.split.find((o) => o.chat.id === id)
-  if (beside) return set({ open: beside })
+  if (beside) return set({ open: beside, hit: undefined })
   await reach(id, show)
 }
 
@@ -371,7 +371,7 @@ export async function openChat(id: string) {
 
 export function goTo(view: Exclude<View, 'chat' | 'project'>) {
   navigation++
-  set({ view, opening: false, open: null, projectId: null, fileId: null, newModel: null, newEffort: null, newWeb: null })
+  set({ view, opening: false, hit: undefined, open: null, projectId: null, fileId: null, newModel: null, newEffort: null, newWeb: null })
   if (view === 'settings') void lookForModels()
 }
 

@@ -12,21 +12,20 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
-  tries: {
-    page: ['It tries out what it made', 'Before your agent says that a page or a game is done, it opens it out of sight, presses its buttons and keys, and repairs what breaks.'],
-    list: ['See how far a big job is', 'For larger work in a project’s folder, the model writes down its steps and ticks them off. You see what is done and what comes next.'],
-    quick: ['A quicker start', 'In a project’s folder, a model reads about 40% less before its first word. Tools for other things, such as quizzes, come when you ask for them.'],
+  fixes: {
+    doing: ['See what it is really doing', 'Nano now shows the work itself: coding, reading, drawing, searching or saving to memory. Every step under an answer has its own picture too.'],
+    remove: ['Delete a message you sent', 'Press the bin under your message. Its answer and everything that came after go with it, so you can go on from an earlier point.'],
+    newest: ['Only the newest answer stays', 'Try again or change your question, and the new answer takes the place of the old one. If you stop it halfway, you can bring the old one back.'],
+    talk: ['A new conversation in a project', 'On the page of a project, start one beside the main chat. It knows the project and its files, but not what you said in the main chat.'],
     /** What the pictures show. */
-    ask: 'Give me a quiz about this project.',
-    trouble: 'score is not defined (js/game.js, line 12)',
-    steps: ['Draw the board', 'Move the snake with the arrow keys', 'Count the apples', 'End the game at the walls'],
+    ask: 'Make a page about old lighthouses.',
+    word: 'lighthouses',
+    page: 'lighthouses.html',
+    notes: 'notes.md',
   },
 
-  agent: {
-    read: ['Fewer repeated reads', 'When a model asks for the same file twice in one batch, Prometheus reads it once. Open the steps under an answer to see which results it reused.'],
-    find: ['Pick up the search where it stopped', 'Your model can ask for the next set of matches in a big project. On long lines, it sees the part around the words it searched for.'],
-    sample: 'recipe',
-  },
+  search: ['Find the right message', 'Search takes you to the message with the words you looked for, and marks them. Press Enter to open your latest search.'],
 
   checks: ['Clearer page checks', 'An error keeps Play on hold until the page passes a new check. Open the steps to see what the agent skipped or couldn’t check offline.'],
+  trouble: 'score is not defined (js/game.js, line 12)',
 } as const

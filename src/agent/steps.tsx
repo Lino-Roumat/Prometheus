@@ -46,6 +46,9 @@ const files = (now: (p: string) => string, done: (s: Step) => string, together: 
   more: more((s) => field(s, 'diff') && <Diff text={field(s, 'diff')!} />),
 })
 
+/** Files that are read by people, not by a computer. */
+const isProse = (s: Step) => /\.(md|markdown|txt|rst|csv|log)$/i.test(path(s))
+
 const wrote = (s: Step) => (field(s, 'kind') === 'same' ? t.same : field(s, 'kind') === 'changed' ? t.changed : t.made)(path(s))
 
 function Program({ s }: { s: Step }) {
@@ -108,7 +111,7 @@ export const agentKinds: Record<string, Kind> = {
     }),
   },
   edit_file: files(t.changing, (s) => t.changed(path(s)), t.changedAll),
-  write_file: { ...files(t.writing, wrote, t.madeAll), icon: 'fresh', together: (all) => (all.every((s) => field(s, 'kind') === 'new') ? t.madeAll : t.changedAll)(paths(all)) },
+  write_file: { ...files(t.coding, wrote, t.madeAll), now: (s) => beforeChange(s) ?? (isProse(s) ? t.writing : t.coding)(path(s)), mood: (s) => (isProse(s) ? 'write' : 'code'), icon: 'fresh', together: (all) => (all.every((s) => field(s, 'kind') === 'new') ? t.madeAll : t.changedAll)(paths(all)) },
   delete: { ...files(t.deleting, (s) => t.deleted(path(s)), t.deletedAll), mood: 'remove', icon: 'bin' },
   unpack_zip: {
     mood: 'save',

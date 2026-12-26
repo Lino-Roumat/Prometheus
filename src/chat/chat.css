@@ -111,3 +111,7 @@
 .going-files { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .875rem 1rem; border: 1px solid var(--line2); border-radius: 10px; }
 .going-files b { font-weight: 500; }
 .going-files small { display: block; margin-top: 2px; line-height: 1.45; }
+
+.search-hit { display: flex; align-items: center; gap: .5rem; border-inline-start: 3px solid var(--kw); padding: .5rem .75rem; background: var(--soft); scroll-margin: 12px; }
+.search-hit span { flex: 1; overflow-wrap: anywhere; user-select: text; }
+.search-hit mark { background: color-mix(in srgb, var(--kw) 25%, transparent); color: var(--tx); font-weight: 600; }

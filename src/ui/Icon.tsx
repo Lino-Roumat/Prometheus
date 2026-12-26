@@ -78,9 +78,9 @@ export function Icon({ name, size = 18, filled }: { name: IconName; size?: numbe
 export function Bars({ level }: { level: 0 | 1 | 2 | 3 | 4 }) {
   if (level > 3) {
     return (
-      <svg aria-hidden className="flame" width="18" height="18" viewBox="0 0 9 9" shapeRendering="crispEdges">
+      <svg aria-hidden width="18" height="18" viewBox="0 0 9 9" shapeRendering="crispEdges">
         <path fill="var(--local)" d="M4 0h1v1h1v1h1v1h1v4h-1v1h-1v1H3V8H2V7H1V4h1V3h1v1h1z" />
-        <path className="flame-heart" fill="#ffd25e" d="M4 4h1v1h1v2h-1v1h-1v-1h-1v-1h1z" />
+        <path fill="#ffd25e" d="M4 4h1v1h1v2h-1v1h-1v-1h-1v-1h1z" />
       </svg>
     )
   }

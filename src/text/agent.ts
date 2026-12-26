@@ -29,6 +29,7 @@ export const agent = {
     changing: (path: string) => `Changing ${nameOf(path) || 'a file'}`,
     changed: (path: string) => `Changed ${nameOf(path)}`,
     changedAll: (paths: string[]) => `Changed ${few(paths, (n) => `${n} files`)}`,
+    coding: (path: string) => `Coding ${nameOf(path) || 'a file'}`,
     writing: (path: string) => `Writing ${nameOf(path) || 'a file'}`,
     made: (path: string) => `Made ${nameOf(path)}`,
     madeAll: (paths: string[]) => `Made ${few(paths, (n) => `${n} files`)}`,

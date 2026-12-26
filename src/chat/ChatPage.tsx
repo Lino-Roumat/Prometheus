@@ -4,6 +4,7 @@ import { useApp } from '../store'
 import { text } from '../text'
 import { Branched } from '../threads/Started'
 import { IconButton } from '../ui/parts'
+import { Excerpt } from './SearchHit'
 import { talk } from './talk'
 import { Composer } from './Composer'
 import { Answer, Question } from './Messages'
@@ -43,7 +44,7 @@ function useFollow(key: string, count: number) {
     const b = box.current!
     // off while it moves, or a growing answer would pull it back
     follow.current = false
-    b.querySelector(`[data-message="${id}"]`)?.scrollIntoView({ block: 'start' })
+    b.querySelector(`[data-match="${id}"], [data-message="${id}"]`)?.scrollIntoView({ block: 'start' })
     follow.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40
   }
   return { box, inside, away, toEnd, toMessage }
@@ -54,6 +55,10 @@ export function ChatPage() {
   const id = open.chat.id
   const busy = useApp((s) => s.busy.includes(id))
   const { box, inside, away, toEnd, toMessage } = useFollow(id, open.messages.length)
+  const hit = useApp((s) => s.hit?.chatId === id ? s.hit : undefined)
+  useLayoutEffect(() => {
+    if (hit?.messageId) toMessage(hit.messageId)
+  }, [hit])
   useEffect(() => {
     talk.set(id, toMessage)
     return () => void talk.delete(id)
@@ -65,6 +70,7 @@ export function ChatPage() {
         <div className="column" ref={inside}>
           {open.messages.map((m, n) => (
             <Fragment key={m.id}>
+              {hit?.messageId === m.id && <Excerpt hit={hit} />}
               {m.role === 'user'
                 ? <Question m={m} busy={busy} />
                 : <Answer m={m} busy={busy} last={n === open.messages.length - 1} running={open.running?.messageId === m.id ? open.running : null} />}
