@@ -28,10 +28,5 @@ export const tour = {
     sample: 'recipe',
   },
 
-  links: {
-    shared: ['What one chat made, all can use', 'Every chat and thread of a project can now open what was made in the others, and change it. The change is there in all of them, with Undo.'],
-    plus: ['Link creations and chats with +', 'The + in the message box now also links a creation or a whole conversation, from any project or from none.'],
-    /** What the picture shows. */
-    page: 'Harbour map',
-  },
+  checks: ['Clearer page checks', 'An error keeps Play on hold until the page passes a new check. Open the steps to see what the agent skipped or couldn’t check offline.'],
 } as const

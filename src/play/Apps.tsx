@@ -35,7 +35,7 @@ function App({ s, chat }: { s: Step; chat: string }) {
       <Icon name="play" filled />
       <div>
         <b>{name}</b>
-        <span className="muted" role="status">{words}</span>
+        <span className="muted" role="status">{words}{!state && value(s, 'incomplete') === true && <> · {t.incomplete}</>}</span>
         {typeof state?.trouble === 'string' && (
           <div className="trouble" role="alert">
             <span>{t.trouble}</span>

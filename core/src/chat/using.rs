@@ -31,7 +31,7 @@ pub struct Results {
     /// In the order they were asked for.
     pub turns: Vec<Turn>,
     pub next: Next,
-    /// None of them failed.
+    /// No failures or incomplete checks to report to the model.
     pub well: bool,
 }
 
@@ -98,7 +98,7 @@ impl Job {
                 ended
             }
         };
-        let (next, well) = (after(&ended), ended.iter().all(|o| o.state == StepState::Done));
+        let (next, well) = (after(&ended), ended.iter().all(|o| o.state == StepState::Done && o.shown["incomplete"] != true));
         Ok(Results { turns: calls.iter().zip(ended).map(|(c, o)| Turn { of: Some(c.clone()), ..Turn::new("tool", o.said) }).collect(), next, well })
     }
 

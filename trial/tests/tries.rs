@@ -117,11 +117,11 @@ async fn it_plays_a_page_itself_and_no_play_button_comes_for_one_that_breaks() {
     assert!(m["body"].as_str().unwrap().contains("Your script returned: 3"), "{m}");
 
     let show = ("show_app", json!({ "name": "Race", "page": "two.html" }));
-    // one that breaks is refused once. Offered again as it is, the model may know better
+    // Asking again without a repair cannot turn a failed check into a pass.
     let id = w.say(None, &format!("Use: {}", uses(&[page("two.html", "<b>"), show.clone(), show]))).await;
     w.screen(&[broken("oh is not defined")]).await;
     let m = w.t.done(&id).await;
-    assert_eq!(steps(&m), [("write_file", "done"), ("show_app", "failed"), ("show_app", "done")], "{m}");
+    assert_eq!(steps(&m), [("write_file", "done"), ("show_app", "failed"), ("show_app", "failed")], "{m}");
     assert!(m["body"].as_str().unwrap().contains("There is no Play button yet"), "{m}");
 }
 
@@ -194,4 +194,62 @@ async fn tools_for_something_else_wait_until_they_are_needed() {
     w.t.done(&v).await;
     let plain = w.offered(w.questions().last().unwrap());
     assert!(quiz(&plain) && plain.contains(&"look_in_prometheus".into()) && !plain.contains(&"more_tools".into()), "{plain:?}");
+}
+
+#[tokio::test]
+async fn a_failed_check_needs_a_fresh_pass_before_play() {
+    let w = Work::new().await;
+    let show = ("show_app", json!({ "name": "Race", "page": "index.html" }));
+    let check = ("try_page", json!({ "page": "index.html" }));
+    let id = w.say(None, &format!("Use: {}", uses(&[
+        page("index.html", "<script src=game.js></script>"), check, show.clone(), page("game.js", "let score = 0"), show,
+    ]))).await;
+    w.screen(&[json!({"trouble":["score is not defined"], "blocked":["https://example.invalid/a.png"]}), fine()]).await;
+    let m = w.t.done(&id).await;
+    assert_eq!(steps(&m), [("write_file", "done"), ("try_page", "failed"), ("show_app", "failed"), ("write_file", "done"), ("show_app", "done")], "{m}");
+    assert_eq!(m["steps"][1]["shown"]["blocked"][0], "https://example.invalid/a.png");
+}
+
+#[tokio::test]
+async fn a_fourth_page_is_named_and_can_still_be_checked() {
+    let w = Work::new().await;
+    let id = w.say(None, &format!("Use: {}", uses(&[page("a.html", "A"), page("b.html", "B"), page("c.html", "C"), page("d.html", "D")]))).await;
+    let asked = w.screen(&[fine(), fine(), fine()]).await;
+    let m = w.t.done(&id).await;
+    assert_eq!(asked.len(), 3);
+    assert_eq!(steps(&m).len(), 7, "{m}");
+    assert_eq!(m["steps"][6]["shown"]["skipped"], json!(["d.html"]));
+    assert!(w.questions().last().unwrap()["messages"].to_string().contains("Skipped 1"));
+    let id = w.say(Some(&id), "Use: try_page {\"page\":\"d.html\"}").await;
+    assert_eq!(w.screen(&[fine()]).await[0].0, "D");
+    assert_eq!(steps(&w.t.done(&id).await), [("try_page", "done")]);
+}
+
+#[tokio::test]
+async fn an_offline_preview_does_not_clear_a_failure_across_answers() {
+    let w = Work::new().await;
+    let show = ("show_app", json!({ "name": "Boat", "page": "boat.html" }));
+    let offline = json!({"blocked":["https://example.invalid/a.png"]});
+    let id = w.say(None, &format!("Use: {}", uses(&[page("boat.html", "<p>Boat"), show.clone()]))).await;
+    w.screen(&[offline.clone()]).await;
+    let first = w.t.done(&id).await;
+    assert_eq!(first["steps"][1]["shown"]["incomplete"], true);
+    let id = w.say(Some(&id), "Use: try_page {\"page\":\"boat.html\"}").await;
+    w.screen(&[broken("missing")]).await;
+    assert_eq!(steps(&w.t.done(&id).await), [("try_page", "failed")]);
+    let id = w.say(Some(&id), &format!("Use: {}", uses(&[show]))).await;
+    w.screen(&[offline]).await;
+    assert_eq!(steps(&w.t.done(&id).await), [("show_app", "failed")]);
+}
+
+#[tokio::test]
+async fn checking_one_page_does_not_hide_another_that_shares_a_script() {
+    let w = Work::new().await;
+    for name in ["a.html", "b.html"] {
+        fs::write(w.at.join(name), format!("<script src=app.js></script>{name}")).unwrap();
+    }
+    let id = w.say(None, &format!("Use: {}", uses(&[page("app.js", "let x"), ("try_page", json!({"page":"a.html"}))]))).await;
+    let asked = w.screen(&[fine(), fine()]).await;
+    assert!(asked[0].0.ends_with("a.html") && asked[1].0.ends_with("b.html"));
+    assert_eq!(steps(&w.t.done(&id).await).len(), 3);
 }

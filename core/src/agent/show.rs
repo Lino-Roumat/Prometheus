@@ -2,6 +2,7 @@
 //! they press it, see `apps`.
 
 use super::look::{spec, word};
+use super::pages::Check;
 use super::run::means;
 use super::session::Session;
 use crate::tools::{At, Deed, Outcome, Tool, ToolSpec};
@@ -102,16 +103,31 @@ impl Tool for ShowApp {
         json!({ "name": word(i, "name") })
     }
     async fn run(&self, i: Value, _: &At<'_>) -> Outcome {
-        let app = match self.check(&i) {
+        let mut app = match self.check(&i) {
             Ok(app) => app,
             Err(e) => return Outcome::failed(e, self.starting(&i)),
         };
-        // a page nobody opened yet is tried first. Offered again without a change, it is given as it is.
-        let page = app["page"].as_str().filter(|p| app["command"].is_null() && self.0.untried(p));
-        if let Some(Ok((said, shown, false))) = match page { Some(p) => Some(self.0.try_page(p, None).await), None => None } {
+        if let Some(page) = app["page"].as_str().filter(|_| app["command"].is_null()) {
             let mut now = self.starting(&i);
-            now["trouble"] = shown["trouble"].clone();
-            return Outcome::failed(format!("There is no Play button yet. {said}"), now);
+            let mut result = self.0.check_for_play(page).await;
+            if matches!(result, Some(Check::Due | Check::Skipped)) {
+                match self.0.try_page(page, None).await {
+                    Err(e) => return Outcome::failed(e, now),
+                    Ok((said, shown, Check::Failed)) => {
+                        now["trouble"] = shown["trouble"].clone();
+                        return Outcome::failed(format!("There is no Play button yet. {said}"), now);
+                    }
+                    Ok((_, _, check)) => result = Some(check),
+                }
+            }
+            if result == Some(Check::Failed) || self.0.page_failed(page) {
+                now["trouble"] = json!(true);
+                return Outcome::failed("There is no Play button yet. The page failed its last check. Repair it and run try_page again.", now);
+            }
+            if matches!(result, Some(Check::Offline | Check::Unopened)) {
+                app["incomplete"] = json!(true);
+                return Outcome::done("The person can open a manual preview with Play. The check was incomplete. Say that it is unverified.", app);
+            }
         }
         Outcome::done(format!("The person now has a Play button for {}, which opens it in a window of its own. Tell them to press it, and not how to start it by hand.", app["name"]), app)
     }
