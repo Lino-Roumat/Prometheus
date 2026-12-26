@@ -22,11 +22,7 @@ export const tour = {
     steps: ['Draw the board', 'Move the snake with the arrow keys', 'Count the apples', 'End the game at the walls'],
   },
 
-  agent: {
-    read: ['Fewer repeated reads', 'When a model asks for the same file twice in one batch, Prometheus reads it once. Open the steps under an answer to see which results it reused.'],
-    find: ['Pick up the search where it stopped', 'Your model can ask for the next set of matches in a big project. On long lines, it sees the part around the words it searched for.'],
-    sample: 'recipe',
-  },
+  search: ['Find the right message', 'Search takes you to the matching message. If it’s in another version, read it first and choose whether to continue there. Press Enter to open your latest search.'],
 
   checks: ['Clearer page checks', 'An error keeps Play on hold until the page passes a new check. Open the steps to see what the agent skipped or couldn’t check offline.'],
 } as const

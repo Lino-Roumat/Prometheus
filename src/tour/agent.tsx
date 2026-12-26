@@ -31,14 +31,3 @@ export const Fetching = () => (
     <Example items={[['more_tools', { for: 'quiz' }]]} />
   </>
 )
-
-export const Reading = () => <Example items={[
-  ['list_files', { count: 8 }],
-  ['read_file', { path: 'menu.js', from: 1, to: 42, of: 42 }],
-  ['read_file', { path: 'menu.js', from: 1, to: 42, of: 42, reused: true }],
-]} />
-
-export const Searching = () => <Example items={[
-  ['find_text', { text: text.tour.agent.sample, from: 1, to: 40, count: 62, files: 6 }],
-  ['read_file', { path: 'recipe.js', from: 41, to: 62, of: 62 }],
-]} />

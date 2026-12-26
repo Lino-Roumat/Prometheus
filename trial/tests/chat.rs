@@ -54,6 +54,8 @@ async fn stopping_keeps_what_was_written() {
     let id = t.ask(None, GEMMA, "write slowly").await;
     t.until(&id, |m, _| m["body"].as_str().unwrap().contains("word3")).await;
     assert_eq!(t.code("ask", json!({ "chatId": id, "text": "x", "model": GEMMA, "effort": "off" })).await, "still_answering");
+    let first = t.chat(&id).await["messages"][0]["id"].clone();
+    assert_eq!(t.code("show_version", json!({ "id": first })).await, "still_answering");
     t.call("stop", json!({ "id": id })).await;
     let m = t.done(&id).await;
     assert_eq!(m["state"], "stopped");
@@ -78,6 +80,11 @@ async fn trying_again_and_editing_keep_every_version() {
     assert_eq!(three["body"], "You said: edited");
     let c = t.chat(&id).await;
     assert_eq!(c["messages"][0]["versions"].as_array().unwrap().len(), 2);
+
+    let preview = t.call("preview_version", json!({ "id": question })).await;
+    assert_eq!(preview[0]["body"], "first");
+    assert_eq!(preview[1]["id"], two["id"]);
+    assert_eq!(t.chat(&id).await["messages"][1]["id"], three["id"]);
 
     // going back shows the newest conversation under that version
     let back = t.call("show_version", json!({ "id": question })).await;

@@ -322,6 +322,29 @@ impl Store {
     pub fn show_version(&self, message_id: &str) -> Result<String> {
         let db = self.db();
         let chat: String = db.query_row("SELECT chat_id FROM messages WHERE id = ?1", [message_id], |r| r.get(0))?;
+        let leaf = Self::leaf(&db, message_id)?;
+        // looking at an older version is not activity, so the chat keeps its place in the list
+        db.execute("UPDATE chats SET head = ?2 WHERE id = ?1", params![chat, leaf])?;
+        Ok(chat)
+    }
+
+    /// The same conversation as show_version, without changing where the next reply goes.
+    pub fn preview_version(&self, message_id: &str) -> Result<Vec<Value>> {
+        let db = self.db();
+        let mut next = Some(Self::leaf(&db, message_id)?);
+        // No need to load attachments, steps or every sibling for a text preview.
+        let mut read = db.prepare_cached("SELECT parent_id, role, body FROM messages WHERE id = ?1")?;
+        let mut lines = vec![];
+        while let Some(id) = next {
+            let (parent, role, body): (Option<String>, String, String) = read.query_row([&id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            lines.push(serde_json::json!({ "id": id, "role": role, "body": body }));
+            next = parent;
+        }
+        lines.reverse();
+        Ok(lines)
+    }
+
+    fn leaf(db: &Connection, message_id: &str) -> Result<String> {
         let mut leaf = message_id.to_string();
         while let Some(child) = db
             .prepare_cached("SELECT id FROM messages WHERE parent_id = ?1 ORDER BY created_at DESC, rowid DESC LIMIT 1")?
@@ -330,9 +353,7 @@ impl Store {
         {
             leaf = child;
         }
-        // looking at an older version is not activity, so the chat keeps its place in the list
-        db.execute("UPDATE chats SET head = ?2 WHERE id = ?1", params![chat, leaf])?;
-        Ok(chat)
+        Ok(leaf)
     }
 
     pub fn set_running(&self, id: &str, left_out: i64, files_left: FilesLeft, facts_left: i64) -> Result<()> {

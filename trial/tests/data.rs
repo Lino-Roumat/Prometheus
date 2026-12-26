@@ -30,7 +30,15 @@ async fn chats_can_be_found_named_pinned_and_deleted() {
     t.call("change_chat", json!({ "id": a, "title": "Coffee", "pinned": true })).await;
     let found = find("coffee").await;
     assert_eq!((&found[0]["title"], &found[0]["excerpt"]), (&json!("Coffee"), &json!("")));
+    assert_eq!(found[0].get("messageId"), Some(&json!(null)));
+    let hits = find("cafe cor").await;
+    assert_eq!(hits.as_array().unwrap().len(), 1);
+    let matching = &hits[0]["messageId"];
+    assert!(matching.is_string());
+    let preview = t.call("preview_version", json!({ "id": matching })).await;
+    assert!(preview.as_array().unwrap().iter().any(|m| m["id"] == *matching && m["body"].as_str().unwrap().contains("café")));
     t.call("delete_chat", json!({ "id": a })).await;
+    assert!(t.app.call("preview_version", json!({ "id": matching })).await.is_err());
     assert_eq!(find("cafe").await, json!([]));
     assert_eq!(t.call("chats", json!({})).await.as_array().unwrap().len(), 1);
 }
