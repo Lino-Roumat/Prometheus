@@ -3,7 +3,7 @@ import { asItIsNow, onlyTicks } from '../agent/ToDo'
 import { text } from '../text'
 import type { Message, Step } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
-import { value } from './field'
+import { iconOf, value } from './field'
 import { kindOf } from './kinds'
 import { isPass } from './max'
 import { thoughtsIn, told } from './say'
@@ -15,13 +15,13 @@ const LATEST = 8
 
 const ended = (s: Step) => s.state !== 'running'
 
-function Row({ icon, words, more }: { icon: IconName | null; words: ReactNode; more: ReactNode }) {
+function Row({ icon, now = false, words, more }: { icon: IconName; now?: boolean; words: ReactNode; more: ReactNode }) {
   const [open, setOpen] = useState(false)
-  const inside = <>{icon ? <Icon name={icon} /> : <i />}<span>{words}</span></>
-  if (!more) return <div className="step">{inside}</div>
+  const inside = <><Icon name={icon} /><span>{words}</span></>
+  if (!more) return <div className="step" data-now={now}>{inside}</div>
   return (
     <>
-      <button type="button" className="step" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="step" data-now={now} aria-expanded={open} onClick={() => setOpen(!open)}>
         {inside}
         <Icon name={open ? 'down' : 'right'} size={16} />
       </button>
@@ -33,13 +33,14 @@ function Row({ icon, words, more }: { icon: IconName | null; words: ReactNode; m
 function Group({ steps, wrote }: { steps: Step[]; wrote?: string }) {
   const s = steps.at(-1)!
   const kind = kindOf(s)
-  const icon = !ended(s) ? null : s.state === 'done' ? 'check' : 'close'
+  // what did not work says so in front already
+  const icon = s.state === 'done' || !ended(s) ? iconOf(kind, s) : 'close'
   const doing = (kind.doing ?? kind.now)(s)
   const words = s.state === 'running' ? doing : s.state === 'stopped' ? `${doing}, ${t.stopped}` : steps.length > 1 ? kind.together!(steps) : kind.line(s)
   const inside = steps.length > 1 ? steps.map((one) => <Group key={one.id} steps={[one]} />) : kind.more?.(s)
   const more = wrote ? <>{inside}<Thoughts words={wrote} now={false} /></> : inside
   const reused = steps.filter((one) => value(one, 'reused') === true).length
-  return <Row icon={icon} words={reused ? <>{words} · {t.reused(reused)}</> : words} more={more} />
+  return <Row icon={icon} now={!ended(s)} words={reused ? <>{words} · {t.reused(reused)}</> : words} more={more} />
 }
 
 interface Part {
@@ -108,7 +109,7 @@ export function Steps({ m, live, thinking }: { m: Message; live: boolean; thinki
         <div key={p.at}>
           {p.thought && <Thoughts words={p.thought} now={thinking && p.at === m.steps.length} />}
           {p.said && <p className="said">{p.said}</p>}
-          {p.steps.some((s) => value(s, 'copied')) && <Row icon="check" words={text.agent.steps.copied} more={null} />}
+          {p.steps.some((s) => value(s, 'copied')) && <Row icon="history" words={text.agent.steps.copied} more={null} />}
           {p.steps.length > 0 && <Group steps={p.steps} wrote={p.wrote} />}
         </div>
       ))}

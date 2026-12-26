@@ -26,6 +26,10 @@ pub struct Draft {
     /// What was thought and written in this round.
     now: (String, String),
     calls: Vec<ToolCall>,
+    /// The call it is writing now: the name of the tool and the beginning of its inputs.
+    pub calling: Option<(String, String)>,
+    /// The screen knows of it.
+    pub calling_shown: bool,
     sealed: Vec<Value>,
     thinking_from: Option<Instant>,
     pub thinking_ms: Option<i64>,
@@ -43,6 +47,9 @@ pub struct Round {
 
 impl Draft {
     pub fn add(&mut self, p: Piece) {
+        if matches!(p, Piece::Thinking(_) | Piece::Text(_)) {
+            self.calling = None;
+        }
         match p {
             Piece::Thinking(t) => {
                 self.think(&t);
@@ -58,6 +65,10 @@ impl Draft {
                 self.stop_thinking();
                 add_words(&mut self.body, &mut self.round.0, &t);
                 self.now.1.push_str(&t);
+            }
+            Piece::Calling(name, inputs) => {
+                self.stop_thinking();
+                (self.calling, self.calling_shown) = (Some((name, inputs)), false);
             }
             Piece::Call(c) => self.calls.push(c),
             Piece::Sealed(s) => self.sealed.extend(s),
@@ -94,6 +105,7 @@ impl Draft {
 
     pub fn end_round(&mut self) -> Round {
         self.stop_thinking();
+        self.calling = None;
         let (thinking, text) = std::mem::take(&mut self.now);
         let round = Round {
             text: text.trim().into(),

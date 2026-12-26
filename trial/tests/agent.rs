@@ -2,6 +2,7 @@
 
 mod common;
 use common::*;
+use prometheus_core::events::Event;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -73,6 +74,22 @@ fn states(m: &Value) -> Vec<&str> {
 
 fn changes(m: &Value) -> Vec<(&str, &str)> {
     m["changes"]["changes"].as_array().unwrap().iter().map(|c| (c["kind"].as_str().unwrap(), c["path"].as_str().unwrap())).collect()
+}
+
+/// Writing a file takes a model minutes, and until it is written no step is there to look at.
+#[tokio::test]
+async fn the_screen_hears_what_is_being_written_before_the_step_is_there() {
+    let w = Work::new(&[("README.md", "A boat\n")]).await;
+    let id = w.say(&format!("Use: slow write_file {}", json!({ "path": "sail.js", "text": "let sail = 1 // it is made of white cloth\n" }))).await;
+    let known = w.t.until(&id, |_, _| {
+        w.t.events.lock().unwrap().iter().any(|e| matches!(e, Event::Calling { calling, .. } if calling.tool == "write_file" && calling.shown == json!({ "path": "sail.js" })))
+    });
+    let m = known.await;
+    assert_eq!((states(&m), w.read("sail.js")), (vec![], None), "nothing was done yet");
+    // who opens the chat now hears it too
+    assert_eq!(w.t.chat(&id).await["running"]["calling"], json!({ "tool": "write_file", "shown": { "path": "sail.js" } }));
+    let m = w.t.done(&id).await;
+    assert_eq!((states(&m), w.t.chat(&id).await["running"].clone()), (vec!["done"], Value::Null));
 }
 
 #[tokio::test]
@@ -321,7 +338,7 @@ async fn a_deleted_project_leaves_its_folder_and_no_copies() {
     wait_for("the copies to go", async || kept() == 1).await;
     let undone = w.t.call("undo_changes", json!({ "id": car["id"], "edited": "ask" })).await;
     assert_eq!((undone["is"].as_str(), elsewhere.path().join("c.txt").exists()), (Some("done"), false), "the other project can still be undone");
-    assert!(!w.t.events.lock().unwrap().iter().any(|e| matches!(e, prometheus_core::events::Event::Problem { .. })));
+    assert!(!w.t.events.lock().unwrap().iter().any(|e| matches!(e, Event::Problem { .. })));
 }
 
 #[tokio::test]

@@ -64,6 +64,20 @@ async fn undo_keeps_an_edited_first_turn() {
 }
 
 #[tokio::test]
+async fn undo_keeps_a_chat_with_another_answer() {
+    let t = Trial::new(&["strata"]).await;
+    let chat = t.ask(None, QWEN, r#"Use: add_to_prometheus {"what":"conversation","text":"Hello"}"#).await;
+    let step = t.done(&chat).await["steps"][0].clone();
+    let id = step["shown"]["go"]["chat"].as_str().unwrap();
+    let answer = t.done(id).await["id"].clone();
+    // no person is quicker than this
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    t.call("again", json!({"messageId":answer,"model":QWEN,"effort":"off"})).await;
+    t.done(id).await;
+    assert_eq!(t.code("undo_step", json!({"id":step["id"]})).await, "undo_late");
+}
+
+#[tokio::test]
 async fn exports_preserve_neighbours_and_exclude_restart_drafts() {
     let t = Trial::new(&[]).await;
     let part = t.folder.path().join("all.part");

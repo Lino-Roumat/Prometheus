@@ -8,7 +8,7 @@ async function find(page: Page, words: string) {
   return field
 }
 
-test('a result in another version can be read without moving the draft or changing the next reply', async ({ page, open }) => {
+test('a result leads to its message and leaves the draft alone, and what was replaced is not found', async ({ page, open }) => {
   await open('ollama')
   await ask(page, 'opening')
   await expect(answer(page)).toContainText('You said: opening')
@@ -20,22 +20,15 @@ test('a result in another version can be read without moving the draft or changi
   await edit.fill('lunar')
   await edit.press('Enter')
   await expect(answer(page)).toContainText('You said: lunar')
+  await expect(answer(page).getByText(/Worked for/)).toBeVisible()
   await box(page).fill('unsent message')
   await page.keyboard.press('Control+n')
-  await find(page, 'marsneedle')
-  await page.getByRole('dialog').getByRole('button', { name: /marsneedle/ }).click()
-  const preview = page.getByRole('dialog', { name: 'Another version of this chat' })
-  await expect(preview.locator('mark')).toHaveText('marsneedle')
-  await expect(preview).toContainText('You said: marsneedle')
-  await expect(preview).not.toContainText('lunar')
-  await preview.getByRole('button', { name: 'Back to current version' }).click()
-  await expect(answer(page)).toContainText('You said: lunar')
-  await expect(box(page)).toHaveValue('unsent message')
-
-  await (await find(page, 'marsnee')).press('Enter')
-  await preview.getByRole('button', { name: 'Continue here' }).click()
-  await expect(answer(page)).toContainText('You said: marsneedle')
+  const field = await find(page, 'marsneedle')
+  await expect(page.getByText(/Nothing found/)).toBeVisible()
+  await field.fill('lunar')
+  await field.press('Enter')
   await expect(page.locator('.search-hit mark')).toBeInViewport()
+  await expect(page.locator('.search-hit mark')).toHaveText('lunar')
   await expect(box(page)).toHaveValue('unsent message')
 })
 

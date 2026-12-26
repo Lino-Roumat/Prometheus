@@ -42,6 +42,25 @@ const PATHS = {
   box: <path d="M4 5h16v4H4zM5.5 9v10h13V9M10 13h4" />,
   lock: <><rect x="5.5" y="10.500" width="13" height="9" rx="1.500" /><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500" /></>,
   point: <><path d="M10.5 10.500l9.500 3.600-4.300 1.600-1.600 4.300z" /><path d="M4.500 8.500V7A2.500 2.500 0 0 1 7 4.500h1.500M12.500 4.500h1.500A2.500 2.500 0 0 1 16.500 7v1M4.500 12.500V14A2.500 2.500 0 0 0 7 16.500h1" /></>,
+  // what a model does, see src/steps
+  read: <path d="M12 6.5C10 5 7 4.500 3.500 5v13c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500v13" />,
+  fresh: <><path d="M12.500 20.500H6v-17h8l4.500 4.500v4M14 3.500V8h4.500" /><path d="M18 15.500v5M15.500 18h5" /></>,
+  folder: <path d="M3.500 18.500v-13h6l2 2.500h9v10.500z" />,
+  terminal: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M7.500 9l3 3-3 3M12.500 15h4" /></>,
+  flask: <path d="M9 3.500h6M10 3.500v6L4.800 18a1.700 1.700 0 0 0 1.500 2.500h11.400a1.700 1.700 0 0 0 1.500-2.500L14 9.500v-6M7.500 14.500h9" />,
+  list: <path d="M4 6.500l1.500 1.500L8 5M4 12.500L5.500 14 8 11M4 18.500L5.500 20 8 17M11.500 6.500H20M11.500 12.500H20M11.500 18.500H20" />,
+  tools: <path d="M20 7.500a4.800 4.800 0 0 1-6.500 5.500L7 19.500a1.800 1.800 0 0 1-2.500-2.500L11 10.500A4.800 4.800 0 0 1 16.500 4l-2.700 2.700.4 3.100 3.100.4z" />,
+  eye: <><path d="M3 12c4.500-7.500 13.500-7.500 18 0-4.500 7.500-13.500 7.500-18 0z" /><circle cx="12" cy="12" r="2.700" /></>,
+  history: <><path d="M4.500 12a7.500 7.500 0 1 0 2.300-5.400L4.500 9M4.500 4.500V9H9" /><path d="M12 8v4.500l3 1.500" /></>,
+  issue: <><circle cx="12" cy="12" r="8.500" /><circle cx="12" cy="12" r="1.500" fill="currentColor" /></>,
+  merge: <><circle cx="7" cy="6" r="2.300" /><circle cx="7" cy="18" r="2.300" /><circle cx="17" cy="14" r="2.300" /><path d="M7 8.300v7.400M7 8.300c0 4 3.500 5.700 7.700 5.700" /></>,
+  repo: <path d="M18.500 16.500H7.500a2 2 0 0 0-2 2V5.500a2 2 0 0 1 2-2h11v17h-11a2 2 0 0 1-2-2M9.500 7.500h5" />,
+  question: <><circle cx="12" cy="12" r="8.500" /><path d="M9.500 9.700a2.500 2.500 0 1 1 3.600 2.300c-.8.400-1.100.9-1.100 1.700M12 16.500h.01" /></>,
+  threads: <><circle cx="6" cy="12" r="2.300" /><circle cx="18" cy="6" r="2.300" /><circle cx="18" cy="18" r="2.300" /><path d="M8.300 12h7M8 10.800l7.900-3.700M8 13.200l7.900 3.700" /></>,
+  memory: <path d="M12 6.200A2.700 2.700 0 0 0 6.900 7.300a3 3 0 0 0-2.100 4.500 3 3 0 0 0 1.400 4.800A2.800 2.800 0 0 0 12 17.800zM12 6.200a2.700 2.700 0 0 1 5.100 1.100 3 3 0 0 1 2.100 4.500 3 3 0 0 1-1.400 4.800A2.800 2.800 0 0 1 12 17.800M9.200 11.200c1.200 0 1.800.6 1.800 1.800M14.800 11.200c-1.200 0-1.800.6-1.800 1.800" />,
+  bulb: <path d="M9.500 17.500h5M10.500 20.500h3M9.500 17.500c0-2-3-3.200-3-7a5.500 5.500 0 0 1 11 0c0 3.800-3 5-3 7" />,
+  scales: <path d="M12 4v16M8.500 20h7M5 7h14M5 7l-2.500 6.500h5zM19 7l-2.500 6.500h5zM2.500 13.500a2.500 2.500 0 0 0 5 0M16.500 13.500a2.500 2.500 0 0 0 5 0" />,
+  calculator: <><rect x="5.5" y="3.500" width="13" height="17" rx="2" /><path d="M8.500 7.500h7M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01" /></>,
   pin: <path d="M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6" />,
 }
 
@@ -55,12 +74,19 @@ export function Icon({ name, size = 18, filled }: { name: IconName; size?: numbe
   )
 }
 
-/** Three bars that fill up with the reasoning effort. */
+/** Three bars that fill up with the reasoning effort. Max is above them: the fire that Prometheus brought. */
 export function Bars({ level }: { level: 0 | 1 | 2 | 3 | 4 }) {
-  // with Max all of them are at the top
-  const bars = level > 3 ? ['M0 0h2v9h-2z', 'M3 0h2v9h-2z', 'M6 0h2v9h-2z'] : ['M0 6h2v3h-2z', 'M3 3h2v6h-2z', 'M6 0h2v9h-2z']
+  if (level > 3) {
+    return (
+      <svg aria-hidden width="18" height="18" viewBox="0 0 9 9" shapeRendering="crispEdges">
+        <path fill="var(--local)" d="M4 0h1v1h1v1h1v1h1v4h-1v1h-1v1H3V8H2V7H1V4h1V3h1v1h1z" />
+        <path fill="#ffd25e" d="M4 4h1v1h1v2h-1v1h-1v-1h-1v-1h1z" />
+      </svg>
+    )
+  }
+  const bars = ['M0 6h2v3h-2z', 'M3 3h2v6h-2z', 'M6 0h2v9h-2z']
   return (
-    <svg aria-hidden width="18" height="18" viewBox="0 0 9 9" shapeRendering="crispEdges" fill={level > 3 ? 'var(--local)' : 'currentColor'}>
+    <svg aria-hidden width="18" height="18" viewBox="0 0 9 9" shapeRendering="crispEdges" fill="currentColor">
       {bars.map((d, n) => <path key={d} d={d} opacity={n < level ? 1 : 0.25} />)}
     </svg>
   )

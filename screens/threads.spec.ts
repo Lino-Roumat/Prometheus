@@ -127,12 +127,12 @@ test('a branch goes its own way from any answer', async ({ page, open }) => {
   await expect(page.getByRole('note')).toHaveCount(0)
 })
 
-test('a thread of one’s own, its branch, and a new main chat', async ({ page, open }) => {
+test('a conversation of one’s own, its branch, and a new main chat', async ({ page, open }) => {
   await open('strata')
   await game(page)
   await box(page).fill('not sent')
-  await threads(page).getByRole('button', { name: 'New thread' }).click()
-  await expect(page.locator('.topbar-title')).toHaveText('Video gameNew thread')
+  await threads(page).getByRole('button', { name: 'New conversation' }).click()
+  await expect(page.locator('.topbar-title')).toHaveText('Video gameNew conversation')
   await expect(box(page)).toHaveValue('')
   await ask(page, 'Write this: A thread of my own.')
   await expect(answer(page)).toContainText('A thread of my own.')

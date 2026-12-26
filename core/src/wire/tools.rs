@@ -47,6 +47,28 @@ impl ToolCall {
     }
 }
 
+/// Enough of a call to know what it is about. The rest can be a whole file.
+const BEGINNING: usize = 2000;
+
+/// The words and numbers a model has written to their end at the beginning of a call, by their names.
+pub fn begun(inputs: &str) -> Value {
+    /// What stands here, and what comes after it.
+    fn one(s: &str) -> Option<(Value, &str)> {
+        let mut all = serde_json::Deserializer::from_str(s).into_iter::<Value>();
+        let said = all.next()?.ok()?;
+        let after = s[all.byte_offset()..].trim_start();
+        // a number may still go on
+        (said.is_string() || after.starts_with([',', '}'])).then_some((said, after))
+    }
+    let (mut out, mut rest) = (serde_json::Map::new(), inputs.trim_start().strip_prefix('{').unwrap_or_default());
+    while let Some((Value::String(name), after)) = one(rest) {
+        let Some((said, after)) = after.strip_prefix(':').and_then(one) else { break };
+        out.insert(name, said);
+        rest = after.strip_prefix(',').unwrap_or_default();
+    }
+    Value::Object(out)
+}
+
 /// Calls arrive in bits, several at the same time.
 #[derive(Default)]
 pub struct Calls {
@@ -56,7 +78,7 @@ pub struct Calls {
 
 impl Calls {
     /// Takes what a bit of the answer holds under "tool_calls".
-    pub fn add(&mut self, delta: &Value) {
+    pub fn add(&mut self, delta: &Value, on: &mut (dyn FnMut(Piece) + Send)) {
         for c in delta.get("tool_calls").and_then(Value::as_array).into_iter().flatten() {
             let get = |path: &str| c.pointer(path).and_then(Value::as_str).unwrap_or("");
             let (id, name) = (get("/id"), get("/function/name"));
@@ -80,6 +102,10 @@ impl Calls {
                 Some(Value::String(s)) => call.inputs.push_str(s),
                 Some(v) if !v.is_null() => call.inputs = v.to_string(),
                 _ => {}
+            }
+            if !call.name.is_empty() && (!name.is_empty() || call.inputs.len() < BEGINNING) {
+                let end = call.inputs.floor_char_boundary(BEGINNING);
+                on(Piece::Calling(call.name.clone(), call.inputs[..end].into()));
             }
         }
     }
@@ -118,7 +144,7 @@ mod tests {
 
     fn read(bits: &[Value]) -> Vec<ToolCall> {
         let mut calls = Calls::default();
-        bits.iter().for_each(|b| calls.add(&json!({ "tool_calls": [b] })));
+        bits.iter().for_each(|b| calls.add(&json!({ "tool_calls": [b] }), &mut |_| {}));
         let mut out = vec![];
         calls.end(false, &mut |p| if let Piece::Call(c) = p { out.push(c) });
         out
@@ -137,6 +163,27 @@ mod tests {
             json!({ "index": 0, "function": { "arguments": "1}" } }),
         ]);
         assert_eq!(got, [call("a", "find", "{\"x\":1}"), call("b", "read", "{}")]);
+    }
+
+    #[test]
+    fn what_a_call_is_about_is_known_before_its_end() {
+        for (inputs, known) in [
+            ("", json!({})),
+            ("{\"path\": \"src/a", json!({})),
+            ("{\"path\": \"src/a \\\"b\\\".js\", \"text\": \"let x", json!({ "path": "src/a \"b\".js" })),
+            ("{\"a\":\"1\",\"b\":\"2\"}", json!({ "a": "1", "b": "2" })),
+            ("{\"n\": 3, \"b\": \"2\"", json!({ "n": 3, "b": "2" })),
+            ("{\"b\": \"2\", \"n\": 3", json!({ "b": "2" })),
+            ("[\"a\"", json!({})),
+        ] {
+            assert_eq!(begun(inputs), known, "{inputs}");
+        }
+        let mut seen = vec![];
+        let mut calls = Calls::default();
+        let mut bit = |v: Value| calls.add(&json!({ "tool_calls": [{ "index": 0, "function": v }] }), &mut |p| if let Piece::Calling(name, inputs) = p { seen.push((name, inputs.len())) });
+        bit(json!({ "name": "write_file", "arguments": "" }));
+        (0..3).for_each(|_| bit(json!({ "arguments": "x".repeat(1500) })));
+        assert_eq!(seen, [("write_file".to_string(), 0), ("write_file".to_string(), 1500)]);
     }
 
     #[test]

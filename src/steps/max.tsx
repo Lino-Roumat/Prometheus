@@ -2,6 +2,8 @@
 
 import { text } from '../text'
 import type { Message, Step } from '../types'
+import type { IconName } from '../ui/Icon'
+import type { Mood } from '../ui/Nano'
 import { field, value, type Kind } from './field'
 
 const t = text.max
@@ -42,10 +44,32 @@ const done = (s: Step) => {
   }
 }
 
-const pass: Kind = { mood: 'think', now, line: done, more: (s) => s.state === 'failed' && field(s, 'what') !== 'open' && t.noUse }
+const passIcon = (s: Step): IconName => {
+  switch (field(s, 'what')) {
+    case 'compare': return 'scales'
+    case 'open': return 'flask'
+    case 'improve': return 'creations'
+    case 'check': return 'eye'
+    case 'review': return 'read'
+    default: return 'bulb'
+  }
+}
+
+const passMood = (s: Step): Mood => {
+  switch (field(s, 'what')) {
+    case 'compare': return 'compare'
+    case 'open': return 'test'
+    case 'improve': return 'build'
+    case 'check': case 'review': return 'read'
+    default: return 'think'
+  }
+}
+
+const pass: Kind = { mood: passMood, icon: passIcon, now, line: done, more: (s) => s.state === 'failed' && field(s, 'what') !== 'open' && t.noUse }
 
 const calculate: Kind = {
-  mood: 'run',
+  mood: 'calculate',
+  icon: 'calculator',
   now: () => t.calculating,
   line: (s) => (s.state === 'failed' ? t.miscalculated : t.calculated),
   more: (s) => (

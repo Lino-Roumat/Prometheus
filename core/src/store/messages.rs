@@ -1,7 +1,7 @@
-use super::{changes, files, memory, new_id, now, search, steps, threads, Brought, FileInfo, MemoryStep, NewChat, Step, Store};
+use super::{changes, files, gone, memory, new_id, now, search, steps, threads, Brought, FileInfo, MemoryStep, NewChat, Step, Store, ASKED};
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
-use rusqlite::{params, Connection, OptionalExtension, Row};
+use rusqlite::{params, Connection, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -97,8 +97,8 @@ pub struct Message {
     pub changes: Option<Value>,
     pub created_at: i64,
     pub files: Vec<FileInfo>,
-    /// Every version of this message, oldest first, its own id included.
-    pub versions: Vec<String>,
+    /// What an answer that was not finished would have taken the place of. That is still there, see gone.rs.
+    pub earlier: Option<String>,
     /// It came along when this chat was branched off.
     pub copied: bool,
     /// Who wrote a question when it was not the person, such as `JOB`. See threads.rs.
@@ -139,6 +139,13 @@ pub struct Finish<'a> {
     pub usage: Option<&'a Usage>,
 }
 
+impl Message {
+    /// The person asked it, also when a model wrote it down for them to begin a chat with.
+    pub fn from_person(&self) -> bool {
+        self.role == "user" && matches!(self.written_by.as_deref(), None | Some(ASKED))
+    }
+}
+
 const COLUMNS: &str = "id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out, created_at, files_left, facts_left, usage, copy_of IS NOT NULL, written_by, brings, said";
 
 fn read(r: &Row) -> rusqlite::Result<Message> {
@@ -169,7 +176,7 @@ fn read(r: &Row) -> rusqlite::Result<Message> {
         steps: vec![],
         changes: None,
         files: vec![],
-        versions: vec![],
+        earlier: None,
     })
 }
 
@@ -180,11 +187,10 @@ pub(super) fn load(db: &Connection, id: &str) -> Result<Message> {
         m.memory = memory::step_of(db, id)?;
         m.steps = steps::of_message(db, id)?;
         m.changes = changes::of_message(db, id)?;
+        if !matches!(m.state, State::Done | State::Waiting | State::Running) {
+            m.earlier = gone::earlier(db, id)?;
+        }
     }
-    m.versions = db
-        .prepare_cached("SELECT id FROM messages WHERE chat_id = ?1 AND parent_id IS ?2 ORDER BY created_at, rowid")?
-        .query_map(params![m.chat_id, m.parent_id], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
     Ok(m)
 }
 
@@ -236,7 +242,7 @@ impl Store {
         Ok(out)
     }
 
-    /// Every message of a chat, all versions included.
+    /// Every message of a chat, also those that an answer which was not finished should have taken the place of.
     pub fn all_messages(&self, chat_id: &str) -> Result<Vec<Message>> {
         let db = self.db();
         let ids: Vec<String> = db
@@ -292,7 +298,8 @@ impl Store {
         Ok(answer)
     }
 
-    /// A new version of a question. Its files come along. Returns the answer's id.
+    /// The question in other words. Its files come along. Returns the answer's id. The question as it was, and all that
+    /// came after it, go once that answer is finished.
     pub fn edit_question(&self, message_id: &str, body: &str, a: &NewAnswer) -> Result<String> {
         let mut db = self.db();
         let tx = db.transaction()?;
@@ -307,7 +314,7 @@ impl Store {
         Ok(answer)
     }
 
-    /// A new version of an answer. Returns its id.
+    /// Another answer to the same question, which takes the place of this one once it is finished. Returns its id.
     pub fn answer_again(&self, message_id: &str, a: &NewAnswer) -> Result<String> {
         let mut db = self.db();
         let tx = db.transaction()?;
@@ -316,44 +323,6 @@ impl Store {
         let answer = insert_answer(&tx, &old.chat_id, &question, a)?;
         tx.commit()?;
         Ok(answer)
-    }
-
-    /// Shows another version of a message, with the newest conversation that followed it.
-    pub fn show_version(&self, message_id: &str) -> Result<String> {
-        let db = self.db();
-        let chat: String = db.query_row("SELECT chat_id FROM messages WHERE id = ?1", [message_id], |r| r.get(0))?;
-        let leaf = Self::leaf(&db, message_id)?;
-        // looking at an older version is not activity, so the chat keeps its place in the list
-        db.execute("UPDATE chats SET head = ?2 WHERE id = ?1", params![chat, leaf])?;
-        Ok(chat)
-    }
-
-    /// The same conversation as show_version, without changing where the next reply goes.
-    pub fn preview_version(&self, message_id: &str) -> Result<Vec<Value>> {
-        let db = self.db();
-        let mut next = Some(Self::leaf(&db, message_id)?);
-        // No need to load attachments, steps or every sibling for a text preview.
-        let mut read = db.prepare_cached("SELECT parent_id, role, body FROM messages WHERE id = ?1")?;
-        let mut lines = vec![];
-        while let Some(id) = next {
-            let (parent, role, body): (Option<String>, String, String) = read.query_row([&id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-            lines.push(serde_json::json!({ "id": id, "role": role, "body": body }));
-            next = parent;
-        }
-        lines.reverse();
-        Ok(lines)
-    }
-
-    fn leaf(db: &Connection, message_id: &str) -> Result<String> {
-        let mut leaf = message_id.to_string();
-        while let Some(child) = db
-            .prepare_cached("SELECT id FROM messages WHERE parent_id = ?1 ORDER BY created_at DESC, rowid DESC LIMIT 1")?
-            .query_row([&leaf], |r| r.get::<_, String>(0))
-            .optional()?
-        {
-            leaf = child;
-        }
-        Ok(leaf)
     }
 
     pub fn set_running(&self, id: &str, left_out: i64, files_left: FilesLeft, facts_left: i64) -> Result<()> {

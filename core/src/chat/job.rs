@@ -3,13 +3,15 @@
 use super::draft::{held, js_len, Draft};
 use super::rounds::Written;
 use super::{gate, Answers};
-use crate::events::{Event, Phase};
+use crate::events::{Calling, Event, Phase};
 use crate::models::{Model, Place, Route};
 use crate::problem::{Problem, Result};
 use crate::store::{Finish, NewAnswer, NewQuestion, State, ANSWERS};
 use crate::tools::more::{waiting, Kit};
 use crate::tools::{Next, Tools};
+use crate::wire::begun;
 use crate::{cards, files, github, inside, threads};
+use serde_json::Value;
 use std::sync::atomic::Ordering;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -42,6 +44,7 @@ impl Job {
             if let Some(me) = all.get_mut(&self.chat) {
                 me.phase = Some(phase);
                 me.behind = behind.clone();
+                me.calling = None;
             }
             behind
         };
@@ -90,6 +93,11 @@ impl Job {
         let finish = Finish { state, problem: problem.as_ref(), body: &body, thinking: &thinking, thinking_ms, total_ms: worked.as_millis() as i64, usage };
         if let Err(p) = self.all.store.finish(&self.answer, &finish) {
             (self.all.tell)(Event::Problem { problem: p });
+        } else if state == State::Done {
+            match self.all.store.drop_earlier(&self.chat) {
+                Ok(gone) => self.all.let_go(gone),
+                Err(problem) => (self.all.tell)(Event::Problem { problem }),
+            }
         }
         let written = match written {
             Some(w) if w.next == Next::Anew => {
@@ -192,12 +200,12 @@ impl Job {
         self.all.store.save_progress(&self.answer, &body, &thinking)
     }
 
-    /// Sends the screen what is new since last time.
-    pub fn show(&self, draft: &Mutex<Draft>) {
+    /// Sends the screen what is new since last time. False when nothing is.
+    pub fn show(&self, draft: &Mutex<Draft>) -> bool {
         let mut d = held(draft);
         let (b, t) = d.shown;
         if d.body.len() == b && d.thinking.len() == t {
-            return;
+            return false;
         }
         let (body, thinking): (String, String) = (d.body[b..].into(), d.thinking[t..].into());
         let (body_at, thinking_at) = d.shown_js;
@@ -214,5 +222,31 @@ impl Job {
             thinking,
             thinking_ms,
         });
+        true
+    }
+
+    /// Tells the screen what the model asks for while it still writes that down. After new words the screen takes the
+    /// model to be writing again, so then it hears it once more.
+    pub fn show_call(&self, draft: &Mutex<Draft>, tools: &Tools, words: bool) {
+        let writes = {
+            let mut d = held(draft);
+            if std::mem::replace(&mut d.calling_shown, true) && !words {
+                return;
+            }
+            d.calling.clone()
+        };
+        let calling = writes.map(|(tool, inputs)| {
+            let shown = tools.iter().find(|t| t.spec().name == tool).map_or(Value::Null, |t| t.starting(&begun(&inputs)));
+            Calling { tool, shown }
+        });
+        if let Some(me) = self.all.running.lock().unwrap().get_mut(&self.chat) {
+            if me.calling == calling && !words {
+                return;
+            }
+            me.calling = calling.clone();
+        }
+        if let Some(calling) = calling {
+            (self.all.tell)(Event::Calling { chat_id: self.chat.clone(), message_id: self.answer.clone(), calling });
+        }
     }
 }

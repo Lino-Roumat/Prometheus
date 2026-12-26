@@ -32,10 +32,8 @@ export function Search({ onClose }: { onClose: () => void }) {
   const go = (f: Found) => {
     onClose()
     if (!f.messageId) return void openChat(f.chatId)
-    void reach(f.chatId, (open) => {
-      const preview = !open.messages.some((m) => m.id === f.messageId)
-      show(open, { ...f, query: words, preview })
-    })
+    // an answer that is being written again is found by the words of the one before, which isn't on screen now
+    void reach(f.chatId, (open) => show(open, open.messages.some((m) => m.id === f.messageId) ? { ...f, query: words } : undefined))
   }
   // Invalidate both the results and any queued Enter as soon as the input changes.
   useLayoutEffect(() => {

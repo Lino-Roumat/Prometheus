@@ -36,14 +36,16 @@ const part = (s: Step) => (field(s, 'part') ?? 'talk') as Part
 
 export const githubKinds: Record<string, Kind> = {
   list_github: {
-    mood: 'think',
+    mood: 'search',
+    icon: (s) => (kind(s) === 'pull_requests' ? 'pull' : kind(s) === 'commits' ? 'history' : 'issue'),
     now: (s) => t.listing[kind(s)],
     line: line((s) => t.listed[kind(s)] + t.withWords(s.state === 'done' ? field(s, 'words') : null)),
     more: more((s) => value(s, 'partial') ? t.partial(number(s, 'count')) : t.found(number(s, 'count'))),
   },
   read_github: {
-    mood: 'think',
-    now: (s) => (value(s, 'number') ? t.reading[part(s)](number(s, 'number')) : t.reading.main),
+    mood: 'read',
+    icon: 'read',
+    now: (s) => (value(s, 'number') ? t.reading[part(s)](number(s, 'number')) : s.id ? t.reading.main : t.reading.any),
     line: line((s) => {
       const n = number(s, 'number')
       if (!n) return t.read.main
@@ -53,43 +55,50 @@ export const githubKinds: Record<string, Kind> = {
     more: more((s) => [field(s, 'title'), part(s) === 'checks' && t.tests(number(s, 'count'), number(s, 'failed'), number(s, 'waiting'), number(s, 'incomplete'))].filter(Boolean).join(': ') || null),
   },
   get_latest: {
-    mood: 'run',
+    mood: 'github',
+    icon: 'save',
     now: (s) => copying(s, t.getting),
     line: line((s) => (value(s, 'number') ? t.got.pull(number(s, 'number')) : t.got.main)),
     more: more((s) => t.files(number(s, 'files'))),
   },
   open_pull_request: {
-    mood: 'run',
+    mood: 'github',
+    icon: 'pull',
     now: (s) => copying(s, t.preparing),
     line: line((s) => (value(s, 'adds') ? t.added : t.opened)(number(s, 'number'))),
     more: more((s) => field(s, 'title')),
   },
   comment_on_github: {
     mood: 'speak',
+    icon: 'speech',
     now: () => t.commenting,
     line: line((s) => (value(s, 'new') === true ? t.issue(number(s, 'number')) : t.commented(pull(s), number(s, 'number')))),
     more: more((s) => field(s, 'title')),
   },
   merge_pull_request: {
-    mood: 'run',
+    mood: 'github',
+    icon: 'merge',
     now: () => t.lookingMerge,
     line: line((s) => t.merged(number(s, 'number'))),
     more: more((s) => field(s, 'title')),
   },
   list_repositories: {
-    mood: 'think',
+    mood: 'search',
+    icon: 'repo',
     now: () => t.lookingRepos,
     line: line(() => t.lookedRepos),
     more: more((s) => t.found(number(s, 'count'))),
   },
   create_repository: {
-    mood: 'run',
+    mood: 'github',
+    icon: 'repo',
     now: (s) => copying(s, t.creating),
     line: line((s) => t.created(field(s, 'repo') ?? '')),
     more: more((s) => field(s, 'title')),
   },
   change_repository: {
-    mood: 'run',
+    mood: 'github',
+    icon: 'gear',
     now: () => t.changing,
     line: line((s) => t.changed[(field(s, 'change') ?? 'archive') as Changed](field(s, 'repo') ?? '')),
     more: more(() => null),

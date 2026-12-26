@@ -90,7 +90,7 @@ test('three are the most, a chat from the list takes the place in use, and one t
   await expect(page.locator('.pane-talk:visible')).toHaveCount(3)
 
   await side(page).getByRole('button', { name: 'Options for Trains' }).click()
-  await page.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(heads(page)).toHaveText(['Bikes', 'Planes'])
   // a new chat has the screen to itself

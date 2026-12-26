@@ -7,6 +7,7 @@ import { creations } from './creations'
 import { files } from './files'
 import { links } from './links'
 import { github } from './github'
+import { going } from './going'
 import { inside as insideWords } from './inside'
 import { max } from './max'
 import { memory } from './memory'
@@ -39,6 +40,7 @@ export const en = {
   files,
   links,
   github,
+  going,
   did: insideWords,
   max,
   tryOut,
@@ -88,14 +90,6 @@ export const en = {
 
   search: {
     title: 'Search your chats',
-    earlier: 'Another version of this chat',
-    about: 'You’re reading a different version. Choose Continue here to send your next message in this version.',
-    wait: 'Wait for the current answer to finish before switching versions.',
-    loading: 'Opening the matching version…',
-    back: 'Back to current version',
-    resume: 'Continue here',
-    you: 'You',
-    reply: 'Answer',
     placeholder: 'Search your chats',
     none: 'Nothing found. Try fewer or other words.',
   },
@@ -159,6 +153,14 @@ export const en = {
     behind: (title: string) => `Waiting for “${title}” to finish`,
     thinking: 'Thinking',
     answering: 'Answering',
+    /** What it makes in the answer itself, by its kind. */
+    making: {
+      web: (name: string | null) => (name ? `Building “${name}”` : 'Building a page'),
+      code: (name: string | null) => (name ? `Coding ${name}` : 'Coding'),
+      document: (name: string | null) => (name ? `Writing “${name}”` : 'Writing a document'),
+      diagram: (name: string | null) => (name ? `Drawing “${name}”` : 'Drawing'),
+      change: (name: string | null) => (name ? `Changing “${name}”` : 'Making changes'),
+    },
     worked: (ms: number) => `Worked for ${seconds(ms)}`,
     thoughts: 'Its thoughts',
     showSteps: 'Show steps',
@@ -171,9 +173,6 @@ export const en = {
     copyQuestion: 'Copy question',
     edit: 'Edit question',
     editSend: 'Send',
-    versions: (n: number, of: number) => `${n} of ${of}`,
-    older: 'Previous version',
-    newer: 'Next version',
     leftOut: (n: number) => `This chat is longer than the model’s memory, so ${n === 1 ? 'the oldest message was' : `the ${n} oldest messages were`} left out of this answer.`,
     latest: 'Go to the latest message',
     more: 'Show everything',

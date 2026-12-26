@@ -112,4 +112,33 @@ impl App {
         self.answers.begin(old.chat_id.clone(), id, model, a.effort);
         self.show(&old.chat_id)
     }
+
+    /// The answer from before one that was not finished.
+    pub(crate) fn bring_back(&self, answer: &str) -> Result<Value> {
+        let chat = self.store.message(answer)?.chat_id;
+        let gone = {
+            let _one = self.answers.one.lock().unwrap_or_else(|e| e.into_inner());
+            self.answers.check_free(&chat)?;
+            self.store.bring_back(answer)?
+        };
+        self.answers.let_go(gone);
+        self.show(&chat)
+    }
+
+    /// Deletes a question of the person with everything after it. With the first one the whole chat goes, and then
+    /// there is nothing to show.
+    pub(crate) async fn delete_message(&self, id: &str) -> Result<Value> {
+        let m = self.store.message(id)?;
+        let gone = {
+            let _one = self.answers.one.lock().unwrap_or_else(|e| e.into_inner());
+            self.answers.check_free(&m.chat_id)?;
+            self.store.delete_message(id)?
+        };
+        let Some(gone) = gone else {
+            self.answers.delete_chat(&m.chat_id).await?;
+            return Ok(Value::Null);
+        };
+        self.answers.let_go(gone);
+        self.show(&m.chat_id)
+    }
 }

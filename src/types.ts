@@ -178,7 +178,8 @@ export interface Message {
   changes: Changes | null
   createdAt: number
   files: FileInfo[]
-  versions: string[]
+  /** What an answer that was not finished should have taken the place of. That can still come back. */
+  earlier: string | null
   /** It came along when this chat was branched off. */
   copied: boolean
   /** Who wrote a question when it was not the person: the main chat gave a job, Prometheus brings results, or a model
@@ -195,6 +196,8 @@ export interface Progress {
   phase: Phase | null
   /** The chat being answered first, while waiting. */
   behind: string | null
+  /** The tool the model writes a call for, with what its step will show at first, as far as that is known. */
+  calling: Pick<Step, 'tool' | 'shown'> | null
 }
 
 export interface OpenChat {
@@ -238,7 +241,7 @@ export interface Preset {
   keys: string
 }
 
-export type SearchHit = Found & { query: string; preview: boolean }
+export type SearchHit = Found & { query: string }
 
 export interface Found {
   messageId: string | null
@@ -351,7 +354,8 @@ export interface Usage {
 
 export type CoreEvent =
   | Words
-  | ({ type: 'phase'; chatId: string } & Progress)
+  | ({ type: 'phase'; chatId: string } & Omit<Progress, 'calling'>)
+  | ({ type: 'calling'; chatId: string; messageId: string } & NonNullable<Progress['calling']>)
   | { type: 'step'; chatId: string; messageId: string; step: Step }
   | { type: 'begun'; chatId: string }
   | { type: 'finished'; chatId: string; messageId: string }

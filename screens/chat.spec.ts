@@ -52,7 +52,7 @@ test('what it thinks is right under Thinking, and the newest words stay in view'
   await expect(page.getByRole('tooltip')).toContainText(/Thought for[\d.]+ s/)
 })
 
-test('an answer can be stopped, tried again and its versions compared', async ({ page, open }) => {
+test('an answer can be stopped and tried again, and only the new one is kept', async ({ page, open }) => {
   await open('ollama')
   await ask(page, 'write slowly')
   await expect(answer(page)).toContainText('word5')
@@ -61,11 +61,10 @@ test('an answer can be stopped, tried again and its versions compared', async ({
   await expect(answer(page)).not.toContainText('word60')
 
   await answer(page).getByRole('button', { name: 'Try again' }).click()
-  await expect(answer(page).getByText('2 of 2')).toBeVisible({ timeout: 10_000 })
-  await expect(answer(page)).toContainText('word60')
-  await answer(page).getByRole('button', { name: 'Previous version' }).click()
-  await expect(answer(page).getByText('1 of 2')).toBeVisible()
-  await expect(answer(page)).not.toContainText('word60')
+  await expect(answer(page)).toContainText('word60', { timeout: 10_000 })
+  await expect(answer(page).getByText(/Worked for/)).toBeVisible()
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByText(/\d of \d/)).toHaveCount(0)
 })
 
 test('a question can be edited', async ({ page, open }) => {
@@ -79,7 +78,8 @@ test('a question can be edited', async ({ page, open }) => {
   await edit.fill('better words')
   await edit.press('Enter')
   await expect(answer(page)).toContainText('You said: better words')
-  await expect(page.getByText('2 of 2')).toBeVisible()
+  await expect(page.locator('.bubble')).toHaveText('better words')
+  await expect(page.getByText('first words')).toHaveCount(0)
 })
 
 test('an answer goes on while another chat is read, and a second one waits', async ({ page, open }) => {

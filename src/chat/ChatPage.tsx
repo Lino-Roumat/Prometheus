@@ -4,7 +4,7 @@ import { useApp } from '../store'
 import { text } from '../text'
 import { Branched } from '../threads/Started'
 import { IconButton } from '../ui/parts'
-import { Excerpt, Preview } from './SearchHit'
+import { Excerpt } from './SearchHit'
 import { talk } from './talk'
 import { Composer } from './Composer'
 import { Answer, Question } from './Messages'
@@ -57,7 +57,7 @@ export function ChatPage() {
   const { box, inside, away, toEnd, toMessage } = useFollow(id, open.messages.length)
   const hit = useApp((s) => s.hit?.chatId === id ? s.hit : undefined)
   useLayoutEffect(() => {
-    if (hit && !hit.preview && hit.messageId) toMessage(hit.messageId)
+    if (hit?.messageId) toMessage(hit.messageId)
   }, [hit])
   useEffect(() => {
     talk.set(id, toMessage)
@@ -65,13 +65,12 @@ export function ChatPage() {
   })
   return (
     <>
-      {hit?.preview && <Preview hit={hit} busy={busy} />}
       <AwayChat chat={open.chat} />
       <div className="messages" ref={box} tabIndex={-1}>
         <div className="column" ref={inside}>
           {open.messages.map((m, n) => (
             <Fragment key={m.id}>
-              {hit && !hit.preview && hit.messageId === m.id && <Excerpt hit={hit} />}
+              {hit?.messageId === m.id && <Excerpt hit={hit} />}
               {m.role === 'user'
                 ? <Question m={m} busy={busy} />
                 : <Answer m={m} busy={busy} last={n === open.messages.length - 1} running={open.running?.messageId === m.id ? open.running : null} />}

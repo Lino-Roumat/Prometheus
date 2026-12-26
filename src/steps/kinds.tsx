@@ -17,7 +17,8 @@ import { field, type Kind } from './field'
 const t = text.steps
 
 const plain: Kind = {
-  mood: 'run',
+  mood: 'build',
+  icon: 'tools',
   now: (s) => field(s, 'title') ?? t.working,
   line: (s) => field(s, 'title') ?? (s.state === 'failed' ? t.failed : t.worked),
   more: (s) => field(s, 'detail'),

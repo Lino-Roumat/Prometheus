@@ -12,19 +12,18 @@ import { Files } from '../files/Files'
 import { Sent } from '../github/Sent'
 import { Did } from '../inside/Did'
 import { Played } from '../play/Apps'
-import { MemoryNote, useJustSaved } from '../memory/Step'
+import { MemoryNote } from '../memory/Step'
 import { AnswerBody } from '../panel/Card'
 import { readParts } from '../panel/pointed'
 import { onPhone } from '../phone/on'
 import { Back, Started } from '../threads/Started'
 import { branch } from '../threads/state'
-import { kindOf } from '../steps/kinds'
 import { canTake, isPass, runs } from '../steps/max'
 import { told } from '../steps/say'
 import { Steps } from '../steps/Steps'
 import type { Message, OpenChat, Progress } from '../types'
 import { Icon } from '../ui/Icon'
-import { Nano, type Mood } from '../ui/Nano'
+import { Nano } from '../ui/Nano'
 import { Button, CopyButton, IconButton } from '../ui/parts'
 import { Sources, WebNote } from '../web/SourceList'
 import { withSources } from '../web/sources'
@@ -32,6 +31,8 @@ import { useSources } from '../web/state'
 import { usePopup } from '../ui/Popup'
 import { UsageCard } from './UsageCard'
 import { SentChip } from './FileChip'
+import { useGoing } from './Going'
+import { useStatus } from './status'
 
 const t = text.chat
 
@@ -43,24 +44,9 @@ async function again(messageId: string, words?: string) {
   return open
 }
 
-function Versions({ m, busy }: { m: Message; busy: boolean }) {
-  if (m.versions.length < 2) return null
-  const at = m.versions.indexOf(m.id)
-  const go = async (n: number) => {
-    const open = await attempt(call<OpenChat>('show_version', { id: m.versions[n] }))
-    if (open) answered(open)
-  }
-  return (
-    <div className="versions">
-      <IconButton icon="left" size={16} label={t.older} disabled={busy || at === 0} onClick={() => void go(at - 1)} />
-      <span>{t.versions(at + 1, m.versions.length)}</span>
-      <IconButton icon="right" size={16} label={t.newer} disabled={busy || at === m.versions.length - 1} onClick={() => void go(at + 1)} />
-    </div>
-  )
-}
-
 export function Question({ m, busy }: { m: Message; busy: boolean }) {
   const menu = usePopup()
+  const going = useGoing(m)
   // null for the main chat
   const giver = useApp((s) => s.chats.find((c) => c.id === s.open?.chat.parent && !c.main)?.title ?? null)
   const [editing, setEditing] = useState(false)
@@ -76,6 +62,7 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
   if (m.writtenBy === 'results') return <div className="question by-itself" data-message={m.id}><Back brings={m.brings} /></div>
   // what the person clicked stands at the end of the answer above
   if (m.writtenBy === 'answers') return null
+  const mine = m.writtenBy !== 'job'
   const said = readParts(m.body)
   const files = m.files.length + said.parts.length > 0 && (
     <div className="chips">
@@ -84,8 +71,11 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
     </div>
   )
   if (editing) {
-    const send = async () => {
-      if ((words.trim() || m.files.length) && (await again(m.id, words.trimEnd() + said.rest))) setEditing(false)
+    const send = () => {
+      if (!words.trim() && !m.files.length) return
+      going.replace(async () => {
+        if (await again(m.id, words.trimEnd() + said.rest)) setEditing(false)
+      })
     }
     return (
       <div className="question editing" data-message={m.id}>
@@ -96,13 +86,14 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
             if (e.key === 'Escape') setEditing(false)
             if (onPhone || e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
             e.preventDefault()
-            void send()
+            send()
           }}
         />
         <div className="actions">
           <Button onClick={() => setEditing(false)}>{text.cancel}</Button>
-          <Button kind="main" onClick={() => void send()}>{t.editSend}</Button>
+          <Button kind="main" onClick={send}>{t.editSend}</Button>
         </div>
+        {going.dialog}
       </div>
     )
   }
@@ -111,7 +102,9 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
       {menu.render(<>
         <button className="item" onClick={() => void navigator.clipboard.writeText(window.getSelection()?.toString() || said.words)}>{text.copy}</button>
         <button className="item" disabled={busy} onClick={() => { setWords(said.words); setEditing(true) }}>{t.edit}</button>
+        {mine && <button className="item danger" disabled={busy} onClick={going.remove}>{text.going.remove}</button>}
       </>)}
+      {going.dialog}
       {m.writtenBy === 'job' && <small className="muted written-by">{text.threads.given(giver)}</small>}
       {m.writtenBy === 'asked' && <small className="muted written-by">{text.did.asked}</small>}
       <Back brings={m.brings} />
@@ -123,43 +116,20 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
         </div>
       )}
       <div className="under">
-        <Versions m={m} busy={busy} />
         <span className="question-actions">
           <CopyButton value={said.words} label={t.copyQuestion} />
           <IconButton icon="pen" label={t.edit} disabled={busy} onClick={() => { setWords(said.words); setEditing(true) }} />
+          {mine && <IconButton icon="bin" label={text.going.remove} disabled={busy} onClick={going.remove} />}
         </span>
       </div>
     </div>
   )
 }
 
-function useStatus(m: Message, running: Progress | null, asks: boolean): { mood: Mood; words: string } {
-  const saved = useJustSaved(m.id)
-  const behind = useApp((s) => s.chats.find((c) => c.id === running?.behind)?.title)
-  if (asks) return { mood: 'ask', words: text.cards.ask.label }
-  if (running) {
-    if (m.steps.some((s) => s.state === 'asking')) return { mood: 'ask', words: text.agent.ask.label }
-    const step = runs(m)
-    const phase = running.phase ?? 'reading'
-    // after a slow tool it may have to wait for its turn again
-    if (step && phase !== 'waiting') return { mood: kindOf(step).mood, words: kindOf(step).now(step) }
-    const last = m.steps.at(-1)
-    if (phase === 'reading') {
-      if (m.body.length > (last?.bodyAt ?? 0)) return { mood: 'speak', words: t.answering }
-      if (m.thinking.length > (last?.thinkingAt ?? 0)) return { mood: 'think', words: t.thinking }
-    }
-    if (phase === 'waiting') return { mood: 'idle', words: behind ? t.behind(behind) : t.phases.waiting }
-    return { mood: phase === 'reading' ? 'think' : 'run', words: t.phases[phase] }
-  }
-  if (saved && m.memory) return { mood: 'save', words: text.memory.now(m.memory) }
-  if (m.state === 'failed') return { mood: 'error', words: t.failed }
-  if (m.state === 'stopped') return { mood: 'idle', words: t.stopped }
-  if (m.state === 'interrupted') return { mood: 'idle', words: t.interrupted }
-  return { mood: 'idle', words: t.worked(m.totalMs ?? 0) }
-}
-
 export function Answer({ m, running, last, busy }: { m: Message; running: Progress | null; last: boolean; busy: boolean }) {
   const menu = usePopup()
+  const going = useGoing(m)
+  const redo = () => going.replace(() => again(m.id))
   const expand = useApp(s => s.settings.expandWork ?? true)
   const [choice, setOpen] = useState<boolean>()
   const open = choice ?? (!!running && expand)
@@ -179,7 +149,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       {menu.render(<>
         <button className="item" onClick={() => void navigator.clipboard.writeText(window.getSelection()?.toString() || withSources(answer, sources))} disabled={!answer && menu.shown && !window.getSelection()?.toString()}>{text.copy}</button>
         {steps && <button className="item" onClick={() => setOpen(!open)}>{open ? t.hideSteps : t.showSteps}</button>}
-        {!live && <button className="item" disabled={busy} onClick={() => void again(m.id)}>{t.again}</button>}
+        {!live && <button className="item" disabled={busy} onClick={redo}>{t.again}</button>}
         {!live && <button className="item" onClick={() => void branch(m.id)}>{text.threads.branchHere}</button>}
       </>)}
       <div className="status" role="status">
@@ -210,10 +180,17 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
           {problem.detail && <small>{problem.detail}</small>}
           <div className="actions">
             {inSettings(m.problem!) && <Button onClick={() => goTo('settings')}>{text.models.openSettings}</Button>}
-            {m.state === 'failed' && last && <Button disabled={busy} onClick={() => void again(m.id)}>{t.again}</Button>}
+            {m.state === 'failed' && last && <Button disabled={busy} onClick={redo}>{t.again}</Button>}
           </div>
         </div>
       )}
+      {!live && last && m.earlier && (
+        <div className="earlier">
+          <p className="note">{text.going.earlier}</p>
+          <Button disabled={busy} onClick={going.bringBack}>{text.going.bringBack}</Button>
+        </div>
+      )}
+      {going.dialog}
       <Started m={m} />
       {!live && <Played m={m} />}
       {!live && <Did m={m} />}
@@ -222,9 +199,8 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       {!live && (
         <div className="under">
           {answer.trim() && <CopyButton value={withSources(answer, sources)} label={t.copyAnswer} />}
-          <IconButton icon="redo" label={t.again} disabled={busy} onClick={() => void again(m.id)} />
+          <IconButton icon="redo" label={t.again} disabled={busy} onClick={redo} />
           <IconButton icon="branch" label={text.threads.branchHere} onClick={() => void branch(m.id)} />
-          <Versions m={m} busy={busy} />
           <UsageCard m={m} />
           <small className="muted">{alias || m.modelName}</small>
         </div>

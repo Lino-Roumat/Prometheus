@@ -8,7 +8,7 @@ import type { Chat, Project } from '../types'
 import { Icon } from '../ui/Icon'
 import { Button, IconButton } from '../ui/parts'
 import { treeOf, type Stand, type Thread } from './order'
-import { nameOf, newThread } from './state'
+import { nameOf, newConversation } from './state'
 import './threads.css'
 
 const t = text.threads
@@ -24,9 +24,10 @@ export function StandNote({ stand }: { stand: Stand }) {
 /** How deep a line of a tree is, for the lines drawn before it. */
 export const depthOf = (depth: number) => ({ '--depth': depth }) as CSSProperties
 
-/** A branch has its own picture. The main chat and the threads are told apart by where they are. */
+/** Conversations and branches have their own pictures. A thread that was given a job has none: it stands below the
+ *  chat it got it from. */
 export const Kind = ({ chat }: { chat: Chat }) =>
-  chat.main ? <Icon name="speech" size={16} /> : chat.branchOf ? <i className="branch-mark" role="img" aria-label={t.branch} title={t.branch}><Icon name="branch" size={16} /></i> : null
+  chat.main || !(chat.parent || chat.branchOf) ? <Icon name="speech" size={16} /> : chat.branchOf ? <i className="branch-mark" role="img" aria-label={t.branch} title={t.branch}><Icon name="branch" size={16} /></i> : null
 
 function Line({ thread: { chat, stand, depth } }: { thread: Thread }) {
   const menu = useChatMenu(chat)
@@ -60,7 +61,7 @@ export function Threads({ project }: { project: Project }) {
   const shown = whole ? all : all.slice(0, SHORT)
   return (
     <section className="threads" aria-label={t.title}>
-      <div className="aside-title"><h2>{t.title}</h2><Button onClick={() => newThread(project.id)}><Icon name="plus" size={16} />{t.new}</Button></div>
+      <div className="aside-title"><h2>{t.title}</h2><Button onClick={() => newConversation(project.id)}><Icon name="plus" size={16} />{t.new}</Button></div>
       {all.length ? <ul className="tree">{shown.map((x) => <Line key={x.chat.id} thread={x} />)}</ul> : <p className="muted">{t.none}</p>}
       {shown.length < all.length && <button type="button" className="quiet" onClick={() => setWhole(true)}>{t.all(all.length)}</button>}
     </section>

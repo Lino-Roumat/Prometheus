@@ -4,8 +4,12 @@
 use crate::chat::Answers;
 use crate::events::Event;
 use crate::problem::Result;
-use crate::store::{Brought, Chat, NewAnswer, NewQuestion, State, RESULTS};
+use crate::store::{Brought, Chat, Gone, NewAnswer, NewQuestion, State, JOB, RESULTS};
 use std::collections::HashSet;
+
+/// For a thread that was cut off after it changed files. Another answer in the place of that one would take away the
+/// only way back.
+const GO_ON: &str = "You were stopped before you were done. What you changed in the files so far is still there. Look at how far you got, and finish the job.";
 
 impl Answers {
     /// More is to come of its last answer: it is being written, or it waits for threads of its own. The same while
@@ -81,6 +85,18 @@ impl Answers {
         self.begin(c.id.clone(), id, model, c.effort);
         (self.tell)(Event::Begun { chat_id: c.id });
         Ok(true)
+    }
+
+    /// Messages of a chat are gone, and other chats had something to do with them.
+    pub(crate) fn let_go(&self, gone: Gone) {
+        for t in &gone.threads {
+            self.stop(t);
+            if let Err(problem) = self.stop_jobs(t) {
+                (self.tell)(Event::Problem { problem });
+            }
+        }
+        self.toolbox.agent.zips.tidy(&self.store);
+        gone.givers.iter().for_each(|g| self.share(g));
     }
 
     /// Deletes a chat, once its answer has ended.
@@ -179,7 +195,11 @@ impl Answers {
             }
             let (false, Some(last), Some(model)) = (c.last == Some(State::Done), self.store.last_message(&c.id)?, &c.model) else { continue };
             let model = self.hub.model(model)?;
-            let id = self.store.answer_again(&last.id, &NewAnswer { model: &model, effort: &c.effort, web: c.web })?;
+            let new = NewAnswer { model: &model, effort: &c.effort, web: c.web };
+            let id = match &last.changes {
+                Some(changes) if changes["state"] != "undone" => self.store.ask(&c.id, &NewQuestion { body: GO_ON, written_by: Some(JOB), ..NewQuestion::default() }, &new)?,
+                _ => self.store.answer_again(&last.id, &new)?,
+            };
             self.begin(c.id.clone(), id, model, c.effort);
             (self.tell)(Event::Begun { chat_id: c.id });
         }

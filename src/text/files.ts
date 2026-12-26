@@ -4,10 +4,10 @@ const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`
 
 export const files = {
   /** Beside Nano and in the list of steps. */
-  opening: (name: string) => `Opening ${name}`,
+  opening: (name: string) => `Opening ${name || 'a file'}`,
   showed: (name: string) => `Showed you ${name}`,
   notShown: 'Could not find the file',
-  changing: (name: string) => `Changing ${name}`,
+  changing: (name: string) => `Changing ${name || 'a file'}`,
   changed: (name: string) => `Changed ${name}`,
   same: (name: string) => `${name} was like that already`,
   notChanged: (name: string) => `Could not change ${name || 'the file'}`,

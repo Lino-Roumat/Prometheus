@@ -5,6 +5,7 @@
 //! "Use:" asks for tools, as in "Use: look_up {"word":"tides"} + look_up {"word":"moon"} then look_up {}",
 //! where "+" is at the same time and "then" is after reading what was found. It ends by saying what it found,
 //! or nothing at all if the question holds "silent". A tool after "cut" is asked for with too many words.
+//! One after "slow" is written in many bits.
 //! What stands after "when told" is asked for only once Prometheus said that something is missing.
 //! Anything else is repeated back.
 //! "Tries: a | b | c" gives another answer each time it is asked with Max, see max.rs. What it asks for after
@@ -27,6 +28,8 @@ pub enum Line {
     Text(String),
     /// A tool to use: its place among those asked for together, its name and its inputs.
     Call(usize, String, String),
+    /// More of the inputs of a call. Only for apps that send them in bits.
+    More(usize, String),
     End(&'static str),
     Lost,
 }
@@ -128,10 +131,16 @@ fn uses(b: &Value, q: &str) -> Option<Vec<Line>> {
     let told = !more.is_empty() && b["messages"].as_array().unwrap().iter().any(|m| m["role"] == "user" && MISSING.iter().any(|a| m["content"].as_str().unwrap_or("").starts_with(a)));
     let next = first.split(" then ").chain(more.split(" then ").filter(|_| told)).nth(found(b).len()).filter(|_| may)?;
     let mut out: Vec<Line> = words("Let me look. ").collect();
-    out.extend(next.split(" + ").enumerate().map(|(n, c)| {
-        let (name, inputs) = c.trim().trim_start_matches("cut ").split_once(' ').unwrap_or((c.trim(), ""));
-        Line::Call(n, name.into(), inputs.into())
-    }));
+    for (n, c) in next.split(" + ").enumerate() {
+        let (slow, c) = c.trim().strip_prefix("slow ").map_or((false, c.trim()), |c| (true, c));
+        let (name, inputs) = c.trim_start_matches("cut ").split_once(' ').unwrap_or((c, ""));
+        if slow {
+            out.push(Line::Call(n, name.into(), String::new()));
+            out.extend(inputs.split_inclusive(' ').map(|w| Line::More(n, w.into())));
+        } else {
+            out.push(Line::Call(n, name.into(), inputs.into()));
+        }
+    }
     out.push(Line::End(if next.contains("cut ") { "length" } else { "tool_calls" }));
     Some(out)
 }
@@ -195,7 +204,7 @@ pub fn reply(state: &Shared, app: &str, b: Value, thinks: bool, format: fn(Line)
         let _ = &writing;
         async move {
             // thinking is slow enough to be seen
-            let pause = if matches!(l, Line::Think(_)) { 40 } else { pause };
+            let pause = match l { Line::Think(_) => 40, Line::More(..) => 100, _ => pause };
             tokio::time::sleep(Duration::from_millis(pause)).await;
             match l {
                 Line::Lost => Err(std::io::Error::other("lost")),
@@ -218,6 +227,7 @@ pub fn openai(l: Line) -> String {
             let bit = |call: Value| event(json!({ "tool_calls": [call] }), Value::Null);
             bit(json!({ "index": n, "id": format!("call{n}"), "type": "function", "function": { "name": name, "arguments": a } })) + &bit(json!({ "index": n, "function": { "arguments": b } }))
         }
+        Line::More(n, words) => event(json!({ "tool_calls": [{ "index": n, "function": { "arguments": words } }] }), Value::Null),
         Line::End(why) => event(json!({}), json!(why)) + "data: [DONE]\n\n",
         Line::Lost => unreachable!(),
     }

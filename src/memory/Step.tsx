@@ -25,7 +25,7 @@ export function MemoryNote({ m, step }: { m: Message; step: MemoryStep }) {
     set({ justSaved: null })
     if ((await attempt(call('unlearn', { id: m.id }))) !== null) await refreshOpen(m.chatId)
   }
-  const words = <><Icon name="check" /><span>{t.step(step)}</span></>
+  const words = <><Icon name="memory" /><span>{t.step(step)}</span></>
   return (
     <div className="steps memory-step">
       <div>

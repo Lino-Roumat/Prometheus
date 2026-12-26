@@ -28,7 +28,7 @@ pub use max::MAX;
 pub use parts::closest;
 pub use title::from_question as first_title;
 
-use crate::events::{Phase, Tell};
+use crate::events::{Calling, Phase, Tell};
 use crate::inside::creations::Creation;
 use crate::models::{Hub, Model, Source};
 use crate::problem::{Problem, Result};
@@ -81,6 +81,8 @@ struct Running {
     draft: Arc<Mutex<Draft>>,
     phase: Option<Phase>,
     behind: Option<String>,
+    /// What the screen was told last of the call the model is writing.
+    calling: Option<Calling>,
     /// Since it gave out work, until it goes on writing.
     hold: Option<gate::Hold>,
 }
@@ -92,6 +94,7 @@ pub struct Progress {
     pub message_id: String,
     pub phase: Option<Phase>,
     pub behind: Option<String>,
+    pub calling: Option<Calling>,
 }
 
 impl Answers {
@@ -153,7 +156,7 @@ impl Answers {
     pub fn begin(&self, chat: String, answer: String, model: Model, effort: String) {
         let stop = CancellationToken::new();
         let draft = Arc::<Mutex<Draft>>::default();
-        let running = Running { answer: answer.clone(), source: model.source.clone(), stop: stop.clone(), draft: draft.clone(), phase: None, behind: None, hold: None };
+        let running = Running { answer: answer.clone(), source: model.source.clone(), stop: stop.clone(), draft: draft.clone(), phase: None, behind: None, calling: None, hold: None };
         self.running.lock().unwrap().insert(chat.clone(), running);
         let me = self.clone();
         tokio::spawn(async move {
@@ -196,6 +199,6 @@ impl Answers {
             m.thinking = d.thinking[..d.shown.1].into();
             m.thinking_ms = d.thinking_ms;
         }
-        Some(Progress { message_id: r.answer.clone(), phase: r.phase, behind: r.behind.clone() })
+        Some(Progress { message_id: r.answer.clone(), phase: r.phase, behind: r.behind.clone(), calling: r.calling.clone() })
     }
 }

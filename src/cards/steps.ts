@@ -9,11 +9,13 @@ const t = text.cards.steps
 export const cardKinds: Record<string, Kind> = {
   ask_person: {
     mood: 'ask',
+    icon: 'question',
     now: () => t.asking,
     line: (s) => (s.state === 'done' || s.state === 'refused' ? t.asked(askedIn(s).questions.length) : t.notAsked),
   },
   give_quiz: {
-    mood: 'speak',
+    mood: 'write',
+    icon: 'list',
     now: () => t.making,
     line: (s) => (s.state === 'done' ? t.made(quizIn(s).questions.length) : t.notMade),
   },
