@@ -1,6 +1,7 @@
 // How the steps on GitHub look.
 
 import { beforeChange, field, value, type Kind } from '../steps/field'
+import { confirmed } from './report'
 import { explain, text } from '../text'
 import type { Problem, Step } from '../types'
 
@@ -22,8 +23,9 @@ function line(done: (s: Step) => string) {
   return (s: Step) => {
     const said = (s.state === 'failed' ? t.failed : s.state === 'refused' ? t.no : {}) as Record<string, string>
     const code = (value(s, 'problem') as Problem | undefined)?.code
-    if (code === 'github_pushed' || code === 'github_half') return t.pushed
+    if (code === 'github_pushed' || code === 'github_half' || code === 'github_unconfirmed') return t.pushed
     if (code === 'github_made') return t.created(field(s, 'repo') ?? '')
+    if (s.state === 'done' && s.tool === 'open_pull_request' && !confirmed(s)) return text.github.work.unconfirmed
     return said[s.tool] ?? done(s)
   }
 }

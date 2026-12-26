@@ -25,6 +25,7 @@ pub struct Ready {
 pub struct Sent {
     pub pull: Pull,
     pub url: String,
+    pub commit: String,
 }
 
 pub fn of(p: &Value) -> Option<Pull> {
@@ -86,16 +87,63 @@ impl GitHub {
         let f = Folder::open(&r.folder, &self.data)?;
         let branch = r.branch.unwrap_or_else(|| branch_name(title, |n| f.has_branch(n)));
         let message = if about.is_empty() { title.to_string() } else { format!("{title}\n\n{about}") };
-        f.send(&r.bundle, &r.repo, &branch, &message, &self.person()?, &door)?;
-        let p = match r.adds {
-            Some(p) => json!({ "number": p.number, "title": p.title, "head": { "ref": p.branch }, "html_url": format!("{}/{}/pull/{}", self.site.web, r.repo.name, p.number) }),
+        let tip = f.send(&r.bundle, &r.repo, &branch, &message, &self.person()?, &door)?.to_string();
+        let base = format!("/repos/{}/pulls", r.repo.name);
+        let unsure = || Problem::new("github_unconfirmed").detail(&branch);
+        let number = match r.adds {
+            Some(p) => p.number,
             None => {
                 let body = json!({ "title": title, "body": about, "head": branch, "base": r.repo.main });
-                runtime.block_on(self.api.post(&format!("/repos/{}/pulls", r.repo.name), &body)).map_err(|p| Problem { code: "github_half".into(), detail: p.detail.or(Some(p.code)), app: None })?
+                // A lost response can mean the PR already exists. Read once, never repeat the POST.
+                let made = runtime.block_on(self.api.post(&base, &body));
+                match made.as_ref().ok().and_then(|p| p["number"].as_u64()).filter(|n| *n > 0) {
+                    Some(n) => n,
+                    None => match runtime.block_on(self.pull_of(&r.repo, Some(&branch))) {
+                        Ok(Some((p, "open"))) => p.number,
+                        Ok(None) if made.is_err() => return Err(Problem::new("github_half").detail(&branch)),
+                        _ => return Err(unsure()),
+                    },
+                }
             }
         };
-        let pull = of(&p).ok_or_else(|| Problem::new("github_trouble"))?;
-        self.keep(project, &Repo { pull: Some(pull.clone()), ..r.repo })?;
-        Ok(Sent { pull, url: p["html_url"].as_str().unwrap_or("").into() })
+        // This is also the receipt for an addition to an existing PR. Never invent its URL.
+        let p = runtime.block_on(self.api.get(&format!("{base}/{number}"))).map_err(|_| unsure())?;
+        let sent = receipt(&p, &r.repo.name, &branch, number, &tip).ok_or_else(unsure)?;
+        self.keep(project, &Repo { pull: Some(sent.pull.clone()), ..r.repo }).map_err(|_| unsure())?;
+        Ok(sent)
+    }
+}
+
+/// A branch push by itself says nothing about which PR contains those files.
+fn receipt(p: &Value, repo: &str, branch: &str, number: u64, tip: &str) -> Option<Sent> {
+    let pull = of(p)?;
+    let url = p["html_url"].as_str()?;
+    if number == 0 || pull.number != number || p["state"] != "open" || pull.branch != branch
+        || p["head"]["sha"] != tip || !p["head"]["repo"]["full_name"].as_str()?.eq_ignore_ascii_case(repo)
+        || !url.eq_ignore_ascii_case(&format!("https://github.com/{repo}/pull/{number}"))
+    {
+        return None;
+    }
+    Some(Sent { pull, url: url.into(), commit: tip.into() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_matching_open_pull_request_confirms_a_push() {
+        let p = json!({"number": 7, "head": {"ref": "work", "sha": "abc", "repo": {"full_name":"lino/boat"}}, "state": "open", "html_url": "https://github.com/lino/boat/pull/7"});
+        let confirmed = |p: &Value| receipt(p, "lino/boat", "work", 7, "abc").is_some();
+        assert!(confirmed(&p));
+        for (field, wrong) in [
+            ("/html_url", Value::Null), ("/html_url", json!("")), ("/html_url", json!("https://github.com/lino/boat/pull/71")),
+            ("/html_url", json!("https://example.org/lino/boat/pull/7")), ("/state", json!("closed")), ("/number", json!(5)),
+            ("/head/sha", json!("def")), ("/head/ref", json!("other")), ("/head/repo/full_name", json!("other/boat")),
+        ] {
+            let mut changed = p.clone();
+            *changed.pointer_mut(field).unwrap() = wrong;
+            assert!(!confirmed(&changed), "{field}");
+        }
     }
 }

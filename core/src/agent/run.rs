@@ -84,6 +84,7 @@ impl Run {
         let words = self.secrets.hide(&now.news);
         let mut shown = shown.clone();
         shown["output"] = json!(shorten(&words, 20_000));
+        shown["program"] = json!(id);
         shown["code"] = json!(now.code);
         let seconds = now.ran.as_secs_f32().round();
         let head = match now.code {

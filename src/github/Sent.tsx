@@ -3,6 +3,7 @@ import { text } from '../text'
 import type { Message, Step } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
 import { Button } from '../ui/parts'
+import { confirmed } from './report'
 import { openLink } from './state'
 import './github.css'
 
@@ -25,7 +26,7 @@ function row(s: Step): [IconName, string, string | null] {
 export function Sent({ m }: { m: Message }) {
   // a pull request that was added to several times is one line, with its last words
   const line = (s: Step) => `${field(s, 'url')} ${field(s, 'change') ?? ''}`
-  const sent = new Map(m.steps.filter((s) => s.state === 'done' && value(s, 'sent') === true && field(s, 'url')).map((s) => [line(s), s]))
+  const sent = new Map(m.steps.filter(confirmed).map((s) => [line(s), s]))
   if (!sent.size) return null
   return (
     <section className="sent" aria-label={t.label}>

@@ -236,7 +236,7 @@ impl Folder {
 
     /// Saves the bundle in git, sends it to a branch on GitHub, and leaves the folder on that branch.
     /// Until GitHub has it, nothing about the folder changes.
-    pub fn send(&self, b: &Bundle, repo: &Repo, branch: &str, message: &str, who: &Person, door: &Door) -> Result<()> {
+    pub fn send(&self, b: &Bundle, repo: &Repo, branch: &str, message: &str, who: &Person, door: &Door) -> Result<Oid> {
         let git = &self.git;
         if branch == repo.main {
             return Err(Problem::new("github_changed"));
@@ -252,7 +252,8 @@ impl Folder {
             git.commit(None, &from, &from, message, &tree, &after.iter().collect::<Vec<_>>()).map_err(broken)?
         };
         self.push(&repo.name, branch, tip, door)?;
-        self.follow_push(b, branch, tip, &repo.main).map_err(|_| Problem::new("github_pushed").detail(branch))
+        self.follow_push(b, branch, tip, &repo.main).map_err(|_| Problem::new("github_pushed").detail(branch))?;
+        Ok(tip)
     }
 
     /// Sends a version to a branch on GitHub, and changes nothing here.

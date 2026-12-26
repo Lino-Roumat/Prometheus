@@ -8,6 +8,7 @@ mod bundle;
 mod calls;
 mod first;
 mod folder;
+pub(crate) mod intent;
 mod keeper;
 mod look;
 mod manage;

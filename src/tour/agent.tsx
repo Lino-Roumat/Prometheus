@@ -1,6 +1,5 @@
 // The same steps as in a linked project, with sample results.
-import { Steps } from '../steps/Steps'
-import { text } from '../text'
+import { Summary } from '../github/Work'
 import type { Message, Step } from '../types'
 
 const made = (items: [tool: string, shown: object, state?: Step['state']][]) => {
@@ -10,12 +9,9 @@ const made = (items: [tool: string, shown: object, state?: Step['state']][]) => 
   return { body: '', thinking: '', steps } as unknown as Message
 }
 
-const Example = ({ items }: { items: Parameters<typeof made>[0] }) => (
-  <div className="answer"><Steps m={made(items)} live={false} thinking={false} /></div>
-)
-
-export const Trying = () => <Example items={[
-  ['try_page', { path: 'index.html', trouble: [text.tour.trouble] }, 'failed'],
-  ['edit_file', { path: 'js/game.js', added: 1, removed: 1 }],
-  ['try_page', { path: 'index.html', trouble: [] }],
-]} />
+export const Reviewing = () => <Summary m={made([
+  ['read_file', { path: 'src/game.js' }],
+  ['read_file', { path: 'test/game.js' }],
+  ['read_github', { part: 'checks', number: 7, count: 3, failed: 1 }],
+  ['open_pull_request', {}, 'refused'],
+])} />

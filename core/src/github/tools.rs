@@ -14,6 +14,7 @@ use crate::tools::{At, Outcome, StepState, Tool, ToolSpec, Tools};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tokio::runtime::Handle;
 
@@ -29,7 +30,7 @@ pub struct Desk {
 
 pub fn all(github: &Arc<GitHub>, project: &Project, repo: &Repo, session: &Arc<Session>) -> Tools {
     let desk = Arc::new(Desk { github: github.clone(), project: project.clone(), repo: repo.clone(), session: session.clone() });
-    vec![Arc::new(List(desk.clone())), Arc::new(Read(desk.clone())), Arc::new(Latest(desk.clone())), Arc::new(Send(desk.clone())), Arc::new(Comment(desk.clone())), Arc::new(Merge(desk))]
+    vec![Arc::new(List(desk.clone())), Arc::new(Read(desk.clone())), Arc::new(Latest(desk.clone())), Arc::new(Send(desk.clone(), AtomicBool::new(false))), Arc::new(Comment(desk.clone())), Arc::new(Merge(desk))]
 }
 
 impl Desk {
@@ -57,7 +58,7 @@ impl Desk {
         };
         let closed = if r.archived { " The repository is archived, so nothing can be sent there." } else { "" };
         format!(
-            "The project's folder is a copy of the GitHub repository {}. It is on {place}.{closed}\n- All the code is in the folder, so read it there. Use list_github and read_github for issues, pull requests and test results.\n- To begin something new, use get_latest with \"main\" first. To work on a pull request, use get_latest with its number.\n- What you change stays on this PC until open_pull_request sends it, and the person is asked first. Send when the work is done and checked, or when they ask for it. Don't use git commit, git push or gh for this.\n- Merge a pull request only when the person asked for exactly that, with merge_pull_request. They see it first and decide.",
+            "The project's folder is a copy of the GitHub repository {}. It is on {place}.{closed}\n- All the code is in the folder, so read it there. Use list_github and read_github for issues, pull requests and test results.\n- To begin something new, use get_latest with \"main\" first. To work on a pull request, use get_latest with its number.\n- What you change stays on this PC until open_pull_request sends it, and the person is asked first. Only propose a send when asked. Report it as sent only with the exact URL returned by open_pull_request. A refusal leaves the changes local. Don't use git commit, git push or gh for this.\n- Merge a pull request only when the person asked for exactly that, with merge_pull_request. They see it first and decide.",
             r.name
         )
     }
@@ -239,7 +240,8 @@ fn to(inputs: &Value) -> To {
     }
 }
 
-struct Send(Arc<Desk>);
+// Each answer gets its own instance, shared by every round and Max pass.
+struct Send(Arc<Desk>, AtomicBool);
 
 #[async_trait]
 impl Tool for Send {
@@ -259,6 +261,11 @@ impl Tool for Send {
     }
     async fn run(&self, inputs: Value, at: &At<'_>) -> Outcome {
         let mut shown = self.starting(&inputs);
+        if self.1.load(Ordering::Relaxed) {
+            let mut declined = Outcome::failed("The person declined sending in this answer. Keep edits local. Only a new request from them may try again.", shown);
+            declined.state = StepState::Refused;
+            return declined;
+        }
         let (title, about) = (word(&inputs, "title").to_string(), word(&inputs, "about").to_string());
         if title.is_empty() || title.contains('\n') {
             return Outcome::failed("Give a title of one line.", shown);
@@ -282,7 +289,10 @@ impl Tool for Send {
         question["ask"] = json!({ "what": "pull_request", "private": ready.repo.private, "about": about, "to": ready.adds, "files": files, "kept": ready.bundle.kept });
         let reply = at.ask(question).await;
         if !reply.yes {
-            return Outcome::refused(&reply, shown);
+            self.1.store(true, Ordering::Relaxed);
+            let mut refused = Outcome::refused(&reply, shown);
+            refused.said.push_str(" No pull request was sent. Keep the edits local until the person asks again in a new message.");
+            return refused;
         }
         let runtime = Handle::current();
         let send = move || {
@@ -290,7 +300,7 @@ impl Tool for Send {
             let sent = github.send(&project.id, ready, &title, &about, &runtime)?;
             let what = if adds { format!("This was added to pull request #{}", sent.pull.number) } else { format!("Pull request #{} is open", sent.pull.number) };
             let said = format!("{what}: {}. The folder is on it now, so what you change and send next is added to it. Give the person the link. Whether it is merged is up to them.{kept}", sent.url);
-            Ok((said, json!({ "number": sent.pull.number, "url": sent.url, "sent": true })))
+            Ok((said, json!({ "number": sent.pull.number, "url": sent.url, "commit": sent.commit, "sent": true })))
         };
         self.0.change(&shown, at, send).await
     }

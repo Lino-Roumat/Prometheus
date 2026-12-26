@@ -26,6 +26,5 @@ export const tour = {
 
   search: ['Find the right message', 'Search takes you to the message with the words you looked for, and marks them. Press Enter to open your latest search.'],
 
-  checks: ['Clearer page checks', 'An error keeps Play on hold until the page passes a new check. Open the steps to see what the agent skipped or couldn’t check offline.'],
-  trouble: 'score is not defined (js/game.js, line 12)',
+  work: ['What happened in your repository', 'See the files your model read and changed, which commands it requested and what GitHub confirmed. Declined a send? Ask again to review the changes.'],
 } as const

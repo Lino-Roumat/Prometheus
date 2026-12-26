@@ -34,7 +34,7 @@ pub fn why(p: &Problem) -> String {
         "github_closed" => "The pull request this folder was on was closed without merging. Ask the person whether to go on with it, or use get_latest with \"main\" and send a new one.",
         "github_too_many" => "Far too many files would be sent. Most likely something was built or downloaded into the project. Add those folders to .gitignore, then try again.",
         "github_workflow" => "GitHub does not let Prometheus change files in .github/workflows. Undo that change and tell the person.",
-        "github_half" => "The changes are on GitHub in a branch of their own, but the pull request was not made. Try again with the same title.",
+        "github_half" | "github_unconfirmed" => "The branch was pushed but no open pull request was confirmed. Check list_github before another attempt. Do not claim a PR was sent.",
         "github_pushed" => "GitHub received the branch, but the local checkout could not be updated. Check the branch on GitHub before retrying.",
         "github_review_size" => "The full text preview exceeds the 2 MB limit. Split the changes into smaller pull requests.",
         "github_staging" => "A staged edit differs from the working file. Resolve the staging difference in Git first.",

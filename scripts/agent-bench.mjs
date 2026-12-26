@@ -113,6 +113,7 @@ function compare(files) {
 }
 
 const [mode, ...args] = process.argv.slice(2)
-if (mode === '--self-test') selfTest()
+if (mode === '--fixtures') process.stdout.write(JSON.stringify(tasks))
+else if (mode === '--self-test') selfTest()
 else if (mode === '--compare') compare(args)
 else await benchmark(mode, args[0])

@@ -9,6 +9,8 @@ import { ToDo } from '../agent/ToDo'
 import { Asking, isAsking, Quizzes, Said } from '../cards/Cards'
 import { ASK } from '../cards/shapes'
 import { Files } from '../files/Files'
+import { claimsSend, confirmed } from '../github/report'
+import { Work } from '../github/Work'
 import { Sent } from '../github/Sent'
 import { Did } from '../inside/Did'
 import { Played } from '../play/Apps'
@@ -139,6 +141,8 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
   const live = !!running
   const steps = !!m.thinking.trim() || m.steps.length > 0
   const answer = told(m).answer
+  const send = m.steps.findLast((s) => s.tool === 'open_pull_request')
+  const unconfirmed = send ? !confirmed(send) && !['asking', 'waiting', 'running'].includes(send.state) : !live && claimsSend(answer)
   const sources = useSources(m)
   const problem = m.problem && explain(m.problem)
   return (
@@ -167,8 +171,11 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       {m.filesLeft && <p className="note">{text.projects.left(m.filesLeft)}</p>}
       {m.factsLeft > 0 && <p className="note">{text.memory.left(m.factsLeft)}</p>}
       <WebNote m={m} />
+      {!live && <Work m={m} />}
       <Said {...place} above />
-      {answer.trim() && <AnswerBody m={m} />}
+      {answer.trim() && (unconfirmed
+        ? <details className="repo-response"><summary>{text.github.work.model}</summary><AnswerBody m={m} /></details>
+        : <AnswerBody m={m} />)}
       <Files m={m} live={live} />
       <Said {...place} />
       <Asking {...place} />
