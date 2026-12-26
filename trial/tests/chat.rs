@@ -64,30 +64,6 @@ async fn stopping_keeps_what_was_written() {
 }
 
 #[tokio::test]
-async fn trying_again_and_editing_keep_every_version() {
-    let t = Trial::new(&["ollama"]).await;
-    let id = t.ask(None, GEMMA, "first").await;
-    let one = t.done(&id).await;
-    t.call("again", json!({ "messageId": one["id"], "model": GEMMA, "effort": "off" })).await;
-    let two = t.done(&id).await;
-    assert_eq!(two["versions"].as_array().unwrap().len(), 2);
-
-    let question = t.chat(&id).await["messages"][0]["id"].clone();
-    t.call("again", json!({ "messageId": question, "text": "edited", "model": GEMMA, "effort": "off" })).await;
-    let three = t.done(&id).await;
-    assert_eq!(three["body"], "You said: edited");
-    let c = t.chat(&id).await;
-    assert_eq!(c["messages"][0]["versions"].as_array().unwrap().len(), 2);
-
-    // going back shows the newest conversation under that version
-    let back = t.call("show_version", json!({ "id": question })).await;
-    assert_eq!(back["messages"][0]["body"], "first");
-    assert_eq!(back["messages"][1]["id"], two["id"]);
-    let asked = t.world.state.questions("ollama");
-    assert_eq!(asked.last().unwrap()["messages"].as_array().unwrap().len(), 2, "instructions and the edited question only");
-}
-
-#[tokio::test]
 async fn the_conversation_so_far_is_sent() {
     let t = Trial::new(&["ollama"]).await;
     let id = t.ask(None, GEMMA, "one").await;

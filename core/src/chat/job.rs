@@ -90,6 +90,11 @@ impl Job {
         let finish = Finish { state, problem: problem.as_ref(), body: &body, thinking: &thinking, thinking_ms, total_ms: worked.as_millis() as i64, usage };
         if let Err(p) = self.all.store.finish(&self.answer, &finish) {
             (self.all.tell)(Event::Problem { problem: p });
+        } else if state == State::Done {
+            match self.all.store.drop_earlier(&self.chat) {
+                Ok(gone) => self.all.let_go(gone),
+                Err(problem) => (self.all.tell)(Event::Problem { problem }),
+            }
         }
         let written = match written {
             Some(w) if w.next == Next::Anew => {

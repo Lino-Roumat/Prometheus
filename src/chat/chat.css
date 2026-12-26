@@ -105,3 +105,9 @@
 .effort-menu .item b { width: 4rem; }
 .effort-menu .item small { flex: 1; }
 .empty { padding: 1rem; display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+
+/* An answer that was not finished, with the one from before still there. */
+.earlier { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.going-files { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .875rem 1rem; border: 1px solid var(--line2); border-radius: 10px; }
+.going-files b { font-weight: 500; }
+.going-files small { display: block; margin-top: 2px; line-height: 1.45; }

@@ -7,6 +7,7 @@ import { creations } from './creations'
 import { files } from './files'
 import { links } from './links'
 import { github } from './github'
+import { going } from './going'
 import { inside as insideWords } from './inside'
 import { max } from './max'
 import { memory } from './memory'
@@ -39,6 +40,7 @@ export const en = {
   files,
   links,
   github,
+  going,
   did: insideWords,
   max,
   tryOut,
@@ -163,9 +165,6 @@ export const en = {
     copyQuestion: 'Copy question',
     edit: 'Edit question',
     editSend: 'Send',
-    versions: (n: number, of: number) => `${n} of ${of}`,
-    older: 'Previous version',
-    newer: 'Next version',
     leftOut: (n: number) => `This chat is longer than the model’s memory, so ${n === 1 ? 'the oldest message was' : `the ${n} oldest messages were`} left out of this answer.`,
     latest: 'Go to the latest message',
     more: 'Show everything',

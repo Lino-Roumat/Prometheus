@@ -87,8 +87,8 @@ pub fn brought(store: &Store, m: &Message, cloud: bool, room: usize, job: bool) 
     let done = m.brings.iter().filter(|b| b.answer.is_some()).count().max(1);
     let mut out = String::from("[What the threads you started came back with:]\n\n");
     for b in &m.brings {
-        // none when the thread was deleted since
-        let answer = b.answer.as_ref().and_then(|id| store.message(id).ok());
+        // another one may have taken its place, and there is none when the thread was deleted since
+        let answer = b.answer.as_ref().and_then(|id| store.message(id).ok().or_else(|| store.last_done(&b.thread).ok()?));
         let said = match answer {
             None if b.answer.is_some() => "(This thread was deleted.)".into(),
             None => "(This one did not finish. The person can go on with it.)".into(),

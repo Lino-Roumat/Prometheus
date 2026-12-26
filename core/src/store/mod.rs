@@ -5,6 +5,7 @@ mod changes;
 mod chats;
 mod creations;
 mod files;
+mod gone;
 mod links;
 mod memory;
 mod messages;
@@ -20,6 +21,7 @@ mod zipped;
 pub use chats::{Chat, ChatChange, NewChat};
 pub use creations::CreationMark;
 pub use files::{FileInfo, NewFile, StoredFile};
+pub use gone::Gone;
 pub use links::{Act, Copy, Link};
 pub use memory::{Fact, Kind, Lesson, Memory, MemoryStep};
 pub use messages::{FilesLeft, Finish, Message, NewAnswer, NewQuestion, State, Usage};
@@ -96,7 +98,7 @@ impl Store {
     }
 
     /// Runs once at start: answers that were still being written when the app closed keep their text
-    /// and are marked, and files that were attached but never sent are dropped.
+    /// and are marked, and files that were attached but never sent are dropped. So are answers that were replaced.
     fn tidy(&self) -> Result<()> {
         let mut db = self.db();
         let tx = db.transaction()?;
@@ -109,6 +111,7 @@ impl Store {
             steps::stop(&tx, &id)?;
             search::index_message(&tx, &id)?;
         }
+        gone::tidy(&tx)?;
         files::drop_all_unused(&tx)?;
         tx.commit()?;
         Ok(())

@@ -72,7 +72,7 @@ async fn an_answer_waits_for_clicks_and_goes_on_in_a_new_one() {
     t.call("again", json!({ "messageId": last["id"], "model": QWEN, "effort": "off" })).await;
     assert_eq!(t.done(&id).await["body"], last["body"]);
     let c = t.chat(&id).await;
-    assert_eq!((c["messages"].as_array().unwrap().len(), &c["messages"][1], &c["messages"][3]["versions"].as_array().unwrap().len()), (4, &all[1], &2));
+    assert_eq!((c["messages"].as_array().unwrap().len(), &c["messages"][1]), (4, &all[1]));
 
     // in the export the answers stand under the words before them
     let to = t.folder.path().join("all.zip");

@@ -132,6 +132,11 @@ pub(super) fn of_chat(db: &Connection, chat: &str) -> Result<Vec<String>> {
     Ok(all)
 }
 
+/// The same for one answer.
+pub(super) fn of_answer(db: &Connection, answer: &str) -> Result<Vec<String>> {
+    Ok(db.prepare_cached("SELECT file_id FROM links WHERE answer_id = ?1")?.query_map([answer], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+}
+
 impl Store {
     /// For a question that is not asked yet.
     pub fn link(&self, name: &str, words: &str, link: &Link) -> Result<String> {

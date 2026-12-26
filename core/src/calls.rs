@@ -244,11 +244,8 @@ impl App {
                 crate::inside::undo(&self.answers, &given::<Id>(args)?.id).await?;
                 Ok(Value::Null)
             }
-            "show_version" => {
-                let id = given::<Id>(args)?.id;
-                self.answers.check_free(&store.message(&id)?.chat_id)?;
-                self.show(&store.show_version(&id)?)
-            }
+            "bring_back" => self.bring_back(&given::<Id>(args)?.id),
+            "delete_message" => self.delete_message(&given::<Id>(args)?.id).await,
             "add_file" => answer(store.add_file(given::<NewFile>(args)?)?),
             "picture" => answer(store.picture(&given::<Id>(args)?.id)?),
             "file_words" => {

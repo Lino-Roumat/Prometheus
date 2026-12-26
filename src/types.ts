@@ -178,7 +178,8 @@ export interface Message {
   changes: Changes | null
   createdAt: number
   files: FileInfo[]
-  versions: string[]
+  /** What an answer that was not finished should have taken the place of. That can still come back. */
+  earlier: string | null
   /** It came along when this chat was branched off. */
   copied: boolean
   /** Who wrote a question when it was not the person: the main chat gave a job, Prometheus brings results, or a model
