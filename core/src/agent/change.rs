@@ -1,6 +1,7 @@
 //! Tools that change files. Each works on the project as it is, never on what the model remembers of it.
 
 use super::look::{spec, word};
+use super::pages::matters;
 use super::place::{is_secret, plain, Place};
 use super::session::{exists, Did, Session, State};
 use super::text::{difference, replace, why, Text};
@@ -35,6 +36,9 @@ fn save(place: &Place, old: Option<&Text>, new: String, state: &mut State) -> Di
         state.made.insert(place.name.clone());
     }
     Session::remember(state, place, &file.words);
+    if place.inside && matters(&place.name) {
+        state.untried.insert(place.name.clone());
+    }
     let kind = if old.is_none() { "new" } else { "changed" };
     let shown = json!({ "path": place.name, "kind": kind, "added": added, "removed": removed, "diff": diff });
     Ok((format!("{} {}: {added} lines added, {removed} removed.", if old.is_none() { "Made" } else { "Changed" }, place.name), shown))
@@ -216,6 +220,7 @@ impl Tool for Delete {
             };
             gone.map_err(|e| why(&place.name, &e))?;
             state.seen.remove(&place.name);
+            state.untried.remove(&place.name);
             Ok((format!("Deleted {}.", place.name), json!({ "path": place.name, "kind": "deleted", "copied": copied })))
         })
         .await

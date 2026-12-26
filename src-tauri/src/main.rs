@@ -12,7 +12,7 @@ mod updates;
 use fence::Fenced;
 use prometheus_core::agent::runner::Runner;
 use prometheus_core::models::Addresses;
-use prometheus_core::preview::{with_libraries, Previews, HEADERS, NO_CALLS};
+use prometheus_core::preview::{Previews, NO_CALLS};
 use prometheus_core::problem::{Problem, Result};
 use prometheus_core::{App, Config};
 use prometheus_line::Ways;
@@ -136,18 +136,19 @@ fn call_back(window: WebviewWindow) {
     let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
 }
 
-/// Keeps a web page for the sealed preview and returns its address.
+const PREVIEW: &str = if cfg!(windows) { "http://preview.localhost" } else { "preview://localhost" };
+
+/// Keeps a web page for the sealed preview and returns its address. See `App::preview` for `ask`.
 #[tauri::command]
-fn preview(pages: State<'_, Previews>, page: String) -> String {
-    let id = pages.add(&page);
-    if cfg!(windows) { format!("http://preview.localhost/{id}") } else { format!("preview://localhost/{id}") }
+fn preview(core_: State<'_, Core>, pages: State<'_, Previews>, page: String, ask: Option<String>) -> Result<String> {
+    Ok(format!("{PREVIEW}/{}", core(&core_)?.preview(&pages, &page, ask.as_deref())))
 }
 
 fn sealed_page(app: &AppHandle, address: &http::Uri) -> http::Response<Vec<u8>> {
-    let page = app.state::<Previews>().get(address.path().trim_start_matches('/'));
-    let page = page.map(|p| with_libraries(&p, |file| phone::screen_file(app, file)));
-    let answer = HEADERS.iter().fold(http::Response::builder(), |r, (name, value)| r.header(*name, *value));
-    answer.status(if page.is_some() { 200 } else { 404 }).body(page.unwrap_or_default().into_bytes()).expect("fixed headers")
+    let Some(found) = app.state::<Previews>().answer(address.path(), PREVIEW, |file| phone::screen_file(app, file)) else {
+        return http::Response::builder().status(404).body(vec![]).expect("fixed headers");
+    };
+    found.headers.iter().fold(http::Response::builder(), |r, (name, value)| r.header(*name, value)).body(found.body).expect("fixed headers")
 }
 
 #[tauri::command]

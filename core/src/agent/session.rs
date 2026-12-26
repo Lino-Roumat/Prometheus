@@ -1,6 +1,7 @@
 //! What one answer does in a project's folder. The copy for undo is made before its first change, and
 //! what changed is worked out when it is over, whoever changed it.
 
+use super::pages::Pages;
 use super::place::{is_secret, plain, Folder, Place};
 use super::programs::Programs;
 use super::text::Text;
@@ -10,7 +11,7 @@ use crate::problem::Problem;
 use crate::store::Store;
 use crate::tools::{At, Outcome};
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -27,6 +28,7 @@ pub struct Session {
     /// None when programs can't be run safely yet.
     pub runner: Option<Arc<dyn Runner>>,
     pub programs: Programs,
+    pub pages: Arc<Pages>,
     pub tell: Tell,
     pub state: Mutex<State>,
 }
@@ -40,6 +42,8 @@ pub struct State {
     pub seen: HashMap<String, String>,
     /// Files this answer made.
     pub made: HashSet<String>,
+    /// What pages are made of, and changed since they were tried out.
+    pub untried: BTreeSet<String>,
     /// Files with passwords the person let it open.
     pub allowed: HashSet<String>,
 }

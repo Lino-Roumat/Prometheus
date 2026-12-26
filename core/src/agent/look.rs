@@ -31,7 +31,7 @@ pub fn spec(name: &'static str, about: &str, inputs: Value, required: &[&str]) -
 }
 
 /// Every file and folder worth showing, by name. What the project tells git to ignore is left out.
-fn walk(from: &Path, deep: Option<usize>) -> impl Iterator<Item = (PathBuf, bool)> {
+pub fn walk(from: &Path, deep: Option<usize>) -> impl Iterator<Item = (PathBuf, bool)> {
     let walk = WalkBuilder::new(from)
         .hidden(false)
         .require_git(false)

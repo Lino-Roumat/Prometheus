@@ -31,6 +31,14 @@ struct Tried {
     trouble: Option<Vec<String>>,
 }
 
+/// The same for a page of a project's folder.
+#[derive(Deserialize)]
+struct PageTried {
+    ask: String,
+    /// None when it only says that it will.
+    tried: Option<crate::agent::Tried>,
+}
+
 #[derive(Deserialize)]
 struct Keep {
     id: String,
@@ -60,6 +68,14 @@ impl App {
             "creation_tried" => {
                 let t: Tried = given(args)?;
                 self.answers.opened.answer(&t.ask, t.trouble);
+                Ok(Value::Null)
+            }
+            "page_tried" => {
+                let t: PageTried = given(args)?;
+                match t.tried {
+                    Some(tried) => self.agent.pages.tried(&t.ask, tried),
+                    None => self.agent.pages.heard(&t.ask),
+                }
                 Ok(Value::Null)
             }
             "creation_mark" => {

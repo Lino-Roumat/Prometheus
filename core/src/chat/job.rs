@@ -7,8 +7,9 @@ use crate::events::{Event, Phase};
 use crate::models::{Model, Place, Route};
 use crate::problem::{Problem, Result};
 use crate::store::{Finish, NewAnswer, NewQuestion, State, ANSWERS};
+use crate::tools::more::{waiting, Kit};
 use crate::tools::{Next, Tools};
-use crate::{cards, files, inside, threads};
+use crate::{cards, files, github, inside, threads};
 use std::sync::atomic::Ordering;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -163,11 +164,26 @@ impl Job {
             return Ok(vec![]);
         }
         let chat = self.all.store.chat(&self.chat)?;
-        let mut tools = self.all.toolbox.offered(&chat, &self.model)?;
-        tools.extend(cards::offered(&self.all, &self.answer)?);
-        tools.extend(files::offered(&self.all, &chat, &self.model).await?);
-        tools.extend(threads::offered(&self.all, &chat, &self.model, &self.effort)?);
-        tools.extend(inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?);
+        let (mut tools, github) = self.all.toolbox.offered(&chat, &self.model)?;
+        let cards = cards::offered(&self.all, &self.answer)?;
+        let files = files::offered(&self.all, &chat, &self.model).await?;
+        let threads = threads::offered(&self.all, &chat, &self.model, &self.effort)?;
+        let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
+        // Max takes its time anyway, and has to know all of its tools
+        if self.is_max() || !tools.iter().any(|t| t.writes_files()) {
+            tools.extend([github, cards, files, threads, inside].into_iter().flatten());
+            return Ok(tools);
+        }
+        let (quiz, ask): (Tools, Tools) = cards.into_iter().partition(|t| t.spec().name == cards::QUIZ);
+        tools.extend(ask.into_iter().chain(files));
+        let used = self.all.store.messages_before(&self.answer)?.into_iter().flat_map(|m| m.steps).map(|s| s.tool).collect();
+        let kits = vec![
+            Kit { name: "github", about: github::about(&github), tools: github },
+            Kit { name: "threads", about: threads::ABOUT, tools: threads },
+            Kit { name: "prometheus", about: inside::ABOUT, tools: inside },
+            Kit { name: "quiz", about: cards::ABOUT, tools: quiz },
+        ];
+        tools.extend(waiting(kits, &used));
         Ok(tools)
     }
 

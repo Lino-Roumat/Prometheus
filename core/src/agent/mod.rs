@@ -6,6 +6,7 @@ mod change;
 pub(crate) mod look;
 mod open;
 pub mod page;
+mod pages;
 mod place;
 mod programs;
 mod run;
@@ -14,6 +15,7 @@ mod secrets;
 mod session;
 mod show;
 pub(crate) mod text;
+mod to_do;
 mod unpack;
 pub mod undo;
 mod zips;
@@ -28,6 +30,7 @@ use crate::problem::{Problem, Result};
 use crate::store::{Chat, Project, Store};
 use crate::tools::Tools;
 use apps::Apps;
+pub use pages::{Pages, Tried};
 use place::Folder;
 use runner::Runner;
 use serde_json::{json, Value};
@@ -41,6 +44,8 @@ pub struct Agent {
     runner: Option<Arc<dyn Runner>>,
     /// What the person opened with Play.
     pub apps: Arc<Apps>,
+    /// The pages that are being tried out.
+    pub pages: Arc<Pages>,
     pub zips: zips::Zips,
     /// Prometheus's own data, and what belongs to Windows.
     never: Vec<PathBuf>,
@@ -55,7 +60,7 @@ impl Agent {
         }
         let never = never.into_iter().filter_map(|p| p.canonicalize().ok()).collect();
         let apps = Arc::new(Apps::new(store.clone(), runner.clone(), tell.clone()));
-        Agent { store, undo: Arc::new(Undo::new(data.join("undo"))), runner, apps, zips: zips::Zips(data.join("zips")), never, tell }
+        Agent { store, undo: Arc::new(Undo::new(data.join("undo"))), runner, apps, pages: Arc::default(), zips: zips::Zips(data.join("zips")), never, tell }
     }
 
     /// The work of one answer in a project with a folder.
@@ -68,6 +73,7 @@ impl Agent {
             undo: self.undo.clone(),
             runner: self.runner.clone().filter(|r| r.ready()),
             programs: Default::default(),
+            pages: self.pages.clone(),
             tell: self.tell.clone(),
             state: Default::default(),
         })))
@@ -81,6 +87,8 @@ impl Agent {
             Arc::new(change::EditFile(session.clone())),
             Arc::new(change::WriteFile(session.clone())),
             Arc::new(change::Delete(session.clone())),
+            Arc::new(to_do::ToDo::new(self.store.clone())),
+            Arc::new(pages::TryPage(session.clone())),
             Arc::new(show::ShowApp(session.clone())),
         ];
         let zips = self.zips.of(&self.store, &chat.id, chat.project_id.as_deref().unwrap_or("")).unwrap_or_default();

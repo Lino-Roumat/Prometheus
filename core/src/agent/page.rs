@@ -21,7 +21,7 @@ pub fn file(root: &Path, way: &str) -> Option<(Vec<u8>, &'static str)> {
 }
 
 /// An address writes a space as "%20".
-fn plain(way: &str) -> Option<String> {
+pub fn plain(way: &str) -> Option<String> {
     let mut out = Vec::with_capacity(way.len());
     let mut bytes = way.bytes();
     while let Some(b) = bytes.next() {

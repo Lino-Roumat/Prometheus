@@ -9,7 +9,8 @@ use super::job::{Desk, Job};
 use super::prompt;
 use crate::events::{Event, Phase};
 use crate::problem::Result;
-use crate::tools::{Next, Tools, CALCULATE};
+use crate::store::new_id;
+use crate::tools::{Missing, Next, Tools, CALCULATE};
 use crate::wire::{self, Ended, Request, ToolCall, Turn};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -26,6 +27,10 @@ const NO_MORE: &str = "That was the last step for one answer. Say what is done n
 /// How often one answer is helped along after a cut, and how often it is made smaller after a refusal.
 const CUTS: usize = 3;
 const REFUSALS: usize = 4;
+/// Said before what went wrong when Prometheus tried what the model made.
+const LOOKED: &str = "Not done yet.";
+/// How often Prometheus looks after a model that thinks it is done, in one answer.
+const CHECKS: usize = 4;
 /// Words between steps that are no longer than this only say what comes next.
 const ASIDE: usize = 300;
 /// The same call, or the same result of a calculation, this many times in a row, and it won't stop by itself.
@@ -138,7 +143,7 @@ impl Job {
     pub async fn rounds(&self, draft: &Mutex<Draft>, bench: &mut Bench, mut tools: Tools, patience: usize, read: Read<'_>) -> Result<Said> {
         bench.hold.beside(bench.desk.route.memory, &tools);
         let mut turns = read(&bench.hold, &tools)?;
-        let (mut round, mut silent, mut cuts, mut refusals, mut lost, mut before) = (0, 0, 0, 0, false, String::new());
+        let (mut round, mut silent, mut cuts, mut refusals, mut checks, mut lost, mut before) = (0, 0, 0, 0, 0, false, String::new());
         loop {
             self.phase(Phase::Reading);
             let limit = tools.iter().map(|t| t.rounds()).max().unwrap_or(0) * patience;
@@ -187,6 +192,24 @@ impl Job {
             if last {
                 wrote.calls.clear();
             }
+            let part = wrote.text.chars().count() > ASIDE || wrote.text.contains("```");
+            let mut keep = |text: &str| {
+                if part {
+                    before.push_str(if before.is_empty() { "" } else { "\n\n" });
+                    before.push_str(text);
+                }
+            };
+            // it thinks it is done
+            if wrote.calls.is_empty() && !last && !end.cut_short && !wrote.text.is_empty() && checks < CHECKS {
+                if let Some(words) = self.missing(&tools, &wrote.text, bench, &turns, draft).await? {
+                    checks += 1;
+                    keep(&wrote.text);
+                    turns.push(Turn::new("assistant", wrote.text));
+                    turns.push(aside(words));
+                    fit(&mut turns, bench.hold.memory())?;
+                    continue;
+                }
+            }
             if wrote.calls.is_empty() {
                 // only a task is helped along: a plain answer that was cut off says so to the person
                 let cut = end.cut_short && !last && cuts < CUTS && (round > 0 || end.during.is_some());
@@ -211,23 +234,51 @@ impl Job {
             (round, silent) = (round + 1, 0);
             bench.steps += 1;
             lost = is_lost(&turns, &wrote.calls, &tools);
-            let part = wrote.text.chars().count() > ASIDE || wrote.text.contains("```");
-            if part {
-                before.push_str(if before.is_empty() { "" } else { "\n\n" });
-                before.push_str(&wrote.text);
+            tools.iter().for_each(|t| wrote.calls.iter().for_each(|c| t.called(&c.name)));
+            self.more(&mut tools, bench);
+            let results = self.use_tools(&tools, &wrote.calls, bench.steps, &turns, draft, &mut bench.desk).await?;
+            keep(&wrote.text);
+            if results.next != Next::GoOn {
+                return Ok(Said { text: if part { String::new() } else { wrote.text }, before, cut_short: false, next: results.next, turns });
             }
-            let (results, next) = self.use_tools(&tools, &wrote.calls, bench.steps, &turns, draft, &mut bench.desk).await?;
-            if next != Next::GoOn {
-                return Ok(Said { text: if part { String::new() } else { wrote.text }, before, cut_short: false, next, turns });
-            }
+            self.more(&mut tools, bench);
             turns.push(Turn { calls: wrote.calls, thinking: wrote.thinking, sealed: wrote.sealed, ..Turn::new("assistant", wrote.text) });
-            turns.extend(results);
+            turns.extend(results.turns);
             if lost {
                 turns.push(aside("These calls keep repeating. Stop here. Summarize the results, any failures and what remains unverified."));
             } else if round >= limit {
                 turns.push(aside(NO_MORE));
             }
             fit(&mut turns, bench.hold.memory())?;
+        }
+    }
+
+    /// What the model is told when it wants to end its answer and something is still missing.
+    async fn missing(&self, tools: &Tools, said: &str, bench: &mut Bench, turns: &[Turn], draft: &Mutex<Draft>) -> Result<Option<String>> {
+        for t in tools {
+            match t.missing(said).await {
+                None => {}
+                Some(Missing::Say(words)) => return Ok(Some(words)),
+                Some(Missing::Use(all)) => {
+                    let calls: Vec<ToolCall> = all.into_iter().map(|inputs| ToolCall { id: new_id(), name: t.spec().name.into(), inputs: inputs.to_string() }).collect();
+                    bench.steps += 1;
+                    let results = self.use_tools(tools, &calls, bench.steps, turns, draft, &mut bench.desk).await?;
+                    if !results.well {
+                        let found: Vec<&str> = results.turns.iter().map(|t| t.text.as_str()).collect();
+                        return Ok(Some(format!("{LOOKED} {}", found.join("\n\n"))));
+                    }
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// Adds the tools that waited until now.
+    fn more(&self, tools: &mut Tools, bench: &mut Bench) {
+        let new: Tools = tools.iter().flat_map(|t| t.brings()).collect();
+        if !new.is_empty() {
+            tools.extend(new);
+            bench.hold.beside(bench.desk.route.memory, tools);
         }
     }
 

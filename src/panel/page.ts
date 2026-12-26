@@ -40,9 +40,9 @@ export function wholePage(items: Item[], item: Item, version: number): Page {
   return { ...page, lines: page.html }
 }
 
-/** With what was done in it last time. */
-export const withKept = ({ marks, html }: Page, kept: Record<string, string>) =>
-  `${marks}<script>__prometheus.begin(${JSON.stringify(kept).replace(/</g, '\\u003c')})</script>${html}`
+/** With what was done in it last time. `how` when it is only tried out: alone, or with the files beside it in a folder. */
+export const withKept = ({ marks, html }: Omit<Page, 'lines'>, kept: Record<string, string>, how?: 'tried' | 'beside') =>
+  `${marks}<script>__prometheus.begin(${JSON.stringify(kept).replace(/</g, '\\u003c')}${how ? `, '${how}'` : ''})</script>${html}`
 
 /** A page written as several files is put back together, because the preview cannot fetch the others. */
 function oneFile(items: Item[], item: Item, version: number): string {

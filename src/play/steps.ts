@@ -1,4 +1,4 @@
-import { field, type Kind } from '../steps/field'
+import { field, value, type Kind } from '../steps/field'
 import { text } from '../text'
 import type { Step } from '../types'
 
@@ -16,5 +16,5 @@ export function appsIn(steps: Step[]): Step[] {
 }
 
 export const playKinds: Record<string, Kind> = {
-  [SHOW]: { mood: 'run', now: () => t.making, line: (s) => (s.state === 'done' ? t.made(nameOf(s)) : t.notMade), more: (s) => field(s, 'command') },
+  [SHOW]: { mood: 'run', now: () => t.making, line: (s) => (s.state === 'done' ? t.made(nameOf(s)) : value(s, 'trouble') ? t.notYet(nameOf(s)) : t.notMade), more: (s) => field(s, 'command') },
 }

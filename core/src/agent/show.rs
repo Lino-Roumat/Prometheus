@@ -103,10 +103,18 @@ impl Tool for ShowApp {
         json!({ "name": word(i, "name") })
     }
     async fn run(&self, i: Value, _: &At<'_>) -> Outcome {
-        match self.check(&i) {
-            Ok(app) => Outcome::done(format!("The person now has a Play button for {}, which opens it in a window of its own. Tell them to press it, and not how to start it by hand.", app["name"]), app),
-            Err(e) => Outcome::failed(e, self.starting(&i)),
+        let app = match self.check(&i) {
+            Ok(app) => app,
+            Err(e) => return Outcome::failed(e, self.starting(&i)),
+        };
+        // a page nobody opened yet is tried first. Offered again without a change, it is given as it is.
+        let page = app["page"].as_str().filter(|p| app["command"].is_null() && self.0.untried(p));
+        if let Some(Ok((said, shown, false))) = match page { Some(p) => Some(self.0.try_page(p, None).await), None => None } {
+            let mut now = self.starting(&i);
+            now["trouble"] = shown["trouble"].clone();
+            return Outcome::failed(format!("There is no Play button yet. {said}"), now);
         }
+        Outcome::done(format!("The person now has a Play button for {}, which opens it in a window of its own. Tell them to press it, and not how to start it by hand.", app["name"]), app)
     }
 }
 

@@ -26,9 +26,17 @@ enum Ready {
     Shared(usize),
 }
 
+/// What came of tools that were used together.
+pub struct Results {
+    /// In the order they were asked for.
+    pub turns: Vec<Turn>,
+    pub next: Next,
+    /// None of them failed.
+    pub well: bool,
+}
+
 impl Job {
-    /// Uses the tools and returns the results, in the order they were asked for, and what comes after them.
-    pub async fn use_tools(&self, tools: &Tools, calls: &[ToolCall], round: i64, before: &[Turn], draft: &Mutex<Draft>, desk: &mut Desk) -> Result<(Vec<Turn>, Next)> {
+    pub async fn use_tools(&self, tools: &Tools, calls: &[ToolCall], round: i64, before: &[Turn], draft: &Mutex<Draft>, desk: &mut Desk) -> Result<Results> {
         // a crash while a tool runs must not lose what came before it
         self.save(draft)?;
         let (body_at, thinking_at) = { let d = held(draft); (js_len(&d.body) as i64, js_len(&d.thinking) as i64) };
@@ -90,8 +98,8 @@ impl Job {
                 ended
             }
         };
-        let next = after(&ended);
-        Ok((calls.iter().zip(ended).map(|(c, o)| Turn { of: Some(c.clone()), ..Turn::new("tool", o.said) }).collect(), next))
+        let (next, well) = (after(&ended), ended.iter().all(|o| o.state == StepState::Done));
+        Ok(Results { turns: calls.iter().zip(ended).map(|(c, o)| Turn { of: Some(c.clone()), ..Turn::new("tool", o.said) }).collect(), next, well })
     }
 
     fn tell_step(&self, step: &Step) {

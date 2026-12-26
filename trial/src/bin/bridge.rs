@@ -6,14 +6,14 @@
 
 use async_trait::async_trait;
 use axum::extract::{DefaultBodyLimit, Path, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri};
 use axum::response::sse::{Event as Sse, KeepAlive, Sse as Stream};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures_util::StreamExt;
 use prometheus_core::events::Event;
-use prometheus_core::preview::{self, Previews};
+use prometheus_core::preview::Previews;
 use prometheus_core::update::Updates;
 use prometheus_core::{problem::Problem, secrets::InMemory, App, Config};
 use prometheus_line::Ways;
@@ -145,7 +145,7 @@ async fn main() {
         phones: phones.clone(),
     });
     phones.open(Arc::new(ForPhones(bridge.clone()))).unwrap();
-    let page_routes = Router::new().route("/{id}", get(page)).with_state(bridge.clone());
+    let page_routes = Router::new().fallback(get(page)).with_state(bridge.clone());
     tokio::spawn(async move { axum::serve(pages, page_routes).await.unwrap() });
     let routes = Router::new()
         .route("/api/call/{name}", post(call))
@@ -216,15 +216,15 @@ async fn shell(State(b): Shared, Path(name): Path<String>, Json(args): Json<Valu
             }
             reply(Ok(json!(b.fence.on.load(Relaxed))))
         }
-        "preview" => reply(Ok(json!(format!("{}/{}", b.preview_address, b.previews.add(args["page"].as_str().unwrap()))))),
+        "preview" => reply(Ok(json!(format!("{}/{}", b.preview_address, b.app.preview(&b.previews, args["page"].as_str().unwrap(), args["ask"].as_str()))))),
         "save_text" => reply(Ok(json!(true))),
         _ => reply(Ok(Value::Null)),
     }
 }
 
-async fn page(State(b): State<Arc<Bridge>>, Path(id): Path<String>) -> Response {
-    match b.previews.get(&id) {
-        Some(p) => (preview::HEADERS, preview::with_libraries(&p, |file| std::fs::read(format!("{}/{file}", b.dist)).ok())).into_response(),
+async fn page(State(b): State<Arc<Bridge>>, address: Uri) -> Response {
+    match b.previews.answer(address.path(), &b.preview_address, |file| std::fs::read(format!("{}/{file}", b.dist)).ok()) {
+        Some(found) => (found.headers.into_iter().map(|(name, value)| (HeaderName::from_static(name), HeaderValue::from_str(&value).unwrap())).collect::<HeaderMap>(), found.body).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }

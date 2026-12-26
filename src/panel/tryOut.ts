@@ -1,14 +1,17 @@
-// Opens the pages of an answer where nobody sees them, presses their buttons and keys, and says what went wrong. Max
-// asks for it, because a model can't see from reading whether a page works. See core/src/chat/max/open.rs.
+// Opens pages where nobody sees them, presses their buttons and keys, and says what went wrong, because a model can't
+// see from reading whether a page works. Max asks for it with the pages of an answer (core/src/chat/max/open.rs), and the
+// coding agent with a page of its folder (core/src/agent/pages.rs), which it can also play with a script of its own.
 
 import { useEffect } from 'react'
 import { openers } from '../ears'
 import { call, shell } from '../host'
 import { onPhone } from '../phone/on'
 import { text } from '../text'
-import type { Message, OpenChat, TryOut } from '../types'
+import type { Message, OpenChat, TryOut, TryPage } from '../types'
+import { wait } from '../ui/wait'
 import { findItems } from './items'
-import { wholePage, withKept, type Page } from './page'
+import { withLibraries } from './libraries'
+import { wholePage, withKept } from './page'
 
 const t = text.tryOut
 /** What one answer opens at most, and how many troubles of each are told. */
@@ -18,34 +21,47 @@ const TROUBLES = 4
 const PAUSE = 1200
 /** A page that says nothing for this long is caught in a loop. */
 const STUCK = 12_000
+/** A script of a model may wait for something to happen in a game. */
+const PLAYED = 40_000
 
 /** What only fails because nobody really clicked. */
 const ONLY_HERE = /user (?:gesture|activation|didn.t interact)|play\(\) failed|pointer ?lock|fullscreen|permissions policy|clipboard/i
 
-const wait = (ms: number) => new Promise((go) => setTimeout(go, ms))
+interface Found {
+  trouble: string[]
+  blocked: string[]
+  seen: string
+  moves: boolean | null
+  returned?: string
+  broke?: string
+}
+type Said = Record<string, unknown>
+const words = (v: unknown, most: number) => (typeof v === 'string' ? v.slice(0, most) : undefined)
 
-async function openPage(page: Page): Promise<string[]> {
+/** `lines` is what the numbers of lines in its messages are about. */
+async function openPage(address: string, lines: string, script: string | null = null): Promise<Found> {
   const frame = document.createElement('iframe')
-  const trouble = new Set<string>()
-  let hear: (said: { pressed?: unknown; empty?: unknown }) => void = () => {}
+  const [trouble, blocked] = [new Set<string>(), new Set<string>()]
+  let hear: (said: Said) => void = () => {}
   const listen = (e: MessageEvent) => {
-    const said = e.source === frame.contentWindow && (e.data as { creation?: Record<string, unknown> } | null)?.creation
+    const said = e.source === frame.contentWindow && (e.data as { creation?: Said } | null)?.creation
     if (!said || typeof said !== 'object') return
     if (typeof said.trouble === 'string' && trouble.size < TROUBLES && !ONLY_HERE.test(said.trouble)) {
-      const line = typeof said.line === 'number' && !said.own ? page.lines.split('\n')[said.line - 1]?.trim().slice(0, 200) : ''
+      const line = typeof said.line === 'number' && !said.own ? lines.split('\n')[said.line - 1]?.trim().slice(0, 200) : ''
       trouble.add(line ? t.inLine(said.trouble.slice(0, 300), line) : said.trouble.slice(0, 300))
     }
+    if (typeof said.blocked === 'string' && blocked.size < TROUBLES) blocked.add(said.blocked.slice(0, 200))
     if (said.pressed === true) hear(said)
   }
-  /** False when the page didn't answer in time. */
-  const tell = async (words: object) => {
-    const answer = new Promise<{ empty?: unknown }>((go) => (hear = go))
-    frame.contentWindow?.postMessage({ prometheus: words }, '*')
-    return Promise.race([answer, wait(STUCK).then(() => false as const)])
+  /** Null when the page didn't answer in time. */
+  const tell = async (what: object, patience = STUCK) => {
+    const answer = new Promise<Said>((go) => (hear = go))
+    frame.contentWindow?.postMessage({ prometheus: what }, '*')
+    return Promise.race([answer, wait(patience).then(() => null)])
   }
+  const found = (more: Partial<Found> = {}, ...first: string[]): Found => ({ seen: '', moves: null, blocked: [...blocked], ...more, trouble: [...first, ...trouble] })
   window.addEventListener('message', listen)
   try {
-    const address = await shell<string>('preview', { page: withKept(page, {}) })
     const loaded = new Promise((go) => frame.addEventListener('load', () => go(true), { once: true }))
     frame.src = address
     frame.sandbox.add('allow-scripts', 'allow-forms')
@@ -54,15 +70,19 @@ async function openPage(page: Page): Promise<string[]> {
     frame.inert = true
     frame.className = 'try-out'
     document.body.append(frame)
-    if (!(await Promise.race([loaded, wait(STUCK).then(() => false)]))) return [t.stuck, ...trouble]
-    for (const words of [{ press: true }, { press: true }]) {
+    if (!(await Promise.race([loaded, wait(STUCK).then(() => false)]))) return found({}, t.stuck)
+    let played: Partial<Found> = {}
+    for (const what of script ? [{ play: script }] : [{ press: true }, { press: true }]) {
       await wait(PAUSE)
-      if (!(await tell(words))) return [t.stuck, ...trouble]
+      const said = await tell(what, script ? PLAYED : STUCK)
+      if (!said) return found({}, t.stuck)
+      played = { returned: words(said.returned, 4000), broke: words(said.broke, 400) }
     }
-    await wait(PAUSE)
+    if (!script) await wait(PAUSE)
     const seen = await tell({ look: true })
-    if (!seen) return [t.stuck, ...trouble]
-    return seen.empty === true ? [t.empty, ...trouble] : [...trouble]
+    if (!seen) return found(played, t.stuck)
+    const more = { ...played, seen: words(seen.seen, 2000) ?? '', moves: typeof seen.moves === 'boolean' ? seen.moves : null }
+    return seen.empty === true ? found(more, t.empty) : found(more)
   } finally {
     frame.remove()
     window.removeEventListener('message', listen)
@@ -78,8 +98,21 @@ async function tryOut({ chatId, messageId, body }: TryOut): Promise<string[] | n
   const made = items.filter((i) => (i.kind === 'web' || i.kind === 'diagram') && i.versions.at(-1)!.messageId === messageId).slice(0, PAGES)
   if (!made.length) return missed ? [t.missed] : null
   const trouble: string[] = missed ? [t.missed] : []
-  for (const item of made) trouble.push(...(await openPage(wholePage(items, item, item.versions.length - 1))))
+  for (const item of made) {
+    const page = wholePage(items, item, item.versions.length - 1)
+    trouble.push(...(await openPage(await shell<string>('preview', { page: withKept(page, {}, 'tried') }), page.lines)).trouble)
+  }
   return trouble
+}
+
+async function tryPage({ ask, html, script }: TryPage): Promise<Found> {
+  const page = withLibraries(html)
+  return openPage(await shell<string>('preview', { page: withKept(page, {}, 'beside'), ask }), page.html, script)
+}
+
+const answer = async (what: TryOut | TryPage) => {
+  if ('html' in what) return call('page_tried', { ask: what.ask, tried: await tryPage(what) })
+  return call('creation_tried', { ask: what.ask, trouble: await tryOut(what).catch(() => null) })
 }
 
 /** One after the other, so that they don't slow each other down. */
@@ -88,8 +121,9 @@ let before: Promise<unknown> = Promise.resolve()
 export function useTryingOut() {
   useEffect(() => {
     if (onPhone) return
-    const open = (what: TryOut) => {
-      before = before.then(() => tryOut(what)).catch(() => null).then((trouble) => call('creation_tried', { ask: what.ask, trouble })).catch(() => null)
+    const open = (what: TryOut | TryPage) => {
+      if ('html' in what) void call('page_tried', { ask: what.ask }).catch(() => null)
+      before = before.then(() => answer(what)).catch(() => null)
     }
     openers.add(open)
     return () => void openers.delete(open)

@@ -5,6 +5,7 @@ import { answered, attempt, get, goTo, useApp } from '../store'
 import { explain, inSettings, text } from '../text'
 import { AskCard } from '../agent/AskCard'
 import { Changed } from '../agent/Changed'
+import { ToDo } from '../agent/ToDo'
 import { Asking, isAsking, Quizzes, Said } from '../cards/Cards'
 import { ASK } from '../cards/shapes'
 import { Files } from '../files/Files'
@@ -188,6 +189,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
           : <span data-live={live}>{status.words}</span>}
       </div>
       {steps && open && <Steps m={m} live={live} thinking={live && (status.words === t.thinking || isPass(runs(m)))} />}
+      <ToDo m={m} live={live} />
       {live && canTake(m) && <p className="note">{text.max.hint}</p>}
       {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}
       {m.memory && <MemoryNote m={m} step={m.memory} />}

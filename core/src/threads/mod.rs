@@ -18,6 +18,10 @@ use crate::store::{Chat, Message};
 use crate::tools::Tools;
 use std::sync::Arc;
 
+/// When a model that works in a folder needs them. There, only one chat at a time can change files, so sharing work
+/// out is nothing it should think of by itself.
+pub(crate) const ABOUT: &str = "threads or agents that do parts of the work in conversations of their own, or reading one of them";
+
 /// A thread this far below the first chat does its work itself.
 const DEEPEST: usize = 3;
 

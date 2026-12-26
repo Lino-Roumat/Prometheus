@@ -49,12 +49,15 @@ function leadsToEnd(body: string, steps: Step[], n: number) {
   return here.some((s) => s.tool === ASK) && here.at(-1) === steps.at(-1) && !body.slice(steps[n]!.bodyAt).trim()
 }
 
+/** Prometheus tried out what was made after the last word, and all was well. So those words are still the last. */
+const afterTheEnd = (body: string, s: Step, last: Step) => (s.shown as { itself?: unknown } | null)?.itself === true && s.round === last.round && !body.slice(s.bodyAt).trim()
+
 function split(body: string, steps: Step[]): Told {
   const before = new Map<number, string>()
   const kept: string[] = []
   let from = 0
   steps.forEach((s, n) => {
-    if (!begins(steps, n)) return
+    if (!begins(steps, n) || afterTheEnd(body, s, steps.at(-1)!)) return
     const words = body.slice(from, s.bodyAt).trim()
     from = Math.max(from, s.bodyAt)
     if (!words) return

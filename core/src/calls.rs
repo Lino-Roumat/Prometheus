@@ -2,6 +2,7 @@
 
 use crate::agent::undo::Edited;
 use crate::models::{Model, PRESETS};
+use crate::preview::Previews;
 use crate::problem::{Problem, Result};
 use crate::store::{ChatChange, Fact, NewFile, ProjectChange, Service, PRIVATE};
 use crate::tools::Reply;
@@ -314,7 +315,7 @@ impl App {
             }
             "seen_update" => answer(self.updates().seen()),
             "link_creation" | "link_chat" => self.link_call(name, args),
-            _ if name.starts_with("creation") => self.creation_call(name, args),
+            _ if name.starts_with("creation") || name == "page_tried" => self.creation_call(name, args),
             _ => self.github_call(name, args).await,
         }
     }
@@ -343,6 +344,15 @@ impl App {
     }
 
     /// Opens what the agent made. Only the PC can: a phone has no window for it there.
+    /// Keeps a page for the sealed preview and returns its place there. `ask` is the question of a model that tries
+    /// out a page of a project's folder, which then gets the files beside it.
+    pub fn preview(&self, pages: &Previews, page: &str, ask: Option<&str>) -> String {
+        match ask.and_then(|a| self.agent.pages.beside(a)) {
+            Some(beside) => pages.add_beside(page, &beside),
+            None => pages.add(page),
+        }
+    }
+
     pub async fn play(&self, step: &str) -> Result<Option<crate::agent::apps::Opened>> {
         self.agent.apps.play(step).await
     }
