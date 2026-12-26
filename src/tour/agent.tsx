@@ -1,15 +1,33 @@
 // The same steps as in a linked project, with sample results.
+import { ToDo } from '../agent/ToDo'
 import { Steps } from '../steps/Steps'
 import { text } from '../text'
 import type { Message, Step } from '../types'
 
-function Example({ items }: { items: [string, object][] }) {
-  const steps: Step[] = items.map(([tool, shown], i) => ({
-    id: String(i), round: 1, tool, shown, state: 'done', bodyAt: 0, thinkingAt: 0, totalMs: 20,
+const t = text.tour.tries
+
+const made = (items: [tool: string, shown: object, state?: Step['state']][]) => {
+  const steps: Step[] = items.map(([tool, shown, state = 'done'], i) => ({
+    id: String(i), round: 1, tool, shown, state, bodyAt: 0, thinkingAt: 0, totalMs: 20,
   }))
-  const m = { body: '', thinking: '', steps } as unknown as Message
-  return <div className="answer"><Steps m={m} live={false} thinking={false} /></div>
+  return { body: '', thinking: '', steps } as unknown as Message
 }
+
+const Example = ({ items }: { items: Parameters<typeof made>[0] }) => (
+  <div className="answer"><Steps m={made(items)} live={false} thinking={false} /></div>
+)
+
+export const Trying = () => <Example items={[
+  ['try_page', { path: 'index.html', trouble: [t.trouble] }, 'failed'],
+  ['edit_file', { path: 'js/game.js', added: 1, removed: 1 }],
+  ['try_page', { path: 'index.html', trouble: [] }],
+]} />
+
+export const Listing = () => <ToDo live m={made([['to_do', { began: true, parts: t.steps.map((name, n) => ({ name, done: n < 2 })) }]])} />
+
+export const Fetching = () => <Example items={[
+  ['more_tools', { for: 'quiz' }],
+]} />
 
 export const Reading = () => <Example items={[
   ['list_files', { count: 8 }],

@@ -3,8 +3,7 @@
 import type { ComponentType } from 'react'
 import type { View } from '../store'
 import { text } from '../text'
-import { Reading, Searching } from './agent'
-import { Goes } from './deleting'
+import { Fetching, Listing, Reading, Searching, Trying } from './agent'
 import { Shared } from './sharing'
 
 const t = text.tour
@@ -26,6 +25,11 @@ export interface Tour {
 }
 
 export const tours: Tour[] = [
+  { version: '1.25.0', stops: [
+    { words: t.tries.page, picture: Trying },
+    { words: t.tries.list, picture: Listing },
+    { words: t.tries.quick, picture: Fetching },
+  ] },
   { version: '1.24.0', stops: [
     { words: t.agent.read, picture: Reading },
     { words: t.agent.find, picture: Searching },
@@ -33,8 +37,5 @@ export const tours: Tour[] = [
   { version: '1.23.0', stops: [
     { words: t.links.shared, picture: Shared },
     { words: t.links.plus, go: 'home', at: 'plus' },
-  ] },
-  { version: '1.22.0', stops: [
-    { words: t.projects.all, picture: Goes },
   ] },
 ]

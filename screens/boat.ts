@@ -30,6 +30,16 @@ export async function project(page: Page) {
   await connect(page)
 }
 
+/** A project with a small folder on the PC, without GitHub. */
+export async function folder(page: Page) {
+  await page.getByRole('navigation').getByRole('button', { name: 'Projects' }).click()
+  await page.getByRole('button', { name: 'New project' }).first().click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Boat')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: 'Choose a folder' }).click()
+  await expect(page.locator('.folder-path')).toContainText('Boat')
+}
+
 /** A project with the pretend repository in its folder. */
 export async function boat(page: Page) {
   await project(page)
