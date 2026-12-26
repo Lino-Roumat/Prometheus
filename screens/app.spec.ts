@@ -91,7 +91,7 @@ test('chats are renamed, pinned, found and deleted', async ({ page, open }) => {
 
   await side.getByRole('button', { name: 'High places', exact: true }).hover()
   await side.getByRole('button', { name: 'Options for High places' }).click()
-  await page.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(side.getByText('High places')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'What are we making today?' })).toBeVisible()
