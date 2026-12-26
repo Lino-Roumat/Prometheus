@@ -22,6 +22,13 @@ export function partsOf(s: Step): Part[] {
 /** Only ticks something off, which the list itself shows already. */
 export const onlyTicks = (s: Step) => s.tool === TO_DO && s.state === 'done' && value(s, 'began') !== true
 
+/** The list among the steps, as it stands by now. */
+export function asItIsNow(steps: Step[]): Step[] {
+  const lists = steps.filter((s) => s.tool === TO_DO && s.state === 'done')
+  const [began, last] = [lists.findLast((s) => !onlyTicks(s)), lists.at(-1)]
+  return began && began !== last ? steps.map((s) => (s === began ? { ...s, shown: { ...Object(s.shown), parts: partsOf(last!) } } : s)) : steps
+}
+
 export function List({ parts, live = false }: { parts: Part[]; live?: boolean }) {
   const next = live ? parts.findIndex((p) => !p.done) : -1
   return (

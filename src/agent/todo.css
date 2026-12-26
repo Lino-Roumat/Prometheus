@@ -1,7 +1,7 @@
 /* The steps of a big job. */
 .to-do-card { padding: 8px 20px 14px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); font-size: .875rem; }
 .to-do-card header { display: flex; align-items: center; gap: 16px; min-height: 44px; }
-.to-do-card h2 { flex: 1; font: 500 .9375rem 'Inter Variable', sans-serif; letter-spacing: 0; }
+.to-do-card > header > h2 { flex: 1; font: 500 .9375rem 'Inter Variable', sans-serif; letter-spacing: 0; }
 .to-do { list-style: none; margin: 0; padding: 0; }
 .to-do li { display: flex; align-items: flex-start; gap: 12px; padding: 5px 0; line-height: 1.5; color: var(--mu); }
 .to-do li > svg { flex: none; margin-top: 2px; }

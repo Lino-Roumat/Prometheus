@@ -17,6 +17,7 @@ export const tour = {
     list: ['See how far a big job is', 'For larger work in a project’s folder, the model writes down its steps and ticks them off. You see what is done and what comes next.'],
     quick: ['A quicker start', 'In a project’s folder, a model reads about 40% less before its first word. Tools for other things, such as quizzes, come when you ask for them.'],
     /** What the pictures show. */
+    ask: 'Give me a quiz about this project.',
     trouble: 'score is not defined (js/game.js, line 12)',
     steps: ['Draw the board', 'Move the snake with the arrow keys', 'Count the apples', 'End the game at the walls'],
   },

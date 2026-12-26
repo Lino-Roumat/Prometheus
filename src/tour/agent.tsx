@@ -25,9 +25,12 @@ export const Trying = () => <Example items={[
 
 export const Listing = () => <ToDo live m={made([['to_do', { began: true, parts: t.steps.map((name, n) => ({ name, done: n < 2 })) }]])} />
 
-export const Fetching = () => <Example items={[
-  ['more_tools', { for: 'quiz' }],
-]} />
+export const Fetching = () => (
+  <>
+    <p className="question">{t.ask}</p>
+    <Example items={[['more_tools', { for: 'quiz' }]]} />
+  </>
+)
 
 export const Reading = () => <Example items={[
   ['list_files', { count: 8 }],

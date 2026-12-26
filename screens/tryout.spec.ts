@@ -84,7 +84,8 @@ test('the steps of a big job are a list that is ticked off', async ({ page, open
   await unfold(page)
   // it ended with a step left, so the list stays under it
   await expect(list).toContainText('1 of 2 done')
-  await expect(steps(page).getByText('Made a list of 2 steps')).toHaveCount(1)
+  await steps(page).getByRole('button', { name: 'Made a list of 2 steps' }).click()
+  await expect(steps(page).getByRole('listitem').filter({ hasText: '(done)' })).toHaveText(/Draw the sail/)
   await ask(page, uses(['to_do', { done: [2] }]))
   await unfold(page)
   await expect(answer(page).getByRole('region', { name: 'Steps' })).toHaveCount(0)
