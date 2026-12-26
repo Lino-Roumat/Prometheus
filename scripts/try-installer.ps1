@@ -53,6 +53,10 @@ function Close-App($run) {
 }
 
 $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+# Keep the release disclosure accurate. Update it when signing is provisioned.
+$signature = Get-AuthenticodeSignature -LiteralPath $setup.FullName
+if ($signature.Status -ne 'NotSigned') { throw "Expected an unsigned installer for this build, got $($signature.Status)" }
+Write-Host 'Windows reports an unsigned installer. Publisher identity is unavailable.'
 $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
 
 # the version people have now comes first, so that this one is tried as an update
@@ -128,6 +132,23 @@ Remove-Item Env:PROMETHEUS_CHECK_UPDATE
 if ($before) {
   node screens/installed-update.ts read
   if ($LASTEXITCODE -ne 0) { throw "What was saved in $before is gone" }
+  if ($env:GITHUB_ACTIONS -eq 'true') {
+    # Give the disposable runner an empty profile containing only the tested manual backup.
+    node screens/installed-update.ts backup
+    if ($LASTEXITCODE -ne 0) { throw 'The installed app could not test a manual backup' }
+    Close-App $run
+    $data = "$env:APPDATA\app.prometheus.desktop"
+    $prior = Join-Path $env:RUNNER_TEMP 'profile-before-recovery'
+    Move-Item -LiteralPath $data -Destination $prior
+    New-Item "$data\copies" -ItemType Directory -Force | Out-Null
+    $manual = @(Get-ChildItem "$prior\copies\*-manual.db")
+    if ($manual.Count -ne 1) { throw 'Expected one manual copy' }
+    Copy-Item -LiteralPath $manual[0].FullName -Destination "$data\copies"
+    $run = Open-App
+    node screens/installed-update.ts recovered
+    if ($LASTEXITCODE -ne 0) { throw 'The clean profile lost the project or did not use the manual backup' }
+    Write-Host 'Recovered the project in a clean Windows profile from a tested manual backup.'
+  }
 }
 Write-Host 'Updated itself at a start, with the button and the way a phone asks for it.'
 

@@ -138,6 +138,8 @@ const said: Record<string, Say> = {
   copy_failed: () => 'Today’s copy could not be made. Check that the disk is not full.',
   update_network: () => 'Could not reach GitHub. Check your connection and try again later.',
   update_none: () => 'There is no new version to install. Look for one in Settings, under About.',
+  copy_unavailable: () => 'This backup is unavailable. Reopen Manage backups to refresh the list.',
+  update_publisher: () => 'Windows could not verify the installer’s signature status or match the existing publisher. Nothing was installed.',
   update_unverified: () => 'The release changed or could not be verified. Nothing was installed. Check again later.',
   update_files: () => 'Send or remove unsent attachments before restarting. Check the PC too.',
   update_drafts: () => 'Prometheus stayed open because the PC did not confirm saving your drafts. Try again.',
@@ -145,7 +147,7 @@ const said: Record<string, Say> = {
   update_backup: () => 'The backup could not be verified. Nothing was installed. Check your free disk space.',
   update_launch: () => 'Windows could not start the installer. Your backup is safe.',
   newer_data: () => 'Your data was saved by a newer Prometheus. Install the latest version to open it.',
-  nothing_to_restore: () => 'The saved data is damaged, and no daily copy could take its place. Nothing was changed or deleted.',
+  nothing_to_restore: () => 'The saved data is damaged, and no backup could take its place. Nothing was changed or deleted.',
   not_damaged: () => 'Your data is fine, so nothing was changed.',
 }
 

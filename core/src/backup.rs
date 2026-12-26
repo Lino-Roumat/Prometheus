@@ -1,5 +1,9 @@
 //! The daily copy of everything, and going back to one when the data is damaged.
 
+mod inspect;
+#[cfg(test)]
+mod checks;
+
 use crate::problem::{Problem, Result};
 use crate::store::Store;
 use std::fs;
@@ -19,6 +23,7 @@ pub fn copies(dir: &Path) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
         .map(|e| e.path())
         .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("prometheus-") && n.ends_with(".db")))
         .collect();
@@ -48,7 +53,7 @@ fn make(store: &Store, dir: &Path, day: &str) -> Result<bool> {
     Store::verify(&part)?;
     fs::rename(&part, &to)?;
     let for_update = |p: &PathBuf| p.file_name().is_some_and(|n| n.to_string_lossy().contains('T'));
-    let (updates, days): (Vec<_>, Vec<_>) = copies(dir).into_iter().partition(for_update);
+    let (updates, days): (Vec<_>, Vec<_>) = copies(dir).into_iter().filter(|p| !inspect::manual(p)).partition(for_update);
     for (all, keep) in [(updates, KEEP_UPDATES), (days, KEEP)] {
         for old in &all[..all.len().saturating_sub(keep)] {
             fs::remove_file(old)?;
@@ -116,6 +121,22 @@ fn install(file: &Path, staged: &Path) -> Result<Store> {
     result
 }
 
+/// The recovery drill and real recovery must handle the same migrations and startup repairs.
+fn prepare(copy: &Path, staged: &Path) -> Result<i64> {
+    // Restore read-only snapshots too, without inheriting their filesystem permissions.
+    std::io::copy(&mut fs::File::open(copy)?, &mut fs::File::create_new(staged)?)?;
+    let messages = if staged.metadata()?.len() > 0 {
+        let db = rusqlite::Connection::open_with_flags(staged, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        db.query_row("SELECT count(*) FROM messages", [], |r| r.get(0)).ok()
+    } else { None };
+    drop(Store::open(staged)?);
+    if side(staged, "-wal").try_exists()? && side(staged, "-wal").metadata()?.len() > 0 {
+        return Err(Problem::new("storage"));
+    }
+    Store::verify(staged)?;
+    messages.ok_or_else(|| Problem::new("damaged"))
+}
+
 /// Migrate a disposable copy. The original and the daily snapshots stay in place until
 /// the candidate can be opened, closed and verified as a standalone database.
 pub fn open_or_restore(file: &Path, copies_dir: &Path) -> Result<(Store, Option<Problem>)> {
@@ -134,16 +155,8 @@ pub fn open_or_restore(file: &Path, copies_dir: &Path) -> Result<(Store, Option<
     for copy in copies(copies_dir).iter().rev() {
         let work = tempfile::tempdir_in(file.parent().unwrap_or(Path::new(".")))?;
         let staged = work.path().join("recovered.db");
-        let prepare = || -> Result<()> {
-            fs::copy(&copy, &staged)?;
-            drop(Store::open(&staged)?);
-            if side(&staged, "-wal").metadata().is_ok_and(|m| m.len() > 0) {
-                return Err(Problem::new("storage"));
-            }
-            Store::verify(&staged)
-        };
-        match prepare() {
-            Ok(()) => {
+        match prepare(copy, &staged) {
+            Ok(_) => {
                 let day = copy.file_stem().and_then(|n| n.to_str()).unwrap_or("").trim_start_matches("prometheus-");
                 let store = install(file, &staged)?;
                 return Ok((store, Some(Problem::new("restored").detail(day.split('T').next().unwrap_or(day)))));

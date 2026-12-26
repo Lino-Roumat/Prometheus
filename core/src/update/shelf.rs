@@ -104,7 +104,7 @@ impl Shelf {
 
     /// Checks the file once more while nobody else can write to it, then starts it: `/P` shows only how far it
     /// is, `/UPDATE` keeps everything, `/R` opens the app again.
-    pub fn start(&self, release: &Release) -> Result<()> {
+    pub fn start(&self, release: &Release, source: &dyn super::Source) -> Result<()> {
         use sha2::{Digest, Sha256};
         use std::io::Read;
         let path = self.ready().join(SETUP);
@@ -125,6 +125,10 @@ impl Shelf {
             // it will be fetched again
             self.clear();
             return Err(invalid());
+        }
+        if !source.accepts_publisher(&path) {
+            self.clear();
+            return Err(Problem::new("update_publisher"));
         }
         self.note(&Tried { version: release.version.clone(), told: false })?;
         let started = std::process::Command::new(&path).args(["/P", "/UPDATE", "/R"]).current_dir(&self.folder).spawn();

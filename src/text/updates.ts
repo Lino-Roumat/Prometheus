@@ -9,6 +9,8 @@ export const updates = {
   current: 'This is the newest version.',
   fetching: (v: string, percent: number) => `Getting version ${v} · ${percent}%`,
   ready: (v: string) => `Version ${v} is ready. Prometheus closes for a few seconds and opens again by itself.`,
+  publisher: 'Windows publisher',
+  unsigned: 'This build is unsigned. Prometheus checks the GitHub project, release workflow and installer checksum separately. Windows can’t confirm a publisher for an unsigned file.',
   restart: 'Restart to update',
   restarting: 'Restarting…',
   itself: 'Update by itself',

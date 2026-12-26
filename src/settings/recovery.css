@@ -1,0 +1,13 @@
+dialog.recovery { width: 40rem; }
+.recovery .dialog { gap: .875rem; overflow-wrap: anywhere; line-height: 1.45; }
+.recovery header, .recovery li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.recovery .actions { justify-content: flex-start; flex-wrap: wrap; }
+.recovery select { width: 100%; padding: .65rem; border: 1px solid var(--line2); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; }
+.recovery-report { display: grid; gap: .5rem; background: var(--soft); padding: 1rem; border-radius: 10px; user-select: text; }
+.recovery summary { cursor: pointer; font-weight: 500; }
+.recovery details p, .recovery ul { margin-top: .5rem; }
+.recovery ul { list-style: none; padding: 0; max-height: 12rem; overflow-y: auto; }
+.recovery li { padding: .5rem 0; border-top: 1px solid var(--line); }
+.recovery small { color: var(--mu); }
+.recovery .caution { color: var(--bad); }
+.recovery code { user-select: text; }

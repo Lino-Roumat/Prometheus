@@ -14,6 +14,10 @@ use std::time::Duration;
 const API: &str = "https://api.github.com/repos/Lino-Roumat/prometheus";
 const DOWNLOAD: &str = "https://github.com/Lino-Roumat/prometheus/releases/download";
 const ACTIONS: u64 = 41898282;
+// Stable identities, independent of account names, workflow paths and checksums.
+const OWNER: u64 = 331199025;
+const REPOSITORY: u64 = 1506327980;
+const WORKFLOW: u64 = 463810926;
 const MAX_SIZE: u64 = 256 * 1024 * 1024;
 
 /// Whether new versions of this app come from a repository.
@@ -76,7 +80,9 @@ async fn get(c: &Client, path: &str) -> Result<Value> {
 impl Release {
     fn run(&self, data: &Value) -> Result<u64> {
         data["workflow_runs"].as_array().ok_or_else(invalid)?.iter()
-            .find(|r| r["path"] == ".github/workflows/release.yml" && r["head_branch"] == "main"
+            .find(|r| r["repository"]["owner"]["id"] == OWNER && r["repository"]["id"] == REPOSITORY
+                && r["head_repository"]["id"] == REPOSITORY && r["workflow_id"] == WORKFLOW
+                && r["path"] == ".github/workflows/release.yml" && r["head_branch"] == "main"
                 && r["event"] == "workflow_dispatch" && r["head_sha"] == self.commit && r["conclusion"] == "success")
             .and_then(|r| r["id"].as_u64()).ok_or_else(invalid)
     }
@@ -91,6 +97,10 @@ pub struct GitHub;
 
 #[async_trait]
 impl Source for GitHub {
+    fn accepts_publisher(&self, path: &Path) -> bool {
+        super::publisher::check(path)
+    }
+
     async fn latest(&self) -> Result<Option<Release>> {
         release(&get(&client()?, "releases/latest").await?, CURRENT)
     }
@@ -163,9 +173,15 @@ mod tests {
     #[test]
     fn release_job_and_download_must_agree() {
         let offer = release(&metadata(), "1.0.0").unwrap().unwrap();
-        let mut runs = json!({"workflow_runs":[{"id":42,"head_branch":"main","head_sha":offer.commit,
+        let mut runs = json!({"workflow_runs":[{"id":42, "workflow_id":WORKFLOW, "repository":{"id":REPOSITORY,"owner":{"id":OWNER}},
+            "head_repository":{"id":REPOSITORY}, "head_branch":"main","head_sha":offer.commit,
             "path":".github/workflows/release.yml","event":"workflow_dispatch","conclusion":"success"}]});
         assert_eq!(offer.run(&runs), Ok(42));
+        for field in ["/repository/owner/id", "/repository/id", "/head_repository/id", "/workflow_id"] {
+            let mut other = runs.clone();
+            *other["workflow_runs"][0].pointer_mut(field).unwrap() = json!(1);
+            assert_eq!(offer.run(&other), Err(invalid()), "{field}");
+        }
         runs["workflow_runs"][0]["head_branch"] = json!("other");
         assert_eq!(offer.run(&runs), Err(invalid()));
         let mut jobs = json!({"jobs":[{"name": format!("Publish v1.10.0 SHA256 {}",offer.digest), "conclusion":"success"}]});

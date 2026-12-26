@@ -19,6 +19,7 @@ import { split } from './split'
 import { threads } from './threads'
 import { tour } from './tour'
 import { tryOut } from './max'
+import { recovery } from './recovery'
 import { updates } from './updates'
 import { web } from './web'
 import { steps } from './steps'
@@ -52,6 +53,7 @@ export const en = {
   split,
   threads,
   tour,
+  recovery,
   updates,
   web,
   steps,
@@ -235,8 +237,8 @@ export const en = {
     effortAbout: 'Higher takes longer and suits harder problems.',
     data: 'Your data',
     dataAbout: 'Saved in one folder on this PC.',
-    copies: 'Daily copy',
-    copiesAbout: (day: string | null) => (day ? `Last one ${day}. Up to seven daily and two pre-update copies are kept.` : 'The first one is being made.'),
+    copies: 'Local copies',
+    copiesAbout: (day: string | null) => (day ? `Last one ${day}. Prometheus keeps up to seven daily and two pre-update copies, plus manual backups.` : 'The first one is being made.'),
     openFolder: 'Open folder',
     export: 'Take everything with you',
     exportAbout: 'Includes chats, memory, projects, saved file versions and app data. For PDFs and ZIP files, only extracted content is saved. Linked folders are excluded.',

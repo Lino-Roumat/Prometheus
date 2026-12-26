@@ -15,6 +15,7 @@ import { WebSettings } from '../web/WebSettings'
 import { onPhone } from '../phone/on'
 import { ThisPhone } from '../phone/ThisPhone'
 import { PhoneSettings } from './Phones'
+import { Recovery } from './Recovery'
 import { Updates } from './Updates'
 import { Sources } from './Sources'
 
@@ -60,9 +61,10 @@ function NewChats() {
 }
 
 function Data() {
+  const [manage, setManage] = useState(false)
   const [day, setDay] = useState<string | null>(null)
   const [saved, setSaved] = useState<number | null>(null)
-  useEffect(() => void attempt(call<string[]>('copies')).then((all) => setDay(all?.at(-1) ?? null)), [])
+  useEffect(() => void attempt(call<string[]>('copies')).then((all) => setDay(all?.at(-1) ?? null)), [manage])
   const nice = day && new Date(`${day}T12:00`).toLocaleDateString('en', { day: 'numeric', month: 'long' })
   return (
     <>
@@ -70,6 +72,10 @@ function Data() {
       <Row name={t.copies} about={t.copiesAbout(nice)}>
         {onPhone ? <OnPc>{text.phone.settings.copies}</OnPc> : <Button onClick={() => void attempt(shell('open_copies'))}>{t.openFolder}</Button>}
       </Row>
+      <Row name={text.recovery.title} about={text.recovery.about} tour="backup">
+        {onPhone ? <OnPc /> : <Button onClick={() => setManage(true)}>{text.recovery.open}</Button>}
+      </Row>
+      {manage && <Recovery close={() => setManage(false)} />}
       <Row name={t.export} about={saved === null ? t.exportAbout : t.exported(saved)}>
         <Button onClick={() => void attempt(shell<number | null>('export')).then((n) => n !== null && setSaved(n))}>{t.exportDo}</Button>
       </Row>

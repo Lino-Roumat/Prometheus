@@ -9,6 +9,7 @@
 mod github;
 mod going;
 mod shelf;
+mod publisher;
 
 pub use github::GitHub;
 pub(crate) use github::comes_from;
@@ -80,6 +81,8 @@ impl Release {
 /// Where new versions come from. The tests have a pretend one.
 #[async_trait]
 pub trait Source: Send + Sync {
+    /// Only after the digest matches, with the installer still locked for reading.
+    fn accepts_publisher(&self, path: &Path) -> bool;
     /// The newest version, when it is newer than this one.
     async fn latest(&self) -> Result<Option<Release>>;
     /// Writes its installer to a new file and checks it. `got` hears how many bytes there are so far.
@@ -249,7 +252,7 @@ impl Updates {
     /// The saved data must have been copied before.
     pub fn start(&self) -> Result<()> {
         let ready = self.shelf.waiting().ok_or_else(invalid)?;
-        self.shelf.start(&ready)
+        self.shelf.start(&ready, self.source.as_ref())
     }
 
     /// Puts in what is ready before the app opens. Yes when the app must close for it.
@@ -257,7 +260,16 @@ impl Updates {
     pub fn at_start(&self, data: &Path) -> bool {
         let ready = self.shelf.waiting().is_some_and(|r| !self.shelf.tried(&r));
         // whatever is wrong with the data is looked at when the app opens
-        ready && copied(data).unwrap_or(false) && self.start().is_ok()
+        if !ready || !copied(data).unwrap_or(false) { return false }
+        match self.start() {
+            Ok(()) => true,
+            Err(problem) => {
+                if problem.code == "update_publisher" {
+                    self.state().stage = Stage::Trouble { problem };
+                }
+                false
+            }
+        }
     }
 }
 

@@ -198,6 +198,8 @@ async fn shell(State(b): Shared, Path(name): Path<String>, Json(args): Json<Valu
         return reply(b.app.export(&to.path().join("all.zip")).await.map(|n| json!(n)));
     }
     match name.as_str() {
+        "saved_copies" => reply(Ok(b.app.saved_copies())),
+        "check_copy" => reply(b.app.check_copy(args["selected"].as_str().map(String::from)).await),
         "choose_folder" => reply(b.app.set_folder(args["id"].as_str().unwrap(), &b.boat)),
         "download_repo" => reply(b.app.download_repo(args["id"].as_str().unwrap(), args["repo"].as_str().unwrap(), &b.boat.parent().unwrap().join("GitHub")).await),
         "open_link" => {
