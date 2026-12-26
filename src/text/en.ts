@@ -153,6 +153,14 @@ export const en = {
     behind: (title: string) => `Waiting for “${title}” to finish`,
     thinking: 'Thinking',
     answering: 'Answering',
+    /** What it makes in the answer itself, by its kind. */
+    making: {
+      web: (name: string | null) => (name ? `Building “${name}”` : 'Building a page'),
+      code: (name: string | null) => (name ? `Coding ${name}` : 'Coding'),
+      document: (name: string | null) => (name ? `Writing “${name}”` : 'Writing a document'),
+      diagram: (name: string | null) => (name ? `Drawing “${name}”` : 'Drawing'),
+      change: (name: string | null) => (name ? `Changing “${name}”` : 'Making changes'),
+    },
     worked: (ms: number) => `Worked for ${seconds(ms)}`,
     thoughts: 'Its thoughts',
     showSteps: 'Show steps',

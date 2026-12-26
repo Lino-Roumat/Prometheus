@@ -5,6 +5,7 @@ use crate::problem::Problem;
 use crate::store::{Chat, Project, Step};
 use crate::update::Update;
 use serde::Serialize;
+use serde_json::Value;
 use std::sync::Arc;
 
 /// What is happening before the first word.
@@ -20,6 +21,13 @@ pub enum Phase {
     Reading,
 }
 
+/// A tool the model is about to use, with what a step of it shows at first, as far as that is known.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Calling {
+    pub tool: String,
+    pub shown: Value,
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(tag = "type", rename_all = "lowercase", rename_all_fields = "camelCase")]
 pub enum Event {
@@ -27,6 +35,8 @@ pub enum Event {
     Phase { chat_id: String, message_id: String, phase: Phase, behind: Option<String> },
     /// New words, and where they go. A screen that missed some sees a gap and reads the chat again.
     Words { chat_id: String, message_id: String, body_at: usize, body: String, thinking_at: usize, thinking: String, thinking_ms: Option<i64> },
+    /// The model writes down what it wants a tool to do, which takes long for a file. The step comes after it.
+    Calling { chat_id: String, message_id: String, #[serde(flatten)] calling: Calling },
     /// A step that began, went on or ended.
     Step { chat_id: String, message_id: String, step: Step },
     /// Prometheus began an answer by itself, so a screen that shows the chat reads it again.

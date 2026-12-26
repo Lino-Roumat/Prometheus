@@ -62,7 +62,7 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
             on(Piece::Thinking(thought.into()));
         }
         split.push(text(&v, "/message/content"), on);
-        calls.add(&v["message"]);
+        calls.add(&v["message"], on);
         written = v["eval_count"].as_u64().or(written);
         writing_ms = v["eval_duration"].as_u64().map(|ns| ns / 1_000_000).or(writing_ms);
         read = v.get("prompt_eval_count").and_then(Value::as_u64);

@@ -12,19 +12,18 @@ import { Files } from '../files/Files'
 import { Sent } from '../github/Sent'
 import { Did } from '../inside/Did'
 import { Played } from '../play/Apps'
-import { MemoryNote, useJustSaved } from '../memory/Step'
+import { MemoryNote } from '../memory/Step'
 import { AnswerBody } from '../panel/Card'
 import { readParts } from '../panel/pointed'
 import { onPhone } from '../phone/on'
 import { Back, Started } from '../threads/Started'
 import { branch } from '../threads/state'
-import { kindOf } from '../steps/kinds'
 import { canTake, isPass, runs } from '../steps/max'
 import { told } from '../steps/say'
 import { Steps } from '../steps/Steps'
 import type { Message, OpenChat, Progress } from '../types'
 import { Icon } from '../ui/Icon'
-import { Nano, type Mood } from '../ui/Nano'
+import { Nano } from '../ui/Nano'
 import { Button, CopyButton, IconButton } from '../ui/parts'
 import { Sources, WebNote } from '../web/SourceList'
 import { withSources } from '../web/sources'
@@ -33,6 +32,7 @@ import { usePopup } from '../ui/Popup'
 import { UsageCard } from './UsageCard'
 import { SentChip } from './FileChip'
 import { useGoing } from './Going'
+import { useStatus } from './status'
 
 const t = text.chat
 
@@ -124,31 +124,6 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
       </div>
     </div>
   )
-}
-
-function useStatus(m: Message, running: Progress | null, asks: boolean): { mood: Mood; words: string } {
-  const saved = useJustSaved(m.id)
-  const behind = useApp((s) => s.chats.find((c) => c.id === running?.behind)?.title)
-  if (asks) return { mood: 'ask', words: text.cards.ask.label }
-  if (running) {
-    if (m.steps.some((s) => s.state === 'asking')) return { mood: 'ask', words: text.agent.ask.label }
-    const step = runs(m)
-    const phase = running.phase ?? 'reading'
-    // after a slow tool it may have to wait for its turn again
-    if (step && phase !== 'waiting') return { mood: kindOf(step).mood, words: kindOf(step).now(step) }
-    const last = m.steps.at(-1)
-    if (phase === 'reading') {
-      if (m.body.length > (last?.bodyAt ?? 0)) return { mood: 'speak', words: t.answering }
-      if (m.thinking.length > (last?.thinkingAt ?? 0)) return { mood: 'think', words: t.thinking }
-    }
-    if (phase === 'waiting') return { mood: 'idle', words: behind ? t.behind(behind) : t.phases.waiting }
-    return { mood: phase === 'reading' ? 'think' : 'run', words: t.phases[phase] }
-  }
-  if (saved && m.memory) return { mood: 'save', words: text.memory.now(m.memory) }
-  if (m.state === 'failed') return { mood: 'error', words: t.failed }
-  if (m.state === 'stopped') return { mood: 'idle', words: t.stopped }
-  if (m.state === 'interrupted') return { mood: 'idle', words: t.interrupted }
-  return { mood: 'idle', words: t.worked(m.totalMs ?? 0) }
 }
 
 export function Answer({ m, running, last, busy }: { m: Message; running: Progress | null; last: boolean; busy: boolean }) {

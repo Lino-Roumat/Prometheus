@@ -161,7 +161,7 @@ impl Job {
                 tools: tools.iter().map(|t| t.spec()).collect(),
                 no_more_tools: round >= limit || silent > 1 || lost,
             };
-            let end = self.listen(&request, draft).await;
+            let end = self.listen(&request, draft, &tools).await;
             let last = request.no_more_tools;
             turns = request.turns;
             let end = match end {
@@ -293,7 +293,7 @@ impl Job {
     }
 
     /// Receives one round of the answer.
-    async fn listen(&self, request: &Request, draft: &Mutex<Draft>) -> Result<Ended> {
+    async fn listen(&self, request: &Request, draft: &Mutex<Draft>, tools: &Tools) -> Result<Ended> {
         let mut on = |p| held(draft).add(p);
         let answer = wire::stream(request, &mut on);
         tokio::pin!(answer);
@@ -303,7 +303,8 @@ impl Job {
             tokio::select! {
                 r = &mut answer => break r,
                 _ = show.tick() => {
-                    self.show(draft);
+                    let new = self.show(draft);
+                    self.show_call(draft, tools, new);
                     if looked.elapsed() > LOOK {
                         looked = Instant::now();
                         if held(draft).in_circles() {

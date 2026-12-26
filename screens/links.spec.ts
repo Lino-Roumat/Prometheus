@@ -34,7 +34,7 @@ async function ship(page: Page) {
 
 async function thread(page: Page, words: string) {
   await side(page).getByRole('button', { name: 'Ship', exact: true }).click()
-  await page.getByRole('button', { name: 'New thread' }).click()
+  await page.getByRole('button', { name: 'New conversation' }).click()
   await expect(page.getByText('It knows the instructions and files of the project and what was made in it')).toBeVisible()
   await ask(page, words)
   await finished(page)

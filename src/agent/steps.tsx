@@ -39,6 +39,7 @@ const more = (inside: (s: Step) => ReactNode) => (s: Step) => {
 
 const files = (now: (p: string) => string, done: (s: Step) => string, together: (p: string[]) => string): Kind => ({
   mood: 'code',
+  icon: 'pen',
   now: (s) => beforeChange(s) ?? now(path(s)),
   line: line(done),
   together: (all) => together(paths(all)),
@@ -72,21 +73,24 @@ const code = (s: Step) => value(s, 'code')
 
 export const agentKinds: Record<string, Kind> = {
   list_files: {
-    mood: 'think',
+    mood: 'search',
+    icon: 'folder',
     now: () => t.looking,
     line: line((s) => (field(s, 'pattern') ? t.lookedFor(field(s, 'pattern')!) : t.looked)),
     together: () => t.looked,
     more: more((s) => value(s, 'count') !== undefined && t.foundFiles(number(s, 'count'))),
   },
   read_file: {
-    mood: 'think',
+    mood: 'read',
+    icon: 'read',
     now: (s) => t.reading(path(s)),
     line: line((s) => t.read(path(s))),
     together: (all) => t.readAll(paths(all)),
     more: more((s) => number(s, 'of') > 0 && t.readPart(number(s, 'from'), number(s, 'to'), number(s, 'of'))),
   },
   find_text: {
-    mood: 'think',
+    mood: 'search',
+    icon: 'search',
     now: (s) => t.finding(field(s, 'text') ?? ''),
     line: line((s) => t.found(field(s, 'text') ?? '')),
     together: (all) => t.foundTimes(all.length),
@@ -97,16 +101,18 @@ export const agentKinds: Record<string, Kind> = {
     }),
   },
   edit_file: files(t.changing, (s) => t.changed(path(s)), t.changedAll),
-  write_file: { ...files(t.writing, wrote, t.madeAll), together: (all) => (all.every((s) => field(s, 'kind') === 'new') ? t.madeAll : t.changedAll)(paths(all)) },
-  delete: { ...files(t.deleting, (s) => t.deleted(path(s)), t.deletedAll), mood: 'run' },
+  write_file: { ...files(t.writing, wrote, t.madeAll), icon: 'fresh', together: (all) => (all.every((s) => field(s, 'kind') === 'new') ? t.madeAll : t.changedAll)(paths(all)) },
+  delete: { ...files(t.deleting, (s) => t.deleted(path(s)), t.deletedAll), mood: 'remove', icon: 'bin' },
   unpack_zip: {
-    mood: 'run',
+    mood: 'save',
+    icon: 'box',
     now: (s) => beforeChange(s) ?? t.unpacking(field(s, 'zip') ?? ''),
     line: (s) => (s.state === 'done' ? t.unpacked : t.notUnpacked)(field(s, 'zip') ?? ''),
     more: (s) => (value(s, 'count') === undefined ? null : `${t.foundFiles(number(s, 'count'))}${field(s, 'folder') ? `, ${field(s, 'folder')}` : ''}`),
   },
   run: {
-    mood: 'run',
+    mood: 'program',
+    icon: 'terminal',
     now: (s) => beforeChange(s) ?? why(s, t.running),
     line: (s) => {
       const words = why(s, t.ran)
@@ -117,7 +123,8 @@ export const agentKinds: Record<string, Kind> = {
     more: (s) => <Program s={s} />,
   },
   try_page: {
-    mood: 'run',
+    mood: 'test',
+    icon: 'flask',
     now: (s) => t.trying(path(s)),
     line: (s) => (s.state !== 'done' ? (troubles(s).length ? t.foundTrouble : t.notTried) : value(s, 'unopened') ? t.notTried : value(s, 'played') ? t.played : t.tried)(path(s)),
     more: more((s) => {
@@ -131,8 +138,8 @@ export const agentKinds: Record<string, Kind> = {
       )
     }),
   },
-  to_do: { mood: 'think', now: () => t.listing, line: (s) => (s.state === 'done' ? t.listed(partsOf(s).length) : text.steps.failed), more: (s) => partsOf(s).length > 0 && <List parts={partsOf(s)} /> },
-  more_tools: { mood: 'think', now: () => t.getting, line: (s) => (s.state === 'done' ? t.got(field(s, 'for') ?? '') : text.steps.failed) },
-  check_program: { mood: 'run', now: () => t.checking, line: () => t.checked, together: (all) => t.checkedTimes(all.length), more: (s) => <Program s={s} /> },
-  stop_program: { mood: 'run', now: () => t.stopping, line: () => t.stopped, more: (s) => <Program s={s} /> },
+  to_do: { mood: 'list', icon: 'list', now: () => t.listing, line: (s) => (s.state === 'done' ? t.listed(partsOf(s).length) : text.steps.failed), more: (s) => partsOf(s).length > 0 && <List parts={partsOf(s)} /> },
+  more_tools: { mood: 'build', icon: 'tools', now: () => t.getting, line: (s) => (s.state === 'done' ? t.got(field(s, 'for') ?? '') : text.steps.failed) },
+  check_program: { mood: 'program', icon: 'eye', now: () => t.checking, line: () => t.checked, together: (all) => t.checkedTimes(all.length), more: (s) => <Program s={s} /> },
+  stop_program: { mood: 'program', icon: 'stop', now: () => t.stopping, line: () => t.stopped, more: (s) => <Program s={s} /> },
 }

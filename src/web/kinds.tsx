@@ -16,6 +16,7 @@ const more = (s: Step) => {
 
 export const webSearch: Kind = {
   mood: 'search',
+  icon: 'globe',
   now: () => t.searching,
   doing: (s) => t.searchingFor(of(s).what),
   line: (s) => (s.state === 'failed' ? t.failed(of(s).what) : t.searched(of(s).what, of(s).sources.length)),
@@ -26,7 +27,8 @@ export const webSearch: Kind = {
 const site = (s: Step) => (/\./.test(of(s).what) ? siteOf(of(s).what) : '')
 
 export const readPage: Kind = {
-  mood: 'search',
+  mood: 'read',
+  icon: 'web',
   now: () => t.reading,
   line: (s) => (s.state === 'failed' ? t.notRead(site(s)) : t.read(site(s))),
   more,

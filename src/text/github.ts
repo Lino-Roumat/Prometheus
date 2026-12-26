@@ -196,7 +196,7 @@ export const github = {
     pushed: 'Branch sent to GitHub. Pull request not confirmed',
     partial: (n: number) => `${n} found among the latest 1,000 entries. Older issues may exist.`,
     found: (n: number) => (n ? `${n} found` : 'None found'),
-    reading: { talk: (n: number) => `Reading #${n} on GitHub`, changes: (n: number) => `Reading what pull request #${n} changes`, checks: (n: number) => `Looking at the tests of pull request #${n}`, main: 'Looking at the tests of the main version' },
+    reading: { talk: (n: number) => `Reading #${n} on GitHub`, changes: (n: number) => `Reading what pull request #${n} changes`, checks: (n: number) => `Looking at the tests of pull request #${n}`, main: 'Looking at the tests of the main version', any: 'Reading on GitHub' },
     read: { talk: (n: number, pull: boolean) => `Read ${it(pull, n)}`, changes: (n: number) => `Read what pull request #${n} changes`, checks: (n: number) => `Looked at the tests of pull request #${n}`, main: 'Looked at the tests of the main version' },
     readAll: (n: number) => `Read ${n} times on GitHub`,
     tests: (all: number, failed: number, waiting: number, incomplete = 0) => (all ? [`${count(all, 'test run')}`, failed ? `${failed} failed` : '', waiting ? `${waiting} still running` : '', incomplete ? `${incomplete} without a pass` : '', !failed && !waiting && !incomplete ? 'all well' : ''].filter(Boolean).join(', ') : 'No tests ran there'),

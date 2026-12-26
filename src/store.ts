@@ -242,16 +242,17 @@ function onEvent(e: CoreEvent) {
   if (e.type === 'step') {
     heard++
     noteQuestion(e.chatId, e.step)
-    if (open) change(open, e.messageId, open.running, (m) => putStep(m, e.step))
+    // what it wrote the call for has begun
+    if (open) change(open, e.messageId, open.running && { ...open.running, calling: null }, (m) => putStep(m, e.step))
     return
   }
-  const progress: Progress = e.type === 'phase' ? { messageId: e.messageId, phase: e.phase, behind: e.behind } : { messageId: e.messageId, phase: null, behind: null }
+  const progress: Progress = { messageId: e.messageId, phase: e.type === 'phase' ? e.phase : null, behind: e.type === 'phase' ? e.behind : null, calling: e.type === 'calling' ? { tool: e.tool, shown: e.shown } : null }
   latest.set(e.messageId, progress)
   if (!state.busy.includes(e.chatId)) set({ busy: [...state.busy, e.chatId] })
   const waits = e.type === 'phase' && e.phase === 'waiting'
   if (waits !== state.waiting.includes(e.chatId)) set({ waiting: waits ? [...state.waiting, e.chatId] : state.waiting.filter((id) => id !== e.chatId) })
   if (!open) return
-  if (e.type === 'phase') return put({ ...open, running: progress })
+  if (e.type !== 'words') return put({ ...open, running: progress })
   change(open, e.messageId, progress, (m) => addWords(m, e))
 }
 

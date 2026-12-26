@@ -1,6 +1,8 @@
 import { field, value, type Kind } from '../steps/field'
 import { text } from '../text'
 import type { Step } from '../types'
+import type { IconName } from '../ui/Icon'
+import type { Mood } from '../ui/Nano'
 
 const t = text.did
 
@@ -22,8 +24,9 @@ function line(s: Step): string {
   return value(s, 'same') ? (field(s, 'what') === 'update' ? t.newest : t.same) : value(s, 'undone') ? `${doneIn(s)}. ${t.undone}` : doneIn(s)
 }
 
-const doing = (now: string): Kind => ({
-  mood: 'run',
+const doing = (now: string, mood: Mood, icon: IconName): Kind => ({
+  mood,
+  icon,
   now: () => now,
   line,
   more: (s) => (field(s, 'words') ? text.agent.steps.youSaid(field(s, 'words')!) : namesOf(s).length > 1 ? namesOf(s).join('\n') : null),
@@ -31,8 +34,8 @@ const doing = (now: string): Kind => ({
 
 /** How the steps look with which a model does things in Prometheus, by the name of the tool. */
 export const insideKinds: Record<string, Kind> = {
-  look_in_prometheus: { mood: 'search', now: (s) => t.now.look(field(s, 'what') ?? ''), line: (s) => (s.state === 'failed' ? t.notDone : t.looked(field(s, 'what') ?? '')) },
-  add_to_prometheus: doing(t.now.add),
-  change_in_prometheus: { ...doing(t.now.change), now: (s) => (field(s, 'what') === 'update' ? t.now.update : t.now.change) },
-  remove_from_prometheus: doing(t.now.remove),
+  look_in_prometheus: { mood: 'search', icon: 'search', now: (s) => t.now.look(field(s, 'what') ?? ''), line: (s) => (s.state === 'failed' ? t.notDone : t.looked(field(s, 'what') ?? '')) },
+  add_to_prometheus: doing(t.now.add, 'build', 'plus'),
+  change_in_prometheus: { ...doing(t.now.change, 'build', 'gear'), now: (s) => (field(s, 'what') === 'update' ? t.now.update : t.now.change) },
+  remove_from_prometheus: doing(t.now.remove, 'remove', 'bin'),
 }

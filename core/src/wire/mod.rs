@@ -6,7 +6,7 @@ mod openai;
 mod think;
 mod tools;
 
-pub use tools::{call_id, ToolCall, ToolSpec};
+pub use tools::{begun, call_id, ToolCall, ToolSpec};
 
 use crate::problem::{Problem, Result};
 use futures_util::StreamExt;
@@ -18,6 +18,8 @@ use std::time::Instant;
 pub enum Piece {
     Thinking(String),
     Text(String),
+    /// It is writing such a call now: the name of the tool and the beginning of its inputs. Only to show what it does.
+    Calling(String, String),
     /// The model wants a tool to be used. Comes after everything else it wrote.
     Call(ToolCall),
     /// Its thinking in the service's own form. Some models need it back, unchanged, with the tool's result.

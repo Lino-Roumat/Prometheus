@@ -196,6 +196,8 @@ export interface Progress {
   phase: Phase | null
   /** The chat being answered first, while waiting. */
   behind: string | null
+  /** The tool the model writes a call for, with what its step will show at first, as far as that is known. */
+  calling: Pick<Step, 'tool' | 'shown'> | null
 }
 
 export interface OpenChat {
@@ -349,7 +351,8 @@ export interface Usage {
 
 export type CoreEvent =
   | Words
-  | ({ type: 'phase'; chatId: string } & Progress)
+  | ({ type: 'phase'; chatId: string } & Omit<Progress, 'calling'>)
+  | ({ type: 'calling'; chatId: string; messageId: string } & NonNullable<Progress['calling']>)
   | { type: 'step'; chatId: string; messageId: string; step: Step }
   | { type: 'begun'; chatId: string }
   | { type: 'finished'; chatId: string; messageId: string }

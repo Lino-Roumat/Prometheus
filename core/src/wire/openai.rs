@@ -124,7 +124,7 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
             }
             sealed.extend(delta.get("reasoning_details").and_then(Value::as_array).into_iter().flatten().cloned());
             split.push(text(delta, "/content"), on);
-            calls.add(delta);
+            calls.add(delta, on);
         }
         // llama.cpp counts what it still remembered apart
         let timed = v.pointer("/timings/prompt_n").and_then(Value::as_u64).map(|n| n + v.pointer("/timings/cache_n").and_then(Value::as_u64).unwrap_or(0));

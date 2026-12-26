@@ -16,8 +16,8 @@ function From({ chat }: { chat: Chat }) {
   return <small>{new Date(chat.updatedAt).toLocaleDateString('en', { day: 'numeric', month: 'long' })}</small>
 }
 
-/** Where a thread of a project starts. */
-function NewThread({ project: p }: { project: Project }) {
+/** Where a conversation of a project starts. */
+function NewConversation({ project: p }: { project: Project }) {
   return (
     <div className="home">
       <p className="from-project"><Picture icon={p.icon} colour={p.colour} />{p.name}</p>
@@ -32,7 +32,7 @@ export function Home() {
   const all = useApp((s) => listed(s).chats)
   const place = useApp((s) => chosenModel(s)?.place)
   const project = useApp((s) => projectOf(s, s.projectId))
-  if (project) return <NewThread project={project} />
+  if (project) return <NewConversation project={project} />
   const chats = recent(all).slice(0, 3)
   return (
     <>

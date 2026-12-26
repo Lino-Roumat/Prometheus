@@ -20,7 +20,8 @@ export const changesFile = (s: Step) => CHANGE.includes(s.tool) && opensFile(s) 
 export const changedIn = (m: Message) => m.steps.filter(changesFile).map(fileIn)
 
 const change: Kind = {
-  mood: 'code',
+  mood: 'write',
+  icon: 'pen',
   now: (s) => t.changing(name(s)),
   line: (s) => (s.state === 'failed' ? t.notChanged(name(s)) : value(s, 'same') ? t.same(name(s)) : t.changed(name(s))),
   more: (s) => field(s, 'diff') && <Diff text={field(s, 'diff')!} />,
@@ -28,7 +29,8 @@ const change: Kind = {
 
 export const fileKinds: Record<string, Kind> = {
   show_project_file: {
-    mood: 'search',
+    mood: 'read',
+    icon: 'file',
     now: (s) => t.opening(name(s)),
     line: (s) => (s.state === 'failed' ? t.notShown : t.showed(name(s))),
   },

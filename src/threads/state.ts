@@ -16,13 +16,13 @@ export async function branch(messageId: string) {
   await refreshChats()
 }
 
-/** An empty message box for a chat of its own in the project. */
-export function newThread(projectId: string) {
+/** An empty message box for a conversation of its own in the project, beside the main chat and below no other. */
+export function newConversation(projectId: string) {
   goTo('home')
   set({ projectId })
 }
 
-/** The next question begins a new main chat. The old one goes on as a thread. */
+/** The next question begins a new main chat. The old one stays as a conversation of its own. */
 export async function endMain(projectId: string) {
   if (!(await attempt(call('end_main', { id: projectId, title: text.threads.until(new Date()) }).then(() => true)))) return
   await refreshChats()

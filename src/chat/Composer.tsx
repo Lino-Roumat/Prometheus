@@ -19,7 +19,7 @@ import { ModelMenu } from './ModelMenu'
 import { send as ask } from './send'
 import { Globe } from '../web/Globe'
 
-/** With a project and no chat, `main` begins its main chat, and without it a thread. */
+/** With a project and no chat, `main` begins its main chat, and without it a conversation beside that. */
 export function Composer({ chatId, projectId, main, placeholder }: { chatId?: string; projectId?: string; main?: boolean; placeholder: string }) {
   const id = chatId ?? (projectId && (main ? projectId : `new:${projectId}`)) ?? 'new'
   const [draft, setDraft] = useState(drafts.get(id) ?? EMPTY)
