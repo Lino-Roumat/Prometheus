@@ -37,3 +37,11 @@
 .sent .button { font-size: .875rem; }
 
 .seen .pick { align-self: flex-start; }
+
+.repo-work { display: grid; gap: .35rem; padding: .875rem 1rem; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); line-height: 1.5; font-size: .875rem; overflow-wrap: anywhere; }
+.repo-work header { display: flex; align-items: center; gap: .5rem; }
+.repo-work small { margin-left: auto; color: var(--mu); }
+.repo-work summary { cursor: pointer; color: var(--kw); }
+.repo-work details p { margin: .25rem 0; color: var(--mu); user-select: text; }
+.repo-work .repo-warning { color: var(--bad); }
+.repo-response summary { cursor: pointer; color: var(--mu); font-size: .875rem; }

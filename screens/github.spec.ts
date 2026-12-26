@@ -47,6 +47,10 @@ test('a project works on a repository, and the person decides what is sent', asy
 
   const sent = answer(page).getByRole('region', { name: 'Sent to GitHub' })
   await expect(sent).toContainText('Pull request #9Raise a flag', { timeout: 15_000 })
+  const work = answer(page).getByRole('region', { name: 'Repository work' })
+  await expect(work).toContainText('GitHub confirmed pull request #9')
+  await expect(work).toContainText('2 test runs, 1 failed')
+  await expect(work).toContainText('1 file changed')
   await answer(page).getByRole('button', { name: /Worked for/ }).click()
   const steps = answer(page).locator('.steps')
   await expect(steps.getByText('Read issue #3')).toBeVisible()
@@ -64,6 +68,10 @@ test('a project works on a repository, and the person decides what is sent', asy
   await card(page).getByRole('button', { name: 'Send to GitHub' }).click()
   await expect(answer(page).getByRole('region', { name: 'Sent to GitHub' })).toContainText('Comment on pull request #9', { timeout: 15_000 })
 
+  await expect(work).toContainText('You declined the send')
+  await expect(work).not.toContainText('GitHub confirmed')
+  await expect(answer(page).locator('.repo-response')).toHaveCount(1)
+  await expect(answer(page).locator('.repo-response')).not.toHaveAttribute('open', '')
   await page.locator('.topbar-title').getByRole('button', { name: 'My boat' }).click()
   await expect(section(page).getByText('On pull request #9, Raise a flag')).toBeVisible()
   await expect(section(page).getByText('1 changed file not on GitHub yet')).toBeVisible()

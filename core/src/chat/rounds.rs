@@ -9,7 +9,7 @@ use super::job::{Desk, Job};
 use super::prompt;
 use crate::events::{Event, Phase};
 use crate::problem::Result;
-use crate::store::new_id;
+use crate::store::{new_id, StepState};
 use crate::tools::{Missing, Next, Tools, CALCULATE};
 use crate::wire::{self, Ended, Request, ToolCall, Turn};
 use std::sync::Mutex;
@@ -94,6 +94,8 @@ pub struct Written {
 
 /// What an answer is written with, from its first round to its last.
 pub struct Bench {
+    audit: bool,
+    reminded: bool,
     pub desk: Desk,
     pub hold: Hold,
     pub count: Count,
@@ -129,14 +131,30 @@ impl Job {
     pub async fn write(&self, draft: &Mutex<Draft>, mut tools: Tools) -> Result<Written> {
         let mut bench = self.bench(&mut tools).await?;
         let said = self.rounds(draft, &mut bench, tools, 1, &|hold, tools| self.read(hold, tools)).await?;
-        Ok(Written { but: said.cut_short.then_some("cut_short"), next: said.next, desk: bench.desk })
+        let but = if said.cut_short {
+            Some("cut_short")
+        } else if bench.audit && said.next == Next::GoOn && self.listed_only()? {
+            Some("github_unread")
+        } else { None };
+        Ok(Written { but, next: said.next, desk: bench.desk })
+    }
+
+    fn listed_only(&self) -> Result<bool> {
+        let steps = self.all.store.message(&self.answer)?.steps;
+        Ok(steps.iter().any(|s| matches!(s.tool.as_str(), "list_files" | "list_github" | "read_github" | "find_text"))
+            && !steps.iter().any(|s| s.tool == "read_file" && s.state == StepState::Done))
     }
 
     pub async fn bench(&self, tools: &mut Tools) -> Result<Bench> {
         let desk = self.sit_down().await?;
         make_room(tools, desk.route.memory);
         let hold = Hold::new(desk.route.memory, tools);
-        Ok(Bench { desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
+        let store = &self.all.store;
+        let audit = !self.is_max() && tools.iter().any(|t| t.spec().name == "list_github")
+            && tools.iter().any(|t| t.spec().name == "read_file")
+            && store.message(&self.answer)?.parent_id.as_deref().map(|id| store.message(id)).transpose()?
+                .is_some_and(|q| q.written_by.is_none() && crate::github::intent::audit(&q.body));
+        Ok(Bench { audit, reminded: false, desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
     }
 
     /// Goes on until the model asks for nothing more. `patience` is how many times more rounds than usual it may take.
@@ -255,6 +273,13 @@ impl Job {
 
     /// What the model is told when it wants to end its answer and something is still missing.
     async fn missing(&self, tools: &Tools, said: &str, bench: &mut Bench, turns: &[Turn], draft: &Mutex<Draft>) -> Result<Option<String>> {
+        // One reminder after a listing, never after a refusal or a request for clarification.
+        if bench.audit && !bench.reminded && !said.trim_end().ends_with('?') && self.listed_only()?
+            && !self.all.store.message(&self.answer)?.steps.iter().any(|s| s.state == StepState::Refused)
+        {
+            bench.reminded = true;
+            return Ok(Some(format!("{LOOKED} No files were read. For this audit use read_file on relevant source and tests, then cite paths. If blocked, explain the limits. Do not edit or send anything.")));
+        }
         for t in tools {
             match t.missing(said).await {
                 None => {}

@@ -114,6 +114,9 @@ impl GitHub {
         if version.is_empty() {
             return Err(Problem::new("github_trouble"));
         }
+        if !text(&p, "html_url").eq_ignore_ascii_case(&format!("https://github.com/{}/pull/{number}", repo.name)) {
+            return Err(Problem::new("github_trouble"));
+        }
         let files = self.changed_files(repo, number, &p).await?;
         let (runs, _) = self.runs(repo, &version).await?;
         let about = self.api.get(&base).await?;
@@ -146,7 +149,11 @@ impl GitHub {
             return Err(Problem::new("github_moved"));
         }
         let path = format!("/repos/{}/pulls/{}", repo.name, r.number);
-        let Err(p) = self.api.put(&format!("{path}/merge"), &json!({ "sha": r.version, "merge_method": r.way })).await else { return Ok(()) };
+        let p = match self.api.put(&format!("{path}/merge"), &json!({ "sha": r.version, "merge_method": r.way })).await {
+            Ok(reply) if reply["merged"] == true => return Ok(()),
+            Ok(_) => Problem::new("github_unmerged"),
+            Err(p) => p,
+        };
         // an answer can get lost on its way, so what GitHub has now decides
         let now = self.api.get(&path).await.unwrap_or_default();
         let same = text(&now["head"], "sha") == r.version;

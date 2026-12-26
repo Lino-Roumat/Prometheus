@@ -206,6 +206,12 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
         system.text.push_str(&format!("\n\n{hint}"));
     }
     let project = chat.project_id.as_ref().map(|id| store.project(id)).transpose()?;
+    if project.as_ref().is_some_and(|p| p.repo.is_some()) && tools.iter().any(|t| t.spec().name == "read_file")
+        && history.last().is_some_and(|q| q.written_by.is_none() && crate::github::intent::audit(&q.body))
+    {
+        system.text.push_str("\n\n");
+        system.text.push_str(crate::github::intent::GUIDE);
+    }
     // what tools find needs room too
     let memory = if tools.is_empty() { memory } else { memory.map(|m| m / 4 * 3) };
     // before the files, which measure how much room is left

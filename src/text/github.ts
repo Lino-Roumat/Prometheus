@@ -178,6 +178,28 @@ export const github = {
     no: 'Leave it as it is',
   },
 
+  work: {
+    title: 'Repository work',
+    model: 'Model response · pull request unconfirmed',
+    calls: (n: number) => count(n, 'tool call'),
+    counts: (read: number, changed: number, undone: boolean) => `${count(read, 'file')} read · ${count(changed, 'file')} ${undone ? 'restored' : 'changed'}`,
+    read: 'Read', changed: 'Changed', restored: 'Restored',
+    command: (command: string, result: string) => `${command} · ${result}`,
+    declinedRun: 'Declined',
+    ran: (n: number) => `${count(n, 'command')} requested. Expand for results.`,
+    none: 'No local commands requested.',
+    exit: (n: number) => `Exit code ${n}`,
+    pull: (n: number) => `Checks on #${n}`,
+    main: 'Main branch checks',
+    unknown: 'No confirmed result',
+    failed: (n: number) => `${count(n, 'step')} failed, stopped or incomplete. See the steps above.`,
+    approval: 'Waiting for your approval.',
+    declined: 'You declined the send. Ask again to review the changes before sending.',
+    confirmed: (n: number) => `GitHub confirmed pull request #${n}.`,
+    unconfirmed: 'No confirmed pull request for this attempt.',
+    local: 'No pull request was attempted in this answer.',
+  },
+
   sent: {
     label: 'Sent to GitHub',
     pull: (n: number) => `Pull request #${n}`,

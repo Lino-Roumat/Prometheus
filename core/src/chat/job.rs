@@ -184,7 +184,15 @@ impl Job {
         }
         let (quiz, ask): (Tools, Tools) = cards.into_iter().partition(|t| t.spec().name == cards::QUIZ);
         tools.extend(ask.into_iter().chain(files));
-        let used = self.all.store.messages_before(&self.answer)?.into_iter().flat_map(|m| m.steps).map(|s| s.tool).collect();
+        let history = self.all.store.messages_before(&self.answer)?;
+        let wants_repo = history.last().is_some_and(|q| q.role == "user" && q.written_by.is_none()
+            && (github::intent::requested(&q.body) || github::intent::audit(&q.body)));
+        let mut used: std::collections::HashSet<_> = history.into_iter().flat_map(|m| m.steps).map(|s| s.tool).collect();
+        if wants_repo {
+            if let Some(first) = github.first() {
+                used.insert(first.spec().name.to_owned());
+            }
+        }
         let kits = vec![
             Kit { name: "github", about: github::about(&github), tools: github },
             Kit { name: "threads", about: threads::ABOUT, tools: threads },
