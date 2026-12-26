@@ -196,7 +196,9 @@ fn told(page: &str, scripted: bool, t: &Tried) -> (String, bool) {
     }
     match t.moves {
         Some(true) => out.push("Its drawing moves.".into()),
-        Some(false) => out.push("Its drawing stood still at the end. Make sure that this is right.".into()),
+        // small models often forget something for the second round, and call it done when the start screen is back
+        Some(false) if scripted => out.push("Its drawing stood still at the end. If this is a game, play on: after it is over, start it again, move, and look whether it moves again. Games often break there.".into()),
+        Some(false) => out.push("Its drawing stood still at the end.".into()),
         None => {}
     }
     if !well {
@@ -247,7 +249,7 @@ impl Tool for TryPage {
             "page": { "type": "string", "description": "Its file, such as index.html" },
             "script": { "type": "string", "description": "JavaScript that plays the page and returns what you want to know, such as: await click('#start'); await press('ArrowUp'); await wait(500); return score" },
         });
-        spec(TRY, "Opens a page or game of the project out of sight, and says what it shows and what goes wrong. With a script you check that it does what it should, in a game also that a second round can be played. Without one, all buttons and keys are pressed.", inputs, &["page"])
+        spec(TRY, "Opens a page or game of the project out of sight, and says what it shows and what goes wrong. With a script you check that it does what it should. Without one, all buttons and keys are pressed.", inputs, &["page"])
     }
     fn starting(&self, i: &Value) -> Value {
         json!({ "path": word(i, "page"), "itself": i["itself"] == true })
@@ -320,6 +322,7 @@ mod tests {
         assert!(well && said.contains("may only come from that"), "{said}");
         let (said, well) = told("game.html", true, &Tried { returned: Some("{\"score\":3}".into()), ..Tried::default() });
         assert!(well && said.contains("returned: {\"score\":3}") && !said.contains("pressed"), "{said}");
+        assert!(told("game.html", true, &fine).0.contains("start it again") && !told("game.html", false, &fine).0.contains("start it again"));
         assert!(!told("game.html", true, &Tried { broke: Some("Nothing fits #go".into()), ..Tried::default() }).1);
     }
 }
