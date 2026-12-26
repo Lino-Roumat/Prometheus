@@ -37,6 +37,7 @@ export function Updates() {
           ? <Button kind="main" disabled={leaving} onClick={() => void restart()}>{leaving ? t.restarting : onPhone ? own.now : t.restart}</Button>
           : <Button disabled={under} onClick={look}>{t.check}</Button>}
       </Row>
+      <Row name={t.publisher} about={t.unsigned} />
       <Row name={t.itself} about={t.itselfAbout}><Switch label={t.itself} on={itself} onChange={turn} /></Row>
     </>
   )

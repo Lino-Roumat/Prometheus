@@ -11,6 +11,8 @@ pub struct Shop(pub bool);
 
 #[async_trait]
 impl Source for Shop {
+    fn accepts_publisher(&self, _: &Path) -> bool { true }
+
     async fn latest(&self) -> Result<Option<Release>, Problem> {
         let digest = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
         Ok(self.0.then(|| Release { version: "99.0.0".into(), size: 5, commit: "a".repeat(40), digest: digest.into() }))

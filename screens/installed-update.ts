@@ -7,7 +7,14 @@ const call = (name: string, args: object) => app.evaluate(([n, a]) => (window as
 const kept = { name: 'Kept through the update', instructions: 'Stay here.' }
 
 if (process.argv[2] === 'write') await call('save_project', kept)
-const { projects } = await call('start', {})
+const { projects, notice } = await call('start', {})
+if (process.argv[2] === 'backup') {
+  const check = (selected: string | null) => app.evaluate((selected) => (window as any).__TAURI_INTERNALS__.invoke('check_copy', { selected }), selected)
+  const copy = await check(null)
+  const again = await check(copy.copy.name)
+  if (again.projects !== projects.length || again.copy.kind !== 'manual') throw Error('Recovery preview did not match the saved workspace')
+}
+if (process.argv[2] === 'recovered' && notice?.code !== 'restored') throw Error('Expected to start from the tested backup')
 const found = projects.filter((p: typeof kept) => p.name === kept.name && p.instructions === kept.instructions).length
 console.log(`${found} saved`)
 process.exit(found === 1 ? 0 : 1)

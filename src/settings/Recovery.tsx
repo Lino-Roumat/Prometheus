@@ -1,0 +1,114 @@
+import { useEffect, useState } from 'react'
+import { asProblem, shell } from '../host'
+import { attempt } from '../store'
+import { explain, text } from '../text'
+import { Button, Dialog, IconButton } from '../ui/parts'
+import './recovery.css'
+
+const t = text.recovery
+interface Copy {
+  name: string
+  kind: keyof typeof t.kind
+  bytes: number | null
+}
+interface Result {
+  copy: Copy
+  chats: number
+  messages: number
+  projects: number
+  files: number
+  versions: number
+  saved: number
+  omitted: number
+  included: { name: string; owner: string; versions: number; extracted: boolean }[]
+  outside: { kind: keyof typeof t.external; owner: string | null; name: string; status: keyof typeof t.status }[]
+}
+
+function dateOf(name: string) {
+  const parts = /^prometheus-(\d{4}-\d\d-\d\d)(?:T(\d{13}))?(?:-manual)?\.db$/.exec(name)
+  if (!parts) return name
+  const date = parts[2] ? new Date(Number(parts[2])) : new Date(parts[1] + 'T12:00')
+  return Number.isNaN(date.getTime()) ? name : date.toLocaleString('en', { dateStyle: 'medium', timeStyle: parts[2] ? 'medium' : undefined })
+}
+
+function Report({ result: r, made }: { result: Result; made: boolean }) {
+  const absent = r.outside.filter((item) => item.status === 'missing').length
+  const unknown = r.outside.filter((item) => item.status === 'unknown').length
+  return (
+    <section className="recovery-report" aria-label={t.passed}>
+      <strong role="status">{made ? t.created : t.passed}</strong>
+      <small>{r.copy.name}</small>
+      <p>{t.counts(r.chats, r.messages, r.projects, r.files, r.versions, r.saved)}</p>
+      {r.omitted > 0 && <p className="caution">{t.omitted(r.omitted)}</p>}
+      {r.included.length > 0 && <details>
+        <summary>{t.included(r.included.length)}</summary>
+        <ul>{r.included.map((file, i) => <li key={i}>
+          <span>{file.owner} / {file.name}</span>
+          {file.extracted && <small>{t.extracted}</small>}
+          {file.versions > 0 && <small>{t.versions(file.versions)}</small>}
+        </li>)}</ul>
+      </details>}
+      {absent > 0 && <b className="caution">{t.missing(absent)}</b>}
+      {unknown > 0 && <b className="caution">{t.unchecked(unknown)}</b>}
+      {r.outside.length > 0 && <details open={absent + unknown > 0}>
+        <summary>{t.outside}</summary>
+        <p className="muted">{t.location}</p>
+        <ul>{r.outside.map((item, i) => <li key={i}>
+          <span>{t.external[item.kind]} · {item.owner && <>{item.owner} / </>}{item.name}</span>
+          <small className={item.status === 'present' ? '' : 'caution'}>{t.status[item.status]}</small>
+        </li>)}</ul>
+      </details>}
+    </section>
+  )
+}
+
+export function Recovery({ close }: { close: () => void }) {
+  const [copies, list] = useState<Copy[] | null>(null)
+  const [selected, select] = useState('')
+  const [result, show] = useState<Result | null>(null)
+  const [busy, checking] = useState(false)
+  const [made, creating] = useState(false)
+  const [problem, fail] = useState('')
+  useEffect(() => {
+    void shell<Copy[]>('saved_copies').then((items) => {
+      list(items)
+      select(items[0]?.name ?? '')
+    }).catch((e) => { list([]); fail(explain(asProblem(e)).text) })
+  }, [])
+  async function check(name: string | null) {
+    checking(true)
+    creating(name === null)
+    show(null)
+    fail('')
+    try {
+      const report = await shell<Result>('check_copy', { selected: name })
+      list((items) => [report.copy, ...(items ?? []).filter((c) => c.name !== report.copy.name)])
+      select(report.copy.name)
+      show(report)
+    } catch (e) {
+      const p = asProblem(e)
+      fail(p.code === 'damaged' ? t.damaged : explain(p).text)
+    } finally { checking(false) }
+  }
+  return (
+    <Dialog title={t.title} onClose={close} className="recovery" locked={busy}>
+      <header><h2>{t.title}</h2><IconButton icon="close" label={text.close} disabled={busy} onClick={close} /></header>
+      <p>{t.intro}</p>
+      <p className="muted">{t.scope} {t.excluded}</p>
+      {copies === null ? <p>{t.loading}</p> : copies.length ?
+        <select aria-label={t.select} value={selected} disabled={busy} onChange={(e) => { select(e.target.value); show(null); fail('') }}>
+          {copies.map((c) => <option key={c.name} value={c.name}>{t.kind[c.kind]} · {dateOf(c.name)}{c.bytes !== null && ` · ${t.size(c.bytes)}`}</option>)}
+        </select> : !problem && <p>{t.empty}</p>}
+      <div className="actions">
+        <Button kind="main" disabled={!selected || busy} onClick={() => void check(selected)}>{t.check}</Button>
+        <Button disabled={!copies || busy} onClick={() => void check(null)}>{t.create}</Button>
+        <Button disabled={busy} onClick={() => void attempt(shell('open_copies'))}>{text.settings.openFolder}</Button>
+      </div>
+      {busy && <p role="status">{t.checking}</p>}
+      {problem && <p role="alert" className="caution">{t.failed} {problem}</p>}
+      {result && <Report result={result} made={made} />}
+      <p className="muted">{t.keep}</p>
+      <details><summary>{t.steps}</summary><p>{t.how}</p><code>{t.path}</code></details>
+    </Dialog>
+  )
+}

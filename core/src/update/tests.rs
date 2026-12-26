@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 struct Shop {
     newest: Mutex<Option<Release>>,
     closed: AtomicBool,
+    reject: AtomicBool,
     broken: AtomicBool,
     fetched: AtomicUsize,
 }
@@ -19,6 +20,8 @@ fn release(version: &str) -> Release {
 
 #[async_trait]
 impl Source for Shop {
+    fn accepts_publisher(&self, _: &Path) -> bool { !self.reject.load(Relaxed) }
+
     async fn latest(&self) -> Result<Option<Release>> {
         if self.closed.load(Relaxed) {
             return Err(Problem::new("update_network"));
@@ -185,5 +188,17 @@ fn the_new_version_says_that_it_is_there() {
     assert_eq!(app.now().went, Some(Went { version: CURRENT.into(), well: true }));
     app.seen();
     assert_eq!(app.now().went, None);
+    assert_eq!(t.open().now().went, None);
+}
+
+#[tokio::test]
+async fn a_matching_digest_cannot_override_a_publisher_failure() {
+    let t = Trial::new();
+    t.publish("99.0.0");
+    let app = t.open();
+    app.look(false).await;
+    t.shop.reject.store(true, Relaxed);
+    assert_eq!(app.start().unwrap_err().code, "update_publisher");
+    assert_eq!(t.open().now().stage, Stage::Idle);
     assert_eq!(t.open().now().went, None);
 }

@@ -31,7 +31,8 @@ impl App {
             self.noted(&request).await?;
             let calm = calm.await?;
             self.copy_for_update().await?;
-            self.updates().start()?;
+            let updates = self.updates().clone();
+            tokio::task::spawn_blocking(move || updates.start()).await.map_err(|_| Problem::new("update_launch"))??;
             Ok(calm)
         };
         let done = work.await;

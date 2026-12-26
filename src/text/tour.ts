@@ -24,7 +24,7 @@ export const tour = {
     notes: 'notes.md',
   },
 
-  search: ['Find the right message', 'Search takes you to the message with the words you looked for, and marks them. Press Enter to open your latest search.'],
+  recovery: ['Test your backups', 'On this PC, open Manage backups to test a copy in a temporary profile. Check which project files are included and which originals you need to save separately.'],
 
   work: ['What happened in your repository', 'See the files your model read and changed, which commands it requested and what GitHub confirmed. Declined a send? Ask again to review the changes.'],
 } as const
