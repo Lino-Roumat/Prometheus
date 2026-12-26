@@ -45,6 +45,11 @@ pub trait Tool: Send + Sync {
         String::new()
     }
 
+    /// Words added behind the question, for what a small model has forgotten by the time it has read that far.
+    fn about(&self, _question: &str) -> Option<String> {
+        None
+    }
+
     /// How many times in a row a model may ask for tools in one answer.
     fn rounds(&self) -> usize {
         8

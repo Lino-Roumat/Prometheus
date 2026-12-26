@@ -155,6 +155,20 @@ async fn a_list_with_open_steps_is_gone_on_with() {
 }
 
 #[tokio::test]
+async fn many_wishes_ask_for_a_list() {
+    let w = Work::new().await;
+    let asked = |w: &Work| w.questions().last().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].to_string();
+    let id = w.say(None, "Hello, please:\n- draw a sail\n- add a mast\n- paint it red").await;
+    w.t.done(&id).await;
+    assert!(asked(&w).contains("(These are 3 things. Write them down with to_do first, then begin.)"), "{}", asked(&w));
+    // it is not a part of what the person wrote, and a short question goes without it
+    assert!(!w.t.chat(&id).await["messages"][0]["body"].to_string().contains("Write them down"));
+    w.say(Some(&id), "Hello again").await;
+    w.t.done(&id).await;
+    assert!(!asked(&w).contains("to_do first"));
+}
+
+#[tokio::test]
 async fn tools_for_something_else_wait_until_they_are_needed() {
     let w = Work::new().await;
     fs::write(w.at.join("a.txt"), "one").unwrap();

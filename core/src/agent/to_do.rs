@@ -43,6 +43,16 @@ fn tidy(name: &str) -> String {
     bare.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LONG).collect()
 }
 
+/// How many things the person wrote below each other.
+fn asked(question: &str) -> usize {
+    let point = |l: &str| {
+        let bare = l.trim_start_matches(|c: char| c.is_ascii_digit());
+        let after = if bare.len() < l.len() { bare.strip_prefix(['.', ')']) } else { l.strip_prefix(['-', '*', '•']) };
+        after.is_some_and(|rest| rest.starts_with(' ') && !rest.trim().is_empty())
+    };
+    question.lines().map(str::trim).filter(|l| point(l)).count()
+}
+
 /// Small models write a list as text now and then, or a single thing without a list.
 fn list(v: &Value) -> Vec<Value> {
     match v {
@@ -135,6 +145,10 @@ impl Tool for ToDo {
         });
         spec(TO_DO, "Your list for a job with three or more parts, which the person sees. Write it before you begin. Tick off a step when it is done, together with your next call.", inputs, &[])
     }
+    fn about(&self, question: &str) -> Option<String> {
+        let many = asked(question);
+        (many > 2).then(|| format!("(These are {many} things. Write them down with to_do first, then begin.)"))
+    }
     fn alongside(&self) -> bool {
         true
     }
@@ -167,6 +181,13 @@ mod tests {
         }
         assert_eq!(names(json!(["[x] Look", "3D view"])), [("Look".to_string(), true), ("3D view".to_string(), false)]);
         assert!(parts(&json!(null)).is_empty() && parts(&json!([1, ""])).is_empty());
+    }
+
+    #[test]
+    fn a_question_with_many_points_asks_for_a_list() {
+        assert_eq!(asked("Make a page:\n- a title\n* a picture\n  • a map"), 3);
+        assert_eq!(asked("1. Repair it\n2) Test it\n10. Say so"), 3);
+        assert_eq!(asked("hi\n-5 degrees\n2026 was good\n3.5 is a number\n---\n**Bold**\n- "), 0);
     }
 
     #[test]
