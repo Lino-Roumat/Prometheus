@@ -8,7 +8,7 @@ export const threads = {
   tree: (project: string) => `Conversations in ${project}`,
   unfold: (project: string) => `Show the conversations in ${project}`,
   fold: (project: string) => `Hide the conversations in ${project}`,
-  newTitle: 'What should this conversation be about?',
+  newTitle: 'What should we talk about?',
   newAbout: 'It knows the instructions and files of the project and what was made in it, but not what you said in the main chat.',
   newPlaceholder: 'Ask anything',
   none: 'Nothing yet. Ask in the message box to begin the main chat, or start a new conversation about something else.',

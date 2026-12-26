@@ -21,5 +21,5 @@ dialog.tour.lit::backdrop { background: none; }
 .tour-picture { flex: 0 1 20rem; min-height: 0; padding: 0 2.25rem; display: flex; flex-direction: column; justify-content: safe center; gap: 16px; overflow: hidden; border-bottom: 1px solid var(--line); border-radius: 11px 11px 0 0; background: var(--bg); }
 .tour-picture > * { flex: none; zoom: .8; }
 .tour-picture > .question { font-size: 1.125rem; line-height: 1.6; }
-.tour-picture button { opacity: 1; }
+.tour-picture :is(button, .under) { opacity: 1; }
 .tour-ask > :is(p, .actions) { margin-top: .75rem; }

@@ -155,7 +155,14 @@ impl Store {
         let count: i64 = db.query_row("SELECT count(*) FROM messages WHERE chat_id = ?1", [id], |r| r.get(0))?;
         let used: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM chats WHERE branch_of = ?1)
             OR EXISTS(SELECT 1 FROM jobs WHERE main_id = ?1 OR thread_id = ?1)", [id], |r| r.get(0))?;
-        if count != 2 || used || c.main || &c.choices() != expected {
+        // the person may have changed the question or tried again, and then only the new answer is there
+        let theirs: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM messages a JOIN messages q ON q.id = a.parent_id
+             WHERE a.chat_id = ?1 AND (q.written_by IS NULL OR a.created_at > q.created_at + 1000))",
+            [id],
+            |r| r.get(0),
+        )?;
+        if count != 2 || used || theirs || c.main || &c.choices() != expected {
             return Err(Problem::new("undo_late"));
         }
         Ok(())
