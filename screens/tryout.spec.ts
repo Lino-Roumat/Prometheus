@@ -92,6 +92,28 @@ test('the steps of a big job are a list that is ticked off', async ({ page, open
   await expect(answer(page)).toContainText('All steps are done.')
 })
 
+test('a game whose second round does not start is found, also when the model does not see it', async ({ page, open }) => {
+  await open('strata')
+  await folder(page)
+  /** Moves until it is over, and the space key begins again. `ends` is what it does with its clock then. */
+  const boat = (ends: string) => `<canvas id="sea" width="90" height="30"></canvas><script>
+const pen = document.getElementById('sea').getContext('2d')
+let x = 0, clock
+const draw = () => { pen.clearRect(0, 0, 90, 30); pen.fillRect(x, 5, 10, 10) }
+const sail = () => { x = x - -3; draw(); if (x > 60) { ${ends} } }
+addEventListener('keydown', (e) => { if (e.key === ' ') { x = 0; draw() } else clock ??= setInterval(sail, 30) })
+draw()</script>`
+  const script = "await press('ArrowRight'); await wait(1500); await press(' '); return 'It starts again'"
+  await ask(page, uses(
+    ['write_file', { path: 'stuck.html', text: boat('clearInterval(clock)') }], ['try_page', { page: 'stuck.html', script }],
+    ['write_file', { path: 'fine.html', text: boat('clock = clearInterval(clock)') }], ['try_page', { page: 'fine.html', script }],
+  ))
+  await unfold(page)
+  await steps(page).getByRole('button', { name: 'Found a problem in stuck.html' }).click()
+  await expect(steps(page)).toContainText('So a second round can’t be played.')
+  await expect(steps(page)).toContainText('Played fine.html, nothing broke')
+})
+
 test('a page that is tried cannot read files with passwords', async ({ page, open }) => {
   await open('strata')
   await folder(page)

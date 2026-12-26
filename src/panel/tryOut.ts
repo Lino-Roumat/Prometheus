@@ -82,7 +82,7 @@ async function openPage(address: string, lines: string, script: string | null = 
     const seen = await tell({ look: true })
     if (!seen) return found(played, t.stuck)
     const more = { ...played, seen: words(seen.seen, 2000) ?? '', moves: typeof seen.moves === 'boolean' ? seen.moves : null }
-    return seen.empty === true ? found(more, t.empty) : found(more)
+    return found(more, ...(seen.empty === true ? [t.empty] : seen.stands === true ? [t.stands] : []))
   } finally {
     frame.remove()
     window.removeEventListener('message', listen)

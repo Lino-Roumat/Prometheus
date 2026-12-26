@@ -6,7 +6,7 @@
   /** Pages with more on them are cut. */
   const SEEN = 2000
   const RETURNED = 4000
-  const KEYS = [['Enter', 'Enter', 13], [' ', 'Space', 32], ['ArrowLeft', 'ArrowLeft', 37], ['ArrowUp', 'ArrowUp', 38], ['ArrowRight', 'ArrowRight', 39], ['ArrowDown', 'ArrowDown', 40], ['w', 'KeyW', 87], ['a', 'KeyA', 65], ['s', 'KeyS', 83], ['d', 'KeyD', 68]]
+  const KEYS = [['Enter', 'Enter', 13], [' ', 'Space', 32], ['ArrowLeft', 'ArrowLeft', 37], ['ArrowUp', 'ArrowUp', 38], ['ArrowRight', 'ArrowRight', 39], ['ArrowDown', 'ArrowDown', 40], ['w', 'KeyW', 87], ['a', 'KeyA', 65], ['s', 'KeyS', 83], ['d', 'KeyD', 68], ['r', 'KeyR', 82]]
   const OTHERS = { Escape: 27, Tab: 9, Backspace: 8, Delete: 46, Shift: 16, Control: 17 }
   const all = (what) => [...document.querySelectorAll(what)].slice(0, MOST)
   const wait = (ms) => new Promise((go) => window.setTimeout(go, ms))
@@ -60,10 +60,34 @@
     for (const [name] of KEYS) for (const kind of ['keydown', 'keyup']) key(name, kind)
   }
 
+  const drawings = () => all('canvas').filter((c) => c.width && c.height)
+  /** None for one that draws in another way, which can't be looked at from here. */
+  const pictures = () => drawings().map((c) => (c.getContext('2d') ? c.toDataURL() : null))
+  const changed = (before) => pictures().some((p, n) => p !== before[n])
+
+  /** The drawings before the script pressed its first key, and whether they moved after it. */
+  let atKey = null
+  let moved = false
+  /** Small models forget something for the second round of a game, and call it done when it looks as in the beginning.
+      So when a game moved and now stands still, there must be a key or a button that moves it again. */
+  async function stands() {
+    for (let n = 0; n < 2; n++) {
+      const before = pictures()
+      press()
+      await wait(700)
+      if (changed(before)) return false
+    }
+    return true
+  }
+
   /** What a model's script can use, besides everything in the page. */
   const HELP = {
-    wait,
+    wait: async (ms) => {
+      await wait(ms)
+      if (atKey && !moved) moved = changed(atKey)
+    },
     press: async (name, ms = 60) => {
+      atKey ??= pictures()
       key(name, 'keydown')
       await wait(ms)
       key(name, 'keyup')
@@ -100,10 +124,6 @@
   let frames = 0
   const count = () => void (++frames < 10 && window.requestAnimationFrame(count))
 
-  const drawings = () => all('canvas').filter((c) => c.width && c.height)
-  /** None for one that draws in another way, which can't be looked at from here. */
-  const pictures = () => drawings().map((c) => (c.getContext('2d') ? c.toDataURL() : null))
-
   /** Nothing at all is there, or every drawing is empty. */
   function empty() {
     const body = document.body
@@ -118,7 +138,7 @@
     const before = pictures()
     if (frames < 10 || !before.some(Boolean)) return null
     await wait(700)
-    return pictures().some((p, n) => p !== before[n])
+    return changed(before)
   }
 
   addEventListener('message', async (e) => {
@@ -134,6 +154,7 @@
       let found = {}
       try {
         found = { empty: empty(), moves: await moves(), seen: [document.title, document.body?.innerText.trim()].filter(Boolean).join('\n').slice(0, SEEN) }
+        if (moved && found.moves === false) found.stands = await stands()
       } finally {
         answer(found)
       }

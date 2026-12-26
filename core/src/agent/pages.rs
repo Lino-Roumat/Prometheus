@@ -196,8 +196,6 @@ fn told(page: &str, scripted: bool, t: &Tried) -> (String, bool) {
     }
     match t.moves {
         Some(true) => out.push("Its drawing moves.".into()),
-        // small models often forget something for the second round, and call it done when the start screen is back
-        Some(false) if scripted => out.push("Its drawing stood still at the end. If this is a game, play on: after it is over, start it again, move, and look whether it moves again. Games often break there.".into()),
         Some(false) => out.push("Its drawing stood still at the end.".into()),
         None => {}
     }
@@ -322,7 +320,6 @@ mod tests {
         assert!(well && said.contains("may only come from that"), "{said}");
         let (said, well) = told("game.html", true, &Tried { returned: Some("{\"score\":3}".into()), ..Tried::default() });
         assert!(well && said.contains("returned: {\"score\":3}") && !said.contains("pressed"), "{said}");
-        assert!(told("game.html", true, &fine).0.contains("start it again") && !told("game.html", false, &fine).0.contains("start it again"));
         assert!(!told("game.html", true, &Tried { broke: Some("Nothing fits #go".into()), ..Tried::default() }).1);
     }
 }
