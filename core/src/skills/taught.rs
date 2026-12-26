@@ -1,0 +1,76 @@
+//! The skills that questions of a chat were asked with, as the model reads them.
+
+use super::command::{rest, told};
+use super::tongue::Here;
+use super::tool::left_out;
+use crate::models::{Model, Place};
+use crate::problem::Result;
+use crate::store::{Message, Store};
+use crate::tools::Tools;
+use std::collections::HashMap;
+
+/// What a question says when it is only a command.
+const BEGIN: &str = "Begin.";
+
+#[derive(Default)]
+pub struct Taught {
+    /// For each question with a skill: the words of the skill, and what the person wrote themselves.
+    by: HashMap<String, (String, String)>,
+    /// With little memory they stand in the instructions, which always stay, and not in front of the question.
+    apart: bool,
+    /// The newest is the one that counts.
+    last: Option<(String, String)>,
+}
+
+impl Taught {
+    pub fn read(store: &Store, history: &[Message], answer: &Message, model: &Model, tools: &Tools) -> Result<Taught> {
+        let mut out = Taught::default();
+        if history.iter().all(|m| m.skill.is_none()) {
+            return Ok(out);
+        }
+        let on: Vec<String> = store.skills()?.into_iter().filter(|s| s.on).map(|s| s.name).collect();
+        let names: Vec<&str> = tools.iter().map(|t| t.spec().name).collect();
+        let here = Here { tools: &names, skills: &on };
+        let mut said: Vec<(&str, &str)> = vec![];
+        for (n, m) in history.iter().enumerate() {
+            let Some(used) = &m.skill else { continue };
+            let own = Some(rest(&m.body, Some(used))).filter(|r| !r.is_empty()).unwrap_or(BEGIN).to_string();
+            let mut words = String::new();
+            // one that must stay on this PC is not told to a service online, and one the person left out to nobody
+            if !(used.stays && model.place == Place::Cloud) && !left_out(history, answer, &used.name, n) {
+                words = if said.contains(&(&used.name, &used.words)) {
+                    format!("[I chose the skill \"{}\" again. It stands above.]\n\n", used.name)
+                } else {
+                    let files = store.skill_named(&used.name)?.map(|s| s.files).unwrap_or_default();
+                    told(used, &files, rest(&m.body, Some(used)), &here)
+                };
+                if !said.contains(&(&used.name, &used.words)) {
+                    out.last = Some((used.name.clone(), words.clone()));
+                }
+                said.push((&used.name, &used.words));
+            }
+            out.by.insert(m.id.clone(), (words, own));
+        }
+        Ok(out)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.last.is_none()
+    }
+
+    /// From now on the newest skill stands in the instructions. Returns what to add there.
+    pub fn move_apart(&mut self) -> String {
+        self.apart = true;
+        self.last.as_ref().map_or(String::new(), |(_, words)| format!("\n\n{}", words.trim_end()))
+    }
+
+    /// The words of a question. None for one without a skill.
+    pub fn question(&self, id: &str) -> Option<String> {
+        let (words, own) = self.by.get(id)?;
+        let words = match &self.last {
+            Some((name, _)) if self.apart && !words.is_empty() => format!("[I chose the skill \"{name}\". It stands in your instructions.]\n\n"),
+            _ => words.clone(),
+        };
+        Some(format!("{words}{own}"))
+    }
+}

@@ -9,6 +9,7 @@ use crate::cards;
 use crate::files::news;
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
+use crate::skills::Taught;
 use crate::store::{Chat, FilesLeft, Message, State, Store, Used, ALONE, ANSWERS, JOB, RESULTS};
 use crate::threads::told;
 use crate::tools::Tools;
@@ -58,7 +59,7 @@ fn shared(store: &Store, history: &[Message], chat: &Chat, tools: &Tools) -> Res
 
 /// `apart` when the files come with the last question instead.
 fn turn(store: &Store, m: &Message, model: &Model, is_question: bool, added: &Added) -> Result<Turn> {
-    let Added { all: added, shared, folder, apart } = *added;
+    let Added { all: added, shared, folder, apart, taught } = *added;
     let mut text = String::new();
     let mut pictures = vec![];
     for f in m.files.iter().filter(|_| m.role == "user") {
@@ -82,7 +83,7 @@ fn turn(store: &Store, m: &Message, model: &Model, is_question: bool, added: &Ad
     if m.written_by.as_deref() == Some(JOB) {
         text.push_str(&told::job(&store.chat(&m.chat_id)?.title, &m.said));
     }
-    text.push_str(&m.body);
+    text.push_str(taught.question(&m.id).as_deref().unwrap_or(&m.body));
     Ok(Turn { pictures, ..Turn::new(if m.role == "user" { "user" } else { "assistant" }, text) })
 }
 
@@ -134,6 +135,8 @@ struct Added<'a> {
     /// The model writes files itself, in the project's folder.
     folder: bool,
     apart: bool,
+    /// The skills the questions were asked with.
+    taught: &'a Taught,
 }
 
 /// The conversation after the instructions, up to the question. `results` is the room for what threads bring, in
@@ -225,14 +228,21 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
     let added = Attached::read(store, &history)?;
     // half of the memory, at a careful three letters for each token
     let results = memory.map_or(100_000, |m| fit::room(m) as usize / 2 * 3);
+    let mut taught = Taught::read(store, &history, answer, model, tools)?;
     let mut out = vec![system];
-    out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: false }, results)?);
+    out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: false, taught: &taught }, results)?);
+    // old questions go first when there is no room, and a skill has to stay
+    if !taught.is_empty() && memory.is_some_and(|m| out.iter().map(fit::cost).sum::<u64>() > fit::room(m)) {
+        out.truncate(1);
+        out[0].text.push_str(&taught.move_apart());
+        out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: false, taught: &taught }, results)?);
+    }
     let mut attached = 0;
     if let Some(m) = memory {
         let taken = files.cost(fit::room(m));
         if !added.stay(&out, m, taken) {
             out.truncate(1);
-            out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: true }, results)?);
+            out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: true, taught: &taught }, results)?);
             attached = added.with_last(&mut out, m, taken, &asked);
         }
     }

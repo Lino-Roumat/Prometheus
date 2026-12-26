@@ -1,4 +1,4 @@
-use super::{changes, files, gone, memory, new_id, now, search, steps, threads, Brought, FileInfo, MemoryStep, NewChat, Step, Store, ASKED};
+use super::{changes, files, gone, memory, new_id, now, search, skills, steps, threads, Brought, FileInfo, MemoryStep, NewChat, SkillUse, Step, Store, ASKED};
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
 use rusqlite::{params, Connection, Row};
@@ -108,6 +108,10 @@ pub struct Message {
     /// What the person said in the main chat, when this is a job from there.
     #[serde(skip)]
     pub said: Vec<String>,
+    /// The skill this question was asked with.
+    pub skill: Option<SkillUse>,
+    /// The skills the person did not want for this answer, nor for those after it.
+    pub without: Vec<String>,
 }
 
 /// A question about to be asked.
@@ -118,6 +122,7 @@ pub struct NewQuestion<'a> {
     pub written_by: Option<&'a str>,
     pub brings: &'a [Brought],
     pub said: &'a [String],
+    pub skill: Option<&'a SkillUse>,
 }
 
 /// An answer about to be written, with the question it belongs to.
@@ -146,7 +151,7 @@ impl Message {
     }
 }
 
-const COLUMNS: &str = "id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out, created_at, files_left, facts_left, usage, copy_of IS NOT NULL, written_by, brings, said";
+const COLUMNS: &str = "id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out, created_at, files_left, facts_left, usage, copy_of IS NOT NULL, written_by, brings, said, without";
 
 fn read(r: &Row) -> rusqlite::Result<Message> {
     Ok(Message {
@@ -172,6 +177,8 @@ fn read(r: &Row) -> rusqlite::Result<Message> {
         written_by: r.get(19)?,
         brings: r.get::<_, Option<String>>(20)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
         said: r.get::<_, Option<String>>(21)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
+        without: r.get::<_, Option<String>>(22)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
+        skill: None,
         memory: None,
         steps: vec![],
         changes: None,
@@ -190,6 +197,8 @@ pub(super) fn load(db: &Connection, id: &str) -> Result<Message> {
         if !matches!(m.state, State::Done | State::Waiting | State::Running) {
             m.earlier = gone::earlier(db, id)?;
         }
+    } else {
+        m.skill = skills::of_message(db, id)?;
     }
     Ok(m)
 }
@@ -209,6 +218,7 @@ fn insert_question(db: &Connection, chat_id: &str, parent: Option<&str>, q: &New
         params![id, chat_id, parent, q.body, now(), q.written_by, brings, q.written_by.is_some(), said],
     )?;
     files::attach(db, &id, q.files)?;
+    q.skill.map(|s| skills::mark(db, &id, s)).transpose()?;
     threads::set_brought(db, chat_id, q.brings)?;
     search::index_message(db, &id)?;
     Ok(id)
@@ -300,7 +310,7 @@ impl Store {
 
     /// The question in other words. Its files come along. Returns the answer's id. The question as it was, and all that
     /// came after it, go once that answer is finished.
-    pub fn edit_question(&self, message_id: &str, body: &str, a: &NewAnswer) -> Result<String> {
+    pub fn edit_question(&self, message_id: &str, body: &str, skill: Option<&SkillUse>, a: &NewAnswer) -> Result<String> {
         let mut db = self.db();
         let tx = db.transaction()?;
         let old = load(&tx, message_id)?;
@@ -308,7 +318,7 @@ impl Store {
             return Err(Problem::new("bad_request"));
         }
         let attached: Vec<String> = old.files.into_iter().map(|f| f.id).collect();
-        let question = insert_question(&tx, &old.chat_id, old.parent_id.as_deref(), &NewQuestion { body, files: &attached, brings: &old.brings, ..NewQuestion::default() })?;
+        let question = insert_question(&tx, &old.chat_id, old.parent_id.as_deref(), &NewQuestion { body, files: &attached, brings: &old.brings, skill, ..NewQuestion::default() })?;
         let answer = insert_answer(&tx, &old.chat_id, &question, a)?;
         tx.commit()?;
         Ok(answer)
@@ -321,6 +331,8 @@ impl Store {
         let old = load(&tx, message_id)?;
         let question = old.parent_id.filter(|_| old.role == "assistant").ok_or_else(|| Problem::new("bad_request"))?;
         let answer = insert_answer(&tx, &old.chat_id, &question, a)?;
+        // what they did not want then, they don't want now
+        tx.execute("UPDATE messages SET without = (SELECT without FROM messages WHERE id = ?2) WHERE id = ?1", [&answer, message_id])?;
         tx.commit()?;
         Ok(answer)
     }

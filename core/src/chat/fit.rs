@@ -41,7 +41,7 @@ pub(super) fn described(tools: &Tools) -> u64 {
 /// conversation needs room for what was read and done there.
 pub(super) fn make_room(tools: &mut Tools, memory: Option<u64>) {
     if memory.is_some_and(|m| described(tools) > m / 3) {
-        tools.retain(|t| !t.spec().name.ends_with(crate::inside::NAMED) && t.spec().name != crate::cards::QUIZ);
+        tools.retain(|t| !t.spec().name.ends_with(crate::inside::NAMED) && t.spec().name != crate::cards::QUIZ && t.spec().name != crate::skills::USE);
     }
 }
 
@@ -103,9 +103,9 @@ impl Pile<'_> {
                     continue;
                 }
                 if found {
-                    // what the person said is worth more than what can be looked up again
-                    let asked = t.of.as_ref().is_some_and(|c| c.name == crate::cards::ASK);
-                    t.text = cut(&t.text, if asked { SHORT * 5 } else { SHORT });
+                    // what the person said is worth more than what can be looked up again, and so is what to do
+                    let worth = t.of.as_ref().map_or(1, |c| if c.name == crate::cards::ASK { 5 } else if c.name == crate::skills::USE { 8 } else { 1 });
+                    t.text = cut(&t.text, SHORT * worth);
                 } else if t.sealed.is_empty() {
                     // sealed thinking belongs to its calls as they were written
                     t.thinking.clear();

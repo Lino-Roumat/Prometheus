@@ -6,14 +6,14 @@ use crate::chat::first_title;
 use crate::events::Event;
 use crate::store::{new_id, now, FileInfo, Kind, Memory, NewAnswer, NewChat, NewFile, NewQuestion, ProjectChange, ASKED};
 use crate::threads::told;
-use crate::tools::{At, Outcome, Tool, ToolSpec};
+use crate::tools::{At, Next, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 /// Memory is the last, because it is left out where it works by itself.
-const KINDS: [&str; 4] = ["conversation", "project", "file", "memory"];
+const KINDS: [&str; 5] = ["conversation", "project", "file", "skill", "memory"];
 /// The conversations one answer may begin. Each one keeps the model busy.
 const MOST: usize = 8;
 const REMEMBERED: &str = "It is remembered.";
@@ -164,12 +164,12 @@ impl Tool for Add {
         let or = |words: &str| if own { String::new() } else { words.to_string() };
         ToolSpec {
             name: super::ADD,
-            about: format!("Makes something new in Prometheus when the person asks for it. conversation: a new one in their list, which is answered there by itself. project: an empty one. file: a text file every conversation of a project can use.{}", or(" memory: a fact to remember in every conversation.")),
+            about: format!("Makes something new in Prometheus when the person asks for it. conversation: a new one in their list, which is answered there by itself. project: an empty one. file: a text file every conversation of a project can use. skill: a way of doing one kind of task that the person wants to keep, such as when they say \"save this as a skill\". They see it first and save it themselves.{}", or(" memory: a fact to remember in every conversation.")),
             inputs: json!({ "type": "object", "properties": {
-                "what": { "type": "string", "enum": if own { &KINDS[..3] } else { &KINDS[..] } },
+                "what": { "type": "string", "enum": if own { &KINDS[..4] } else { &KINDS[..] } },
                 "name": { "type": "string", "description": format!("What it is called.{}", or(" Leave out for memory.")) },
-                "text": { "type": "string", "description": format!("conversation: its first message, complete, because nothing from here is known there. project: its instructions, if any. file: all of its words, or just \"last answer\" for what you answered before.{}", or(" memory: the fact in one sentence, with \"you\" for the person.")) },
-                "about": { "type": "string", "description": "project: what it is about, in one line" },
+                "text": { "type": "string", "description": format!("conversation: its first message, complete, because nothing from here is known there. project: its instructions, if any. file: all of its words, or just \"last answer\" for what you answered before. skill: how to do it, step by step, for somebody who knows nothing of this conversation. Leave out names, dates and places that only count today.{}", or(" memory: the fact in one sentence, with \"you\" for the person.")) },
+                "about": { "type": "string", "description": "project: what it is about, in one line. skill: when to use it, one sentence that begins with \"Use when\"" },
                 "project": { "type": "string", "description": format!("The project it goes into. Leave out for the one of this conversation.{}", or(" memory: only for a fact about one project.")) },
                 "model": { "type": "string", "description": "conversation: only when the person named one" }
             }, "required": ["what"] }),
@@ -189,6 +189,12 @@ impl Tool for Add {
             },
             Some("project") => self.project(&inputs, &shown),
             Some("file") => self.file(&inputs, &shown, at),
+            Some("skill") => {
+                let did = self.0.draft_skill(word(&inputs, "name"), word(&inputs, "about"), word(&inputs, "text"), &shown);
+                // they read and decide, and nobody waits for that
+                let next = if did.is_ok() { Next::Over } else { Next::GoOn };
+                return finish(did, shown).next(next);
+            }
             Some("memory") => self.memory(&inputs, &shown, at),
             _ => Err(format!("Say what to add: {}.", KINDS.join(", "))),
         };

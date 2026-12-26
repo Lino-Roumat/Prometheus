@@ -27,6 +27,8 @@ pub(crate) struct Ask {
     /// The model may search the web. Never unless it is said.
     #[serde(default)]
     web: bool,
+    /// The step that shows a new skill, when this question tries it before it is saved.
+    skill_draft: Option<String>,
 }
 
 /// Another try: an edited question when there is text, a new answer when there is none.
@@ -39,6 +41,8 @@ pub(crate) struct Again {
     effort: String,
     #[serde(default)]
     web: bool,
+    /// The skill this answer and those after it do without.
+    without: Option<String>,
 }
 
 impl App {
@@ -73,9 +77,17 @@ impl App {
             (None, Some(project)) if a.main => self.store.main_chat(project)?,
             _ => a.chat_id,
         };
+        let project = match (&there, &a.project_id) {
+            (Some(chat), _) => self.store.chat(chat)?.project_id,
+            (None, new) => new.clone(),
+        };
+        let project = project.map(|id| self.store.project(&id)).transpose()?;
+        let skill = self.skill_for(text, &model, project.as_ref(), a.skill_draft.as_deref())?;
         let file = a.files.first().map(|f| self.store.file(f)).transpose()?;
-        let title = first_title(text, file.as_ref().map(|f| f.info.name.as_str()));
-        let question = NewQuestion { body: text, files: &a.files, ..NewQuestion::default() };
+        // a list of chats that all begin with "/grill-me" says little
+        let said = Some(crate::skills::rest(text, skill.as_ref())).filter(|r| !r.is_empty()).unwrap_or(text);
+        let title = first_title(said, file.as_ref().map(|f| f.info.name.as_str()));
+        let question = NewQuestion { body: text, files: &a.files, skill: skill.as_ref(), ..NewQuestion::default() };
         let (chat, id) = match there {
             Some(chat) => {
                 self.answers.check_free(&chat)?;
@@ -105,10 +117,17 @@ impl App {
             Some("") if old.files.is_empty() => return Err(Problem::new("bad_request")),
             Some(text) => {
                 self.check_pictures(&model, &old.files.iter().map(|f| f.id.clone()).collect::<Vec<_>>())?;
-                self.store.edit_question(&a.message_id, text, &new)?
+                let project = self.store.chat(&old.chat_id)?.project_id.map(|id| self.store.project(&id)).transpose()?;
+                let skill = self.skill_for(text, &model, project.as_ref(), None)?;
+                self.store.edit_question(&a.message_id, text, skill.as_ref(), &new)?
             }
             None => self.store.answer_again(&a.message_id, &new)?,
         };
+        if let Some(name) = a.without {
+            let mut without = self.store.message(&id)?.without;
+            without.push(name);
+            self.store.leave_out(&id, &without)?;
+        }
         self.answers.begin(old.chat_id.clone(), id, model, a.effort);
         self.show(&old.chat_id)
     }

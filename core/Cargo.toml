@@ -30,5 +30,8 @@ url = "2"
 uuid = { version = "1", features = ["v4"] }
 zip = { version = "4", default-features = false, features = ["deflate"] }
 
+[build-dependencies]
+zip = { version = "4", default-features = false, features = ["deflate"] }
+
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"

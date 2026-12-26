@@ -6,7 +6,7 @@ use crate::chat::Answers;
 use crate::events::Event;
 use crate::models::Model;
 use crate::problem::{Problem, Result};
-use crate::store::{Chat, ChatChange, CreationMark, Fact, Memory, Project, ProjectChange, Store};
+use crate::store::{Chat, ChatChange, CreationMark, Fact, Memory, Project, ProjectChange, SkillChange, Store};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -27,6 +27,8 @@ pub enum Back {
     /// A fact that was added, changed or forgotten.
     Facts { before: Vec<Memory>, now: Option<Memory> },
     Creation { id: String, before: CreationMark, now: CreationMark },
+    /// Whether a skill is on, and starts by itself.
+    Skill { id: String, before: SkillChange, now: SkillChange },
     Favourite { key: String, before: bool },
     Listed { service: String, model: Box<Model>, before: bool },
     /// What was archived.
@@ -120,6 +122,10 @@ async fn take(all: &Answers, back: Back) -> Result<()> {
         Back::Project { id, before, now } => {
             same(project_as(&store.project(&id)?, &now), &now)?;
             store.change_project(&id, &before)?;
+        }
+        Back::Skill { id, before, now } => {
+            same(super::skills::skill_as(&store.skill(&id)?, &now), &now)?;
+            store.change_skill(&id, &before)?;
         }
         Back::NewChat { id, original } => {
             // Old steps have no proof of the original state. Keep the conversation.

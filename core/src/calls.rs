@@ -151,7 +151,7 @@ impl App {
         match name {
             "start" => answer(json!({
                 "chats": store.chats()?, "projects": store.projects()?, "busy": self.answers.busy_chats(), "waiting": self.answers.waiting_chats(), "asking": self.answers.open_questions(), "settings": store.settings()?,
-                "favourites": store.favourites()?, "presets": PRESETS, "notice": self.notice, "version": env!("CARGO_PKG_VERSION"), "apps": self.agent.apps.all_now(), "update": self.updates().now(),
+                "favourites": store.favourites()?, "presets": PRESETS, "notice": self.notice, "version": env!("CARGO_PKG_VERSION"), "apps": self.agent.apps.all_now(), "update": self.updates().now(), "skills": store.skills()?,
             })),
             "chats" => answer(store.chats()?),
             "chat" => self.show(&given::<Id>(args)?.id),
@@ -312,6 +312,7 @@ impl App {
             }
             "seen_update" => answer(self.updates().seen()),
             "link_creation" | "link_chat" => self.link_call(name, args),
+            _ if name.contains("skill") => self.skill_call(name, args).await,
             _ if name.starts_with("creation") || name == "page_tried" => self.creation_call(name, args),
             _ => self.github_call(name, args).await,
         }

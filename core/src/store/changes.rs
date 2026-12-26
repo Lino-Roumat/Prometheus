@@ -7,6 +7,7 @@ use serde_json::Value;
 pub struct Copy {
     pub message_id: String,
     pub task: String,
+    pub folder: String,
 }
 
 pub fn of_message(db: &Connection, message_id: &str) -> Result<Option<Value>> {
@@ -30,7 +31,7 @@ impl Store {
     }
 
     pub fn copy_of(&self, message_id: &str) -> Result<Copy> {
-        Ok(self.db().query_row("SELECT message_id, task FROM changes WHERE message_id = ?1", [message_id], |r| Ok(Copy { message_id: r.get(0)?, task: r.get(1)? }))?)
+        Ok(self.db().query_row("SELECT message_id, task, folder FROM changes WHERE message_id = ?1", [message_id], |r| Ok(Copy { message_id: r.get(0)?, task: r.get(1)?, folder: r.get(2)? }))?)
     }
 
     /// The copies that an answer still has.
@@ -42,8 +43,8 @@ impl Store {
     pub fn unfinished_changes(&self) -> Result<Vec<Copy>> {
         Ok(self
             .db()
-            .prepare("SELECT message_id, task FROM changes WHERE about IS NULL")?
-            .query_map([], |r| Ok(Copy { message_id: r.get(0)?, task: r.get(1)? }))?
+            .prepare("SELECT message_id, task, folder FROM changes WHERE about IS NULL")?
+            .query_map([], |r| Ok(Copy { message_id: r.get(0)?, task: r.get(1)?, folder: r.get(2)? }))?
             .collect::<rusqlite::Result<_>>()?)
     }
 

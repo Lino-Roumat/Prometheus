@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::Duration;
 
-const KINDS: [&str; 6] = ["conversation", "project", "creation", "file", "memory", "connector"];
+const KINDS: [&str; 7] = ["conversation", "project", "creation", "file", "skill", "memory", "connector"];
 /// The most in one list. More than this and nobody reads it.
 const MOST: usize = 50;
 
@@ -112,6 +112,7 @@ impl Remove {
                 let p = me.project(inputs["project"].as_str().unwrap_or(""))?;
                 wanted.iter().for_each(|n| add(one_of("file in this project", &p.files, n, |f| (&f.id, &f.name)).map(|f| Line { id: f.id.clone(), name: f.name.clone(), about: json!({ "project": p.name, "in": p.id }) })));
             }
+            "skill" => wanted.iter().for_each(|n| add(me.skill(n).map(|s| Line { id: s.id, name: s.name, about: Value::Null }))),
             "memory" => {
                 let all = me.facts()?;
                 let line = |m: &Memory| Line { id: m.id.clone(), name: m.text.clone(), about: Value::Null };
@@ -163,6 +164,7 @@ impl Remove {
             "project" => me.all.delete_project(&line.id).await,
             "creation" => store.mark_creation(&line.id, &if away { CreationMark { hidden: Some(true), ..CreationMark::default() } } else { CreationMark { deleted: Some(true), ..CreationMark::default() } }),
             "file" => store.remove_project_file(line.about["in"].as_str().unwrap_or_default(), &line.id).map(drop),
+            "skill" => store.delete_skill(&line.id),
             "memory" => store.delete_facts(Some(&line.id)).map(drop),
             _ if line.id == "github" => me.all.toolbox.github.disconnect(),
             _ => me.all.hub.disconnect(&line.id),
@@ -175,7 +177,7 @@ impl Tool for Remove {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "remove_from_prometheus",
-            about: "Archives or deletes conversations, projects, creations, files of a project or remembered facts, or disconnects a connector. Only when the person asked for it. They see the list first and decide, so call it right away with everything they mean, and don't ask them yourself.".into(),
+            about: "Archives or deletes conversations, projects, creations, files of a project, skills or remembered facts, or disconnects a connector. Only when the person asked for it. They see the list first and decide, so call it right away with everything they mean, and don't ask them yourself.".into(),
             inputs: json!({ "type": "object", "properties": {
                 "what": { "type": "string", "enum": KINDS },
                 "names": { "type": "array", "items": { "type": "string" }, "description": "The exact names of all of them. memory: the facts as they are, or \"everything\"." },
@@ -198,6 +200,9 @@ impl Tool for Remove {
         let (Some(what), Some(mut how)) = (kind(&inputs, &KINDS), How::read(&inputs)) else {
             return finish(Err(format!("Say what ({}) and how (archive, delete or bring_back).", KINDS.join(", "))), shown);
         };
+        if what == "skill" && how != How::Delete {
+            return finish(Err("A skill is switched off or on: use change_in_prometheus with what: skill and field: on. One that was deleted is there again under \"Get skills\" on the Skills page, unless the person made it.".into()), shown);
+        }
         if ["file", "memory", "connector"].contains(&what) {
             if how == How::BringBack {
                 return finish(Err("This can't be brought back here. The daily copies have it: the person finds them in Settings.".into()), shown);

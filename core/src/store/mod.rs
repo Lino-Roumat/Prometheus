@@ -13,6 +13,7 @@ mod projects;
 mod search;
 mod services;
 mod settings;
+mod skills;
 mod steps;
 mod threads;
 mod versions;
@@ -27,6 +28,7 @@ pub use memory::{Fact, Kind, Lesson, Memory, MemoryStep};
 pub use messages::{FilesLeft, Finish, Message, NewAnswer, NewQuestion, State, Usage};
 pub use projects::{Project, ProjectChange, Pull, Repo};
 pub use services::Service;
+pub use skills::{Needs, NewSkill, Origin, Skill, SkillChange, SkillUse};
 pub use steps::{NewStep, Step, StepState, Used, ALONE};
 pub use zipped::ZIP;
 pub use threads::{Brought, ANSWERS, ASKED, JOB, RESULTS};
@@ -38,7 +40,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Each entry upgrades the data by one version. Only ever add to the end.
-const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.sql"), include_str!("memory.sql"), include_str!("steps.sql"), include_str!("web.sql"), include_str!("agent.sql"), include_str!("github.sql"), include_str!("usage.sql"), include_str!("creations.sql"), include_str!("threads.sql"), include_str!("archive.sql"), include_str!("files.sql"), include_str!("links.sql")];
+const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.sql"), include_str!("memory.sql"), include_str!("steps.sql"), include_str!("web.sql"), include_str!("agent.sql"), include_str!("github.sql"), include_str!("usage.sql"), include_str!("creations.sql"), include_str!("threads.sql"), include_str!("archive.sql"), include_str!("files.sql"), include_str!("links.sql"), include_str!("skills.sql")];
 
 /// Settings the app keeps for itself, such as the models last seen in a closed app.
 pub const PRIVATE: &str = "seen:";
@@ -154,6 +156,7 @@ fn validate(db: &Connection) -> Result<()> {
         "SELECT chats.archived, projects.archived, creations.deleted FROM chats, projects, creations",
         "SELECT files.changed_at, file_versions.text, file_kept.value FROM files, file_versions, file_kept",
         "SELECT creation_id, chat_id, answer_id, act FROM links",
+        "SELECT skills.words, skill_files.data, skill_uses.words, messages.without FROM skills, skill_files, skill_uses, messages",
     ];
     for sql in required.iter().take(have as usize) {
         if let Err(e) = db.prepare(sql) {
