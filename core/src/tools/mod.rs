@@ -2,6 +2,7 @@
 //! `Toolbox::offered`, and the words for its steps in `src/steps/kinds.tsx`.
 
 pub(crate) mod calculate;
+pub(crate) mod more;
 
 pub use crate::store::StepState;
 pub use calculate::{Calculate, CALCULATE};
@@ -44,6 +45,11 @@ pub trait Tool: Send + Sync {
         String::new()
     }
 
+    /// Words added behind the question, for what a small model has forgotten by the time it has read that far.
+    fn about(&self, _question: &str) -> Option<String> {
+        None
+    }
+
     /// How many times in a row a model may ask for tools in one answer.
     fn rounds(&self) -> usize {
         8
@@ -77,8 +83,30 @@ pub trait Tool: Send + Sync {
     /// The work is dropped at any point when the person presses Stop.
     async fn run(&self, inputs: Value, at: &At<'_>) -> Outcome;
 
+    /// Tools that are there from now on, because this one was used. Each is given once.
+    fn brings(&self) -> Tools {
+        vec![]
+    }
+
+    /// The model calls a tool of this name, which may be one that waits.
+    fn called(&self, _name: &str) {}
+
+    /// What is still missing when the model wants to end its answer with these words. Asked each time it does.
+    async fn missing(&self, _said: &str) -> Option<Missing> {
+        None
+    }
+
     /// Called once when the answer is over, however it ended and whether the tool was used or not.
     async fn ended(&self, _message_id: &str) {}
+}
+
+/// Why an answer doesn't end yet.
+#[derive(Debug, PartialEq)]
+pub enum Missing {
+    /// Prometheus uses the tool by itself, once with each of these inputs. The model hears of it only when something is wrong.
+    Use(Vec<Value>),
+    /// Something the model forgot. It is told.
+    Say(String),
 }
 
 /// Where a tool is being used.
@@ -187,9 +215,10 @@ pub struct Toolbox {
 }
 
 impl Toolbox {
-    pub fn offered(&self, chat: &Chat, model: &Model) -> Result<Tools> {
+    /// Those for GitHub come apart.
+    pub fn offered(&self, chat: &Chat, model: &Model) -> Result<(Tools, Tools)> {
         if !model.tools {
-            return Ok(vec![]);
+            return Ok((vec![], vec![]));
         }
         let mut tools = self.always.clone();
         if chat.web {
@@ -198,11 +227,11 @@ impl Toolbox {
         let project = chat.project_id.as_ref().map(|id| self.store.project(id)).transpose()?;
         let session = project.as_ref().map(|p| self.agent.session(p)).transpose()?.flatten();
         let place = project.as_ref().zip(session.as_ref());
-        if let Some((project, session)) = place {
+        if let Some((_, session)) = place {
             tools.extend(self.agent.tools(session, chat));
-            tools.extend(self.github.tools(project, session));
         }
-        tools.extend(self.github.keeping(place));
-        Ok(tools)
+        let mut github = place.map_or(vec![], |(project, session)| self.github.tools(project, session));
+        github.extend(self.github.keeping(place));
+        Ok((tools, github))
     }
 }

@@ -17,6 +17,8 @@ use std::path::Path;
 use std::sync::Arc;
 use tokio::runtime::Handle;
 
+pub const SEND: &str = "open_pull_request";
+
 /// What all of them need.
 pub struct Desk {
     pub github: Arc<GitHub>,
@@ -246,7 +248,7 @@ impl Tool for Send {
             "title": { "type": "string", "description": "What it does, in a few words" },
             "about": { "type": "string", "description": "What changed, why, and how it was checked. Plain words, Markdown is fine." },
         });
-        spec("open_pull_request", "Sends everything that changed in the project's folder to GitHub as a pull request. When the folder is on an open one, it adds to that one. The person sees it first and decides.", inputs, &["title", "about"])
+        spec(SEND, "Sends everything that changed in the project's folder to GitHub as a pull request. When the folder is on an open one, it adds to that one. The person sees it first and decides.", inputs, &["title", "about"])
     }
     // the same words can be right again after a repair
     fn repeats(&self) -> bool {

@@ -14,6 +14,7 @@ export const play = {
   /** In the list of steps. */
   making: 'Getting the Play button ready',
   made: (name: string) => `Made a Play button for ${name}`,
+  notYet: (name: string) => `Found a problem in ${name}, so there is no Play button yet`,
   notMade: 'Could not make a Play button',
   trouble: 'It did not work.',
   repair: 'Ask to repair it',

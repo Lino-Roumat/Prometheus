@@ -136,9 +136,14 @@ async fn a_model_reads_issues_pull_requests_and_test_results() {
     assert_eq!(m["steps"][4]["shown"]["problem"]["code"], "github_missing");
     assert_eq!(b.written(), 0);
 
-    // what it is told before it begins
-    let told = b.t.world.state.questions("strata")[0]["messages"][0]["content"].as_str().unwrap().to_string();
-    assert!(told.contains("GitHub repository lino/boat. It is on the main version (main)."), "{told}");
+    // what it is told as soon as it needs these tools, and before that only that they are there
+    let first = b.t.world.state.questions("strata")[0].clone();
+    assert!(!first["messages"][0]["content"].as_str().unwrap().contains("GitHub"), "{first}");
+    assert!(first["tools"].to_string().contains("the project's repository on GitHub"), "{first}");
+    let m = b.all(&[("more_tools", json!({ "for": "github" })), read(3, "talk")]).await;
+    assert_eq!(states(&m), ["done"; 2], "{m}");
+    let said = m["body"].as_str().unwrap();
+    assert!(said.contains("You have these tools now:") && said.contains("GitHub repository lino/boat. It is on the main version (main)."), "{said}");
 }
 
 #[tokio::test]

@@ -31,7 +31,7 @@ pub fn spec(name: &'static str, about: &str, inputs: Value, required: &[&str]) -
 }
 
 /// Every file and folder worth showing, by name. What the project tells git to ignore is left out.
-fn walk(from: &Path, deep: Option<usize>) -> impl Iterator<Item = (PathBuf, bool)> {
+pub fn walk(from: &Path, deep: Option<usize>) -> impl Iterator<Item = (PathBuf, bool)> {
     let walk = WalkBuilder::new(from)
         .hidden(false)
         .require_git(false)
@@ -63,10 +63,10 @@ pub struct ListFiles(pub Arc<Session>);
 impl Tool for ListFiles {
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "folder": { "type": "string", "description": "Where to look, from the project's folder. Leave out for the whole project." },
-            "pattern": { "type": "string", "description": "Only files that fit, such as *.ts or src/**/*.css" },
+            "folder": { "type": "string" },
+            "pattern": { "type": "string", "description": "Such as *.ts or src/**/*.css" },
         });
-        spec("list_files", "Lists the files and folders of the project. Files that git ignores are left out.", inputs, &[])
+        spec("list_files", "Lists the files and folders of the project, without those that git ignores.", inputs, &[])
     }
     /// Stands for all of the agent's tools.
     fn hint(&self) -> String {
@@ -139,12 +139,12 @@ pub struct ReadFile(pub Arc<Session>);
 impl Tool for ReadFile {
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "path": { "type": "string", "description": "The file, from the project's folder" },
-            "from_line": { "type": "integer", "description": "The first line to read, for long files" },
-            "from_char": { "type": "integer", "minimum": 1, "description": "First character on from_line, starting at 1. Use the continuation given for a long line." },
-            "lines": { "type": "integer", "description": "How many lines to read" },
+            "path": { "type": "string" },
+            "from_line": { "type": "integer", "description": "First line to read" },
+            "from_char": { "type": "integer", "minimum": 1, "description": "First character of that line" },
+            "lines": { "type": "integer", "description": "How many" },
         });
-        spec("read_file", "Reads a text file. Long files come in parts.", inputs, &["path"])
+        spec("read_file", "Reads a text file. A long one comes in parts, and says how to go on.", inputs, &["path"])
     }
     fn alongside(&self) -> bool {
         true
@@ -194,13 +194,13 @@ pub struct FindText(pub Arc<Session>);
 impl Tool for FindText {
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "text": { "type": "string", "description": "The words to look for" },
-            "folder": { "type": "string", "description": "Where to look. Leave out for the whole project." },
-            "pattern": { "type": "string", "description": "Only in files that fit, such as *.ts" },
-            "from_match": { "type": "integer", "minimum": 1, "description": "First matching line to return. Use the continuation from the preceding search." },
-            "regex": { "type": "boolean", "description": "Set to true when text is a regular expression" },
+            "text": { "type": "string" },
+            "folder": { "type": "string" },
+            "pattern": { "type": "string", "description": "Such as *.ts" },
+            "from_match": { "type": "integer", "minimum": 1, "description": "First match to give, to go on with a search" },
+            "regex": { "type": "boolean", "description": "True when text is a regular expression" },
         });
-        spec("find_text", "Finds words in the files of the project, and gives the file, the line number and the line.", inputs, &["text"])
+        spec("find_text", "Finds words in the files of the project, with the file and line number of each.", inputs, &["text"])
     }
     fn alongside(&self) -> bool {
         true

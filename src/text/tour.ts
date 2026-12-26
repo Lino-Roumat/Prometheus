@@ -12,6 +12,16 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  tries: {
+    page: ['It tries out what it made', 'Before your agent says that a page or a game is done, it opens it out of sight, presses its buttons and keys, and repairs what breaks.'],
+    list: ['See how far a big job is', 'For larger work in a project’s folder, the model writes down its steps and ticks them off. You see what is done and what comes next.'],
+    quick: ['A quicker start', 'In a project’s folder, a model reads about 40% less before its first word. Tools for other things, such as quizzes, come when you ask for them.'],
+    /** What the pictures show. */
+    ask: 'Give me a quiz about this project.',
+    trouble: 'score is not defined (js/game.js, line 12)',
+    steps: ['Draw the board', 'Move the snake with the arrow keys', 'Count the apples', 'End the game at the walls'],
+  },
+
   agent: {
     read: ['Fewer repeated reads', 'When a model asks for the same file twice in one batch, Prometheus reads it once. Open the steps under an answer to see which results it reused.'],
     find: ['Pick up the search where it stopped', 'Your model can ask for the next set of matches in a big project. On long lines, it sees the part around the words it searched for.'],
@@ -23,11 +33,5 @@ export const tour = {
     plus: ['Link creations and chats with +', 'The + in the message box now also links a creation or a whole conversation, from any project or from none.'],
     /** What the picture shows. */
     page: 'Harbour map',
-  },
-
-  projects: {
-    all: ['Deleting a project deletes all of it', 'Its chats, creations, files, instructions and memory now go with it. Before you confirm, you see what goes. A linked folder on your PC always stays.'],
-    /** The project in the picture. */
-    sample: 'Old game',
   },
 } as const

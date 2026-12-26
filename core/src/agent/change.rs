@@ -1,6 +1,7 @@
 //! Tools that change files. Each works on the project as it is, never on what the model remembers of it.
 
 use super::look::{spec, word};
+use super::pages::matters;
 use super::place::{is_secret, plain, Place};
 use super::session::{exists, Did, Session, State};
 use super::text::{difference, replace, why, Text};
@@ -35,6 +36,9 @@ fn save(place: &Place, old: Option<&Text>, new: String, state: &mut State) -> Di
         state.made.insert(place.name.clone());
     }
     Session::remember(state, place, &file.words);
+    if place.inside && matters(&place.name) {
+        state.untried.insert(place.name.clone());
+    }
     let kind = if old.is_none() { "new" } else { "changed" };
     let shown = json!({ "path": place.name, "kind": kind, "added": added, "removed": removed, "diff": diff });
     Ok((format!("{} {}: {added} lines added, {removed} removed.", if old.is_none() { "Made" } else { "Changed" }, place.name), shown))
@@ -49,12 +53,12 @@ impl Tool for EditFile {
     }
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "path": { "type": "string", "description": "The file, from the project's folder" },
+            "path": { "type": "string" },
             "old_text": { "type": "string", "description": "The exact lines to replace, with enough around them that only one place fits" },
-            "new_text": { "type": "string", "description": "What comes in their place" },
-            "every": { "type": "boolean", "description": "Set to true to replace it everywhere in the file" },
+            "new_text": { "type": "string" },
+            "every": { "type": "boolean", "description": "True to replace it everywhere in the file" },
         });
-        spec("edit_file", "Changes a part of a file. Read the file first.", inputs, &["path", "old_text", "new_text"])
+        spec("edit_file", "Changes a part of a file you have read.", inputs, &["path", "old_text", "new_text"])
     }
     fn starting(&self, inputs: &Value) -> Value {
         json!({ "path": word(inputs, "path") })
@@ -92,11 +96,11 @@ impl Tool for WriteFile {
     }
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "path": { "type": "string", "description": "The file, from the project's folder. Folders on the way are made." },
-            "text": { "type": "string", "description": "Everything that will be in the file" },
-            "add": { "type": "boolean", "description": "Set to true to add the text at the end of the file instead" },
+            "path": { "type": "string" },
+            "text": { "type": "string" },
+            "add": { "type": "boolean", "description": "True to add the text at the end of the file" },
         });
-        spec("write_file", "Makes a new file, or replaces everything in one. To change a part of a file, use edit_file. Write a file of more than about 300 lines in parts: the first normally, the others with add.", inputs, &["path", "text"])
+        spec("write_file", "Makes a new file, or replaces all of one. Change a part with edit_file. Write more than about 300 lines in parts: the first normally, the others with add.", inputs, &["path", "text"])
     }
     fn writes_files(&self) -> bool {
         true
@@ -157,10 +161,10 @@ impl Tool for Delete {
     }
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "path": { "type": "string", "description": "The file or folder, from the project's folder" },
-            "why": { "type": "string", "description": "Why it can go, in a few plain words for a person who does not code" },
+            "path": { "type": "string" },
+            "why": { "type": "string", "description": "In a few plain words for the person" },
         });
-        spec("delete", "Deletes a file, or a folder with everything in it. The person is asked first, unless you made it yourself.", inputs, &["path", "why"])
+        spec("delete", "Deletes a file or a whole folder. The person is asked first, unless you made it.", inputs, &["path", "why"])
     }
     fn starting(&self, inputs: &Value) -> Value {
         json!({ "path": word(inputs, "path"), "why": word(inputs, "why") })
@@ -216,6 +220,7 @@ impl Tool for Delete {
             };
             gone.map_err(|e| why(&place.name, &e))?;
             state.seen.remove(&place.name);
+            state.untried.remove(&place.name);
             Ok((format!("Deleted {}.", place.name), json!({ "path": place.name, "kind": "deleted", "copied": copied })))
         })
         .await

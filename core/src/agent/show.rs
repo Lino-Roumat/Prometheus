@@ -89,24 +89,31 @@ impl Tool for ShowApp {
     }
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "name": { "type": "string", "description": "What the app is called" },
-            "command": { "type": "string", "description": "What starts it, such as python game.py. Leave it out for a page that needs no server." },
-            "page": { "type": "string", "description": "For a web app: its file, such as index.html, or the address its server listens on, such as http://localhost:3000" },
-            "console": { "type": "boolean", "description": "True when the person reads and types in a text window" },
-            "folder": { "type": "string", "description": "Where the command starts, from the project's folder" },
-            "internet": { "type": "boolean", "description": "True when the app itself needs the internet" },
+            "name": { "type": "string", "description": "What it is called" },
+            "command": { "type": "string", "description": "What starts it, such as python game.py. None for a page that needs no server." },
+            "page": { "type": "string", "description": "Its file, such as index.html, or the address of its server" },
+            "console": { "type": "boolean", "description": "True when the person types in a text window" },
+            "internet": { "type": "boolean", "description": "True when the app needs the internet" },
         });
-        let about = "Gives the person a Play button that opens the app, game or page you made. Use it once at the end, when there is something to open and you checked that it works. It does not start it now.";
+        let about = "Gives the person a Play button that opens the app, game or page you made. Use it once at the end, when you checked that it works. It starts nothing now.";
         spec(SHOW, about, inputs, &["name"])
     }
     fn starting(&self, i: &Value) -> Value {
         json!({ "name": word(i, "name") })
     }
     async fn run(&self, i: Value, _: &At<'_>) -> Outcome {
-        match self.check(&i) {
-            Ok(app) => Outcome::done(format!("The person now has a Play button for {}, which opens it in a window of its own. Tell them to press it, and not how to start it by hand.", app["name"]), app),
-            Err(e) => Outcome::failed(e, self.starting(&i)),
+        let app = match self.check(&i) {
+            Ok(app) => app,
+            Err(e) => return Outcome::failed(e, self.starting(&i)),
+        };
+        // a page nobody opened yet is tried first. Offered again without a change, it is given as it is.
+        let page = app["page"].as_str().filter(|p| app["command"].is_null() && self.0.untried(p));
+        if let Some(Ok((said, shown, false))) = match page { Some(p) => Some(self.0.try_page(p, None).await), None => None } {
+            let mut now = self.starting(&i);
+            now["trouble"] = shown["trouble"].clone();
+            return Outcome::failed(format!("There is no Play button yet. {said}"), now);
         }
+        Outcome::done(format!("The person now has a Play button for {}, which opens it in a window of its own. Tell them to press it, and not how to start it by hand.", app["name"]), app)
     }
 }
 

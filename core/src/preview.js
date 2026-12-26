@@ -49,6 +49,15 @@
   // What goes wrong is told once, with the line it happened in, so the model can be asked to repair it.
   let firstLine = 0
   const said = new Set()
+  /** Whether it is a page of a folder that is tried out, with the files beside it. */
+  let beside = false
+  /** Such a file, as the project calls it. */
+  const nameOf = (address) => {
+    const at = new URL(address, location.href)
+    if (!beside || at.origin !== new URL(location.href).origin || at.pathname === location.pathname) return ''
+    const [, id] = location.pathname.split('/')
+    return decodeURIComponent(at.pathname).replace(`/${id}/`, '').replace(/^\//, '')
+  }
   const trouble = (words, line = 0, own = false) => {
     words = String(words).slice(0, 400)
     if (said.size > 4 || said.has(words) || /ResizeObserver loop|^Script error/.test(words)) return
@@ -57,11 +66,19 @@
   }
   addEventListener('error', (e) => {
     if (!e.message) return
+    const file = e.filename && !e.filename.startsWith('blob:') && nameOf(e.filename)
+    if (file) return trouble(`${e.message} (${file}, line ${e.lineno})`)
     // a script that was put together while the page runs counts its own lines
     const own = e.filename.startsWith('blob:')
     trouble(e.message, own ? e.lineno : e.lineno - firstLine, own)
   })
   addEventListener('unhandledrejection', (e) => trouble(e.reason?.message ?? e.reason))
+  // a file that is not there says nothing by itself
+  addEventListener('error', (e) => {
+    const address = e.target instanceof Element && (e.target.src || e.target.href)
+    const file = typeof address === 'string' && /^(?:https?|preview):/.test(address) && nameOf(address)
+    if (file) trouble(`${file} could not be loaded.`)
+  }, true)
   document.addEventListener('securitypolicyviolation', (e) => {
     if (/^(?:https?|wss?):/.test(e.blockedURI)) tell({ blocked: e.blockedURI.slice(0, 200) })
   })
@@ -70,7 +87,9 @@
     value: {
       libraries: {},
       /** Called right before the page itself, with what it kept last time. */
-      begin: (last) => {
+      begin: (last, how) => {
+        beside = how?.beside === true
+        if (how?.nothing) window.__prometheus.clock()
         for (const [k, v] of Object.entries(last)) kept.set(k, v)
         firstLine = Number(/:(\d+):\d+\)?\s*$/.exec(new Error().stack.trim())?.[1] ?? 0) - 1
       },

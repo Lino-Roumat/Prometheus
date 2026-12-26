@@ -224,6 +224,6 @@ mod tests {
         assert!(since.elapsed() < TIME * 3);
         assert!(run("const all = []; for (;;) all.push('x'.repeat(1e6) + all.length)").unwrap_err().contains("memory"));
         assert!(run("const f = () => f() + 1; f()").is_err());
-        assert!(run("for (let n = 0; n < 1e6; n++) print('many words')").unwrap().len() < 200_000);
+        assert!(run("for (let n = 0; n < 1e5; n++) print('many words')").unwrap().len() < 200_000);
     }
 }

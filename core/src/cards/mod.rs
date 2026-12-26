@@ -22,6 +22,9 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::sync::Arc;
 
+/// When a model that works in a folder needs the quiz.
+pub(crate) const ABOUT: &str = "a quiz the person clicks through";
+
 /// Work that a chat gave to a thread doesn't ask the person, because everything else waits for it.
 pub(crate) fn offered(all: &Answers, answer: &str) -> Result<Tools> {
     let by_person = all.store.job_number(answer)?.is_none();

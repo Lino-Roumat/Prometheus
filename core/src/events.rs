@@ -53,6 +53,9 @@ pub enum Event {
     Versions { chats: Vec<String> },
     /// Max wants to know whether the pages in this answer work. A screen opens them and answers with `creation_tried`.
     TryOut { ask: String, chat_id: String, message_id: String, body: String },
+    /// The coding agent wants to know whether a page of the project works. A screen opens it, with `script` to play
+    /// it, and answers with `page_tried`.
+    TryPage { ask: String, html: String, script: Option<String> },
     /// Something about the phones that may come in changed. Only the PC hears this.
     Phones,
     /// A new version of Prometheus is on its way, or ready, or going in.

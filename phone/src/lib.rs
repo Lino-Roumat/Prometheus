@@ -97,7 +97,7 @@ enum Ask {
 
 /// What changes something other screens show.
 fn changes(call: &str) -> bool {
-    !matches!(call, "start" | "chats" | "chat" | "search" | "projects" | "memories" | "see_change" | "creations" | "creation_kept" | "creation_keep" | "creation_tried" | "creations_found" | "stop" | "stop_threads" | "picture" | "file_words" | "add_file" | "sources" | "offered" | "web" | "copies" | "github" | "wait_github" | "github_repos" | "repo_state" | "check_update" | "seen_update" | "install_update")
+    !matches!(call, "start" | "chats" | "chat" | "search" | "projects" | "memories" | "see_change" | "creations" | "creation_kept" | "creation_keep" | "creation_tried" | "page_tried" | "creations_found" | "stop" | "stop_threads" | "picture" | "file_words" | "add_file" | "sources" | "offered" | "web" | "copies" | "github" | "wait_github" | "github_repos" | "repo_state" | "check_update" | "seen_update" | "install_update")
 }
 
 impl Phones {
@@ -125,7 +125,7 @@ impl Phones {
     /// The core has news, for the screen of the PC and for every phone.
     pub fn heard(&self, e: Event) {
         // pages are opened on the PC, which is stronger
-        if !matches!(e, Event::TryOut { .. }) {
+        if !matches!(e, Event::TryOut { .. } | Event::TryPage { .. }) {
             let _ = self.news.send((None, e.clone()));
         }
         (self.tell)(e);

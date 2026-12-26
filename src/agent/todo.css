@@ -1,0 +1,12 @@
+/* The steps of a big job. */
+.to-do-card { padding: 8px 20px 14px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); font-size: .875rem; }
+.to-do-card header { display: flex; align-items: center; gap: 16px; min-height: 44px; }
+.to-do-card > header > h2 { flex: 1; font: 500 .9375rem 'Inter Variable', sans-serif; letter-spacing: 0; }
+.to-do { list-style: none; margin: 0; padding: 0; }
+.to-do li { display: flex; align-items: flex-start; gap: 12px; padding: 5px 0; line-height: 1.5; color: var(--mu); }
+.to-do li > svg { flex: none; margin-top: 2px; }
+.to-do li > i { flex: none; width: 12px; height: 12px; margin: 5px 3px 0; border: 1.5px solid var(--mu); border-radius: 50%; }
+.to-do li > span { min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.to-do li[aria-current] { color: var(--tx); font-weight: 500; }
+.to-do li[aria-current] > i { border-color: var(--tx); }
+.to-do .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

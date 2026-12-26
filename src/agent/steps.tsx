@@ -5,6 +5,7 @@ import { beforeChange, field, value, type Kind } from '../steps/field'
 import { text } from '../text'
 import type { Step } from '../types'
 import { Diff } from './Diff'
+import { List, partsOf } from './ToDo'
 
 const t = text.agent.steps
 
@@ -62,6 +63,11 @@ const why = (s: Step, or: string) => {
   const w = field(s, 'why')?.replace(/\.$/, '')
   return w ? w[0]!.toUpperCase() + w.slice(1) : or
 }
+/** What went wrong in a page that was tried out. */
+const troubles = (s: Step) => {
+  const all = value(s, 'trouble')
+  return Array.isArray(all) ? all.filter((w) => typeof w === 'string') : []
+}
 const code = (s: Step) => value(s, 'code')
 
 export const agentKinds: Record<string, Kind> = {
@@ -110,6 +116,23 @@ export const agentKinds: Record<string, Kind> = {
     },
     more: (s) => <Program s={s} />,
   },
+  try_page: {
+    mood: 'run',
+    now: (s) => t.trying(path(s)),
+    line: (s) => (s.state !== 'done' ? (troubles(s).length ? t.foundTrouble : t.notTried) : value(s, 'unopened') ? t.notTried : value(s, 'played') ? t.played : t.tried)(path(s)),
+    more: more((s) => {
+      const [returned, seen] = [field(s, 'returned'), field(s, 'seen')]
+      return (troubles(s).length > 0 || returned || seen) && (
+        <>
+          {troubles(s).map((w) => <div key={w}>{w}</div>)}
+          {returned && <>{t.itReturned}<pre className="output">{returned}</pre></>}
+          {seen && <>{t.itShows}<pre className="output">{seen}</pre></>}
+        </>
+      )
+    }),
+  },
+  to_do: { mood: 'think', now: () => t.listing, line: (s) => (s.state === 'done' ? t.listed(partsOf(s).length) : text.steps.failed), more: (s) => partsOf(s).length > 0 && <List parts={partsOf(s)} /> },
+  more_tools: { mood: 'think', now: () => t.getting, line: (s) => (s.state === 'done' ? t.got(field(s, 'for') ?? '') : text.steps.failed) },
   check_program: { mood: 'run', now: () => t.checking, line: () => t.checked, together: (all) => t.checkedTimes(all.length), more: (s) => <Program s={s} /> },
   stop_program: { mood: 'run', now: () => t.stopping, line: () => t.stopped, more: (s) => <Program s={s} /> },
 }

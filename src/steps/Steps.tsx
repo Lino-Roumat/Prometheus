@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { asItIsNow, onlyTicks } from '../agent/ToDo'
 import { text } from '../text'
 import type { Message, Step } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
@@ -62,11 +63,11 @@ function partsOf(m: Message): Part[] {
     if (!thought || !isPass(before) || !ended(before!)) return thought
     out.at(-1)!.wrote = thought
   }
-  m.steps.forEach((s, at) => {
+  asItIsNow(m.steps).forEach((s, at) => {
     const words = { thought: alone(at), said: said.get(at) }
     const quiet = !words.thought && !words.said
-    // one that asks has a card of its own
-    const apart = s.state === 'waiting' || s.state === 'asking'
+    // one that asks has a card of its own, and so has the list of steps
+    const apart = s.state === 'waiting' || s.state === 'asking' || onlyTicks(s)
     const last = out.at(-1)?.steps
     const joins = quiet && last?.[0]?.tool === s.tool && kindOf(s).together && s.state === 'done' && last[0].state === 'done'
     if (apart && quiet) return

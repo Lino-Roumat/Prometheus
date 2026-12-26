@@ -49,6 +49,17 @@ export const agent = {
     checkedTimes: (n: number) => `Looked at a program that runs ${n} times`,
     stopping: 'Stopping a program',
     stopped: 'Stopped a program',
+    trying: (path: string) => `Trying out ${nameOf(path)}`,
+    tried: (path: string) => `Tried out ${nameOf(path)}, nothing broke`,
+    played: (path: string) => `Played ${nameOf(path)}, nothing broke`,
+    foundTrouble: (path: string) => `Found a problem in ${nameOf(path)}`,
+    notTried: (path: string) => `Could not try out ${nameOf(path)}`,
+    itShows: 'On the page:',
+    itReturned: 'What it checked:',
+    listing: 'Updating its list of steps',
+    listed: (n: number) => `Made a list of ${count(n, 'step')}`,
+    getting: 'Getting more tools',
+    got: (kit: string) => (({ github: 'Got its tools for GitHub', threads: 'Got its tools for threads', prometheus: 'Got its tools for Prometheus', quiz: 'Got its tools for quizzes' }) as Record<string, string>)[kit] ?? 'Got more tools',
     failed: {
       read_file: (path: string) => `Could not read ${nameOf(path)}`,
       edit_file: (path: string) => `Could not change ${nameOf(path)}`,
@@ -64,6 +75,12 @@ export const agent = {
       other: 'You said no',
     },
     youSaid: (words: string) => `You said: ${words}`,
+  },
+
+  toDo: {
+    title: 'Steps',
+    count: (done: number, all: number) => `${done} of ${all} done`,
+    isDone: 'done',
   },
 
   ask: {

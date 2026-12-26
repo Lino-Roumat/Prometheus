@@ -5,6 +5,9 @@ import dgram from 'node:dgram'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { chromium } from 'playwright/test'
+import { folder, uses } from './boat'
+import type { OpenChat } from '../src/types'
+import { tellPc } from './phones'
 import { answer, ask, expect, test as base } from './run'
 import { callWays, inPage, ways } from './ways'
 
@@ -36,6 +39,28 @@ test('a page cannot reach any address', async ({ page, open, outside }) => {
     expect(outside.heard, way).toEqual([])
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
   }
+})
+
+test('a page of a project cannot either while the agent tries it out', async ({ page, open, outside }) => {
+  test.setTimeout(150_000)
+  const address = await open('strata')
+  await folder(page)
+  // those that lead away from the page need one of their own
+  const away = ['leave', 'refresh', 'replaceApp', 'window', 'form', 'link']
+  const all = Object.entries(ways(outside.web))
+  const pages = [all.filter(([way]) => !away.includes(way)), ...all.filter(([way]) => away.includes(way)).map((one) => [one])]
+  await ask(page, uses(...pages.flatMap((ways, n): [string, object][] => [
+    ['write_file', { path: `way${n}.html`, text: ways.map(([, js]) => inPage(js)).join('\n') }],
+    ['try_page', { page: `way${n}.html` }],
+  ])))
+  await expect(answer(page).locator('.under')).toBeVisible({ timeout: 130_000 })
+  const [chat] = await tellPc<{ id: string }[]>(address, 'call', 'chats', {})
+  const { messages } = await tellPc<OpenChat>(address, 'call', 'chat', { id: chat!.id })
+  const tried = messages.at(-1)!.steps.filter((s) => s.tool === 'try_page').map((s) => s.shown as { path: string; seen: string })
+  expect(tried.map((t) => t.path)).toEqual(pages.map((_, n) => `way${n}.html`))
+  expect(tried[0]!.seen).toContain('Trying')
+  expect(outside.heard).toEqual([])
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
 })
 
 test('a page cannot read the app, its chats or its data', async ({ page, open }) => {

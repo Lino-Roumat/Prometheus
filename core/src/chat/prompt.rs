@@ -239,6 +239,10 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
         let last = out.len() - 1;
         out[last].text.insert_str(0, &news(store, &chat.id, model, can, memory.map_or(u64::MAX, |m| fit::room(m) / 4))?);
     }
+    if let Some(q) = history.last().filter(|q| q.role == "user" && q.written_by.is_none()) {
+        let last = out.len() - 1;
+        tools.iter().filter_map(|t| t.about(&q.body)).for_each(|words| out[last].text.push_str(&format!("\n\n{words}")));
+    }
     if let Some(p) = &project {
         left.files = project::add(&mut out, p, files, memory, &asked);
     }

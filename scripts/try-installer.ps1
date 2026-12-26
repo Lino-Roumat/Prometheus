@@ -151,6 +151,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Nothing to play could be prepared' }
 $run = Open-App
 node screens/installed-play.ts
 if ($LASTEXITCODE -ne 0) { throw 'What the agent made could not be played the way it should' }
+node screens/installed-tryout.ts
+if ($LASTEXITCODE -ne 0) { throw 'The agent could not try out a page the way it should' }
 
 if (-not (Test-Path "$env:APPDATA\app.prometheus.desktop\prometheus.db")) { throw 'No data was saved' }
 if (-not (Get-ChildItem "$env:APPDATA\app.prometheus.desktop\copies\*.db")) { throw 'No daily copy was made' }

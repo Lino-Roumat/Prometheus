@@ -27,6 +27,7 @@ export const max = {
 export const tryOut = {
   inLine: (words: string, line: string) => `${words} (in the line: ${line})`,
   stuck: 'The page hung: it is caught in an endless loop, or never finished loading.',
+  stands: 'After it was played, its drawing stood still, and no key or button made it move again. So a second round can’t be played.',
   empty: 'The page stayed empty. Nothing can be seen on it, also after its buttons and keys were pressed.',
   missed: 'A change had no clear place: its SEARCH lines are not in the file exactly like that, so nothing was changed.',
 }

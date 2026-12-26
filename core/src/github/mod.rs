@@ -44,6 +44,15 @@ use wire::Door;
 const AGENT: &str = "Prometheus";
 const MOST_REPOS: usize = 1000;
 
+/// When a model that works in a folder needs these tools. They are more when the folder is a copy of a repository.
+pub(crate) fn about(tools: &Tools) -> &'static str {
+    if tools.iter().any(|t| t.spec().name == tools::SEND) {
+        "the project's repository on GitHub: getting its newest version before you begin something new, sending your work there, its issues, pull requests and test results. Never use git push or gh for that"
+    } else {
+        "repositories on GitHub: listing them, making one, or putting this project there"
+    }
+}
+
 /// Where GitHub answers, and how this app is known there. Neither of the two names is a secret.
 #[derive(Clone, Debug)]
 pub struct Site {
