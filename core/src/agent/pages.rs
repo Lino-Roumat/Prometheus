@@ -196,7 +196,7 @@ fn told(page: &str, scripted: bool, t: &Tried) -> (String, bool) {
     }
     match t.moves {
         Some(true) => out.push("Its drawing moves.".into()),
-        Some(false) => out.push("Its drawing stood still at the end.".into()),
+        Some(false) => out.push("Its drawing stood still at the end. Make sure that this is right.".into()),
         None => {}
     }
     if !well {
@@ -247,7 +247,7 @@ impl Tool for TryPage {
             "page": { "type": "string", "description": "Its file, such as index.html" },
             "script": { "type": "string", "description": "JavaScript that plays the page and returns what you want to know, such as: await click('#start'); await press('ArrowUp'); await wait(500); return score" },
         });
-        spec(TRY, "Opens a page or game of the project out of sight, and says what it shows and what goes wrong. With a script you check that it does what it should. Without one, all buttons and keys are pressed.", inputs, &["page"])
+        spec(TRY, "Opens a page or game of the project out of sight, and says what it shows and what goes wrong. With a script you check that it does what it should, in a game also that a second round can be played. Without one, all buttons and keys are pressed.", inputs, &["page"])
     }
     fn starting(&self, i: &Value) -> Value {
         json!({ "path": word(i, "page"), "itself": i["itself"] == true })
