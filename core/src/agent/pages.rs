@@ -16,7 +16,7 @@ use regex::Regex;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -54,6 +54,8 @@ pub struct Tried {
 #[derive(Default)]
 pub struct Pages {
     screens: Screens<Tried>,
+    /// Require a fresh check when another answer offers a page that previously failed.
+    failed: Mutex<BTreeSet<PathBuf>>,
     now: Mutex<HashMap<String, Trying>>,
 }
 
@@ -114,8 +116,14 @@ impl Pages {
     }
 }
 
-fn file_name(path: &str) -> &str {
-    path.rsplit('/').next().unwrap_or(path)
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Check {
+    Due,
+    Skipped,
+    Passed,
+    Failed,
+    Offline,
+    Unopened,
 }
 
 /// What a page may be made of, so that a change there is a change to it.
@@ -147,21 +155,35 @@ fn read(place: &Place) -> Result<String, String> {
     }
 }
 
-/// The pages that use one of these files, or are one of them, and can be opened by themselves.
+/// Match local references relative to the page, including query strings and quoted paths with spaces.
+fn uses(name: &str, html: &str, parts: &BTreeSet<String>) -> bool {
+    static REF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)(?:["'`]([^"'`\r\n]+?\.(?:m?js|css|json))(?:[?#][^"'`]*)?["'`]|(?:src|href)\s*=\s*([^"'\s>?#]+))"#).unwrap());
+    let Some(base) = url::Url::parse("https://project.invalid/").ok().and_then(|u| u.join(name).ok()) else { return false };
+    REF.captures_iter(html).any(|c| {
+        let Some(link) = c.get(1).or_else(|| c.get(2)) else { return false };
+        let Ok(at) = base.join(link.as_str()) else { return false };
+        at.origin() == base.origin() && super::page::plain(at.path().trim_start_matches('/')).is_some_and(|p| parts.contains(&p))
+    })
+}
+
+/// Directly changed pages and other pages that share a changed dependency.
 fn pages_of(root: &Path, changed: &BTreeSet<String>) -> Vec<String> {
-    let (mut out, parts): (Vec<String>, Vec<&String>) = (changed.iter().filter(|c| is_page(c)).cloned().collect(), changed.iter().filter(|c| !is_page(c)).collect());
-    let html = |name: &str| std::fs::read(root.join(name)).map(|h| String::from_utf8_lossy(&h).into_owned()).unwrap_or_default();
+    let (mut out, parts): (BTreeSet<_>, BTreeSet<_>) = changed.iter().cloned().partition(|c| is_page(c));
+    let eligible = |path: &Path, part: Option<&str>| {
+        let Ok(bytes) = std::fs::read(path) else { return false };
+        let html = String::from_utf8_lossy(&bytes);
+        part.is_none_or(|name| uses(name, &html, &parts)) && needs(&html, path.parent().unwrap_or(root)).is_none()
+    };
+    out.retain(|name| eligible(&root.join(name), None));
     if !parts.is_empty() {
         for (path, _) in walk(root, Some(6)).take(LOOKED).filter(|(p, dir)| !dir && is_page(&p.to_string_lossy())) {
             let name = super::place::slashes(path.strip_prefix(root).unwrap_or(&path));
-            if !out.contains(&name) && path.metadata().is_ok_and(|m| m.len() < BIGGEST) && parts.iter().any(|p| html(&name).contains(file_name(p))) {
-                out.push(name);
+            if !changed.contains(&name) && path.metadata().is_ok_and(|m| m.len() < BIGGEST) && eligible(&path, Some(&name)) {
+                out.insert(name);
             }
         }
     }
-    out.retain(|name| root.join(name).is_file() && needs(&html(name), root.join(name).parent().unwrap_or(root)).is_none());
-    out.truncate(MOST);
-    out
+    out.into_iter().collect()
 }
 
 fn cut(text: &str, letters: usize) -> String {
@@ -169,21 +191,22 @@ fn cut(text: &str, letters: usize) -> String {
     if text.chars().count() <= letters { text.into() } else { format!("{} …", text.chars().take(letters).collect::<String>()) }
 }
 
-/// What the model is told. False when something has to be repaired.
+/// A blocked request cannot explain away an independent error.
 fn told(page: &str, scripted: bool, t: &Tried) -> (String, bool) {
     let mut out = vec![];
     let trouble: String = t.trouble.iter().map(|w| format!("\n- {w}")).collect();
     let outside = t.blocked.join(", ");
-    let well = (t.trouble.is_empty() || !t.blocked.is_empty()) && t.broke.is_none();
-    if t.trouble.is_empty() {
+    let well = t.trouble.is_empty() && t.broke.is_none();
+    if well && t.blocked.is_empty() {
         let did = if scripted { "" } else { " Its buttons and keys were pressed twice." };
         out.push(format!("{page} was opened, and nothing broke.{did}"));
-    } else {
+    } else if !t.trouble.is_empty() {
         out.push(format!("{page} was opened, and this went wrong:{trouble}"));
+    } else {
+        out.push(format!("{page} was opened, but the check was incomplete."));
     }
     if !outside.is_empty() {
-        let maybe = if t.trouble.is_empty() { "" } else { ", so what went wrong may only come from that" };
-        out.push(format!("It could not load {outside}, because the internet is closed in this test{maybe}."));
+        out.push(format!("The offline test blocked {outside}. Report that limitation separately."));
     }
     if let Some(r) = &t.returned {
         out.push(format!("Your script returned: {}", cut(r, RETURNED)));
@@ -201,37 +224,66 @@ fn told(page: &str, scripted: bool, t: &Tried) -> (String, bool) {
     }
     if !well {
         out.push("Repair it, then try it again.".into());
-    } else if !scripted {
+    } else if !scripted && t.blocked.is_empty() {
         out.push("This doesn't show whether it does what it should. Play it with script to see that.".into());
     }
     (out.join("\n"), well)
 }
 
 impl Session {
-    /// Opens a page and says how it went, for the model and for the step. `Err` when it can't be opened by itself.
-    pub async fn try_page(&self, page: &str, script: Option<String>) -> Result<(String, Value, bool), String> {
+    /// Discover dependencies once per batch of writes. Trying one page never clears another.
+    async fn refresh_pages(&self) {
+        let changed = std::mem::take(&mut self.state().untried);
+        if changed.is_empty() { return; }
+        let root = self.folder.root.clone();
+        let pages = tokio::task::spawn_blocking(move || pages_of(&root, &changed)).await.unwrap_or_default();
+        let mut state = self.state();
+        for name in pages {
+            state.checks.insert(name, Check::Due);
+        }
+    }
+
+    pub fn page_failed(&self, page: &str) -> bool {
+        self.pages.failed.lock().unwrap().contains(&self.folder.root.join(page))
+    }
+
+    pub async fn check_for_play(&self, page: &str) -> Option<Check> {
+        self.refresh_pages().await;
+        let current = self.state().checks.get(page).copied();
+        let failed = self.page_failed(page);
+        match current {
+            Some(Check::Failed) => current,
+            _ if failed => Some(Check::Due),
+            _ => current,
+        }
+    }
+
+    pub async fn try_page(&self, page: &str, script: Option<String>) -> Result<(String, Value, Check), String> {
+        self.refresh_pages().await;
         let place = self.folder.find(page)?;
         let html = read(&place)?;
-        self.state().untried.retain(|f| *f != place.name && !html.contains(file_name(f)));
         let scripted = script.is_some();
         let mut shown = json!({ "path": place.name });
         let Some(tried) = self.pages.open(self, &place.name, html, script).await else {
             shown["unopened"] = json!(true);
-            return Ok((format!("{} could not be opened just now, so it is not known whether it works. Say so at the end.", place.name), shown, true));
+            self.state().checks.insert(place.name.clone(), Check::Unopened);
+            return Ok((format!("{} could not be opened just now, so it is not known whether it works. Say so at the end.", place.name), shown, Check::Unopened));
         };
         let (said, well) = told(&place.name, scripted, &tried);
+        let result = if !well { Check::Failed } else if tried.blocked.is_empty() { Check::Passed } else { Check::Offline };
+        match result {
+            Check::Failed => { self.pages.failed.lock().unwrap().insert(place.path.clone()); }
+            Check::Passed => { self.pages.failed.lock().unwrap().remove(&place.path); }
+            _ => {}
+        }
+        self.state().checks.insert(place.name, result);
         (shown["trouble"], shown["seen"]) = (json!(tried.trouble.iter().chain(&tried.broke).collect::<Vec<_>>()), json!(cut(&tried.seen, SEEN)));
         shown["played"] = json!(scripted);
+        if !tried.blocked.is_empty() { shown["blocked"] = json!(tried.blocked); }
         if let Some(r) = &tried.returned {
             shown["returned"] = json!(cut(r, RETURNED));
         }
-        Ok((said, shown, well))
-    }
-
-    /// Whether this page is different since it was tried last.
-    pub fn untried(&self, page: &str) -> bool {
-        let changed = self.state().untried.clone();
-        !changed.is_empty() && (changed.contains(page) || pages_of(&self.folder.root, &changed).iter().any(|p| p == page))
+        Ok((said, shown, result))
     }
 }
 
@@ -258,25 +310,41 @@ impl Tool for TryPage {
     }
     async fn run(&self, i: Value, _: &At<'_>) -> Outcome {
         let (mut begun, script) = (self.starting(&i), word(&i, "script"));
-        match self.0.try_page(word(&i, "page"), Some(script.to_string()).filter(|s| !s.is_empty())).await {
-            Err(e) => Outcome::failed(e, begun),
-            Ok((said, shown, well)) => {
+        let page = word(&i, "page");
+        let (mut said, result) = match self.0.try_page(page, Some(script.to_string()).filter(|s| !s.is_empty())).await {
+            Err(e) => (e, Check::Failed),
+            Ok((said, shown, result)) => {
                 if let (Some(b), Value::Object(more)) = (begun.as_object_mut(), shown) {
                     b.extend(more);
                 }
-                if well { Outcome::done(said, begun) } else { Outcome::failed(said, begun) }
+                (said, result)
             }
+        };
+        let report = self.0.state().skipped.take_if(|(last, _)| last == page);
+        if let Some((_, skipped)) = report {
+            let count = skipped.len();
+            let names = &skipped[..count.min(12)];
+            begun["skipped"] = json!(names);
+            begun["skippedCount"] = json!(count);
+            let list = cut(&names.join(", "), 450);
+            said.push_str(&format!("\nSkipped {count} of {} pages in the automatic check, including {list}. Use try_page to check the rest or say which were skipped.", count + MOST));
         }
+        if result != Check::Passed || !begun["skipped"].is_null() { begun["incomplete"] = json!(true); }
+        if result == Check::Failed { Outcome::failed(said, begun) } else { Outcome::done(said, begun) }
     }
     async fn missing(&self, _: &str) -> Option<Missing> {
-        // each change is looked at once, so a model that leaves it as it is comes to its end
-        let changed = std::mem::take(&mut self.0.state().untried);
-        if changed.is_empty() {
-            return None;
+        self.0.refresh_pages().await;
+        let mut state = self.0.state();
+        let pages: Vec<_> = state.checks.iter_mut().filter(|(_, c)| **c == Check::Due).map(|(name, c)| {
+            *c = Check::Skipped;
+            name.clone()
+        }).collect();
+        if pages.is_empty() { return None; }
+        if pages.len() > MOST {
+            state.skipped = Some((pages[MOST - 1].clone(), pages[MOST..].to_vec()));
         }
-        let root = self.0.folder.root.clone();
-        let pages = tokio::task::spawn_blocking(move || pages_of(&root, &changed)).await.unwrap_or_default();
-        (!pages.is_empty()).then(|| Missing::Use(pages.into_iter().map(|p| json!({ "page": p, "itself": true })).collect()))
+        let inputs = pages.iter().take(MOST).map(|p| json!({ "page": p, "itself": true })).collect();
+        Some(Missing::Use(inputs))
     }
 }
 
@@ -304,6 +372,8 @@ mod tests {
         assert_eq!(of(&["js/game.js"]), ["index.html"]);
         assert_eq!(of(&["about.html", "js/game.js"]), ["about.html", "index.html"]);
         assert!(of(&["src/main.js", "app/index.html", "web/index.html", "templates/list.html", "gone.html", "data.json"]).is_empty());
+        assert!(uses("nested/index.html", r#"<script src="../js/game.js?v=1"></script>"#, &BTreeSet::from(["js/game.js".to_string()])));
+        assert!(!uses("nested/index.html", r#"<script src="game.js"></script>"#, &BTreeSet::from(["js/game.js".to_string()])));
         assert!(matters("a/b.JS") && matters("x.htm") && !matters("main.py") && !matters("README.md"));
     }
 
@@ -317,7 +387,9 @@ mod tests {
         assert!(!well && said.contains("\n- x is not defined (game.js, line 3)") && said.ends_with("Repair it, then try it again."), "{said}");
         // without the internet it can't be judged
         let (said, well) = told("map.html", false, &Tried { blocked: vec!["https://maps.example.com/a.js".into()], ..bad });
-        assert!(well && said.contains("may only come from that"), "{said}");
+        assert!(!well && said.contains("offline test blocked") && !said.contains("nothing broke"), "{said}");
+        let (said, _) = told("map.html", false, &Tried { blocked: vec!["a.png".into()], ..Tried::default() });
+        assert!(said.contains("incomplete") && !said.contains("nothing broke"));
         let (said, well) = told("game.html", true, &Tried { returned: Some("{\"score\":3}".into()), ..Tried::default() });
         assert!(well && said.contains("returned: {\"score\":3}") && !said.contains("pressed"), "{said}");
         assert!(!told("game.html", true, &Tried { broke: Some("Nothing fits #go".into()), ..Tried::default() }).1);

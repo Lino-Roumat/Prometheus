@@ -15,6 +15,8 @@ export const play = {
   making: 'Getting the Play button ready',
   made: (name: string) => `Made a Play button for ${name}`,
   notYet: (name: string) => `Found a problem in ${name}, so there is no Play button yet`,
+  incomplete: 'Manual preview only. The page check was incomplete.',
+  preview: (name: string) => `Offered a preview of ${name} with an incomplete check`,
   notMade: 'Could not make a Play button',
   trouble: 'It did not work.',
   repair: 'Ask to repair it',
