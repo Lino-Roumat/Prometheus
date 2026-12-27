@@ -7,6 +7,7 @@ test('a manual backup opens in a clean profile and can be tested again without c
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('Settings').click()
   await expect(page.getByRole('region', { name: 'About' })).toContainText('This build is unsigned')
+  await expect(page.getByText(/Newest file dated .*Daily copy checked for/)).toBeVisible()
   await button('Manage backups').click()
   const dialog = page.getByRole('dialog', { name: 'Backup and recovery' })
   await expect(dialog).toContainText('Back up linked folders')

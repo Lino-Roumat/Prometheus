@@ -28,7 +28,7 @@ async fn apply(session: &Arc<Session>, place: Place, shown: &Value, at: &At<'_>,
 }
 
 /// Saves new words and says what is different.
-fn save(place: &Place, old: Option<&Text>, new: String, state: &mut State) -> Did {
+fn save(place: &Place, old: Option<&Text>, new: String, state: &mut State, known: bool) -> Did {
     let before = old.map_or("", |t| t.words.as_str());
     let (diff, added, removed) = difference(before, &new);
     let file = old.map_or_else(|| Text::new(&new), |t| t.with(new.clone()));
@@ -36,7 +36,11 @@ fn save(place: &Place, old: Option<&Text>, new: String, state: &mut State) -> Di
     if old.is_none() {
         state.made.insert(place.name.clone());
     }
-    Session::remember(state, place, &file.words);
+    if place.inside && known {
+        state.seen.insert(place.name.clone(), super::seen::Seen::written(&file.words));
+    } else {
+        state.seen.remove(&place.name);
+    }
     if place.inside && matters(&place.name) {
         state.untried.insert(place.name.clone());
     }
@@ -78,10 +82,12 @@ impl Tool for EditFile {
             Err(end) => return end,
         };
         let every = inputs["every"] == true || inputs["every"] == "true";
+        let round = at.round;
         apply(&self.0, place, &shown, at, move |_, state, place| {
             let file = Text::read(&place.path, &place.name)?;
             let (words, times) = replace(&file.words, &old, &new, every)?;
-            let (said, shown) = save(place, Some(&file), words, state)?;
+            let known = state.seen.get(&place.name).is_some_and(|s| s.knows(&file.words, round));
+            let (said, shown) = save(place, Some(&file), words, state, known)?;
             Ok((if times > 1 { format!("{said} It was there {times} times.") } else { said }, shown))
         })
         .await
@@ -119,29 +125,24 @@ impl Tool for WriteFile {
             Ok(p) => p,
             Err(end) => return end,
         };
+        let round = at.round;
         apply(&self.0, place, &shown, at, move |_, state, place| {
             if !exists(&place.path) {
-                return save(place, None, text, state);
+                return save(place, None, text, state, true);
             }
             let old = Text::read(&place.path, &place.name)?;
+            let known = old.words.is_empty() || state.seen.get(&place.name).is_some_and(|s| s.knows(&old.words, round));
             if add {
                 let between = if old.words.is_empty() || old.words.ends_with('\n') || text.starts_with('\n') { "" } else { "\n" };
-                let known = state.seen.get(&place.name).is_some_and(|w| *w == old.words);
-                let done = save(place, Some(&old), format!("{}{between}{text}", old.words), state);
-                if !known {
-                    // adding to a file is not reading it
-                    state.seen.remove(&place.name);
-                }
-                return done;
+                return save(place, Some(&old), format!("{}{between}{text}", old.words), state, known);
             }
             if old.words == text {
                 return Ok((format!("{} already holds exactly this.", place.name), json!({ "path": place.name, "kind": "same" })));
             }
-            let known = state.seen.get(&place.name).is_some_and(|w| *w == old.words);
-            if place.inside && !known && !old.words.trim().is_empty() {
-                return Err(format!("{} already exists, and you don't know what is in it now. Read it first, then change it with edit_file or write all of it again.", place.name));
+            if place.inside && !known {
+                return Err(format!("{} already exists, and you don't know what is in it now. Read it first, including every part of the current file, or use edit_file for a targeted change.", place.name));
             }
-            save(place, Some(&old), text, state)
+            save(place, Some(&old), text, state, true)
         })
         .await
     }

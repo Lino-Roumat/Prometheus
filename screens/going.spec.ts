@@ -87,3 +87,17 @@ test('what an answer changed in the project can be undone as it goes', async ({ 
   await changed.getByRole('button', { name: /sail\.js/ }).click()
   await expect(changed.locator('.diff .removed')).toHaveText('-export const height = 6\n')
 })
+
+test('a length limit on an edited question leaves the old answer available', async ({ page, open }) => {
+  await open('ollama')
+  await talk(page, 'original')
+  await bubbles(page).first().hover()
+  await page.getByRole('button', { name: 'Edit question' }).click()
+  const edit = page.getByRole('textbox', { name: 'Edit question' })
+  await edit.fill('toolong')
+  await edit.press('Enter')
+  await expect(answer(page)).toContainText('length limit')
+  await answer(page).getByRole('button', { name: 'Bring back the old answer' }).click()
+  await expect(answer(page)).toContainText('You said: original')
+  await expect(bubbles(page)).toHaveText('original')
+})

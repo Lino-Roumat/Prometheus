@@ -12,6 +12,7 @@ mod programs;
 mod run;
 pub mod runner;
 mod secrets;
+mod seen;
 mod session;
 mod show;
 pub(crate) mod text;

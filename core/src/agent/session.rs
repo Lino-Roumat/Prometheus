@@ -39,7 +39,7 @@ pub struct State {
     pub task: Option<String>,
     pub over: bool,
     /// Files as the model last saw them, so that it never replaces words it does not know of.
-    pub seen: HashMap<String, String>,
+    pub(super) seen: HashMap<String, super::seen::Seen>,
     /// Files this answer made.
     pub made: HashSet<String>,
     /// What pages are made of, and changed since they were tried out.
@@ -207,10 +207,6 @@ impl Session {
             }
         });
         done.await.unwrap_or_else(|e| Err(Problem::new("files").detail(e.to_string())))
-    }
-
-    pub fn remember(state: &mut State, place: &Place, words: &str) {
-        state.seen.insert(place.name.clone(), words.into());
     }
 }
 

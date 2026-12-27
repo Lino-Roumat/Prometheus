@@ -67,13 +67,9 @@ async fn the_answer_before_comes_back_when_the_new_one_was_not_finished() {
     again(&t, &cut["id"], None).await;
     let cut = stop(&t, &id).await;
     let v = t.call("bring_back", json!({ "id": cut["id"] })).await;
-    // first the other answer to the same question, then the question as it was
-    assert_eq!((v["messages"].as_array().unwrap().len(), &v["messages"][1]["state"]), (2, &json!("stopped")));
-    again(&t, &v["messages"][0]["id"], Some("write slowly")).await;
-    stop(&t, &id).await;
-    t.call("bring_back", json!({ "id": t.done(&id).await["id"] })).await;
-    let left = t.done(&id).await;
-    assert_eq!((bodies(&t, &id).await[0].as_str(), &left["earlier"]), ("write slowly", &Value::Null), "a second way back is not kept");
+    // A second stop must still let the person get the complete conversation back.
+    assert_eq!(v["messages"][0]["id"], question);
+    assert_eq!(bodies(&t, &id).await, before);
 
     // and the whole conversation that was there
     let id = t.ask(None, GEMMA, "first").await;
@@ -191,4 +187,25 @@ async fn a_thread_that_changed_files_goes_on_and_keeps_its_way_back() {
     assert_eq!((all.len(), &all[1]["id"], &all[2]["writtenBy"]), (4, &cut["id"], &json!("job")));
     g.t.call("undo_changes", json!({ "id": cut["id"], "edited": "ask" })).await;
     assert!(!folder.path().join("one.txt").exists());
+}
+
+#[tokio::test]
+async fn an_edit_that_runs_out_of_room_keeps_the_whole_conversation() {
+    let t = Trial::new(&["ollama"]).await;
+    let id = t.ask(None, GEMMA, "a lighthouse").await;
+    t.done(&id).await;
+    t.ask(Some(&id), GEMMA, "the keeper").await;
+    t.done(&id).await;
+    let before = t.chat(&id).await["messages"].clone();
+    again(&t, &before[0]["id"], Some("toolong")).await;
+    let cut = t.done(&id).await;
+    assert_eq!(cut["problem"]["code"], "cut_short");
+    assert_eq!(cut["earlier"], before[0]["id"]);
+    // Trying the same question again should still offer the last complete exchange.
+    again(&t, &cut["id"], None).await;
+    let retry = t.done(&id).await;
+    assert_eq!(retry["problem"]["code"], "cut_short");
+    assert_eq!(retry["earlier"], before[0]["id"]);
+    let restored = t.call("bring_back", json!({"id":retry["id"]})).await;
+    assert_eq!(restored["messages"], before);
 }

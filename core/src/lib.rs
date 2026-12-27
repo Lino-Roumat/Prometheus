@@ -56,6 +56,7 @@ pub struct App {
     agent: Arc<agent::Agent>,
     github: Arc<github::GitHub>,
     copies_dir: PathBuf,
+    checked: Arc<backup::Checked>,
     /// Something to tell the person at start, such as data brought back from a copy.
     notice: Option<Problem>,
     /// The last thing deleted on the Memory page, to put it back when asked.
@@ -75,8 +76,9 @@ impl App {
         let agent = Arc::new(agent::Agent::new(store.clone(), c.folder.clone(), c.runner, c.tell.clone()));
         agent.pick_up();
         let answers = chat::Answers::new(store.clone(), hub.clone(), c.tell.clone(), tools::Toolbox { always: c.tools, web: web.clone(), store: store.clone(), agent: agent.clone(), github: github.clone(), updates: c.updates });
-        keep_copies(store.clone(), copies_dir.clone(), c.tell);
-        Ok(App { store, hub, web, answers, agent, github, copies_dir, notice, deleted_facts: Mutex::default() })
+        let checked = Arc::new(backup::Checked::default());
+        keep_copies(store.clone(), copies_dir.clone(), c.tell, checked.clone());
+        Ok(App { store, hub, web, answers, agent, github, copies_dir, checked, notice, deleted_facts: Mutex::default() })
     }
 
     pub fn copies_dir(&self) -> &Path {
@@ -96,11 +98,11 @@ impl App {
     }
 }
 
-fn keep_copies(store: Arc<Store>, dir: PathBuf, tell: Tell) {
+fn keep_copies(store: Arc<Store>, dir: PathBuf, tell: Tell, checked: Arc<backup::Checked>) {
     tokio::spawn(async move {
         loop {
-            let (store, dir) = (store.clone(), dir.clone());
-            let made = tokio::task::spawn_blocking(move || backup::daily(&store, &dir, &backup::today())).await;
+            let (store, dir, checked) = (store.clone(), dir.clone(), checked.clone());
+            let made = tokio::task::spawn_blocking(move || checked.run(&store, &dir, &backup::today())).await;
             if let Ok(Err(p)) = made {
                 (tell)(events::Event::Problem { problem: Problem { code: "copy_failed".into(), ..p } });
             }
