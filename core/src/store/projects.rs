@@ -106,6 +106,19 @@ impl Store {
         load(&self.db(), id)
     }
 
+    /// Called only after the person picked a folder and the download succeeded.
+    pub fn downloaded_project(&self, folder: &str, repo: &Repo) -> Result<Project> {
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        let id = new_id();
+        tx.execute("INSERT INTO projects (id, name, icon, colour, created_at, updated_at, folder, repo)
+            VALUES (?1, ?2, 'cube', 'green', ?3, ?3, ?4, ?5)",
+            params![id, repo.name, now(), folder, serde_json::to_string(repo)?])?;
+        let project = load(&tx, &id)?;
+        tx.commit()?;
+        Ok(project)
+    }
+
     pub fn new_project(&self, c: &ProjectChange) -> Result<Project> {
         let name = name(c).ok_or_else(|| Problem::new("bad_request"))?;
         let (id, t) = (new_id(), now());
@@ -170,6 +183,22 @@ impl Store {
         let db = self.db();
         db.execute("UPDATE projects SET repo = CASE WHEN folder IS ?2 THEN repo END, folder = ?2, updated_at = ?3 WHERE id = ?1", params![id, folder, now()])?;
         load(&db, id)
+    }
+
+    /// One change for both halves of a download. A folder picked while the
+    /// transfer was in flight must win over the older request.
+    pub fn link_download(&self, before: &Project, folder: &str, repo: &Repo) -> Result<Project> {
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        let current = load(&tx, &before.id)?;
+        if current.folder != before.folder || current.repo != before.repo {
+            return Err(Problem::new("github_changed"));
+        }
+        tx.execute("UPDATE projects SET folder = ?2, repo = ?3, updated_at = ?4 WHERE id = ?1",
+            params![before.id, folder, serde_json::to_string(repo)?, now()])?;
+        let project = load(&tx, &before.id)?;
+        tx.commit()?;
+        Ok(project)
     }
 
     pub fn set_project_repo(&self, id: &str, repo: Option<&Repo>) -> Result<Project> {

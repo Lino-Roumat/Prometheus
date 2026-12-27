@@ -29,7 +29,7 @@ export const tour = {
     when: 'When I ask for a plan for a short trip',
   },
 
-  preserve: ['Get your previous answer back', 'If an answer cuts off after you edit a question or try again, choose Bring back the old answer to restore the previous conversation, including later messages.'],
+  resume: ['Pick up an interrupted task', 'Choose Resume task in the chat to continue with the saved request and recent steps. On PC, paste a GitHub repository link in a new chat to open it.'],
   review: ['Review a project without edits', 'Ask for a review to see which lines the model read and what it could not check. Ask for changes in a new message when you’re ready.'],
   coverage: 'Read-only review · tool activity',
   sample: 'src/cart.js · lines 12–36 of 80',

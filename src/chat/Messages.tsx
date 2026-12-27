@@ -1,7 +1,8 @@
+import { send } from './send'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { call } from '../host'
 import { chosenEffort, chosenModel, webOn } from '../chosen'
-import { answered, attempt, get, goTo, useApp } from '../store'
+import { answered, attempt, get, goTo, notify, useApp } from '../store'
 import { explain, inSettings, text } from '../text'
 import { AskCard } from '../agent/AskCard'
 import { Changed } from '../agent/Changed'
@@ -130,6 +131,18 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
   )
 }
 
+function Resume({ m }: { m: Message }) {
+  const model = useApp(chosenModel)
+  const [pending, setPending] = useState(false)
+  const resume = async () => {
+    if (!model || pending) return
+    setPending(true)
+    try { await send({ chatId: m.chatId, text: text.github.start.request, model }) }
+    catch (e) { notify(e) } finally { setPending(false) }
+  }
+  return <Button disabled={!model || pending || (m.place === 'local' && model.place === 'cloud')} onClick={() => void resume()}>{text.github.start.resume}</Button>
+}
+
 export function Answer({ m, running, last, busy }: { m: Message; running: Progress | null; last: boolean; busy: boolean }) {
   const menu = usePopup()
   const going = useGoing(m)
@@ -201,6 +214,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
           <Button disabled={busy} onClick={going.bringBack}>{text.going.bringBack}</Button>
         </div>
       )}
+      {last && !busy && !live && ['interrupted', 'failed', 'stopped'].includes(m.state) && <Resume m={m} />}
       {going.dialog}
       <Started m={m} />
       {!live && <Played m={m} />}

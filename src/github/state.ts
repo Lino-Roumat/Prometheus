@@ -35,15 +35,17 @@ export function useReturning(work: () => void, on: unknown[]) {
 export const openLink = (url: string) => void attempt(shell('open_link', { url }))
 
 /** The person chooses where it goes in a window of Windows, and can go on with something else meanwhile. */
-export async function downloadRepo(id: string, repo: string) {
+export async function downloadRepo(id: string, repo: string, fail: (p: import('../types').Problem) => void = notify) {
   if (get().downloads[id]) return
   set({ downloads: { ...get().downloads, [id]: { repo, percent: null } } })
   try {
     const p = await shell<Project | null>('download_repo', { id, repo })
     if (p) put(p)
+    return p
   } catch (e) {
-    if (asProblem(e).code !== 'stopped') notify(e)
+    if (asProblem(e).code !== 'stopped') fail(asProblem(e))
+  } finally {
+    const { [id]: _, ...rest } = get().downloads
+    set({ downloads: rest })
   }
-  const { [id]: _, ...rest } = get().downloads
-  set({ downloads: rest })
 }

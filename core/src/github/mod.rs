@@ -96,6 +96,17 @@ async fn work<T: Send + 'static>(how: impl FnOnce() -> Result<T> + Send + 'stati
     tokio::task::spawn_blocking(how).await.unwrap_or_else(|e| Err(Problem::new("git_trouble").detail(e.to_string())))
 }
 
+// Own the reservation from before the first network call through folder setup.
+// Any early return (including a cancelled future) releases the project for retry.
+struct Download<'a>(&'a GitHub, &'a str, CancellationToken);
+
+impl Drop for Download<'_> {
+    fn drop(&mut self) {
+        self.2.cancel();
+        self.0.downloads.lock().unwrap().remove(self.1);
+    }
+}
+
 impl GitHub {
     pub fn new(store: Arc<Store>, secrets: Arc<dyn Secrets>, site: Site, data: PathBuf, tell: Tell) -> GitHub {
         let sign_in = Arc::new(SignIn::new(site.clone(), secrets));
@@ -172,31 +183,42 @@ impl GitHub {
     /// Puts a repository in a new folder inside `parent`, or takes the copy that is already there. `check`
     /// says whether the agent may work in a folder.
     pub async fn download(&self, project: &str, repo: &str, parent: &Path, check: impl Fn(&Path) -> Result<String>) -> Result<(String, Repo)> {
+        let stop = CancellationToken::new();
+        match self.downloads.lock().unwrap().entry(project.into()) {
+            Entry::Occupied(_) => return Err(Problem::new("project_busy")),
+            Entry::Vacant(v) => drop(v.insert(stop.clone())),
+        }
+        let _reservation = Download(self, project, stop.clone());
         let repo = self.about(repo).await?;
+        if stop.is_cancelled() { return Err(Problem::new("stopped")); }
+        if !is_name(&repo.name) { return Err(Problem::new("github_changed")); }
         let to = parent.join(repo.name.rsplit('/').next().unwrap_or("project"));
         let made = !to.exists();
         if !made && std::fs::read_dir(&to)?.next().is_some() {
             let same = Folder::open(&to, &self.data).ok().and_then(|f| f.origin(&self.site.web)).is_some_and(|o| o.eq_ignore_ascii_case(&repo.name));
             return if same { Ok((check(&to)?, repo)) } else { Err(Problem::new("folder_taken").detail(to.to_string_lossy())) };
         }
-        let stop = CancellationToken::new();
-        match self.downloads.lock().unwrap().entry(project.into()) {
-            Entry::Occupied(_) => return Err(Problem::new("project_busy")),
-            Entry::Vacant(v) => drop(v.insert(stop.clone())),
+        // A cancelled transfer may clean up only its own scratch directory.
+        // Another program can write to the destination while the network is busy.
+        if made {
+            std::fs::create_dir_all(parent)?;
+            std::fs::create_dir(&to)?;
         }
-        std::fs::create_dir_all(&to)?;
-        let done = match check(&to) {
-            Ok(folder) => self.fetch_all(project, &repo, &to, stop).await.map(|_| folder),
-            Err(p) => Err(p),
-        };
-        self.downloads.lock().unwrap().remove(project);
-        if done.is_err() {
-            // it was empty or not there before, and is again
-            let _ = std::fs::remove_dir_all(&to);
-            if !made {
-                let _ = std::fs::create_dir(&to);
+        let done = async {
+            let folder = check(&to)?;
+            let scratch = tempfile::tempdir_in(parent)?;
+            self.fetch_all(project, &repo, scratch.path(), stop.clone()).await?;
+            if stop.is_cancelled() { return Err(Problem::new("stopped")); }
+            // Windows cannot rename over an existing directory. Never remove a nonempty one.
+            std::fs::remove_dir(&to).map_err(|_| Problem::new("folder_taken").detail(to.to_string_lossy()))?;
+            if let Err(e) = std::fs::rename(scratch.path(), &to) {
+                if !made { let _ = std::fs::create_dir(&to); }
+                return Err(Problem::from(e));
             }
-        }
+            let _ = scratch.keep();
+            Ok(folder)
+        }.await;
+        if made && done.is_err() { let _ = std::fs::remove_dir(&to); }
         done.map(|folder| (folder, repo))
     }
 

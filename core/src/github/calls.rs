@@ -49,9 +49,11 @@ impl App {
             "github_repos" => answer(github.repos().await?),
             "link_repo" => {
                 let l: Link = given(args)?;
-                let folder = self.folder_of(&l.id)?.ok_or_else(|| Problem::new("github_no_copy"))?;
-                let repo = github.link(Path::new(&folder), &l.repo).await?;
-                answer(store.set_project_repo(&l.id, Some(&repo))?)
+                let before = store.project(&l.id)?;
+                let folder = before.folder.as_deref().ok_or_else(|| Problem::new("github_no_copy"))?;
+                let repo = github.link(Path::new(folder), &l.repo).await?;
+                self.check_quiet(&before)?;
+                answer(store.link_download(&before, folder, &repo)?)
             }
             "look_new_repo" => github.first_look(self.unsent(&given::<Id>(args)?.id)?).await,
             "create_repo" => {
@@ -84,10 +86,17 @@ impl App {
     /// Puts a repository on this PC for a project. Not part of `call`: only the person chooses where, in a
     /// window of the app.
     pub async fn download_repo(&self, project: &str, repo: &str, parent: &Path) -> Result<Value> {
-        self.store.project(project)?;
+        if project.is_empty() {
+            let (folder, repo) = self.github.download(project, repo, parent, |to| self.agent.check_folder(to)).await?;
+            return answer(self.store.downloaded_project(&folder, &repo)?);
+        }
+        let before = self.store.project(project)?;
+        self.check_quiet(&before)?;
         let (folder, repo) = self.github.download(project, repo, parent, |to| self.agent.check_folder(to)).await?;
-        self.move_to(project, Some(&folder))?;
-        answer(self.store.set_project_repo(project, Some(&repo))?)
+        self.check_quiet(&before)?;
+        let linked = self.store.link_download(&before, &folder, &repo)?;
+        self.agent.left(before.folder)?;
+        answer(linked)
     }
 
     /// Files must not change under an answer that works with them.

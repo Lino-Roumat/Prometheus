@@ -98,7 +98,7 @@ async fn choose_folder(calls: State<'_, Calls>, app: AppHandle, core_: State<'_,
 #[tauri::command]
 async fn download_repo(calls: State<'_, Calls>, app: AppHandle, core_: State<'_, Core>, id: String, repo: String) -> Result<Option<Value>> {
     let _running = calls.begin()?;
-    let now = core(&core_)?.folder_of(&id)?;
+    let now = if id.is_empty() { None } else { core(&core_)?.folder_of(&id)? };
     let beside = now.as_ref().and_then(|f| Path::new(f).parent());
     let Some(parent) = ask_folder(&app, beside).await else { return Ok(None) };
     core(&core_)?.download_repo(&id, &repo, &parent).await.map(Some)

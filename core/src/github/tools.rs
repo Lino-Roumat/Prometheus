@@ -275,6 +275,10 @@ impl Tool for Send {
             Ok(r) => r,
             Err(p) => return broke(p, shown),
         };
+        if let Some(sent) = ready.recovered {
+            let said = format!("Verified the previous push at {}. No additional changes were sent.", sent.url);
+            return Outcome::done(said, json!({"repo":ready.repo.name, "number":sent.pull.number, "url":sent.url, "commit":sent.commit, "sent":true, "recovered":true}));
+        }
         let files = &ready.bundle.files;
         let kept = match ready.bundle.kept.join(", ") {
             k if k.is_empty() => k,
