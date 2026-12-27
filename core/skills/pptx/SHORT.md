@@ -19,18 +19,20 @@ def slide(ground, notes):
     s.background.fill.fore_color.rgb = RGBColor.from_string(ground)
     s.notes_slide.notes_text_frame.text = notes
     return s
-def write(s, words, x, y, w, size, color, bold=False):
+def write(s, words, x, y, w, size, bold=False, color=None):
+    # light on dark, dark on light
+    color = color or (LIGHT if str(s.background.fill.fore_color.rgb) == DARK else DARK)
     f = s.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(1)).text_frame
     f.word_wrap = True
     for n, line in enumerate(words.split('\n')):
         r = (f.paragraphs[0] if n == 0 else f.add_paragraph()).add_run()
         r.text, r.font.size, r.font.bold, r.font.color.rgb = line, Pt(size), bold, RGBColor.from_string(color)
 s = slide(DARK, 'Ask who slept well.')
-write(s, 'Sleep makes you strong', 0.8, 2.8, 11, 54, LIGHT, True)
+write(s, 'Sleep makes you strong', 0.8, 2.8, 11, 54, True)
 s = slide(LIGHT, 'Your brain tidies up at night.')
-write(s, 'You need more than your parents', 0.8, 0.6, 11, 40, DARK, True)
-write(s, '10 hours', 0.8, 2.6, 5, 88, ACCENT, True)
-write(s, 'each night, at your age\nand 8 for a grown-up', 6.8, 3, 5.5, 24, DARK)
+write(s, 'You need more than your parents', 0.8, 0.6, 11, 40, True)
+write(s, '10 hours', 0.8, 2.6, 5, 88, True, ACCENT)
+write(s, 'each night, at your age\nand 8 for a grown-up', 6.8, 3, 5.5, 24)
 prs.save('sleep.pptx')
 for n, s in enumerate(Presentation('sleep.pptx').slides, 1):
     print(n, [x.text_frame.text for x in s.shapes if x.has_text_frame], '|', s.notes_slide.notes_text_frame.text)

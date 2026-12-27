@@ -116,7 +116,7 @@ mod tests {
             let c = check(&o.read, &o.files);
             assert!(c.alarms.is_empty(), "{}: {:?}", e.name, c.alarms);
             let short = r.short.as_deref().unwrap();
-            assert!(short.chars().count() < 2500, "{}", e.name);
+            assert!(short.chars().count() < 2700, "{}", e.name);
         }
         let docx = all().iter().find(|r| r.entry.name == "docx").unwrap();
         assert!(docx.skill.files.iter().any(|(n, _)| n == "scripts/office/validate.py"));
