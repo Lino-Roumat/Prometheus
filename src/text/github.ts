@@ -8,6 +8,18 @@ export const shortName = (repo: string) => repo.split('/').at(-1) ?? repo
 const it = (pull: boolean, n: number) => (pull ? `pull request #${n}` : `issue #${n}`)
 
 export const github = {
+  start: {
+    title: 'Open a GitHub repository',
+    about: 'Choose a repository to send your request in a project. You can also ask without opening one.',
+    skip: 'Just ask',
+    missing: 'No exact match. Choose a repository below or check access on GitHub.',
+    folder: 'Choose a project to send your request. For a new copy, choose the parent folder on this PC.',
+    use: (name: string, folder: boolean, linked: boolean) => linked ? 'Send in ' + name : folder ? 'Link matching folder and send in ' + name : 'Choose folder and send in ' + name,
+    create: 'Choose folder and send in a new project',
+    working: 'Opening the repository…',
+    resume: 'Resume task',
+    request: 'Resume the interrupted task',
+  },
   connectors: 'Connectors',
   connectorsAbout: 'Other apps your models can work with.',
   name: 'GitHub',

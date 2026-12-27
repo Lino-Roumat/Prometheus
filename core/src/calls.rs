@@ -289,6 +289,15 @@ impl App {
                 let s: Switch = given(args)?;
                 answer(store.set_favourite(&s.id, s.on)?)
             }
+            "repo_request" => {
+                let key = format!("{PRIVATE}repo_request");
+                match args.get("words") {
+                    None => answer(store.setting(&key)?),
+                    Some(Value::Null) => answer(store.drop_setting(&key)?),
+                    Some(v @ Value::String(_)) => answer(store.set_setting(&key, v)?),
+                    _ => Err(Problem::new("bad_request")),
+                }
+            }
             "recover_drafts" => answer(store.setting("back")?),
             "set" => {
                 let s: Setting = given(args)?;

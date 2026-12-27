@@ -89,3 +89,16 @@ async fn local_only_review_with_a_skill_cannot_write() {
     assert!(m["body"].as_str().unwrap().contains("partial line, bytes 3–9"));
     assert_eq!(std::fs::read(path).unwrap(), b"original\r\n");
 }
+
+#[tokio::test]
+async fn continuing_an_audit_does_not_restore_writes() {
+    let b = Boat::new().await;
+    let v = b.t.call("ask", json!({"projectId":b.project, "model":QWEN, "effort":"off", "text":"Audit this project"})).await;
+    let id = v["chat"]["id"].as_str().unwrap();
+    b.t.done(id).await;
+    b.t.ask(Some(id), QWEN, "Pick up where you left off.").await;
+    b.t.done(id).await;
+    let requests = b.t.world.state.questions("strata");
+    let q = requests.iter().find(|r| r["messages"].to_string().contains("Pick up where you left off.") && r["tools"].is_array()).unwrap();
+    assert!(!q["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == "write_file"));
+}

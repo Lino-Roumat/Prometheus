@@ -1,0 +1,60 @@
+import { connect, dialog, project } from './boat'
+import { answer, ask, box, expect, test } from './run'
+
+test('open a URL from new chat, cancel, restart setup and use the same project by name', async ({ page, open }) => {
+  test.slow()
+  await open('strata,github')
+  const words = 'Audit https://github.com/lino/boat. Use: read_file {"path":"src/old.js"}'
+  await ask(page, words)
+  await dialog(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(box(page)).toHaveValue(words)
+  await ask(page, words)
+  await page.reload()
+  await expect(box(page)).toHaveValue(words)
+  await ask(page, words)
+  await dialog(page).getByRole('button', { name: 'Connect', exact: true }).click()
+  await connect(page)
+  await dialog(page).getByRole('button', { name: 'lino/boat', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Choose folder and send in a new project' }).click()
+  await expect(answer(page)).toContainText('src/old.js')
+  await page.getByRole('navigation').getByRole('button', { name: 'New chat', exact: true }).click()
+  await expect(box(page)).toHaveValue('')
+  await ask(page, 'Review boat on my GitHub. Use: read_file {"path":"src/sail.js"}')
+  await dialog(page).getByRole('button', { name: 'lino/boat', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Send in lino/boat' }).click()
+  await expect(answer(page)).toContainText('src/sail.js')
+})
+
+test('an existing project without a folder can be linked from new chat', async ({ page, open }) => {
+  await open('strata,github')
+  await project(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'New chat', exact: true }).click()
+  await ask(page, 'Audit my GitHub repository boat. Use: read_file {"path":"src/old.js"}')
+  await dialog(page).getByRole('button', { name: 'lino/boat', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Choose folder and send in My boat' }).click()
+  await expect(answer(page)).toContainText('src/old.js')
+})
+
+test('a failed download leaves the request ready to retry', async ({ page, open }) => {
+  await open('strata,github')
+  await project(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'New chat', exact: true }).click()
+  await page.route('**/api/shell/download_repo', r => r.fulfill({ status: 503, json: { code: 'github_trouble' } }), { times: 1 })
+  await ask(page, 'Review my GitHub repository boat. Use: read_file {"path":"src/sail.js"}')
+  await dialog(page).getByRole('button', { name: 'lino/boat', exact: true }).click()
+  const send = dialog(page).getByRole('button', { name: 'Choose folder and send in My boat' })
+  await send.click()
+  await expect(dialog(page).getByRole('alert')).toBeVisible()
+  await send.click()
+  await expect(answer(page)).toContainText('src/sail.js')
+})
+
+test('resume appends a turn and leaves the stopped answer intact', async ({ page, open }) => {
+  await open('ollama')
+  await ask(page, 'write slowly')
+  await expect(answer(page)).toContainText('word5')
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  await page.getByRole('button', { name: 'Resume task' }).click()
+  await expect(page.getByText('Resume the interrupted task', { exact: true })).toBeVisible()
+  await expect(page.getByText('Stopped', { exact: true })).toBeVisible()
+})

@@ -40,6 +40,17 @@ async fn restart_while_waiting_for_approval_preserves_work_without_sending() {
     b.t.call("connect_github", json!({})).await;
     b.hub.now.lock().unwrap().said = prometheus_trial::sim::Said::Yes;
     b.t.call("wait_github", json!({})).await;
+    b.t.ask(Some(&id), QWEN, "Resume the interrupted task").await;
+    let resumed = b.t.until(&id, |m, busy| !busy || asking(m).is_some()).await;
+    if let Some(step) = asking(&resumed) {
+        b.t.call("reply", json!({"id":step["id"], "yes":false})).await;
+        b.t.done(&id).await;
+    }
+    assert!(b.t.world.state.questions("strata").iter().any(|q| {
+        let prompt = q["messages"].to_string();
+        prompt.contains("Continuing task") && prompt.contains("write_file Done") && prompt.contains("open_pull_request Stopped")
+    }));
+    assert_eq!(b.written(), 0);
     let retry = r#"Use: open_pull_request {"title":"Keep work","about":"Approved separately"}"#;
     for yes in [false, true] {
         b.t.ask(Some(&id), QWEN, retry).await;
@@ -162,4 +173,48 @@ async fn setup_keeps_a_file_added_to_the_destination_during_transfer() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "keep");
     assert_eq!(fs::read_dir(&dest).unwrap().count(), 1);
     assert!(t.app.folder_of(id).unwrap().is_none());
+}
+
+#[tokio::test]
+async fn setup_request_is_private_and_a_failed_download_creates_no_project() {
+    let (mut t, _) = connected().await;
+    let request = "Audit https://github.com/lino/boat";
+    t.call("repo_request", json!({"words":request})).await;
+    assert!(!t.call("start", json!({})).await["settings"].to_string().contains(request));
+    let before = t.call("projects", json!({})).await;
+    let dir = tempfile::tempdir().unwrap();
+    assert!(t.app.download_repo("", "lino/missing", dir.path()).await.is_err());
+    assert_eq!(t.call("projects", json!({})).await, before);
+    let linked = t.app.download_repo("", "lino/boat", dir.path()).await.unwrap();
+    assert_eq!(linked["repo"]["name"], "lino/boat");
+    t.app.close().await;
+    t.app = open(t.folder.path(), &t.world, &t.events);
+    assert_eq!(t.call("repo_request", json!({})).await, request);
+    t.call("repo_request", json!({"words":null})).await;
+    assert!(t.call("repo_request", json!({})).await.is_null());
+}
+
+#[tokio::test]
+async fn restart_after_missing_receipt_finds_the_exact_push_without_reposting() {
+    let mut b = Boat::new().await;
+    b.hub.now.lock().unwrap().omit_pull_url = true;
+    b.write("plan.txt", "keep");
+    let (m, _) = b.agree(&[send("Plan")]).await;
+    assert_eq!(m["steps"][0]["shown"]["problem"]["code"], "github_unconfirmed");
+    let refs = b.hub.harbour.everything("lino/boat");
+    b.t.app.close().await;
+    b.t.app = open(b.t.folder.path(), &b.t.world, &b.t.events);
+    b.t.call("sources", json!({})).await;
+    b.t.call("connect_github", json!({})).await;
+    b.hub.now.lock().unwrap().said = prometheus_trial::sim::Said::Yes;
+    b.t.call("wait_github", json!({})).await;
+    b.hub.now.lock().unwrap().omit_pull_url = false;
+    let (retry, approvals) = b.agree(&[send("Other title")]).await;
+    assert!(approvals.is_empty());
+    let shown = &retry["steps"][0]["shown"];
+    assert_eq!(shown["recovered"], true, "{retry}");
+    assert_eq!(shown["commit"], b.git(&["rev-parse","HEAD"]));
+    assert_eq!(shown["url"], "https://github.com/lino/boat/pull/9");
+    assert_eq!(refs, b.hub.harbour.everything("lino/boat"));
+    assert_eq!(b.written(), 1);
 }

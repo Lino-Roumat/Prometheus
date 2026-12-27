@@ -19,12 +19,15 @@ import { useDrop } from './drop'
 import { addFile } from './files'
 import { ModelMenu } from './ModelMenu'
 import { send as ask } from './send'
+import { Start } from '../github/Start'
+import { repositoryRequest } from '../github/request'
 import { Globe } from '../web/Globe'
 
 /** With a project and no chat, `main` begins its main chat, and without it a conversation beside that. */
 export function Composer({ chatId, projectId, main, placeholder }: { chatId?: string; projectId?: string; main?: boolean; placeholder: string }) {
   const id = chatId ?? (projectId && (main ? projectId : `new:${projectId}`)) ?? 'new'
   const [draft, setDraft] = useState(drafts.get(id) ?? EMPTY)
+  const [setup, setSetup] = useState(false)
   const [reading, setReading] = useState(0)
   const [sending, setSending] = useState(false)
   /** Where the person writes. */
@@ -91,13 +94,19 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
   }
 
   const ready = !!model && !busy && !sending && !reading && (!!draft.words.trim() || draft.files.length > 0)
-  const send = async () => {
+  const send = async (destination?: string, picked = false) => {
     if (get().opening) return
     if (question) return instead(question.step)
     if (!ready) return
     setSending(true)
     try {
-      await ask({ chatId, projectId, main, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model })
+      if (!picked && id === 'new' && !onPhone && repositoryRequest(draft.words)) {
+        await call('repo_request', { words: draft.words.trim() })
+        setSetup(true)
+        return
+      }
+      await ask({ chatId, projectId: destination ?? projectId, main, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model })
+      setSetup(false)
       drafts.delete(id)
       setDraft(EMPTY)
     } catch (e) {
@@ -159,6 +168,10 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
           ? <IconButton className="send" icon="stop" label={text.box.stop} onClick={() => void call('stop', { id: chatId }).catch(notify)} />
           : <IconButton className="send" icon="up" label={text.box.send} disabled={question ? sending : !ready} onClick={() => void send()} />}
       </div>
+      {setup && <Start words={draft.words} send={p => send(p, true)} close={() => {
+        setSetup(false)
+        void call('repo_request', { words: null }).catch(notify)
+      }} />}
       {commands.list}
       {stays && <StaysAsk name={stays} onYes={() => void send()} onClose={() => setStays(null)} />}
     </div>

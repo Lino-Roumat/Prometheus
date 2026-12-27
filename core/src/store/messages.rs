@@ -293,6 +293,12 @@ impl Store {
         Self::insert_chat(&tx, &chat, c, a)?;
         let question = insert_question(&tx, &chat, None, q)?;
         let answer = insert_answer(&tx, &chat, &question, a)?;
+        // A crash between saving the first turn and updating the screen must not
+        // offer the same request as an unsent draft again.
+        if q.written_by.is_none() {
+            tx.execute("DELETE FROM settings WHERE key = ?1 AND value = ?2",
+                params![format!("{}repo_request", super::PRIVATE), serde_json::to_string(q.body)?])?;
+        }
         tx.commit()?;
         Ok((chat, answer))
     }

@@ -172,6 +172,20 @@ fn conversation(store: &Store, history: &[Message], model: &Model, tools: &Tools
             continue;
         }
         let mut t = turn(store, m, model, n == question, added)?;
+        if n == question && m.written_by.is_none() && super::review::continuation(&m.body)
+            && history[..n].last().is_some_and(|a| matches!(a.state, State::Interrupted | State::Failed | State::Stopped)) {
+            // Pin a short checkpoint to the newest turn, even when earlier turns are cut.
+            // Use only this model's permitted history. Step summaries omit inputs and outputs.
+            if let Some(start) = history[..n].iter().rposition(|q| q.role == "user" && q.written_by.is_none()
+                && !super::review::continuation(&q.body)) {
+                let task = &history[start];
+                let progress = history[start+1..n].iter().rev().filter(|a| a.role == "assistant")
+                    .flat_map(|a| a.steps.iter().rev()).take(10)
+                    .map(|s| format!("{} {:?}", s.tool, s.state)).collect::<Vec<_>>();
+                let request = super::fit::cut(&task.body, 1200);
+                t.text.push_str(&format!("\n\nContinuing task {}. Original request (may be shortened): {request}\nRecent steps, newest first: {}. Verify current files and remote state before retrying. Never repeat completed changes or assume prior approval.", task.id, progress.join(", ")));
+            }
+        }
         if m.written_by.as_deref() == Some(ANSWERS) {
             t.text.push_str(&clicked(&std::mem::take(&mut said)));
         }

@@ -19,6 +19,8 @@ pub struct Ready {
     pub adds: Option<Pull>,
     branch: Option<String>,
     folder: PathBuf,
+    remote: Option<git2::Oid>,
+    pub recovered: Option<Sent>,
 }
 
 /// What came of it.
@@ -30,6 +32,11 @@ pub struct Sent {
 
 pub fn of(p: &Value) -> Option<Pull> {
     Some(Pull { number: p["number"].as_u64()?, branch: p["head"]["ref"].as_str()?.into(), title: p["title"].as_str().unwrap_or("").into() })
+}
+
+// Shared across chats working on the same project. Never store authorization.
+fn pending(project: &str, repo: &Repo) -> String {
+    format!("{}push/{}/{}", crate::store::PRIVATE, project, repo.name.to_ascii_lowercase())
 }
 
 impl GitHub {
@@ -60,11 +67,29 @@ impl GitHub {
         };
         let to = adds.as_ref().map(|p| p.branch.clone());
         let (data, at, name, main, door) = (self.data.clone(), folder.clone(), repo.name.clone(), repo.main.clone(), self.door(CancellationToken::new()).await?);
+        let key = pending(&project.id, &repo);
+        let prior = self.store.setting(&key)?;
         let original = branch.clone();
         let bundle = work(move || {
             let f = Folder::open(&at, &data)?;
             // what is new there decides what has to be sent
             f.fetch(&name, &door, |_| {})?;
+            let mut arrived = None;
+            if let Some(record) = prior {
+                let changed = || Problem::new("github_pending").detail(record["branch"].as_str().unwrap_or(""));
+                let target = record["branch"].as_str().ok_or_else(changed)?;
+                let tip = record["tip"].as_str().ok_or_else(changed)?;
+                let current = f.there(target).map(|id| id.to_string());
+                if current.as_deref() == Some(tip) {
+                    // A push survived. A different checkout must never silently start a second PR.
+                    if original.as_deref() != Some(target) || f.mine(target) != f.there(target) {
+                        return Err(changed());
+                    }
+                    arrived = Some((tip.to_owned(), record["number"].as_u64()));
+                } else if json!(current) != record["before"] || record["pushed"] == true {
+                    return Err(changed());
+                }
+            }
             let bundle = f.bundle(&main, to.as_deref())?;
             if f.branch() != original || to.as_ref().is_some_and(|target| Some(target) != original.as_ref()) {
                 return Err(Problem::new("github_changed"));
@@ -78,20 +103,42 @@ impl GitHub {
                     return Err(Problem::new("github_same_tree").detail(other));
                 }
             }
-            Ok((bundle, target))
+            let remote = target.as_deref().and_then(|b| f.there(b));
+            Ok((bundle, target, remote, arrived))
         });
-        let (bundle, branch) = bundle.await?;
+        let (bundle, branch, remote, arrived) = bundle.await?;
+        let mut recovered = None;
+        if let Some((tip, expected)) = arrived {
+            if let Some(p) = &adds {
+                let unsure = || Problem::new("github_unconfirmed").detail(&p.branch);
+                if expected.is_some_and(|n| n != p.number) { return Err(unsure()); }
+                let actual = self.api.get(&format!("/repos/{}/pulls/{}", repo.name, p.number)).await?;
+                let sent = receipt(&actual, &repo.name, &p.branch, p.number, &tip).ok_or_else(unsure)?;
+                self.keep(&project.id, &Repo { pull: Some(sent.pull.clone()), ..repo.clone() })?;
+                if bundle.files.is_empty() { recovered = Some(sent); }
+                self.store.drop_setting(&key)?;
+            } else if expected.is_some() {
+                return Err(Problem::new("github_pending").detail(branch.as_deref().unwrap_or("")));
+            }
+        }
         if let Some(f) = bundle.files.iter().find(|f| f.path.contains(".github/workflows/")) {
             return Err(Problem::new("github_workflow").detail(&f.path));
         }
-        Ok(Ready { repo, bundle, adds, branch, folder })
+        Ok(Ready { repo, bundle, adds, branch, folder, remote, recovered })
     }
 
     /// Sends it. Runs to its end once begun: half a pull request is worse than one more.
     pub fn send(&self, project: &str, r: Ready, title: &str, about: &str, runtime: &Handle) -> Result<Sent> {
         let door = runtime.block_on(self.door(CancellationToken::new()))?;
         let f = Folder::open(&r.folder, &self.data)?;
+        let current = self.store.project(project)?;
+        if current.folder.as_deref().map(std::path::Path::new) != Some(r.folder.as_path())
+            || current.repo.as_ref().map(|repo| &repo.name) != Some(&r.repo.name) {
+            return Err(Problem::new("github_changed"));
+        }
         let branch = r.branch.unwrap_or_else(|| branch_name(title, |n| f.has_branch(n)));
+        f.fetch(&r.repo.name, &door, |_| {})?;
+        if f.there(&branch) != r.remote { return Err(Problem::new("github_changed")); }
         // Approval can remain on screen while another client opens or closes a PR.
         // Never reuse it for a different destination.
         let now = runtime.block_on(self.pull_of(&r.repo, Some(&branch)))?;
@@ -101,7 +148,14 @@ impl GitHub {
             _ => return Err(Problem::new("github_changed")),
         }
         let message = if about.is_empty() { title.to_string() } else { format!("{title}\n\n{about}") };
-        let tip = f.send(&r.bundle, &r.repo, &branch, &message, &self.person()?, &door)?.to_string();
+        let key = pending(project, &r.repo);
+        let remember = |id: git2::Oid, pushed: bool| self.store.set_setting(&key, &json!({
+            "branch": branch, "tip": id.to_string(), "number": r.adds.as_ref().map(|p| p.number),
+            "before": r.remote.map(|id| id.to_string()), "pushed": pushed
+        }));
+        let sent = f.send(&r.bundle, &r.repo, &branch, &message, &self.person()?, &door, |id| remember(id, false))?;
+        remember(sent, true)?;
+        let tip = sent.to_string();
         let base = format!("/repos/{}/pulls", r.repo.name);
         let unsure = || Problem::new("github_unconfirmed").detail(&branch);
         let number = match r.adds {
@@ -124,6 +178,7 @@ impl GitHub {
         let p = runtime.block_on(self.api.get(&format!("{base}/{number}"))).map_err(|_| unsure())?;
         let sent = receipt(&p, &r.repo.name, &branch, number, &tip).ok_or_else(unsure)?;
         self.keep(project, &Repo { pull: Some(sent.pull.clone()), ..r.repo }).map_err(|_| unsure())?;
+        self.store.drop_setting(&key)?;
         Ok(sent)
     }
 }

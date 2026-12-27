@@ -90,7 +90,7 @@ export function useRepos(every?: number) {
     const again = setInterval(look, every)
     return () => clearInterval(again)
   }, [every])
-  return { repos, problem }
+  return { repos, problem, retry: look }
 }
 
 /** Which repositories this app may use is decided on GitHub, so this only shows it. */

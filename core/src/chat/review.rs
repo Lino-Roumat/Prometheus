@@ -11,7 +11,7 @@ pub fn requested(history: &[Message]) -> bool {
 }
 
 // A request to continue inherits the last task, including its read-only limit.
-fn continuation(words: &str) -> bool {
+pub(super) fn continuation(words: &str) -> bool {
     static AGAIN: LazyLock<Regex> = LazyLock::new(|| Regex::new(
         r"(?i)^(?:please[ ,]+)?(?:continue|go on|keep going|resume|retry|try again|pick up|poursuis|continuez|reprends|réessaie)(?: (?:the |my |this |your )?(?:last |previous |interrupted )?(?:task|work|request|la tâche|le travail))?(?: (?:from )?where (?:you|we) (?:left off|stopped))?(?:,? please)?[.!?…]*$"
     ).unwrap());

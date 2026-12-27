@@ -191,6 +191,7 @@ impl GitHub {
         let _reservation = Download(self, project, stop.clone());
         let repo = self.about(repo).await?;
         if stop.is_cancelled() { return Err(Problem::new("stopped")); }
+        if !is_name(&repo.name) { return Err(Problem::new("github_changed")); }
         let to = parent.join(repo.name.rsplit('/').next().unwrap_or("project"));
         let made = !to.exists();
         if !made && std::fs::read_dir(&to)?.next().is_some() {

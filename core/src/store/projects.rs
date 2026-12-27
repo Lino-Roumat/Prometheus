@@ -106,6 +106,19 @@ impl Store {
         load(&self.db(), id)
     }
 
+    /// Called only after the person picked a folder and the download succeeded.
+    pub fn downloaded_project(&self, folder: &str, repo: &Repo) -> Result<Project> {
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        let id = new_id();
+        tx.execute("INSERT INTO projects (id, name, icon, colour, created_at, updated_at, folder, repo)
+            VALUES (?1, ?2, 'cube', 'green', ?3, ?3, ?4, ?5)",
+            params![id, repo.name, now(), folder, serde_json::to_string(repo)?])?;
+        let project = load(&tx, &id)?;
+        tx.commit()?;
+        Ok(project)
+    }
+
     pub fn new_project(&self, c: &ProjectChange) -> Result<Project> {
         let name = name(c).ok_or_else(|| Problem::new("bad_request"))?;
         let (id, t) = (new_id(), now());

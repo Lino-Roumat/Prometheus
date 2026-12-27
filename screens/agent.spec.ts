@@ -139,3 +139,16 @@ test('the steps distinguish a reused read from a second disk read', async ({ pag
   await steps.getByRole('button', { name: /Read sail.js · Reused one result/ }).click()
   await expect(steps.locator('.step-more .step')).toHaveCount(2)
 })
+
+test('one approval names every skill and still shows the internet request', async ({ page, open }) => {
+  await open('strata')
+  await boat(page)
+  const command = 'echo .skills/pdf/SKILL.md .skills/docx/SKILL.md .skills/pdf/SKILL.md'
+  await ask(page, uses(['run', { command, why: 'Show the two paths', internet: true }]))
+  const card = answer(page).getByRole('region', { name: 'Needs your approval' })
+  await expect(card.getByRole('heading')).toHaveText('Run this command with the skills “pdf”, “docx”?')
+  await expect(card.locator('code')).toHaveText(command)
+  await expect(card.getByText('Internet', { exact: true })).toBeVisible()
+  await card.getByRole('button', { name: 'Don’t allow' }).click()
+  await expect(card).toHaveCount(0)
+})
