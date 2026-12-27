@@ -5,7 +5,7 @@ Make, read and change Word documents (.docx) with Python and `python-docx`.
 3. Compare what it printed with what was asked. If something is wrong, change the script and run it again.
 4. Delete the script. Say where the file is and what is in it. You can't see how it looks, so say that the user should look at it once in Word.
 
-Example, a note for a garden day:
+Example, a note for a garden day. Take over how it is made, not its words:
 ```python
 import docx
 from docx.shared import Pt

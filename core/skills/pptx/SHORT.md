@@ -5,7 +5,7 @@ Make, read and change PowerPoint slides (.pptx) with Python and `python-pptx`.
 3. Run it: `python make.py`. It says "No module named 'pptx'"? Then `python -m pip install python-pptx` with internet, and run it again. No Python on this PC? Tell the user they can get it from python.org, and stop.
 4. Compare what it printed with what was asked. Then delete the script. You can't see the slides, so ask the user to look at them.
 
-Example, the first two slides about sleep:
+Example, two slides about sleep. Take over how it is made, not its words:
 ```python
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -36,6 +36,6 @@ for n, s in enumerate(Presentation('sleep.pptx').slides, 1):
     print(n, [x.text_frame.text for x in s.shapes if x.has_text_frame], '|', s.notes_slide.notes_text_frame.text)
 ```
 
-- Choose three colours that fit the subject. Text is 18 points or more and stays half an inch from the edge.
+- Choose three colours that fit. Text is 18 points or more, half an inch from the edge.
 - No layout twice in a row: a big number, two columns, a table (`add_table`), a chart (`add_chart`).
 - Change a file: open it, change `run.text`, save it under a new name.

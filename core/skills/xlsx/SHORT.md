@@ -5,7 +5,7 @@ Make, read and change spreadsheets (.xlsx, .csv) with Python and `openpyxl`.
 3. Compare what it printed with what was asked. If something is wrong, change the script and run it again.
 4. Delete the script. Say where the file is, what is in it, and the most important results as numbers. Work those out in the script, because a formula has no result before Excel opens the file.
 
-Example, hours of two people:
+Example, hours of two people. Take over how it is made, not its words:
 ```python
 import openpyxl
 from openpyxl.styles import Font
