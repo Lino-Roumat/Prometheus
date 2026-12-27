@@ -131,7 +131,11 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const answer = (page: Page) => page.getByRole('article').last()
 const say = async (page: Page, words: string) => {
   await box(page).fill(words)
+  const answers = page.getByRole('article')
+  const before = await answers.count()
   await button(page, 'Send').click()
+  // the answer before can be copied too, so wait for the new one first
+  await main(answers).toHaveCount(before + 1)
   await main(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible()
 }
 const files = () => adb('shell', 'ls', '/sdcard/Download')
@@ -185,7 +189,8 @@ try {
 
   await step('runs a page in the side panel and saves it', async () => {
     await say(page, `Write this:\n${PLAYGROUND}`)
-    await answer(page).getByRole('button', { name: 'Wave playground' }).click()
+    // the line that says it is being built names it too, but doesn't begin with it
+    await answer(page).getByRole('button', { name: /^Wave playground/ }).click()
     const panel = page.getByRole('complementary', { name: 'Side panel' })
     const inside = panel.frameLocator('iframe')
     await inside.getByRole('slider', { name: 'Wave height' }).fill('9')
@@ -235,7 +240,7 @@ try {
   await step('runs a creation with its libraries, and remembers what was done in it', async () => {
     page = await reopen(phone)
     await say(page, `Write this:\n${HABITS}`)
-    await answer(page).getByRole('button', { name: 'Habit tracker' }).click()
+    await answer(page).getByRole('button', { name: /^Habit tracker/ }).click()
     const saved = page.waitForResponse((r) => r.request().postData()?.includes('{"days":"1"}') ?? false)
     await page.frameLocator('iframe').getByRole('button', { name: 'Done today' }).click()
     await saved
