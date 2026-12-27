@@ -80,6 +80,11 @@ impl Agent {
         })))
     }
 
+    /// Programs may run here.
+    pub fn runs(&self) -> bool {
+        self.runner.as_ref().is_some_and(|r| r.ready())
+    }
+
     pub fn tools(&self, session: &Arc<Session>, chat: &Chat) -> Tools {
         let mut tools: Tools = vec![
             Arc::new(look::ListFiles(session.clone())),
@@ -191,7 +196,10 @@ impl Agent {
         self.zips.tidy(&self.store);
         let (store, undo, tell) = (self.store.clone(), self.undo.clone(), self.tell.clone());
         tokio::task::spawn_blocking(move || {
-            let done = store.unfinished_changes().and_then(|all| all.into_iter().try_for_each(|c| session::finish(&undo, &store, &c.message_id, &c.task)));
+            let done = store.unfinished_changes().and_then(|all| all.into_iter().try_for_each(|c| {
+                crate::skills::programs::clear(Path::new(&c.folder));
+                session::finish(&undo, &store, &c.message_id, &c.task)
+            }));
             if let Err(problem) = done {
                 tell(Event::Problem { problem });
             }

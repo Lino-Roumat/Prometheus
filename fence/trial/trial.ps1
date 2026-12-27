@@ -128,6 +128,8 @@ try {
   $r = (Fenced 'git clone -q --depth 1 https://github.com/octocat/Hello-World hello; Test-Path hello/README' 'online') -join ' '; Expect 'git clone' ($r -match 'True') $r
   $r = (Fenced 'cargo run -q --manifest-path net/Cargo.toml' 'online') -join ' '; Expect 'cargo downloads and builds' ($r -match '^7') $r
   $r = (Fenced 'python -m venv .venv; .venv\Scripts\python -m pip install -q six; .venv\Scripts\python -c "import six; print(six.__name__)"' 'online') -join ' '; Expect 'pip install in a venv' ($r -match 'six$') $r
+  $r = (Fenced 'python -m pip install -q python-docx; python -c "import docx; print(docx.__name__)"' 'online') -join ' '; Expect 'pip install without a venv, as the skills for files do' ($r -match 'docx$') $r
+  $r = (Fenced 'python -c "import docx; print(docx.__name__)"') -join ' '; Expect 'what pip installed is there without internet' ($r -match '^docx') $r
   $r = (Fenced 'dotnet new console -o cs --no-restore; dotnet add cs package Newtonsoft.Json; dotnet run --project cs' 'online') -join ' '; Expect 'dotnet downloads and runs' ($r -match 'Hello, World') $r
   Fenced 'npm install is-odd esbuild --no-package-lock' 'online' | Out-Host; Expect 'npm install' (Test-Path "$project\node_modules\is-odd") ''
   Expect 'no mark is left on what was downloaded' (-not (Marked "$project\node_modules\is-odd") -and -not (Marked $project) -and -not (Marked "$project\yours.txt")) ''

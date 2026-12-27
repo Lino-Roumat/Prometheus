@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { call } from '../host'
+import { asProblem, call } from '../host'
 import { ModelButton } from '../phone/ModelButton'
 import { onPhone } from '../phone/on'
 import { Plus } from '../links/Plus'
@@ -9,6 +9,8 @@ import { attempt, get, notify, useApp } from '../store'
 import { text } from '../text'
 import type { FileInfo } from '../types'
 import { projectOf } from '../projects/state'
+import { useCommands } from '../skills/Commands'
+import { StaysAsk } from '../skills/StaysAsk'
 import { IconButton } from '../ui/parts'
 import { EffortMenu } from './EffortMenu'
 import { FileChip } from './FileChip'
@@ -25,6 +27,12 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
   const [draft, setDraft] = useState(drafts.get(id) ?? EMPTY)
   const [reading, setReading] = useState(0)
   const [sending, setSending] = useState(false)
+  /** Where the person writes. */
+  const [at, setAt] = useState(0)
+  /** Where they go on, once the words are changed for them. */
+  const goTo = useRef<number | null>(null)
+  /** The command of a skill that so far no online model could read. */
+  const [stays, setStays] = useState<string | null>(null)
   const opening = useApp((s) => s.opening)
   const model = useApp(chosenModel)
   const afterLocal = useApp((s) => !!chatId && s.open?.chat.id === chatId && s.open.messages.at(-1)?.place === 'local')
@@ -43,11 +51,19 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
     return n
   })
   // on a phone that would bring up the keyboard before anything was read, and beside others only one is in use
-  useEffect(() => { if (!onPhone && (!chatId || (get().open?.chat.id ?? chatId) === chatId)) area.current?.focus() }, [])
+  useEffect(() => {
+    if (onPhone || (chatId && (get().open?.chat.id ?? chatId) !== chatId)) return
+    area.current?.focus()
+    // behind what is there already
+    area.current?.setSelectionRange(draft.words.length, draft.words.length)
+  }, [])
   useLayoutEffect(() => {
     const a = area.current!
     a.style.height = 'auto'
     a.style.height = `${a.scrollHeight}px`
+    // at once, because the person may write on already
+    if (goTo.current !== null) a.setSelectionRange(goTo.current, goTo.current)
+    goTo.current = null
   }, [draft.words])
 
   const put = (info: FileInfo) => change((d) => ({ ...d, files: [...d.files, info] }))
@@ -81,16 +97,29 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
     if (!ready) return
     setSending(true)
     try {
-      await ask({ chatId, projectId, main, text: draft.words, files: draft.files.map((f) => f.id), model })
+      await ask({ chatId, projectId, main, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model })
       drafts.delete(id)
       setDraft(EMPTY)
     } catch (e) {
       // nothing was sent, so the words stay in the box
-      notify(e)
+      const p = asProblem(e)
+      if (p.code === 'skill_stays' && p.app) setStays(p.app)
+      else notify(p)
     } finally {
       setSending(false)
     }
   }
+
+  /** Changes the words, and goes on writing at their end or at a place in them. */
+  const write = (words: string, to = words.length) => {
+    if (words === draft.words) area.current?.setSelectionRange(to, to)
+    else goTo.current = to
+    change((d) => ({ ...d, words }))
+    setAt(to)
+    // what was open gives the focus back first
+    requestAnimationFrame(() => area.current?.focus())
+  }
+  const commands = useCommands({ words: draft.words, at, folder: !!folder, off: !!question, onWords: write })
 
   return (
     <div className="composer" data-over={over} inert={opening} aria-busy={opening}>
@@ -105,8 +134,10 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
       {cannot && <p className="cannot">{cannot(model.name)}</p>}
       <textarea
         ref={area} disabled={opening} rows={1} aria-label={text.box.label} placeholder={over ? text.box.drop : asks ? text.cards.ask.instead : question ? text.agent.ask.instead : placeholder} value={draft.words}
-        onChange={(e) => { const words = e.target.value; change((d) => ({ ...d, words })) }}
+        onChange={(e) => { const words = e.target.value; setAt(e.target.selectionStart); change((d) => ({ ...d, words })) }}
+        onSelect={(e) => setAt(e.currentTarget.selectionStart)}
         onKeyDown={(e) => {
+          if (commands.onKey(e)) return
           // while composing accents or Chinese characters, Enter belongs to the keyboard, and on a phone always
           if (onPhone || e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
           e.preventDefault()
@@ -119,7 +150,7 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
         }}
       />
       <div className="box-row">
-        <Plus picker={picker} chatId={chatId} projectId={inProject} onLink={put} />
+        <Plus picker={picker} chatId={chatId} projectId={inProject} onLink={put} onSkill={() => write(`/ ${draft.words.replace(/^\/\S*\s*/, '')}`.trimEnd(), 1)} />
         <input ref={picker} type="file" multiple hidden onChange={(e) => { attach([...e.target.files!]); e.target.value = '' }} />
         <Globe />
         <span className="space" />
@@ -128,6 +159,8 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
           ? <IconButton className="send" icon="stop" label={text.box.stop} onClick={() => void call('stop', { id: chatId }).catch(notify)} />
           : <IconButton className="send" icon="up" label={text.box.send} disabled={question ? sending : !ready} onClick={() => void send()} />}
       </div>
+      {commands.list}
+      {stays && <StaysAsk name={stays} onYes={() => void send()} onClose={() => setStays(null)} />}
     </div>
   )
 }

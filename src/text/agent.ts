@@ -103,6 +103,8 @@ export const agent = {
     changeOutsideWhy: 'It is not part of your project, so no copy was made of it.',
     deleteTitle: (path: string, folder: boolean) => (folder ? `Delete the folder ${nameOf(path)}?` : `Delete ${nameOf(path)}?`),
     internet: 'Let a command use the internet?',
+    skill: (name: string) => `Let the skill “${name}” run a program?`,
+    skillWhy: 'It came with the skill. It runs closed in, like every program of a model, and you are asked each time.',
     deletes: 'Run a command that deletes files?',
     opensSecret: 'Let a command open a file with passwords?',
     facts: {
@@ -111,6 +113,7 @@ export const agent = {
       where: 'Where',
       goesTo: 'Goes to',
       command: 'Command',
+      why: 'What for',
       internet: 'Internet',
       deletes: 'Deletes',
       passwords: 'Passwords',

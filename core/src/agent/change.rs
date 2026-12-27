@@ -137,7 +137,7 @@ impl Tool for WriteFile {
                 return save(place, Some(&old), format!("{}{between}{text}", old.words), state, known);
             }
             if old.words == text {
-                return Ok((format!("{} already holds exactly this.", place.name), json!({ "path": place.name, "kind": "same" })));
+                return Ok((format!("Nothing changed: {} already holds exactly this. If you wanted to add something, your text didn't have it.", place.name), json!({ "path": place.name, "kind": "same" })));
             }
             if place.inside && !known {
                 return Err(format!("{} already exists, and you don't know what is in it now. Read it first, including every part of the current file, or use edit_file for a targeted change.", place.name));

@@ -11,6 +11,7 @@ import { projectOf } from '../projects/state'
 import { SettingsPage } from '../settings/SettingsPage'
 import { useChatMenu } from '../sidebar/ChatMenu'
 import { Search } from '../sidebar/Search'
+import { SkillsPage } from '../skills/SkillsPage'
 import { Sidebar } from '../sidebar/Sidebar'
 import { Talk } from '../split/Talk'
 import { goTo, openProject, useApp } from '../store'
@@ -104,6 +105,7 @@ export function PhoneApp() {
         {view === 'projects' && <ProjectsPage />}
         {view === 'project' && <PhoneProject />}
         {view === 'creations' && <CreationsPage />}
+        {view === 'skills' && <SkillsPage />}
         {view === 'settings' && <SettingsPage />}
         {view === 'memory' && <MemoryPage />}
         {view === 'archive' && <ArchivePage />}

@@ -1,6 +1,7 @@
 // The shapes the core sends. They mirror the Rust ones in core/src.
 
 import type { Held, Link, Wanted } from './links/types'
+import type { Skill } from './skills/types'
 
 export type Place = 'local' | 'cloud'
 export type Effort = 'off' | 'on' | 'low' | 'medium' | 'high' | 'max'
@@ -187,6 +188,10 @@ export interface Message {
   writtenBy: 'job' | 'results' | 'asked' | 'answers' | null
   /** The threads whose results come with this question. */
   brings: Brought[]
+  /** The skill whose command begins this question. */
+  skill: { name: string } | null
+  /** The skills this answer had to do without. */
+  without: string[]
 }
 
 export type Phase = 'waiting' | 'opening' | 'loading' | 'reading'
@@ -317,6 +322,7 @@ export type Apps = Record<string, { now: 'starting' | 'open' | 'closed'; trouble
 export interface Start {
   chats: Chat[]
   projects: Project[]
+  skills: Skill[]
   busy: string[]
   waiting: string[]
   asking: Question[]

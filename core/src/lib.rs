@@ -18,6 +18,7 @@ pub mod problem;
 mod questions;
 mod screens;
 pub mod secrets;
+mod skills;
 mod store;
 mod web;
 mod threads;
@@ -61,6 +62,7 @@ pub struct App {
     notice: Option<Problem>,
     /// The last thing deleted on the Memory page, to put it back when asked.
     deleted_facts: Mutex<Vec<store::Memory>>,
+    skills: skills::Skills,
 }
 
 impl App {
@@ -70,6 +72,8 @@ impl App {
         let copies_dir = c.folder.join("copies");
         let (store, notice) = backup::open_or_restore(&c.folder.join("prometheus.db"), &copies_dir)?;
         let store = Arc::new(store);
+        skills::give(&store)?;
+        let skills = skills::Skills::new(c.addresses.github.web.clone());
         let web = Arc::new(web::Web::new(store.clone(), c.addresses.web.clone()));
         let github = Arc::new(github::GitHub::new(store.clone(), c.secrets.clone(), c.addresses.github.clone(), c.folder.clone(), c.tell.clone()));
         let hub = Arc::new(Hub::new(store.clone(), c.secrets, c.addresses));
@@ -78,7 +82,7 @@ impl App {
         let answers = chat::Answers::new(store.clone(), hub.clone(), c.tell.clone(), tools::Toolbox { always: c.tools, web: web.clone(), store: store.clone(), agent: agent.clone(), github: github.clone(), updates: c.updates });
         let checked = Arc::new(backup::Checked::default());
         keep_copies(store.clone(), copies_dir.clone(), c.tell, checked.clone());
-        Ok(App { store, hub, web, answers, agent, github, copies_dir, checked, notice, deleted_facts: Mutex::default() })
+        Ok(App { store, hub, web, answers, agent, github, copies_dir, checked, notice, deleted_facts: Mutex::default(), skills })
     }
 
     pub fn copies_dir(&self) -> &Path {

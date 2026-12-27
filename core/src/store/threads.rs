@@ -1,7 +1,7 @@
 //! What the chats of a project are to each other: its main chat, the jobs that chats gave to threads, and
 //! chats that were branched off from others.
 
-use super::{chats, messages, new_id, now, search, Chat, Message, State, Store};
+use super::{chats, messages, new_id, now, search, skills, Chat, Message, State, Store};
 use crate::problem::{Problem, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -163,12 +163,13 @@ impl Store {
             // what was remembered and what was changed in the project belong to the answer that did it
             tx.execute(
                 "INSERT INTO messages (id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out,
-                   created_at, files_left, learned, facts_left, usage, copy_of, written_by, brings, said)
+                   created_at, files_left, learned, facts_left, usage, copy_of, written_by, brings, said, without)
                  SELECT ?1, ?2, ?3, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out,
-                   created_at, files_left, 1, facts_left, usage, coalesce(copy_of, id), written_by, brings, said FROM messages WHERE id = ?4",
+                   created_at, files_left, 1, facts_left, usage, coalesce(copy_of, id), written_by, brings, said, without FROM messages WHERE id = ?4",
                 params![id, chat, parent, old],
             )?;
             tx.execute("INSERT INTO message_files (message_id, file_id, position) SELECT ?1, file_id, position FROM message_files WHERE message_id = ?2", params![id, old])?;
+            skills::copy_use(&tx, &old, &id)?;
             tx.execute(
                 "INSERT INTO steps (id, message_id, position, round, tool, inputs, state, shown, result, body_at, thinking_at, total_ms)
                  SELECT lower(hex(randomblob(16))), ?1, position, round, tool, inputs, state, shown, result, body_at, thinking_at, total_ms FROM steps WHERE message_id = ?2",

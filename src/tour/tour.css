@@ -22,4 +22,6 @@ dialog.tour.lit::backdrop { background: none; }
 .tour-picture > * { flex: none; zoom: .8; }
 .tour-picture > .question { font-size: 1.125rem; line-height: 1.6; }
 .tour-picture :is(button, .under) { opacity: 1; }
-.tour-ask > :is(p, .actions) { margin-top: .75rem; }
+.tour-picture > .commands { position: static; box-shadow: none; }
+.tour-picture > .composer { margin: 0; }
+.tour-typed { padding: 14px 18px; }

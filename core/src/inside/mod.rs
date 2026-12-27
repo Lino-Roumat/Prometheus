@@ -1,7 +1,7 @@
 //! What a model can do in Prometheus itself, when the person asks for it: almost everything the person can do
 //! with the mouse. Four tools, because each one costs a small model some of its attention:
 //! - `look.rs`: what is there, and what can be changed. `creations.rs` asks the screen for what models made.
-//! - `add.rs`: a new conversation, project, file or fact.
+//! - `add.rs`: a new conversation, project, file, skill or fact. `skills.rs` has all about skills.
 //! - `change.rs`: a name, a setting, a model. `settings.rs` lists the settings, `newest.rs` gets a new version.
 //! - `remove.rs`: archiving and deleting. The person sees the list first and decides.
 //!
@@ -18,6 +18,7 @@ pub(crate) mod names;
 mod newest;
 mod remove;
 mod settings;
+mod skills;
 
 use crate::chat::Answers;
 use crate::events::Event;
@@ -32,10 +33,10 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::Arc;
 
 /// Said once for all four, where the model learns how to answer. Try any change on a real small model.
-const HINT: &str = "The person talks to you in Prometheus, an app on their PC that holds their conversations, projects, creations, memory, settings, models and connectors. When they ask for something in the app itself, such as a new project, another theme, or tidying up old conversations, do it with the _prometheus tools instead of explaining how. Use these only for that. What can be taken back is done at once: say in one short sentence what you did.";
+const HINT: &str = "The person talks to you in Prometheus, an app on their PC that holds their conversations, projects, creations, skills, memory, settings, models and connectors. When they ask for something in the app itself, such as a new project, another theme, or tidying up old conversations, do it with the _prometheus tools instead of explaining how. Use these only for that. What can be taken back is done at once: say in one short sentence what you did.";
 
 /// When a model that works in a folder needs them.
-pub(crate) const ABOUT: &str = "the app you are in: its conversations, projects, creations, memory, settings, models and theme";
+pub(crate) const ABOUT: &str = "the app you are in: its conversations, projects, creations, skills, memory, settings, models and theme";
 
 /// How the names of all four end.
 pub(crate) const NAMED: &str = "_prometheus";

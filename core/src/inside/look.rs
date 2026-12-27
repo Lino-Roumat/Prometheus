@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
-const KINDS: [&str; 7] = ["conversations", "projects", "creations", "memory", "settings", "models", "connectors"];
+const KINDS: [&str; 8] = ["conversations", "projects", "creations", "skills", "memory", "settings", "models", "connectors"];
 /// The most conversations in one list.
 const MOST: usize = 60;
 /// What is longer than this is not repeated with every later question, in letters.
@@ -261,7 +261,7 @@ impl Tool for Look {
         let kinds: Vec<&str> = KINDS.into_iter().filter(|k| !told || *k != "memory").collect();
         ToolSpec {
             name: "look_in_prometheus",
-            about: "Shows what is in Prometheus, with the names and values the other _prometheus tools need. With the exact name of one conversation or project it shows what is in that.".into(),
+            about: "Shows what is in Prometheus, with the names and values the other _prometheus tools need. With the exact name of one conversation, project or skill it shows what is in that.".into(),
             inputs: json!({ "type": "object", "properties": {
                 "what": { "type": "string", "enum": kinds },
                 "words": { "type": "string", "description": "Only what has these words in it, or one exact name. Leave out for everything." }
@@ -294,6 +294,7 @@ impl Tool for Look {
             Some("conversations") => self.conversations(words, at.room),
             Some("projects") => self.projects(words),
             Some("creations") => self.creations(words).await,
+            Some("skills") => self.0.show_skills(words),
             Some("memory") => self.memory(words),
             Some("settings") => self.settings(),
             Some("models") => self.models(words).await,

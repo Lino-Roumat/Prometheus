@@ -4,10 +4,10 @@ import { when } from './projects'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-type What = 'conversation' | 'project' | 'creation' | 'file' | 'memory' | 'setting' | 'model' | 'connector'
+type What = 'conversation' | 'project' | 'creation' | 'file' | 'skill' | 'memory' | 'setting' | 'model' | 'connector'
 /** What there is one of, and several. */
 const NAMES: Record<What, [string, string]> = {
-  conversation: ['chat', 'chats'], project: ['project', 'projects'], creation: ['creation', 'creations'], file: ['file', 'files'],
+  conversation: ['chat', 'chats'], project: ['project', 'projects'], creation: ['creation', 'creations'], file: ['file', 'files'], skill: ['skill', 'skills'],
   memory: ['thing it remembers', 'things it remembers'], setting: ['setting', 'settings'], model: ['model', 'models'], connector: ['connector', 'connectors'],
 }
 const names = (what: string, n: number) => NAMES[what as What]?.[n === 1 ? 0 : 1] ?? ''
@@ -30,13 +30,13 @@ export const inside = {
 
   /** Beside Nano and in the list of steps, while it works. */
   now: {
-    look: (what: string) => ({ conversations: 'Looking at your chats', projects: 'Looking at your projects', creations: 'Looking at your creations', memory: 'Looking at what it remembers', settings: 'Looking at your settings', models: 'Looking at your models', connectors: 'Looking at your connectors' })[what] ?? 'Looking around in Prometheus',
+    look: (what: string) => ({ conversations: 'Looking at your chats', projects: 'Looking at your projects', creations: 'Looking at your creations', skills: 'Looking at your skills', memory: 'Looking at what it remembers', settings: 'Looking at your settings', models: 'Looking at your models', connectors: 'Looking at your connectors' })[what] ?? 'Looking around in Prometheus',
     add: 'Adding it',
     change: 'Changing it',
     remove: 'Tidying up',
     update: 'Looking for a new version',
   },
-  looked: (what: string) => ({ conversations: 'Looked at your chats', projects: 'Looked at your projects', creations: 'Looked at your creations', memory: 'Looked at what it remembers', settings: 'Looked at your settings', models: 'Looked at your models', connectors: 'Looked at your connectors' })[what] ?? 'Looked around in Prometheus',
+  looked: (what: string) => ({ conversations: 'Looked at your chats', projects: 'Looked at your projects', creations: 'Looked at your creations', skills: 'Looked at your skills', memory: 'Looked at what it remembers', settings: 'Looked at your settings', models: 'Looked at your models', connectors: 'Looked at your connectors' })[what] ?? 'Looked around in Prometheus',
   notDone: 'Could not do it',
   refused: 'You said no, so nothing was changed',
   same: 'It was like that already',
@@ -44,14 +44,15 @@ export const inside = {
   version: (v: string) => `Got version ${v}`,
 
   /** What was done, in a few words. The name stands under it. */
-  added: { conversation: 'Started a chat', project: 'Made a project', file: 'Added a file to the project', memory: 'Remembered' } as Record<string, string>,
+  added: { conversation: 'Started a chat', project: 'Made a project', file: 'Added a file to the project', skill: 'Wrote a skill', memory: 'Remembered' } as Record<string, string>,
   addedTo: (place: string) => `Added a file to ${place}`,
   changed: (what: string, field: string, to: string) =>
     ({
       name: `Renamed the ${names(what, 1)}`, pinned: to === 'true' || to === 'on' ? 'Pinned' : 'Unpinned', project: to === 'none' ? 'Taken out of its project' : `Moved to ${to}`, model: `Now uses ${to}`, effort: `Reasoning effort: ${values[to] ?? to}`,
       web_search: to === 'true' || to === 'on' ? 'Web search on' : 'Web search off', about: 'Changed what the project is about', instructions: 'Changed the instructions', add_to_instructions: 'Added to the instructions', icon: 'Changed the icon', colour: 'Changed the colour',
       main_conversation: 'Began a new main chat', text: 'Changed what it remembers', favourite: to === 'true' || to === 'on' ? 'Added to your favourites' : 'Taken out of your favourites', in_list: to === 'true' || to === 'on' ? 'Added to your models' : 'Taken out of your models',
-      running: to === 'true' || to === 'on' ? 'Started' : 'Stopped',
+      running: to === 'true' || to === 'on' ? 'Started' : 'Stopped', on: to === 'true' || to === 'on' ? 'Turned on the skill' : 'Turned off the skill',
+      by_itself: to === 'true' || to === 'on' ? 'The skill may start by itself' : 'The skill waits for its command',
     })[field] ?? `Changed the ${names(what, 1)}`,
   setting: (name: string) => settings[name] ?? name,
   value: (to: string) => values[to] ?? to,
@@ -77,6 +78,7 @@ export const inside = {
             conversation: `Gone for good, with everything made in ${it}. ${is} in any daily or pre-update backups made while it existed.`,
             project: `Gone for good, with all chats in ${it}, everything made in them, the files, the instructions and what was remembered about ${it}. A folder on your PC and a repository on GitHub stay as they are.`,
             creation: `Out of every list for good. The answer that made ${it} stays in its chat.`,
+            skill: n === 1 ? 'One you made yourself is gone for good. Any other you can get again.' : 'Those you made yourself are gone for good. The others you can get again.',
             file: `The project will no longer have ${it}. The original on your PC is not touched.`,
             memory: 'Prometheus will no longer know this. You can still take it back below the answer.',
             connector: 'The sign-in or key is removed from this PC. Your chats stay.',

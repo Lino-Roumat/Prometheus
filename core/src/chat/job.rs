@@ -10,7 +10,7 @@ use crate::store::{Finish, NewAnswer, NewQuestion, State, ANSWERS};
 use crate::tools::more::{waiting, Kit};
 use crate::tools::{Next, Tools};
 use crate::wire::begun;
-use crate::{cards, files, github, inside, threads};
+use crate::{cards, files, github, inside, skills, threads};
 use serde_json::Value;
 use std::sync::atomic::Ordering;
 use std::sync::Mutex;
@@ -180,6 +180,7 @@ impl Job {
         // Max takes its time anyway, and has to know all of its tools
         if self.is_max() || !tools.iter().any(|t| t.writes_files()) {
             tools.extend([github, cards, files, threads, inside].into_iter().flatten());
+            tools.extend(self.skills(&tools)?);
             return Ok(tools);
         }
         let (quiz, ask): (Tools, Tools) = cards.into_iter().partition(|t| t.spec().name == cards::QUIZ);
@@ -200,7 +201,12 @@ impl Job {
             Kit { name: "quiz", about: cards::ABOUT, tools: quiz },
         ];
         tools.extend(waiting(kits, &used));
+        tools.extend(self.skills(&tools)?);
         Ok(tools)
+    }
+
+    fn skills(&self, tools: &Tools) -> Result<Tools> {
+        skills::offered(&self.all.store, &self.all.store.message(&self.answer)?, &self.model, tools)
     }
 
     pub fn save(&self, draft: &Mutex<Draft>) -> Result<()> {

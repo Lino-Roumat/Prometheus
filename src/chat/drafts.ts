@@ -3,6 +3,8 @@ import type { FileInfo } from '../types'
 export interface Draft {
   words: string
   files: FileInfo[]
+  /** The step with a new skill that is tried before it is saved. */
+  skill?: string
 }
 
 /** What was typed in each chat and not sent yet. */

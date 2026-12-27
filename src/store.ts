@@ -7,18 +7,16 @@ import { keepOwn, withOwn } from './phone/own'
 import { onPhone } from './phone/on'
 import { makers, openers, phoneWatchers } from './ears'
 import type { GitHubStatus } from './github/types'
-import type { Apps, Chat, CoreEvent, Effort, Message, OpenChat, Preset, Problem, Progress, Project, Question, SearchHit, Settings, Source, Start, Step, Update } from './types'
+import type { Chat, CoreEvent, Effort, Message, OpenChat, Problem, Progress, Question, SearchHit, Settings, Source, Start, Step } from './types'
 import { addWords, putStep } from './words'
 
-export type View = 'home' | 'chat' | 'settings' | 'projects' | 'project' | 'memory' | 'creations' | 'archive'
+export type View = 'home' | 'chat' | 'settings' | 'projects' | 'project' | 'memory' | 'creations' | 'skills' | 'archive'
 
-export interface State {
+export interface State extends Pick<Start, 'chats' | 'projects' | 'skills' | 'settings' | 'favourites' | 'presets' | 'version' | 'apps' | 'update'> {
   ready: boolean
   /** Why the saved data could not be opened. */
   stuck: Problem | null
   view: View
-  chats: Chat[]
-  projects: Project[]
   /** The project whose page is open, or that the chat about to start goes to. */
   projectId: string | null
   /** The file that is open in the place of the project's page. */
@@ -37,11 +35,6 @@ export interface State {
   split: OpenChat[]
   /** null until the first look is done. */
   sources: Source[] | null
-  settings: Settings
-  favourites: string[]
-  presets: Preset[]
-  version: string
-  apps: Apps
   /** Shown at the bottom until closed. */
   notice: Problem | null
   /** What was just put away, and the way back. */
@@ -58,7 +51,6 @@ export interface State {
   downloads: Record<string, { repo: string; percent: number | null }>
   /** The answer after which something was just remembered. */
   justSaved: string | null
-  update: Update
   /** On a phone: the PC doesn't answer. */
   away: boolean
   /** On a phone: it was added just now. */
@@ -66,7 +58,7 @@ export interface State {
 }
 
 let state: State = {
-  ready: false, stuck: null, view: 'home', chats: [], projects: [], projectId: null, fileId: null, busy: [], waiting: [], asking: [], opening: false, open: null, split: [], sources: null, settings: withOwn({}), favourites: [],
+  ready: false, stuck: null, view: 'home', chats: [], projects: [], skills: [], projectId: null, fileId: null, busy: [], waiting: [], asking: [], opening: false, open: null, split: [], sources: null, settings: withOwn({}), favourites: [],
   presets: [], version: '', apps: {}, notice: null, putAway: null, newModel: null, newEffort: null, newWeb: null, justSaved: null, programs: null, github: null, downloads: {}, update: { state: 'idle', went: null }, away: false, welcome: false,
 }
 const watchers = new Set<() => void>()

@@ -12,8 +12,8 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
-const KINDS: [&str; 8] = ["conversation", "project", "creation", "memory", "setting", "model", "connector", "update"];
-const FIELDS: [&str; 17] = ["name", "pinned", "project", "model", "effort", "web_search", "about", "instructions", "add_to_instructions", "icon", "colour", "main_conversation", "text", "favourite", "in_list", "connected", "running"];
+const KINDS: [&str; 9] = ["conversation", "project", "creation", "skill", "memory", "setting", "model", "connector", "update"];
+const FIELDS: [&str; 19] = ["name", "pinned", "project", "model", "effort", "web_search", "about", "instructions", "add_to_instructions", "icon", "colour", "main_conversation", "text", "favourite", "in_list", "connected", "running", "on", "by_itself"];
 const ICONS: [&str; 16] = ["cube", "code", "speech", "case", "star", "heart", "leaf", "music", "rocket", "pad", "chart", "camera", "bulb", "cup", "flask", "globe"];
 const COLOURS: [&str; 6] = ["red", "amber", "green", "blue", "violet", "grey"];
 const EFFORTS: [&str; 6] = ["off", "on", "low", "medium", "high", "max"];
@@ -307,7 +307,7 @@ impl Tool for Change {
             inputs: json!({ "type": "object", "properties": {
                 "what": { "type": "string", "enum": KINDS },
                 "name": { "type": "string", "description": "Which one. Leave out for this conversation or its project. setting: its name, such as theme, text_size or memory. memory: the fact as it is. update: leave out." },
-                "field": { "type": "string", "enum": FIELDS, "description": "What to change of it. Leave out for a setting. conversation: name, pinned, project, model, effort, web_search. project: name, pinned, about, instructions, add_to_instructions, icon, colour, main_conversation. memory: text. model: favourite, name, in_list. connector, such as GitHub: connected, running." },
+                "field": { "type": "string", "enum": FIELDS, "description": "What to change of it. Leave out for a setting. conversation: name, pinned, project, model, effort, web_search. project: name, pinned, about, instructions, add_to_instructions, icon, colour, main_conversation. memory: text. skill: on, by_itself. model: favourite, name, in_list. connector, such as GitHub: connected, running." },
                 "to": { "type": "string", "description": "The new value, such as dark, true or a name. project: \"none\" takes a conversation out of it. update: newest." }
             }, "required": ["what", "to"] }),
         }
@@ -337,6 +337,7 @@ impl Tool for Change {
             },
             Some("project") => finish(self.project(&a), shown.clone()),
             Some("creation") => finish(self.creation(&a).await, shown.clone()),
+            Some("skill") => finish(self.0.change_skill(a.name, a.field, a.to, &shown), shown.clone()),
             Some("memory") => finish(self.memory(&a, at), shown.clone()),
             Some("setting") => self.setting(&a, at).await,
             Some("model") => finish(self.model(&a).await, shown.clone()),

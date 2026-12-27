@@ -12,9 +12,24 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  skills: {
+    type: ['Type / to use a skill', 'A skill teaches a model one kind of task. Write /grill-me and your plan, and it asks you hard questions until nothing is open. This works on your phone, too.'],
+    alone: ['A skill can start by itself', 'When your question fits one, the answer shows which skill it used. One click gives you the answer again without it.'],
+    page: ['Get, turn off and delete skills', 'You have 17 already. Get skills brings more, from a link or a file, and you can read all of it first. The switch on each one turns it off.'],
+    own: ['Make your own', 'Did something go well? Write “Save this as a skill”. You look it over first, and nothing is saved without your click.'],
+    /** What the pictures show. */
+    list: [
+      ['flame', 'grill-me', 'Asks you hard questions about a plan until no decision is left open.'],
+      ['bulb', 'brainstorming', 'Finds out what you really want before anything gets built.'],
+      ['pen', 'humanizer', 'Rewrites a text so that it doesn’t sound like an AI wrote it.'],
+    ],
+    ask: 'Make my speech for Saturday sound more like me.',
+    used: 'humanizer',
+    trip: 'weekend-trip',
+    when: 'When I ask for a plan for a short trip',
+  },
+
   preserve: ['Get your previous answer back', 'If an answer cuts off after you edit a question or try again, choose Bring back the old answer to restore the previous conversation, including later messages.'],
 
   recovery: ['Test your backups', 'On this PC, open Manage backups to test a copy in a temporary profile. Check which project files are included and which originals you need to save separately.'],
-
-  work: ['What happened in your repository', 'See the files your model read and changed, which commands it requested and what GitHub confirmed. Declined a send? Ask again to review the changes.'],
 } as const

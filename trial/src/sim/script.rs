@@ -78,13 +78,20 @@ pub fn too_long(b: &Value, memory: usize) -> Option<Response> {
 }
 
 pub fn last_question(b: &Value) -> String {
+    parts(b).1
+}
+
+/// The words of a skill, which stand before the question, and the question.
+fn parts(b: &Value) -> (String, String) {
     let content = b["messages"].as_array().and_then(|m| m.iter().rfind(|m| m["role"] == "user" && !is_aside(m))).map(|m| m["content"].clone()).unwrap_or_default();
     let all = match content {
         Value::Array(parts) => format!("[{} picture] {}", parts.len() - 1, parts[0]["text"].as_str().unwrap_or("")),
         v => v.as_str().unwrap_or("").to_string(),
     };
     // a thread does its own job, and not what the person asked the main chat for
-    all.split_once("\", and only this one:\n").map_or(all.clone(), |(_, job)| job.into())
+    let all = all.split_once("\", and only this one:\n").map_or(all.clone(), |(_, job)| job.into());
+    // nothing in the words of a skill is a word for this pretend model
+    all.split_once("Here is what I want:\n").filter(|(skill, _)| skill.contains("</instructions>")).map_or((String::new(), all.clone()), |(skill, wish)| (skill.into(), wish.into()))
 }
 
 /// The question after an answer, whether there was something to remember.
@@ -185,8 +192,10 @@ fn answer(b: &Value, thinks: bool, state: &Shared) -> (Vec<Line>, u64) {
         }
         _ if slow => (1..=60).for_each(|n| out.push(Line::Text(format!("word{n} ")))),
         // Windows cannot pause for less than 15 ms, so a long text word by word would take forever
-        _ if q.len() > 2000 => out.push(Line::Text(format!("You said: {q}"))),
-        _ => out.extend(words(&format!("You said: {q}"))),
+        _ => {
+            let said = format!("{}You said: {q}", parts(b).0);
+            if said.len() > 2000 { out.push(Line::Text(said)) } else { out.extend(words(&said)) }
+        }
     }
     out.push(Line::End(if q.contains("toolong") { "length" } else { "stop" }));
     (out, if slow { 50 } else { 5 })

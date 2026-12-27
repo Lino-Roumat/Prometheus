@@ -15,6 +15,7 @@ import { panel } from './panel'
 import { phone } from './phone'
 import { play } from './play'
 import { projects } from './projects'
+import { skills } from './skills'
 import { split } from './split'
 import { threads } from './threads'
 import { tour } from './tour'
@@ -50,6 +51,7 @@ export const en = {
   phone,
   play,
   projects,
+  skills,
   split,
   threads,
   tour,
@@ -245,7 +247,7 @@ export const en = {
     ].join(' '),
     openFolder: 'Open folder',
     export: 'Take everything with you',
-    exportAbout: 'Includes chats, memory, projects, saved file versions and app data. For PDFs and ZIP files, only extracted content is saved. Linked folders are excluded.',
+    exportAbout: 'Includes chats, memory, projects, your skills, saved file versions and app data. For PDFs and ZIP files, only extracted content is saved. Linked folders are excluded.',
     exportDo: 'Export',
     exported: (n: number) => `Saved ${count(n, 'chat')}.`,
     about: 'About',

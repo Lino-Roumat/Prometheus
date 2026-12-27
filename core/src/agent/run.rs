@@ -6,8 +6,9 @@ use super::place::is_secret;
 use super::programs::Now;
 use super::runner::{Program, Seen};
 use super::secrets::Secrets;
-use super::session::Session;
+use super::session::{Session, State};
 use crate::problem::Problem;
+use crate::skills::programs;
 use crate::tools::{At, Deed, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use regex::Regex;
@@ -145,12 +146,30 @@ impl Tool for Run {
             Ok(p) => return Outcome::failed(format!("{} is not a folder of the project.", p.name), shown),
             Err(e) => return Outcome::failed(e, shown),
         };
+        let own = programs::taken(&self.session.folder.root);
+        if !own && programs::hides(&line, &folder.name) {
+            return Outcome::failed("Write the whole path of a skill's program, such as .skills/pdf/scripts/name.py, and stay in the folder of the project.", shown);
+        }
+        let named = programs::named(&line, &folder.name);
+        let skills = match programs::found(&self.session.store, &named) {
+            Ok(s) => s,
+            Err(p) => return Outcome::failed(format!("The skill could not be read ({}).", p.code), shown),
+        };
+        if own && !skills.is_empty() {
+            return Outcome::failed("This project has a folder .skills of its own, so programs of skills can't run in it. Tell the person, and do it without.", shown);
+        }
+        if !own && skills.len() < named.len() {
+            return Outcome::failed(format!("There is no skill with programs called {}. Do it without.", named.join(" or ")), shown);
+        }
         let means = means(&line);
         let internet = means.internet || inputs["internet"] == true || inputs["internet"] == "true";
         let secret = means.secret.filter(|s| !self.session.state().allowed.contains(s));
-        if internet || means.deletes || secret.is_some() {
+        if internet || means.deletes || secret.is_some() || !skills.is_empty() {
             let mut question = shown.clone();
             question["ask"] = json!({ "what": "run", "internet": internet, "deletes": means.deletes, "secret": secret });
+            if let Some(s) = skills.first() {
+                question["ask"]["skill"] = json!(s.name);
+            }
             let reply = at.ask(question).await;
             if !reply.yes {
                 return Outcome::refused(&reply, shown);
@@ -162,7 +181,11 @@ impl Tool for Run {
         shown["internet"] = json!(internet);
         let program = Program { line, folder: folder.path, project: self.session.folder.root.clone(), internet, seen: Seen::No };
         // the copy comes first: a program can change anything in the project
-        let ready = self.session.change(&shown, at, |_, _| Ok((String::new(), Value::Null))).await;
+        let place = move |s: &Session, _: &mut State| {
+            let placed = skills.iter().try_for_each(|k| programs::place(&s.store, k, &s.folder.root));
+            placed.map(|()| (String::new(), Value::Null)).map_err(|p| format!("The skill's programs could not be put into the project ({}).", p.code))
+        };
+        let ready = self.session.change(&shown, at, place).await;
         if ready.state != crate::tools::StepState::Done {
             return ready;
         }
