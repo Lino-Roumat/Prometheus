@@ -35,6 +35,7 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
         <button type="button" data-tour="search" onClick={onSearch}><Icon name="search" />{t.search}</button>
         <button type="button" aria-current={view === 'projects' ? 'page' : undefined} onClick={() => goTo('projects')}><Icon name="projects" />{text.projects.title}</button>
         <button type="button" aria-current={view === 'creations' ? 'page' : undefined} onClick={() => goTo('creations')}><Icon name="creations" />{text.creations.title}</button>
+        <button type="button" aria-current={view === 'skills' ? 'page' : undefined} onClick={() => goTo('skills')}><Icon name="cap" />{text.skills.title}</button>
       </div>
       <div className="chat-list">
         {pinned.length > 0 && (

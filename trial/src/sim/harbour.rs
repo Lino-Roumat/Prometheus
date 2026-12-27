@@ -120,6 +120,13 @@ impl Harbour {
         git(&self.at(repo), &["log", &format!("--format={format}"), branch]).lines().map(String::from).collect()
     }
 
+    /// All files as they were at one commit.
+    pub fn zip(&self, repo: &str, commit: &str) -> Option<Vec<u8>> {
+        let name = repo.rsplit('/').next().unwrap();
+        let out = command(&self.at(repo), &["archive", "--format=zip", &format!("--prefix={name}-{commit}/"), commit]).output().unwrap();
+        out.status.success().then_some(out.stdout)
+    }
+
     /// One half of git's own conversation over the web.
     pub async fn talk(&self, repo: &str, service: &str, advertise: bool, said: Vec<u8>) -> Vec<u8> {
         let mut args = vec![service, "--stateless-rpc"];

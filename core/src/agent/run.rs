@@ -159,7 +159,10 @@ impl Tool for Run {
         let secret = means.secret.filter(|s| !self.session.state().allowed.contains(s));
         if internet || means.deletes || secret.is_some() || !skills.is_empty() {
             let mut question = shown.clone();
-            question["ask"] = json!({ "what": "run", "internet": internet, "deletes": means.deletes, "secret": secret, "skill": skills.first().map(|s| &s.name) });
+            question["ask"] = json!({ "what": "run", "internet": internet, "deletes": means.deletes, "secret": secret });
+            if let Some(s) = skills.first() {
+                question["ask"]["skill"] = json!(s.name);
+            }
             let reply = at.ask(question).await;
             if !reply.yes {
                 return Outcome::refused(&reply, shown);

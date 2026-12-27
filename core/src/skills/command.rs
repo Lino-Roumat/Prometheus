@@ -46,7 +46,7 @@ impl App {
     pub(crate) fn skill_for(&self, text: &str, model: &Model, project: Option<&Project>, draft: Option<&str>) -> Result<Option<SkillUse>> {
         let Some((name, _)) = split(text) else { return Ok(None) };
         if let Some(used) = draft.map(|step| self.draft_use(step)).transpose()?.filter(|d| d.name == name) {
-            return if used.stays && model.place == Place::Cloud { Err(Problem::new("skill_stays").app(&name)) } else { Ok(Some(used)) };
+            return if used.stays && model.place == Place::Cloud { Err(Problem::new("skill_try_here").app(&name)) } else { Ok(Some(used)) };
         }
         let Some(s) = self.store.skill_named(&name)? else { return Ok(None) };
         let no = |code: &str| Err(Problem::new(code).app(&s.name));

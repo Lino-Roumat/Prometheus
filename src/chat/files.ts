@@ -12,7 +12,7 @@ const PIECE = 4 * 1024 * 1024
 /** Larger pictures only cost time: models shrink them anyway. */
 const SIDE = 1568
 
-async function base64(b: Blob): Promise<string> {
+export async function base64(b: Blob): Promise<string> {
   const url = await new Promise<string>((ok, no) => {
     const r = new FileReader()
     r.onload = () => ok(r.result as string)

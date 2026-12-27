@@ -12,7 +12,7 @@ const t = text.links
 
 /** The + of the message box: files, and what there is in Prometheus already. The box keeps the picker, which stays
  *  when the menu closes. */
-export function Plus({ picker, chatId, projectId, onLink }: { picker: RefObject<HTMLInputElement | null>; chatId?: string; projectId?: string | null; onLink: (f: FileInfo) => void }) {
+export function Plus({ picker, chatId, projectId, onLink, onSkill }: { picker: RefObject<HTMLInputElement | null>; chatId?: string; projectId?: string | null; onLink: (f: FileInfo) => void; onSkill: () => void }) {
   const [what, setWhat] = useState<What | null>(null)
   const way = ([name, about]: readonly string[], icon: IconName, act: () => void) => (
     <button key={name} type="button" className="item way" onClick={act}>
@@ -35,6 +35,7 @@ export function Plus({ picker, chatId, projectId, onLink }: { picker: RefObject<
             : way(t.files, 'file', () => { close(); pick() })}
           {way(t.creation, 'creations', () => { close(); setWhat('creation') })}
           {way(t.chat, 'speech', () => { close(); setWhat('chat') })}
+          {way(text.skills.box.add, 'cap', () => { close(); onSkill() })}
         </>}
       </Popover>
       {what && <LinkDialog what={what} chatId={chatId} projectId={projectId ?? null} onLink={onLink} onClose={() => setWhat(null)} />}

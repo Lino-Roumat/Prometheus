@@ -15,6 +15,8 @@ import { Sent } from '../github/Sent'
 import { Did } from '../inside/Did'
 import { Played } from '../play/Apps'
 import { MemoryNote } from '../memory/Step'
+import { SaveCards } from '../skills/SaveCard'
+import { Used } from '../skills/Used'
 import { AnswerBody } from '../panel/Card'
 import { readParts } from '../panel/pointed'
 import { onPhone } from '../phone/on'
@@ -38,10 +40,10 @@ import { useStatus } from './status'
 
 const t = text.chat
 
-async function again(messageId: string, words?: string) {
+async function again(messageId: string, words?: string, without?: string) {
   const model = chosenModel(get())
   if (!model) return
-  const open = await attempt(call<OpenChat>('again', { messageId, text: words ?? null, model: model.key, effort: chosenEffort(get()), web: webOn(get()) }))
+  const open = await attempt(call<OpenChat>('again', { messageId, text: words ?? null, without: without ?? null, model: model.key, effort: chosenEffort(get()), web: webOn(get()) }))
   if (open) answered(open)
   return open
 }
@@ -163,6 +165,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
           : <span data-live={live}>{status.words}</span>}
       </div>
       {steps && open && <Steps m={m} live={live} thinking={live && (status.words === t.thinking || isPass(runs(m)))} />}
+      <Used m={m} live={live} busy={busy} onWithout={(name) => going.replace(() => again(m.id, undefined, name))} />
       <ToDo m={m} live={live} />
       {live && canTake(m) && <p className="note">{text.max.hint}</p>}
       {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}
@@ -180,6 +183,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       <Said {...place} />
       <Asking {...place} />
       <Quizzes {...place} />
+      <SaveCards m={m} />
       {!live && answer.trim() && sources.length > 0 && <Sources list={sources} />}
       {problem && (
         <div className="problem" role="alert">

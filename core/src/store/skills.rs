@@ -171,11 +171,11 @@ fn free_name(db: &Connection, wanted: &str, own: Option<&str>) -> Result<String>
     unreachable!()
 }
 
-fn write(db: &Connection, id: &str, name: &str, s: &NewSkill) -> Result<()> {
+fn write(db: &Connection, id: &str, name: &str, s: &NewSkill, at: i64) -> Result<()> {
     db.execute(
         "INSERT INTO skills (id, name, about, use_when, words, short, maker, icon, origin, needs, alone, stays, created_at, changed_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
          ON CONFLICT (id) DO UPDATE SET name = ?2, about = ?3, use_when = ?4, words = ?5, short = ?6, maker = ?7, icon = ?8, origin = ?9, needs = ?10, stays = ?12, changed_at = ?13",
-        params![id, name, s.about, s.when, s.words, s.short, s.maker, s.icon, serde_json::to_string(&s.origin)?, s.needs.text(), s.alone, s.stays, now()],
+        params![id, name, s.about, s.when, s.words, s.short, s.maker, s.icon, serde_json::to_string(&s.origin)?, s.needs.text(), s.alone, s.stays, at],
     )?;
     db.execute("DELETE FROM skill_files WHERE skill_id = ?1", [id])?;
     for (file, data) in &s.files {
@@ -231,9 +231,10 @@ impl Store {
         let mut db = self.db();
         let tx = db.transaction()?;
         let mut out = vec![];
-        for s in all {
+        // one after the other, so that lists keep their order
+        for (s, at) in all.iter().zip(now()..) {
             let id = new_id();
-            write(&tx, &id, &free_name(&tx, &s.name, None)?, s)?;
+            write(&tx, &id, &free_name(&tx, &s.name, None)?, s, at)?;
             out.extend(load(&tx, "id", &id)?);
         }
         tx.commit()?;
@@ -245,7 +246,7 @@ impl Store {
         let mut db = self.db();
         let tx = db.transaction()?;
         load(&tx, "id", id)?.ok_or_else(|| Problem::new("not_found"))?;
-        write(&tx, id, &free_name(&tx, &s.name, Some(id))?, s)?;
+        write(&tx, id, &free_name(&tx, &s.name, Some(id))?, s, now())?;
         let now = load(&tx, "id", id)?.ok_or_else(|| Problem::new("not_found"))?;
         tx.commit()?;
         Ok(now)

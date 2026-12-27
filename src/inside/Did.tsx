@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { call } from '../host'
 import { onPhone } from '../phone/on'
 import { field, value } from '../steps/field'
+import { isCard } from '../skills/SaveCard'
 import { attempt, useApp } from '../store'
 import { text } from '../text'
 import type { Message, Step } from '../types'
@@ -17,7 +18,7 @@ const t = text.did
 function iconOf(s: Step): IconName {
   const how = field(s, 'how')
   if (how) return how === 'delete' ? 'bin' : 'box'
-  return ({ conversation: 'speech', project: 'projects', creation: 'creations', file: 'file', memory: 'save', update: 'save' } as Record<string, IconName>)[field(s, 'what') ?? ''] ?? 'gear'
+  return ({ conversation: 'speech', project: 'projects', creation: 'creations', file: 'file', skill: 'cap', memory: 'save', update: 'save' } as Record<string, IconName>)[field(s, 'what') ?? ''] ?? 'gear'
 }
 
 /** For the version this step got, as long as it waits. */
@@ -32,8 +33,9 @@ function Line({ s, chat }: { s: Step; chat: string }) {
   const [sent, setSent] = useState(false)
   const chats = useApp((x) => x.chats)
   const projects = useApp((x) => x.projects)
+  const skills = useApp((x) => x.skills)
   const undone = value(s, 'undone') === true
-  const go = goOf(s, { chats, projects }, chat)
+  const go = goOf(s, { chats, projects, skills }, chat)
   const names = namesOf(s)
   const what = field(s, 'what')
   const undo = async () => {
@@ -54,7 +56,7 @@ function Line({ s, chat }: { s: Step; chat: string }) {
 
 /** What an answer did in Prometheus itself, with the way there and the way back. */
 export function Did({ m }: { m: Message }) {
-  const did = m.steps.filter((s) => s.tool in insideKinds && field(s, 'did') !== 'look' && !value(s, 'same') && (s.state === 'done' || (s.state === 'failed' && value(s, 'go'))))
+  const did = m.steps.filter((s) => s.tool in insideKinds && field(s, 'did') !== 'look' && !isCard(s) && !value(s, 'same') && (s.state === 'done' || (s.state === 'failed' && value(s, 'go'))))
   // several things only the person can do are one place in Settings
   const once = did.filter((s, n) => s.state === 'done' || did.findIndex((x) => x.state === 'failed') === n)
   if (!once.length) return null

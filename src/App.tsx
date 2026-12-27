@@ -15,6 +15,7 @@ import { ProjectPage } from './projects/ProjectPage'
 import { ProjectsPage } from './projects/ProjectsPage'
 import { projectOf } from './projects/state'
 import { Search } from './sidebar/Search'
+import { SkillsPage } from './skills/SkillsPage'
 import { Sidebar } from './sidebar/Sidebar'
 import { SplitButton } from './split/SplitButton'
 import { Talk } from './split/Talk'
@@ -121,6 +122,7 @@ function Window() {
         {view === 'projects' && <ProjectsPage />}
         {view === 'project' && <ProjectPage />}
         {view === 'creations' && <CreationsPage />}
+        {view === 'skills' && <SkillsPage />}
         {view === 'settings' && <SettingsPage />}
         {view === 'memory' && <MemoryPage />}
         {view === 'archive' && <ArchivePage />}

@@ -142,6 +142,10 @@ impl Tool for UseSkill {
         true
     }
 
+    fn can_go(&self) -> bool {
+        self.started.is_empty()
+    }
+
     fn deed(&self) -> Deed {
         Deed::Looked
     }

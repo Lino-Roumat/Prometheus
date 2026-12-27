@@ -60,6 +60,11 @@ pub trait Tool: Send + Sync {
         false
     }
 
+    /// It isn't offered to a model whose memory is mostly full of tools.
+    fn can_go(&self) -> bool {
+        false
+    }
+
     fn deed(&self) -> Deed {
         if self.alongside() { Deed::Looked } else { Deed::Acted }
     }

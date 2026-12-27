@@ -15,6 +15,7 @@ import { panel } from './panel'
 import { phone } from './phone'
 import { play } from './play'
 import { projects } from './projects'
+import { skills } from './skills'
 import { split } from './split'
 import { threads } from './threads'
 import { tour } from './tour'
@@ -50,6 +51,7 @@ export const en = {
   phone,
   play,
   projects,
+  skills,
   split,
   threads,
   tour,
