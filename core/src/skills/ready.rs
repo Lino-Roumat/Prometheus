@@ -46,7 +46,7 @@ pub fn all() -> &'static [Ready] {
         entries.into_iter().map(|entry| {
             let at = opened.iter().position(|o| o.path == entry.name).unwrap_or_else(|| panic!("{} is missing", entry.name));
             let mut skill = opened.swap_remove(at);
-            let short = skill.files.iter().position(|(n, _)| n == "SHORT.md").map(|n| String::from_utf8_lossy(&skill.files.remove(n).1).trim().to_string());
+            let short = skill.files.iter().position(|(n, _)| n == "SHORT.md").map(|n| String::from_utf8_lossy(&skill.files.remove(n).1).replace("\r\n", "\n").trim().to_string());
             Ready { entry, skill, short }
         }).collect()
     });

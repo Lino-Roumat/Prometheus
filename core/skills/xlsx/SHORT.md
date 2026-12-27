@@ -26,6 +26,8 @@ for row in openpyxl.load_workbook('hours.xlsx').active.iter_rows(values_only=Tru
 print('All together:', sum(map(sum, hours.values())))
 ```
 
-- What can be worked out is a formula, never a finished number, so that it goes on counting. English names with commas: SUM, SUMIFS, INDEX, MATCH, IF, ROUND.
+- What the user gives you stands there as a number: `5`. Only what is worked out of it is a formula, so that it goes on counting: `=SUM(B2:B3)`.
+- A formula never points at its own cell. A total in row 5 adds up rows 2 to 4.
+- English names with commas: SUM, SUMIFS, INDEX, MATCH, IF, ROUND.
 - Numbers are numbers and dates are dates, never text. Give them a look: `cell.number_format = '#,##0.00'`, `'0.0%'` or `'yyyy-mm-dd'`.
 - Change a file: load it, touch only what was asked, and save it under a new name. Never save a file opened with `data_only=True`: its formulas would be gone.
