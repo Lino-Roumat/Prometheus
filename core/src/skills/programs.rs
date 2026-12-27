@@ -3,7 +3,7 @@
 //! wrote them. While an answer works, they lie in the project under `.skills`, and afterwards they are gone again.
 
 use super::tongue::PLACE;
-use crate::problem::Result;
+use crate::problem::{Problem, Result};
 use crate::store::{Skill, Store};
 use regex::Regex;
 use std::fs;
@@ -34,16 +34,27 @@ pub fn found(store: &Store, names: &[String]) -> Result<Vec<Skill>> {
     Ok(all.into_iter().flatten().filter(|s| s.on && !s.files.is_empty()).collect())
 }
 
-/// Puts a skill into the project, as it is saved. Whatever lay there before goes, so nobody can have changed it.
+/// Says that the folder is ours, and keeps git away from it.
+const MARK: &str = "# Prometheus puts skills here while it works, and takes them away again\n*\n";
+
+fn ours(all: &Path) -> bool {
+    all.symlink_metadata().is_ok_and(|m| m.is_dir()) && fs::read_to_string(all.join(".gitignore")).is_ok_and(|t| t == MARK)
+}
+
+/// The project has something of its own at the place of the skills. That is never touched.
+pub fn taken(root: &Path) -> bool {
+    let all = root.join(PLACE);
+    all.symlink_metadata().is_ok() && !ours(&all)
+}
+
+/// Puts a skill into the project, as it is saved. What an earlier step put there goes, so nobody can have changed it.
 pub fn place(store: &Store, skill: &Skill, root: &Path) -> Result<()> {
     let all = root.join(PLACE);
-    // a link would lead out of the project
-    if all.symlink_metadata().is_ok_and(|m| !m.is_dir()) {
-        fs::remove_file(&all)?;
+    if taken(root) {
+        return Err(Problem::new("files").detail(format!("{PLACE} is not ours")));
     }
     fs::create_dir_all(&all)?;
-    // git leaves all of it alone
-    fs::write(all.join(".gitignore"), "*\n")?;
+    fs::write(all.join(".gitignore"), MARK)?;
     let home = all.join(&skill.name);
     if let Ok(m) = home.symlink_metadata() {
         if m.is_dir() { fs::remove_dir_all(&home)? } else { fs::remove_file(&home)? }
@@ -64,8 +75,7 @@ pub fn place(store: &Store, skill: &Skill, root: &Path) -> Result<()> {
 /// The answer is over.
 pub fn clear(root: &Path) {
     let all = root.join(PLACE);
-    let ours = fs::read_to_string(all.join(".gitignore")).is_ok_and(|t| t == "*\n");
-    if ours && all.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+    if ours(&all) {
         let _ = fs::remove_dir_all(&all);
     }
 }
@@ -73,6 +83,26 @@ pub fn clear(root: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_of_the_person_is_never_touched() {
+        let root = std::env::temp_dir().join(format!("prometheus-{}", uuid::Uuid::new_v4()));
+        let own = root.join(PLACE);
+        fs::create_dir_all(&own).unwrap();
+        for ignore in [None, Some("*\n")] {
+            if let Some(text) = ignore {
+                fs::write(own.join(".gitignore"), text).unwrap();
+            }
+            fs::write(own.join("mine.md"), "mine").unwrap();
+            clear(&root);
+            assert!(taken(&root) && own.join("mine.md").exists());
+        }
+        fs::write(own.join(".gitignore"), MARK).unwrap();
+        assert!(!taken(&root));
+        clear(&root);
+        assert!(!own.exists() && !taken(&root));
+        fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn a_command_names_its_skill() {

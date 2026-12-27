@@ -146,7 +146,8 @@ impl Tool for Run {
             Ok(p) => return Outcome::failed(format!("{} is not a folder of the project.", p.name), shown),
             Err(e) => return Outcome::failed(e, shown),
         };
-        if programs::hides(&line, &folder.name) {
+        let own = programs::taken(&self.session.folder.root);
+        if !own && programs::hides(&line, &folder.name) {
             return Outcome::failed("Write the whole path of a skill's program, such as .skills/pdf/scripts/name.py, and stay in the folder of the project.", shown);
         }
         let named = programs::named(&line, &folder.name);
@@ -154,7 +155,10 @@ impl Tool for Run {
             Ok(s) => s,
             Err(p) => return Outcome::failed(format!("The skill could not be read ({}).", p.code), shown),
         };
-        if skills.len() < named.len() {
+        if own && !skills.is_empty() {
+            return Outcome::failed("This project has a folder .skills of its own, so programs of skills can't run in it. Tell the person, and do it without.", shown);
+        }
+        if !own && skills.len() < named.len() {
             return Outcome::failed(format!("There is no skill with programs called {}. Do it without.", named.join(" or ")), shown);
         }
         let means = means(&line);

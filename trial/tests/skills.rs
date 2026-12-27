@@ -352,4 +352,14 @@ async fn the_programs_of_a_skill_ask_each_time_and_leave_nothing_behind() {
     let v = s.0.call("ask", json!({ "chatId": chat, "text": format!("Use: run {}", json!({ "command": "cat .skills/none/x.py", "why": "x" })), "model": QWEN, "effort": "off" })).await;
     let m = s.0.done(v["chat"]["id"].as_str().unwrap()).await;
     assert_eq!(m["steps"][0]["state"], "failed", "{m}");
+
+    // a folder with this name that the person made is theirs
+    let own = folder.path().join(".skills");
+    std::fs::create_dir(&own).unwrap();
+    std::fs::write(own.join("mine.txt"), "mine").unwrap();
+    let read = json!({ "command": if cfg!(windows) { "Get-Content .skills/mine.txt" } else { "cat .skills/mine.txt" }, "why": "x" });
+    let v = s.0.call("ask", json!({ "chatId": chat, "text": format!("Use: {call} then run {read}"), "model": QWEN, "effort": "off" })).await;
+    let m = s.0.done(v["chat"]["id"].as_str().unwrap()).await;
+    assert_eq!((&m["steps"][0]["state"], &m["steps"][1]["shown"]["output"]), (&json!("failed"), &json!("mine")), "{m}");
+    assert!(own.join("mine.txt").exists());
 }
