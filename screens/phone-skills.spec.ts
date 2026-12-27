@@ -16,6 +16,7 @@ test('skills are used, read and got on the phone', async ({ add }) => {
   await phone.getByRole('option', { name: '/humanizer' }).tap()
   await expect(box(phone)).toHaveValue('/humanizer ')
   await box(phone).pressSequentially('hello')
+  await expect(box(phone)).toHaveValue('/humanizer hello')
   await phone.getByRole('button', { name: 'Send', exact: true }).tap()
   await expect(answer(phone)).toContainText('Used the skill “humanizer”')
   await expect(answer(phone).getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 15_000 })

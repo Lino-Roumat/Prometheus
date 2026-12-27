@@ -29,6 +29,8 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
   const [sending, setSending] = useState(false)
   /** Where the person writes. */
   const [at, setAt] = useState(0)
+  /** Where they go on, once the words are changed for them. */
+  const goTo = useRef<number | null>(null)
   /** The command of a skill that so far no online model could read. */
   const [stays, setStays] = useState<string | null>(null)
   const opening = useApp((s) => s.opening)
@@ -59,6 +61,9 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
     const a = area.current!
     a.style.height = 'auto'
     a.style.height = `${a.scrollHeight}px`
+    // at once, because the person may write on already
+    if (goTo.current !== null) a.setSelectionRange(goTo.current, goTo.current)
+    goTo.current = null
   }, [draft.words])
 
   const put = (info: FileInfo) => change((d) => ({ ...d, files: [...d.files, info] }))
@@ -107,12 +112,12 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
 
   /** Changes the words, and goes on writing at their end or at a place in them. */
   const write = (words: string, to = words.length) => {
+    if (words === draft.words) area.current?.setSelectionRange(to, to)
+    else goTo.current = to
     change((d) => ({ ...d, words }))
     setAt(to)
-    requestAnimationFrame(() => {
-      area.current?.focus()
-      area.current?.setSelectionRange(to, to)
-    })
+    // what was open gives the focus back first
+    requestAnimationFrame(() => area.current?.focus())
   }
   const commands = useCommands({ words: draft.words, at, folder: !!folder, off: !!question, onWords: write })
 
