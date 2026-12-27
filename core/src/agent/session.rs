@@ -201,10 +201,6 @@ impl Session {
             if let Some(Err(problem)) = me.runner.as_ref().map(|r| r.rest(&me.folder.root)) {
                 (me.tell)(Event::Problem { problem });
             }
-            // the programs of skills were only there for this answer
-            if state.task.is_some() {
-                crate::skills::programs::clear(&me.folder.root);
-            }
             match state.task.take() {
                 Some(task) => finish(&me.undo, &me.store, &message, &task),
                 None => Ok(()),

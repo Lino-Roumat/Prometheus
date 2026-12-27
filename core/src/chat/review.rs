@@ -6,9 +6,16 @@ use std::sync::LazyLock;
 
 pub fn requested(history: &[Message]) -> bool {
     history.iter().rev().filter(|m| m.role == "user" && m.written_by.as_deref() != Some(ANSWERS))
-        .find(|m| !matches!(m.body.trim().to_lowercase().trim_end_matches(['.', '!']),
-            "continue" | "go on" | "keep going" | "resume" | "poursuis" | "continuez"))
+        .find(|m| !continuation(&m.body))
         .is_some_and(|m| review(&m.body) || m.skill.as_ref().is_some_and(|s| review(&s.name)))
+}
+
+// A request to continue inherits the last task, including its read-only limit.
+fn continuation(words: &str) -> bool {
+    static AGAIN: LazyLock<Regex> = LazyLock::new(|| Regex::new(
+        r"(?i)^(?:please[ ,]+)?(?:continue|go on|keep going|resume|retry|try again|pick up|poursuis|continuez|reprends|réessaie)(?: (?:the |my |this |your )?(?:last |previous |interrupted )?(?:task|work|request|la tâche|le travail))?(?: (?:from )?where (?:you|we) (?:left off|stopped))?(?:,? please)?[.!?…]*$"
+    ).unwrap());
+    AGAIN.is_match(words.trim())
 }
 
 fn review(question: &str) -> bool {
@@ -110,6 +117,16 @@ pub fn report(steps: &[Step]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_a_continuation_inherits_the_previous_question() {
+        for q in ["Continue.", "Please resume the interrupted task", "Pick up where you left off.", "Reprends le travail", "Retry!"] {
+            assert!(continuation(q), "{q}");
+        }
+        for q in ["Apply my fix", "Continue and edit foo", "Retry sending the PR"] {
+            assert!(!continuation(q), "{q}");
+        }
+    }
+
     #[test]
     fn reviews_and_commands() {
         for q in ["In review mode", "Review PR #3", "/requesting-code-review file.py", "Look over shop.py", "Audit", "Analyse ce projet", "En lecture seule", "Don't edit anything"] {

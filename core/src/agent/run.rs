@@ -167,8 +167,10 @@ impl Tool for Run {
         if internet || means.deletes || secret.is_some() || !skills.is_empty() {
             let mut question = shown.clone();
             question["ask"] = json!({ "what": "run", "internet": internet, "deletes": means.deletes, "secret": secret });
-            if let Some(s) = skills.first() {
-                question["ask"]["skill"] = json!(s.name);
+            if !skills.is_empty() {
+                // Older phone clients only know the single text field.
+                question["ask"]["skill"] = json!(named.join(", "));
+                question["ask"]["skills"] = json!(named);
             }
             let reply = at.ask(question).await;
             if !reply.yes {
@@ -181,9 +183,13 @@ impl Tool for Run {
         shown["internet"] = json!(internet);
         let program = Program { line, folder: folder.path, project: self.session.folder.root.clone(), internet, seen: Seen::No };
         // the copy comes first: a program can change anything in the project
-        let place = move |s: &Session, _: &mut State| {
-            let placed = skills.iter().try_for_each(|k| programs::place(&s.store, k, &s.folder.root));
-            placed.map(|()| (String::new(), Value::Null)).map_err(|p| format!("The skill's programs could not be put into the project ({}).", p.code))
+        let place = move |s: &Session, state: &mut State| {
+            if !skills.is_empty() {
+                let task = state.task.as_deref().ok_or("Missing project copy.")?;
+                let bundles = programs::bundles(&s.store, &skills).map_err(|_| "The skills changed. Ask again.")?;
+                s.undo.stage(task, &bundles).map_err(|_| "Could not safely prepare the skills. Check for changes in .skills before trying again.")?;
+            }
+            Ok((String::new(), Value::Null))
         };
         let ready = self.session.change(&shown, at, place).await;
         if ready.state != crate::tools::StepState::Done {

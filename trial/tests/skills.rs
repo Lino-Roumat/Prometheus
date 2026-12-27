@@ -323,18 +323,24 @@ async fn an_own_skill_is_written_and_changed_and_goes_into_a_file() {
     assert_eq!(s.0.code("write_skill", json!({ "id": theirs["id"], "name": "humanizer", "when": "", "words": "x" })).await, "bad_request");
 }
 
-#[tokio::test]
-async fn the_programs_of_a_skill_ask_each_time_and_leave_nothing_behind() {
+async fn program_project() -> (Skills, tempfile::TempDir, String) {
     let s = Skills::new().await;
     let folder = tempfile::tempdir().unwrap();
-    std::fs::write(folder.path().join("a.txt"), "a").unwrap();
     let project = s.0.call("save_project", json!({ "name": "Boat" })).await["id"].as_str().unwrap().to_string();
     s.0.app.set_folder(&project, folder.path()).unwrap();
-    publish(&s, "Begin", &[("knots/SKILL.md", "---\nname: knots\ndescription: Ties knots.\n---\nRun `python ${CLAUDE_SKILL_DIR}/scripts/tie.py` first.\n"), ("knots/scripts/tie.py", "print('tied')\n")]);
+    publish(&s, "Begin", &[
+        ("knots/SKILL.md", "---\nname: knots\ndescription: Ties knots.\n---\nRun `python ${CLAUDE_SKILL_DIR}/scripts/tie.py` first.\n"), ("knots/scripts/tie.py", "print('tied')\n"),
+        ("sails/SKILL.md", "---\nname: sails\ndescription: Ties sails.\n---\nRun `python ${CLAUDE_SKILL_DIR}/scripts/tie.py` first.\n"), ("sails/scripts/tie.py", "print('sailed')\n"),
+    ]);
     let look = s.0.call("look_for_skills", json!({ "link": "mara/skills" })).await;
     assert_eq!(look["skills"][0]["needs"], "programs", "{look}");
-    s.0.call("get_skills", json!({ "look": look["look"], "all": [0] })).await;
+    s.0.call("get_skills", json!({ "look": look["look"], "all": [0, 1] })).await;
+    (s, folder, project)
+}
 
+#[tokio::test]
+async fn the_programs_of_a_skill_ask_each_time_and_leave_nothing_behind() {
+    let (s, folder, project) = program_project().await;
     let line = if cfg!(windows) { "Get-Content .skills/knots/scripts/tie.py" } else { "cat .skills/knots/scripts/tie.py" };
     let call = format!("run {}", json!({ "command": line, "why": "tie it" }));
     let v = s.0.call("ask", json!({ "projectId": project, "text": format!("Use: {call} then {call}"), "model": QWEN, "effort": "off" })).await;
@@ -362,4 +368,32 @@ async fn the_programs_of_a_skill_ask_each_time_and_leave_nothing_behind() {
     let m = s.0.done(v["chat"]["id"].as_str().unwrap()).await;
     assert_eq!((&m["steps"][0]["state"], &m["steps"][1]["shown"]["output"]), (&json!("failed"), &json!("mine")), "{m}");
     assert!(own.join("mine.txt").exists());
+}
+
+#[tokio::test]
+async fn approval_names_both_skills_and_refusal_keeps_user_files() {
+    let (s, folder, project) = program_project().await;
+    let line = if cfg!(windows) { "Get-Content .skills/knots/scripts/tie.py,.skills/sails/scripts/tie.py" } else { "cat .skills/knots/scripts/tie.py .skills/sails/scripts/tie.py" };
+    let call = format!("run {}", json!({ "command": line, "why": "tie it" }));
+    let v = s.0.call("ask", json!({ "projectId": project, "text": format!("Use: {call} then {call}"), "model": QWEN, "effort": "off" })).await;
+    let chat = v["chat"]["id"].as_str().unwrap().to_string();
+    for times in 0..2 {
+        let m = s.0.until(&chat, |m, _| asking(m).is_some() && m["steps"].as_array().unwrap().len() == times + 1).await;
+        let step = asking(&m).unwrap();
+        assert_eq!(step["shown"]["ask"]["skills"], json!(["knots", "sails"]));
+        if times == 1 {
+            assert!(folder.path().join(".skills/sails/scripts/tie.py").exists());
+            std::fs::write(folder.path().join(".skills/extra.txt"), "keep this").unwrap();
+            std::fs::write(folder.path().join(".skills/knots/scripts/tie.py"), "edited").unwrap();
+        }
+        s.0.call("reply", json!({ "id": step["id"], "yes": times == 0, "words": "" })).await;
+    }
+
+    let m = s.0.done(&chat).await;
+    assert_eq!(m["steps"][1]["state"], "refused");
+    let at = folder.path().join(".skills");
+    assert_eq!(std::fs::read_to_string(at.join("extra.txt")).unwrap(), "keep this");
+    assert_eq!(std::fs::read_to_string(at.join("knots/scripts/tie.py")).unwrap(), "edited");
+    assert!(!at.join("sails").exists());
+    assert!(!at.join("knots/SKILL.md").exists());
 }
