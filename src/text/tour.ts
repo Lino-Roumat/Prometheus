@@ -29,7 +29,7 @@ export const tour = {
     when: 'When I ask for a plan for a short trip',
   },
 
-  recovery: ['Test your backups', 'On this PC, open Manage backups to test a copy in a temporary profile. Check which project files are included and which originals you need to save separately.'],
+  preserve: ['Get your previous answer back', 'If an answer cuts off after you edit a question or try again, choose Bring back the old answer to restore the previous conversation, including later messages.'],
 
-  work: ['What happened in your repository', 'See the files your model read and changed, which commands it requested and what GitHub confirmed. Declined a send? Ask again to review the changes.'],
+  recovery: ['Test your backups', 'On this PC, open Manage backups to test a copy in a temporary profile. Check which project files are included and which originals you need to save separately.'],
 } as const

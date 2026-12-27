@@ -303,6 +303,9 @@ impl App {
             "web" => answer(self.web.status()?),
             "copies" => {
                 let days: Vec<String> = backup::copies(&self.copies_dir).iter().filter_map(|p| Some(p.file_stem()?.to_str()?.trim_start_matches("prometheus-").chars().take(10).collect())).collect();
+                if args["status"] == true {
+                    return Ok(json!({ "latest": days.last(), "checked": self.checked.day(&self.copies_dir) }));
+                }
                 answer(days)
             }
             "check_update" => {

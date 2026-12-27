@@ -116,6 +116,7 @@ pub enum Missing {
 
 /// Where a tool is being used.
 pub struct At<'a> {
+    pub(crate) round: i64,
     pub chat_id: &'a str,
     pub message_id: &'a str,
     /// About how many letters of a result the model can take in without losing the rest of its work.

@@ -87,7 +87,7 @@ fn keep_line(tx: &Connection, chat: &str, end: &str) -> Result<Gone> {
 /// The end of the newest conversation from this message on. What a model finished comes before what it did not.
 fn end_of(db: &Connection, id: &str) -> Result<String> {
     let mut end = id.to_string();
-    let mut next = db.prepare_cached("SELECT id FROM messages WHERE parent_id = ?1 ORDER BY state = 'done' DESC, created_at DESC, rowid DESC LIMIT 1")?;
+    let mut next = db.prepare_cached("SELECT id FROM messages WHERE parent_id = ?1 ORDER BY (state = 'done' AND problem IS NULL) DESC, created_at DESC, rowid DESC LIMIT 1")?;
     while let Some(child) = next.query_row([&end], |r| r.get(0)).optional()? {
         end = child;
     }
@@ -97,14 +97,23 @@ fn end_of(db: &Connection, id: &str) -> Result<String> {
 /// What an answer that was not finished would have taken the place of: the answer before it, or the question before
 /// that was edited. None when there is no such thing.
 pub(super) fn earlier(db: &Connection, answer: &str) -> Result<Option<String>> {
-    let sql = "SELECT o.id FROM messages m JOIN messages o ON o.chat_id = m.chat_id AND o.parent_id IS m.parent_id AND o.id <> m.id AND o.role = m.role WHERE m.id = ?1
-        ORDER BY o.state = 'done' AND (o.role = 'assistant' OR EXISTS (SELECT 1 FROM messages a WHERE a.parent_id = o.id AND a.state = 'done')) DESC, o.created_at DESC, o.rowid DESC LIMIT 1";
+    let sql = "SELECT o.id, o.state = 'done' AND o.problem IS NULL AND (o.role = 'assistant' OR EXISTS (
+            SELECT 1 FROM messages a WHERE a.parent_id = o.id AND a.state = 'done' AND a.problem IS NULL)) AS complete
+        FROM messages m JOIN messages o ON o.chat_id = m.chat_id AND o.parent_id IS m.parent_id AND o.id <> m.id AND o.role = m.role
+        WHERE m.id = ?1 ORDER BY complete DESC, o.created_at DESC, o.rowid DESC LIMIT 1";
     let mut q = db.prepare_cached(sql)?;
-    if let Some(before) = q.query_row([answer], |r| r.get(0)).optional()? {
-        return Ok(Some(before));
+    let candidate = |r: &rusqlite::Row<'_>| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?));
+    let sibling = q.query_row([answer], candidate).optional()?;
+    if let Some((id, true)) = sibling {
+        return Ok(Some(id));
     }
     let question: Option<String> = db.query_row("SELECT parent_id FROM messages WHERE id = ?1", [answer], |r| r.get(0))?;
-    Ok(question.map(|id| q.query_row([id], |r| r.get(0)).optional()).transpose()?.flatten())
+    let previous = question.map(|id| q.query_row([id], candidate).optional()).transpose()?.flatten();
+    // A second unfinished attempt must not displace a complete conversation.
+    Ok(match (sibling, previous) {
+        (_, Some((id, true))) | (Some((id, _)), _) | (None, Some((id, _))) => Some(id),
+        _ => None,
+    })
 }
 
 /// The same for every chat, once at start: up to 1.25.2 a chat kept every version. What is on the screen stays.
@@ -112,7 +121,7 @@ pub(super) fn tidy(tx: &Connection) -> Result<()> {
     let old: Vec<String> = all(
         tx,
         "SELECT DISTINCT m.chat_id FROM messages m JOIN chats c ON c.id = m.chat_id JOIN messages h ON h.id = c.head
-         WHERE h.state = 'done' GROUP BY m.chat_id, m.parent_id HAVING count(*) > 1",
+         WHERE h.state = 'done' AND h.problem IS NULL GROUP BY m.chat_id, m.parent_id HAVING count(*) > 1",
         [],
     )?;
     for chat in old {
@@ -220,5 +229,26 @@ mod tests {
         assert_eq!(store.bring_back("b").unwrap(), Gone::default());
         assert_eq!(left(&store, "SELECT id FROM messages ORDER BY id"), ["a", "q1", "x"]);
         assert!(store.message("a").unwrap().earlier.is_none());
+    }
+
+    #[test]
+    fn a_cut_short_retry_survives_startup_and_recovery_with_saved_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("live.db");
+        let store = Store::open(&file).unwrap();
+        old_data(&store.db(), "a", "done");
+        store.db().execute("UPDATE messages SET problem=?1 WHERE id='a'", [r#"{"code":"cut_short"}"#]).unwrap();
+        store.db().execute("INSERT INTO kept VALUES('b/0','page','3')", []).unwrap();
+        let copies = dir.path().join("copies");
+        crate::backup::daily(&store, &copies, "2026-03-01").unwrap();
+        drop(store);
+        let (recovered, notice) = crate::backup::open_or_restore(&dir.path().join("restored.db"), &copies).unwrap();
+        assert_eq!(notice.unwrap().code, "restored");
+        for store in [Store::open(&file).unwrap(), recovered] {
+            assert_eq!(store.message("a").unwrap().earlier.as_deref(), Some("b"));
+            store.bring_back("a").unwrap();
+            assert_eq!(store.messages("c").unwrap().last().unwrap().id, "d");
+            assert_eq!(left(&store, "SELECT value FROM kept"), ["3"]);
+        }
     }
 }

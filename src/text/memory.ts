@@ -53,7 +53,7 @@ export const memory = {
   none: 'Nothing here.',
   empty: 'Nothing yet. Prometheus adds useful facts while you chat with a local model, and you can add some yourself.',
   removeAll: 'Delete everything',
-  removeAllAsk: 'Delete everything Prometheus remembers? It may remain in daily and pre-update backups.',
+  removeAllAsk: 'Delete everything Prometheus remembers? It may remain in daily, pre-update and manual backups.',
   removeAllYes: 'Yes, delete it all',
   removed: 'Deleted from memory',
 }
