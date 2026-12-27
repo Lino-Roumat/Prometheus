@@ -20,6 +20,7 @@ fn holds(answer: &str) -> bool {
 impl Max<'_> {
     /// Opens those of these answers that were not opened before, and runs the programs in them.
     pub(super) async fn open(&mut self, answers: &[String]) -> Result<()> {
+        if self.job.review { return Ok(()); }
         for a in answers {
             if !self.ran.contains_key(a) {
                 let one = a.clone();

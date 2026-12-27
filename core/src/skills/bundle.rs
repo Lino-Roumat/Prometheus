@@ -43,7 +43,7 @@ fn within(file: &str, folder: &str) -> bool {
     folder.is_empty() || file.strip_prefix(folder).is_some_and(|r| r.starts_with('/'))
 }
 
-fn safe(name: &str) -> bool {
+pub(super) fn safe(name: &str) -> bool {
     let odd = |p: &str| p.is_empty() || p == "." || p == ".." || p.ends_with(['.', ' ']) || p.contains([':', '<', '>', '|', '?', '*', '"', '\0']);
     !name.starts_with('/') && !name.split('/').any(odd)
 }

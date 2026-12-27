@@ -17,6 +17,7 @@ pub(crate) mod parts;
 mod project;
 mod prompt;
 mod recall;
+mod review;
 mod rounds;
 mod title;
 mod using;
@@ -160,7 +161,7 @@ impl Answers {
         self.running.lock().unwrap().insert(chat.clone(), running);
         let me = self.clone();
         tokio::spawn(async move {
-            let job = Job { all: me.clone(), chat: chat.clone(), answer, model, effort, waited: Mutex::default() };
+            let job = Job { review: false, all: me.clone(), chat: chat.clone(), answer, model, effort, waited: Mutex::default() };
             job.run(stop, &draft).await;
         });
     }

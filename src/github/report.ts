@@ -51,8 +51,10 @@ export function report(m: Message) {
     if (s.state === 'failed' || s.state === 'stopped' || value(s, 'incomplete') === true) failed++
     if (s.tool === 'read_file' && s.state === 'done') {
       const path = field(s, 'path')
-      if (path) reads.add(path)
       const [from, to, of] = ['from', 'to', 'of'].map((key) => number(s, key))
+      // Older saved steps have line ranges but no byte count.
+      if (!from || !to || !of || value(s, 'bytes') === 0) continue
+      if (path) reads.add(path)
       if (path && from && to && of && (from > 1 || to < of)) sections.add(`${path} · ${text.agent.steps.readPart(from, to, of)}`)
     }
     if (s.tool === 'run' && field(s, 'command')) runs.push(s)

@@ -94,7 +94,6 @@ pub struct Written {
 
 /// What an answer is written with, from its first round to its last.
 pub struct Bench {
-    audit: bool,
     reminded: bool,
     pub desk: Desk,
     pub hold: Hold,
@@ -131,30 +130,21 @@ impl Job {
     pub async fn write(&self, draft: &Mutex<Draft>, mut tools: Tools) -> Result<Written> {
         let mut bench = self.bench(&mut tools).await?;
         let said = self.rounds(draft, &mut bench, tools, 1, &|hold, tools| self.read(hold, tools)).await?;
-        let but = if said.cut_short {
-            Some("cut_short")
-        } else if bench.audit && said.next == Next::GoOn && self.listed_only()? {
-            Some("github_unread")
-        } else { None };
+        let but = said.cut_short.then_some("cut_short");
         Ok(Written { but, next: said.next, desk: bench.desk })
     }
 
     fn listed_only(&self) -> Result<bool> {
         let steps = self.all.store.message(&self.answer)?.steps;
         Ok(steps.iter().any(|s| matches!(s.tool.as_str(), "list_files" | "list_github" | "read_github" | "find_text"))
-            && !steps.iter().any(|s| s.tool == "read_file" && s.state == StepState::Done))
+            && !steps.iter().any(super::review::read))
     }
 
     pub async fn bench(&self, tools: &mut Tools) -> Result<Bench> {
         let desk = self.sit_down().await?;
         make_room(tools, desk.route.memory);
         let hold = Hold::new(desk.route.memory, tools);
-        let store = &self.all.store;
-        let audit = !self.is_max() && tools.iter().any(|t| t.spec().name == "list_github")
-            && tools.iter().any(|t| t.spec().name == "read_file")
-            && store.message(&self.answer)?.parent_id.as_deref().map(|id| store.message(id)).transpose()?
-                .is_some_and(|q| q.written_by.is_none() && crate::github::intent::audit(&q.body));
-        Ok(Bench { audit, reminded: false, desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
+        Ok(Bench { reminded: false, desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
     }
 
     /// Goes on until the model asks for nothing more. `patience` is how many times more rounds than usual it may take.
@@ -274,7 +264,7 @@ impl Job {
     /// What the model is told when it wants to end its answer and something is still missing.
     async fn missing(&self, tools: &Tools, said: &str, bench: &mut Bench, turns: &[Turn], draft: &Mutex<Draft>) -> Result<Option<String>> {
         // One reminder after a listing, never after a refusal or a request for clarification.
-        if bench.audit && !bench.reminded && !said.trim_end().ends_with('?') && self.listed_only()?
+        if self.review && tools.iter().any(|t| t.spec().name == "read_file") && !bench.reminded && !said.trim_end().ends_with('?') && self.listed_only()?
             && !self.all.store.message(&self.answer)?.steps.iter().any(|s| s.state == StepState::Refused)
         {
             bench.reminded = true;
@@ -300,6 +290,7 @@ impl Job {
 
     /// Adds the tools that waited until now.
     fn more(&self, tools: &mut Tools, bench: &mut Bench) {
+        if self.review { return; }
         let mut new: Tools = tools.iter().flat_map(|t| t.brings()).collect();
         new.retain(|n| tools.iter().all(|t| t.spec().name != n.spec().name));
         if !new.is_empty() {
@@ -311,7 +302,7 @@ impl Job {
     /// Everything the model has to read for this question.
     pub fn read(&self, hold: &Hold, tools: &Tools) -> Result<Vec<Turn>> {
         let store = &self.all.store;
-        let (mut turns, left) = prompt::turns(store, &store.message(&self.answer)?, &self.model, hold.memory(), tools)?;
+        let (mut turns, left) = prompt::turns(store, &store.message(&self.answer)?, &self.model, hold.memory(), tools, self.review)?;
         let left_out = fit(&mut turns, hold.memory())?;
         store.set_running(&self.answer, left_out, left.files, left.facts)?;
         Ok(turns)

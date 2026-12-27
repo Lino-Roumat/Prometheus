@@ -4,6 +4,7 @@
 mod restore;
 mod see;
 mod snapshot;
+mod staging;
 #[cfg(test)]
 mod tests;
 mod unused;
@@ -46,6 +47,8 @@ struct Task {
     state: State,
     /// Prometheus closed during the task, so changes made until it opened again count as part of it.
     cut_short: bool,
+    #[serde(default, skip_serializing_if = "crate::skills::programs::Staged::empty")]
+    staged: crate::skills::programs::Staged,
     before: String,
     after: Option<String>,
     /// The moment before the undo, to bring everything back exactly.
@@ -129,6 +132,7 @@ impl Undo {
             started_at: now(),
             state: State::Running,
             cut_short: false,
+            staged: Default::default(),
             before,
             after: None,
             undo_from: None,
@@ -292,6 +296,8 @@ impl Home {
     }
 
     fn finish(&self, mut task: Task, cut_short: bool) -> Result<Task> {
+        // Covers normal completion, startup recovery and an interrupted task found by begin().
+        task.staged.clear(&task.project);
         task.after = Some(self.save(&take(&task.project, &self.pieces, None)?)?);
         task.state = State::Done;
         task.cut_short = cut_short;

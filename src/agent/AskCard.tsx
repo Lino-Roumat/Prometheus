@@ -28,7 +28,8 @@ export interface Asked {
   deletes?: boolean
   /** A file with passwords a command names, or whether the file to delete is one. */
   secret?: string | boolean | null
-  /** The skill whose program it runs. */
+  skills?: string[]
+  /** Older approvals have just this field. */
   skill?: string
   /** For a chat that would go on with a model that runs online. */
   model?: string
@@ -104,7 +105,8 @@ function lookOf(s: Step, a: Asked, m: Message): Look {
       if (a.deletes) facts.push([f.deletes, t.deletesFact])
       if (typeof a.secret === 'string') facts.push([f.passwords, t.passwordsFact(a.secret)])
       facts.push([f.undo, a.internet ? t.undoInternet : t.undoProject])
-      if (a.skill) return { icon: 'cap', title: t.skill(a.skill), why: t.skillWhy, facts: field(s, 'why') ? [[f.why, field(s, 'why')], ...facts] : facts }
+      const skills = a.skills ?? (a.skill ? [a.skill] : [])
+      if (skills.length) return { icon: 'cap', title: t.skill(skills), why: t.skillWhy, facts: field(s, 'why') ? [[f.why, field(s, 'why')], ...facts] : facts }
       const title = a.internet ? t.internet : a.deletes ? t.deletes : t.opensSecret
       return { icon: a.internet ? 'web' : a.deletes ? 'bin' : 'code', title, why: field(s, 'why'), facts }
     }

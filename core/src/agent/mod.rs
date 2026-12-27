@@ -197,7 +197,6 @@ impl Agent {
         let (store, undo, tell) = (self.store.clone(), self.undo.clone(), self.tell.clone());
         tokio::task::spawn_blocking(move || {
             let done = store.unfinished_changes().and_then(|all| all.into_iter().try_for_each(|c| {
-                crate::skills::programs::clear(Path::new(&c.folder));
                 session::finish(&undo, &store, &c.message_id, &c.task)
             }));
             if let Err(problem) = done {

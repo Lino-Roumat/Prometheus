@@ -47,9 +47,10 @@ enum Found {
 }
 
 /// Also for work in a thread: every change has a way back.
-pub(crate) async fn offered(all: &Answers, chat: &Chat, model: &Model) -> Result<Tools> {
+pub(crate) async fn offered(all: &Answers, chat: &Chat, model: &Model, review: bool) -> Result<Tools> {
     let Some(project) = chat.project_id.as_ref().filter(|_| model.tools).map(|id| all.store.project(id)).transpose()? else { return Ok(vec![]) };
-    let made = made::in_others(all, chat, &project.id, model.place == Place::Cloud).await?;
+    // Opening a creation from another conversation saves a copy in this project.
+    let made = if review { vec![] } else { made::in_others(all, chat, &project.id, model.place == Place::Cloud).await? };
     if project.files.is_empty() && made.is_empty() {
         return Ok(vec![]);
     }
