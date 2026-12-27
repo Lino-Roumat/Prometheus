@@ -5,7 +5,8 @@
 //! BENCH_OUT=/tmp/out BENCH_ONLY=humanizer,caveman cargo test -p prometheus-trial --test skill_bench -- --ignored --nocapture
 //! ```
 //!
-//! `with_and_without` writes each answer into BENCH_OUT, with its files, and prints how many points it has.
+//! `with_and_without` writes each answer into BENCH_OUT, with its files, and prints how many points it has. With
+//! BENCH_WITH=1 it only tries them with the skill, which is enough after its words changed.
 //! `which_starts_by_itself` prints which skill the model took for plain questions, and for those that fit one.
 //! The office skills need Python with python-docx, openpyxl, python-pptx, pypdf and reportlab.
 //! The points only tell where to look: read both answers before you say that one is better.
@@ -122,9 +123,9 @@ async fn with_and_without() {
     }
     let wanted = only();
     for case in CASES.iter().filter(|c| wanted.is_empty() || wanted.iter().any(|w| w == c.skill)) {
-        let (without, _) = attempt(&t, &model, case, false, &out).await;
+        let without = if std::env::var("BENCH_WITH").is_ok() { None } else { Some(attempt(&t, &model, case, false, &out).await.0) };
         let (with, of) = attempt(&t, &model, case, true, &out).await;
-        println!("{:<32}{without} -> {with} of {of}", case.skill);
+        println!("{:<32}{} -> {with} of {of}", case.skill, without.map_or("?".into(), |n| n.to_string()));
     }
     t.app.close().await;
 }
