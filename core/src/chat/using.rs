@@ -40,7 +40,13 @@ impl Job {
         // a crash while a tool runs must not lose what came before it
         self.save(draft)?;
         let (body_at, thinking_at) = { let d = held(draft); (js_len(&d.body) as i64, js_len(&d.thinking) as i64) };
-        let mut ready: Vec<Ready> = calls.iter().map(|c| look_at(tools, c, before)).collect();
+        let mut ready: Vec<Ready> = calls.iter().map(|c| {
+            if self.review && !super::review::allowed(&c.name) {
+                Ready::Wrong("Read-only review. This tool is blocked. Report what remains unverified.".into())
+            } else {
+                look_at(tools, c, before)
+            }
+        }).collect();
         // Reuse only identical, independent reads in this batch. Never cross an edit,
         // an approval, a poll, a malformed call or even the end of one model round.
         let mut reads = std::collections::HashMap::new();

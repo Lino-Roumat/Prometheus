@@ -30,6 +30,8 @@ export const tour = {
   },
 
   preserve: ['Get your previous answer back', 'If an answer cuts off after you edit a question or try again, choose Bring back the old answer to restore the previous conversation, including later messages.'],
-
-  recovery: ['Test your backups', 'On this PC, open Manage backups to test a copy in a temporary profile. Check which project files are included and which originals you need to save separately.'],
+  review: ['Review a project without edits', 'Ask for a review to see which lines the model read and what it could not check. Ask for changes in a new message when you’re ready.'],
+  coverage: 'Read-only review · tool activity',
+  sample: 'src/cart.js · lines 12–36 of 80',
+  gap: 'No project tests run.',
 } as const

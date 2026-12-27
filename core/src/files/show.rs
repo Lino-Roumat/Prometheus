@@ -43,14 +43,14 @@ impl Tool for Show {
             Ok(Found::Made(c)) => return self.0.show_made(&c, &inputs, at).await.unwrap_or_else(|said| Outcome::failed(said, self.starting(&inputs))),
             Err(said) => return Outcome::failed(said, self.starting(&inputs)),
         };
-        let (name, shown) = (&file.info.name, shown(&file.info, "show"));
+        let (name, mut shown) = (&file.info.name, shown(&file.info, "show"));
         let seen = format!("The person sees {name} now.");
         let words = file.texts().into_iter().map(|(name, text)| format!("{name}:\n{text}")).collect::<Vec<_>>().join("\n\n");
         if file.text.is_none() && file.zip.is_none() || self.0.known(at.message_id, &file.info) && number(&inputs, "from_line").is_none() && number(&inputs, "from_char").is_none() {
             return Outcome::done(format!("{seen} You know what is in it, and they can read it themselves, so don't repeat it."), shown);
         }
         let words = file.text.as_deref().unwrap_or(&words);
-        let read = part(name, words, number(&inputs, "from_line"), number(&inputs, "from_char"), None, at.room).map_or(format!("{name} is empty."), |p| p.said);
+        let read = part(name, words, number(&inputs, "from_line"), number(&inputs, "from_char"), None, at.room).map_or(format!("{name} is empty."), |p| { p.record(&mut shown, words); p.said });
         Outcome::done(format!("{seen} This is what it says, for you. Don't repeat it.\n\n{read}"), shown).later(format!("You showed {name} to the person."))
     }
 }

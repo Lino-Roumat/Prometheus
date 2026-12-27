@@ -83,7 +83,7 @@ impl Job {
         }
         // a small model can lose itself in its thoughts, and nobody is watching
         bench.most = bench.desk.route.memory.map(|m| m as u32);
-        let own: Tools = if tools.is_empty() { vec![] } else { vec![Arc::new(Calculate)] };
+        let own: Tools = if self.review || tools.is_empty() { vec![] } else { vec![Arc::new(Calculate)] };
         tools.extend(own.clone());
         held(draft).trying = true;
         let mut max = Max { job: self, draft, bench, tools: own, found: String::new(), passes: 1, cuts: 0, opened: HashMap::new(), no_screen: false, ran: HashMap::new() };
@@ -217,6 +217,7 @@ impl Max<'_> {
 
     /// A model that wrote a program and guessed what it prints says its answer again, with what it really prints.
     async fn with_what_it_prints(&mut self, said: Said) -> Said {
+        if self.job.review { return said; }
         let whole = if said.cut_short { String::new() } else { said.whole() };
         let Ok(Some(prints)) = tokio::task::spawn_blocking(move || ran::unsaid(&whole)).await else { return said };
         let mut turns = said.turns.clone();
@@ -275,7 +276,7 @@ fn compose(job: &Job, hold: &Hold, added: &str) -> Result<Vec<Turn>> {
     let half = hold.memory().map(|m| m * 2 / 3);
     let left = half.map(|m| m.saturating_sub(super::fit::tokens(added)).max(m / 4));
     // what was used before is told in words, because those tools are not there now
-    let (mut turns, _) = prompt::turns(store, &store.message(&job.answer)?, &job.model, left, &vec![])?;
+    let (mut turns, _) = prompt::turns(store, &store.message(&job.answer)?, &job.model, left, &vec![], job.review)?;
     if let Some(question) = turns.last_mut() {
         question.text.push_str(added);
     }

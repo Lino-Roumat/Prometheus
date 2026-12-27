@@ -104,6 +104,22 @@ pub struct Part {
     pub of: usize,
 }
 
+impl Part {
+    pub fn record(&self, shown: &mut serde_json::Value, words: &str) {
+        use serde_json::json;
+        shown["from"] = json!(self.from);
+        shown["to"] = json!(self.to);
+        shown["of"] = json!(self.of);
+        shown["bytes"] = json!(self.range.len());
+        let mid = |n: usize| n > 0 && n < words.len() && words.as_bytes()[n - 1] != b'\n';
+        if mid(self.range.start) || mid(self.range.end) {
+            shown["partialLine"] = json!(true);
+            shown["startByte"] = json!(self.range.start + 1);
+            shown["endByte"] = json!(self.range.end);
+        }
+    }
+}
+
 /// Both coordinates are one-based. A partial line resumes on that line, even at the end of the file.
 pub fn part(name: &str, words: &str, from: Option<usize>, character: Option<usize>, most: Option<usize>, room: usize) -> Option<Part> {
     let count = words.lines().count();

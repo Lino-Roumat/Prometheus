@@ -63,7 +63,7 @@ pub fn offered(store: &Arc<Store>, answer: &Message, model: &Model, tools: &Tool
     let all: Vec<Skill> = store.skills()?.into_iter().filter(|s| s.on && !(s.stays && model.place == Place::Cloud)).collect();
     let mut names: Vec<&'static str> = tools.iter().map(|t| t.spec().name).collect();
     names.push(USE);
-    let (folder, runs) = (names.contains(&"write_file"), names.contains(&"run"));
+    let (folder, runs) = (names.contains(&"read_file"), names.contains(&"run"));
     let by_person = |s: &Skill| history.iter().rposition(|m| m.skill.as_ref().is_some_and(|u| u.name == s.name)).filter(|n| !left_out(&history, answer, &s.name, *n));
     let (started, mut skills): (Vec<Skill>, Vec<Skill>) = all.iter().cloned().partition(|s| by_person(s).is_some());
     let started: Vec<Skill> = started.into_iter().filter(|s| reads(s, model)).collect();

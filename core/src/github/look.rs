@@ -187,17 +187,27 @@ impl GitHub {
     pub async fn changes(&self, repo: &Repo, number: u64, file: &str, room: usize) -> Looked {
         let p = self.api.get(&format!("/repos/{}/pulls/{number}", repo.name)).await?;
         let files = self.changed_files(repo, number, &p).await?;
-        let shown = json!({ "title": p["title"], "url": p["html_url"], "pull": true, "count": files.len() });
+        let mut shown = json!({ "title": p["title"], "url": p["html_url"], "pull": true, "count": files.len() });
         let line = |f: &Value| format!("{} ({}, +{} -{})", text(f, "filename"), text(f, "status"), f["additions"], f["deletions"]);
         let whole = |f: &Value| format!("{}\n{}", line(f), f["patch"].as_str().unwrap_or("[no text to show]"));
+        // Record only the part actually returned, never the whole list of changed paths.
+        let patch = |f: &Value, room: usize| {
+            let text = f["patch"].as_str()?;
+            let part = text.chars().take(room).collect::<String>();
+            if part.is_empty() { return None; }
+            let hunks: Vec<_> = part.lines().filter_map(|l| l.strip_prefix("@@ ")?.split_once(" @@").map(|(range, _)| range)).collect();
+            Some(json!({"path": f["filename"], "hunks": hunks, "cut": part.len() < text.len()}))
+        };
         if !file.is_empty() {
             let Some(f) = files.iter().find(|f| text(f, "filename") == file) else {
                 return Ok((format!("{file} is not changed in this pull request. These are:\n{}", fit(files.iter().map(line).collect(), room)), shown));
             };
+            shown["patches"] = json!(patch(f, room.saturating_sub(line(f).chars().count() + 1)).into_iter().collect::<Vec<_>>());
             return Ok((format!("{OTHERS}\n{}", cut(&whole(f), room)), shown));
         }
         let all: Vec<String> = files.iter().map(whole).collect();
         if all.iter().map(|t| t.len() + 2).sum::<usize>() <= room {
+            shown["patches"] = json!(files.iter().filter_map(|f| patch(f, room)).collect::<Vec<_>>());
             return Ok((format!("{OTHERS}\n{}", all.join("\n\n")), shown));
         }
         Ok((format!("This is too much to show at once. Ask again with one file. These changed:\n{}", fit(files.iter().map(line).collect(), room)), shown))
@@ -222,6 +232,7 @@ impl GitHub {
         let (runs, repeated) = self.runs(repo, &sha).await?;
         let failed: Vec<&Value> = runs.iter().filter(|r| went_wrong(r)).collect();
         let waiting = runs.iter().filter(|r| r["conclusion"].is_null()).count();
+        shown["checks"] = json!(runs.iter().map(|r| format!("{} · {}", text(r, "name"), r["conclusion"].as_str().unwrap_or("pending"))).collect::<Vec<_>>());
         shown["incomplete"] = json!(runs.iter().filter(|r| incomplete(r)).count());
         (shown["failed"], shown["waiting"], shown["count"]) = (json!(failed.len()), json!(waiting), json!(runs.len()));
         if runs.is_empty() {

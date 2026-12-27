@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
 pub struct Job {
+    pub review: bool,
     pub all: Answers,
     pub chat: String,
     pub answer: String,
@@ -51,7 +52,7 @@ impl Job {
         (self.all.tell)(Event::Phase { chat_id: self.chat.clone(), message_id: self.answer.clone(), phase, behind });
     }
 
-    pub async fn run(self, stop: CancellationToken, draft: &Mutex<Draft>) {
+    pub async fn run(mut self, stop: CancellationToken, draft: &Mutex<Draft>) {
         let started = Instant::now();
         let mut tools = vec![];
         let offered = tokio::select! {
@@ -74,12 +75,12 @@ impl Job {
         for t in &tools {
             t.ended(&self.answer).await;
         }
-        let (best, body, thinking, thinking_ms, usage) = {
+        let (best, mut body, thinking, thinking_ms, usage) = {
             let mut d = held(draft);
             d.stop_thinking();
             (!d.best.trim().is_empty(), d.answer().to_string(), d.thinking.clone(), d.thinking_ms, d.usage.clone())
         };
-        let (state, problem, written) = match end {
+        let (state, mut problem, written) = match end {
             None => (if self.all.closing.load(Ordering::SeqCst) { State::Interrupted } else { State::Stopped }, None, None),
             // Max had an answer already when something went wrong
             Some(Err(_)) if best => (State::Done, Some(Problem::new("max_early")), None),
@@ -87,6 +88,14 @@ impl Job {
             Some(Ok(w)) if body.trim().is_empty() && w.next == Next::GoOn => (State::Failed, Some(Problem::new("empty_answer").app(&self.model.source_name)), None),
             Some(Ok(w)) => (State::Done, w.but.map(Problem::new), Some(w)),
         };
+        if self.review {
+            if let Ok(answer) = self.all.store.message(&self.answer) {
+                if state == State::Done && problem.is_none() && !answer.steps.iter().any(super::review::read) {
+                    problem = Some(Problem::new("github_unread"));
+                }
+                body.push_str(&super::review::report(&answer.steps));
+            }
+        }
         // what a round took is only known at its end, so an answer that broke off has no true count
         let usage = (state == State::Done).then_some(&usage);
         let worked = started.elapsed().saturating_sub(*self.waited.lock().unwrap());
@@ -167,14 +176,23 @@ impl Job {
         Ok(Desk { route, key, turn: Some(turn) })
     }
 
-    async fn offered(&self) -> Result<Tools> {
+    async fn offered(&mut self) -> Result<Tools> {
+        let history = self.all.store.messages_before(&self.answer)?;
+        self.review = super::review::requested(&history);
         if !self.model.tools || self.all.no_tools.lock().unwrap().contains(&self.model.key) {
             return Ok(vec![]);
         }
         let chat = self.all.store.chat(&self.chat)?;
         let (mut tools, github) = self.all.toolbox.offered(&chat, &self.model)?;
+        let files = files::offered(&self.all, &chat, &self.model, self.review).await?;
+        if self.review {
+            tools.extend(github.into_iter().chain(files));
+            tools.retain(|t| super::review::allowed(t.spec().name));
+            tools.extend(self.skills(&tools)?);
+            tools.retain(|t| super::review::allowed(t.spec().name));
+            return Ok(tools);
+        }
         let cards = cards::offered(&self.all, &self.answer)?;
-        let files = files::offered(&self.all, &chat, &self.model).await?;
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort)?;
         let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
         // Max takes its time anyway, and has to know all of its tools
@@ -185,7 +203,6 @@ impl Job {
         }
         let (quiz, ask): (Tools, Tools) = cards.into_iter().partition(|t| t.spec().name == cards::QUIZ);
         tools.extend(ask.into_iter().chain(files));
-        let history = self.all.store.messages_before(&self.answer)?;
         let wants_repo = history.last().is_some_and(|q| q.role == "user" && q.written_by.is_none()
             && (github::intent::requested(&q.body) || github::intent::audit(&q.body)));
         let mut used: std::collections::HashSet<_> = history.into_iter().flat_map(|m| m.steps).map(|s| s.tool).collect();
