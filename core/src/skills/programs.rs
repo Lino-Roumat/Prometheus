@@ -22,6 +22,13 @@ pub fn named(line: &str, folder: &str) -> Vec<String> {
     out
 }
 
+/// The line goes to the place of the skills without saying to which one, as in `cd .skills`. Then the person could not
+/// be asked about it, so it isn't run.
+pub fn hides(line: &str, folder: &str) -> bool {
+    static ALL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\.skills\b(?:[/\\]+([\p{L}\p{N}-]+))?").unwrap());
+    ALL.captures_iter(line).chain(ALL.captures_iter(folder)).any(|c| c.get(1).is_none() || !c[0].starts_with(PLACE))
+}
+
 pub fn found(store: &Store, names: &[String]) -> Result<Vec<Skill>> {
     let all: Vec<Option<Skill>> = names.iter().map(|n| store.skill_named(n)).collect::<Result<_>>()?;
     Ok(all.into_iter().flatten().filter(|s| s.on && !s.files.is_empty()).collect())
@@ -72,5 +79,9 @@ mod tests {
         assert_eq!(named(r"python .skills/pdf/scripts/a.py x.pdf; python .\.skills\docx\b.py", "."), ["pdf", "docx"]);
         assert_eq!(named("python a.py", ".skills/pdf/scripts"), ["pdf"]);
         assert!(named("python skills/a.py", ".").is_empty());
+        for line in ["cd .skills; python pdf/a.py", "python .skills/*/a.py", "python .skills/pdf/a.py; ls .skills", "python .SKILLS/pdf/a.py", "$d = '.skills'"] {
+            assert!(hides(line, "."), "{line}");
+        }
+        assert!(hides("python pdf/a.py", ".skills") && !hides("python .skills/pdf/a.py; python .skills\\docx\\b.py", ".skills/pdf") && !hides("ls my.skillset", "."));
     }
 }

@@ -146,6 +146,9 @@ impl Tool for Run {
             Ok(p) => return Outcome::failed(format!("{} is not a folder of the project.", p.name), shown),
             Err(e) => return Outcome::failed(e, shown),
         };
+        if programs::hides(&line, &folder.name) {
+            return Outcome::failed("Write the whole path of a skill's program, such as .skills/pdf/scripts/name.py, and stay in the folder of the project.", shown);
+        }
         let named = programs::named(&line, &folder.name);
         let skills = match programs::found(&self.session.store, &named) {
             Ok(s) => s,
