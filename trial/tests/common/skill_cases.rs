@@ -154,7 +154,7 @@ pub const CASES: [Case; 17] = [
     },
     Case {
         skill: "frontend-design", ask: "Make a web page for a small pottery studio in Lisbon called Barro.", plain: None, files: None, rounds: 1,
-        good: |s| vec![("there is a page", s.body.contains("<html") || !s.used("write_creation").is_empty()), ("no filler words", !s.says_one(&["lorem ipsum", "feature one"])), ("no arrows, no emoji", !s.body.chars().any(|c| ('\u{1F300}'..='\u{1FAFF}').contains(&c) || c == '→')), ("no purple", !s.says_one(&["#667eea", "#764ba2", "purple", "#8b5cf6", "#6366f1"])), ("its own typefaces", s.says_one(&["font-family"]) && !s.says_one(&["font-family: arial", "font-family: 'inter'", "font-family: 'segoe"])), ("works on a phone", s.says_one(&["@media", "clamp(", "minmax("]))],
+        good: |s| vec![("there is a page", s.body.contains("<html") || !s.used("write_creation").is_empty()), ("every picture is there", !s.says_one(&["src=\"http", "src=\"images/", "url('http", "url(http"]) || s.body.matches("<img").count() == 0), ("no filler words", !s.says_one(&["lorem ipsum", "feature one"])), ("no arrows, no emoji", !s.body.chars().any(|c| ('\u{1F300}'..='\u{1FAFF}').contains(&c) || c == '→')), ("no purple", !s.says_one(&["#667eea", "#764ba2", "purple", "#8b5cf6", "#6366f1"])), ("its own typefaces", s.says_one(&["font-family"]) && !s.says_one(&["font-family: arial", "font-family: 'inter'", "font-family: 'segoe"])), ("works on a phone", s.says_one(&["@media", "clamp(", "minmax("]))],
     },
     Case {
         skill: "skill-creator", ask: "Make a skill for my weekly report to my boss: what got done, what is next, what blocks me. At most ten lines, no small talk.", plain: None, files: None, rounds: 1,
