@@ -1,6 +1,6 @@
 //! The skills that questions of a chat were asked with, as the model reads them.
 
-use super::command::{rest, told};
+use super::command::{files_for, rest, told};
 use super::tongue::Here;
 use super::tool::left_out;
 use crate::models::{Model, Place};
@@ -11,6 +11,8 @@ use std::collections::HashMap;
 
 /// What a question says when it is only a command.
 const BEGIN: &str = "Begin.";
+/// Stands between a skill and what the person wrote.
+const WANTED: &str = "Here is what I want:\n";
 
 #[derive(Default)]
 pub struct Taught {
@@ -39,9 +41,9 @@ impl Taught {
             // one that must stay on this PC is not told to a service online, and one the person left out to nobody
             if !(used.stays && model.place == Place::Cloud) && !left_out(history, answer, &used.name, n) {
                 words = if said.contains(&(&used.name, &used.words)) {
-                    format!("[I chose the skill \"{}\" again. It stands above.]\n\n", used.name)
+                    format!("[Follow the instructions \"{}\" above again.]\n\n", used.name)
                 } else {
-                    let files = store.skill_named(&used.name)?.map(|s| s.files).unwrap_or_default();
+                    let files = store.skill_named(&used.name)?.map(|s| files_for(&s, &used.words)).unwrap_or_default();
                     told(used, &files, rest(&m.body, Some(used)), &here)
                 };
                 if !said.contains(&(&used.name, &used.words)) {
@@ -68,9 +70,9 @@ impl Taught {
     pub fn question(&self, id: &str) -> Option<String> {
         let (words, own) = self.by.get(id)?;
         let words = match &self.last {
-            Some((name, _)) if self.apart && !words.is_empty() => format!("[I chose the skill \"{name}\". It stands in your instructions.]\n\n"),
+            Some((name, _)) if self.apart && !words.is_empty() => format!("[Follow the instructions \"{name}\" that were given to you.]\n\n"),
             _ => words.clone(),
         };
-        Some(format!("{words}{own}"))
+        Some(if words.is_empty() { own.clone() } else { format!("{words}{WANTED}{own}") })
     }
 }

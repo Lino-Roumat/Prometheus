@@ -82,7 +82,7 @@ pub fn put(name: &str, words: &str, files: &[String], asked: Option<&str>, here:
     let helpers = regex!(r"(?i)\bsub-?agents?\b|\bdispatch\b[^\n]{0,40}\bagents?\b|\bin parallel agents\b").is_match(&out);
     let out = named(&out, here);
     let mut notes = vec![];
-    let texts: Vec<&str> = files.iter().map(String::as_str).filter(|f| !super::check::is_program(f) && !f.to_uppercase().contains("LICENSE")).take(30).collect();
+    let texts: Vec<&str> = files.iter().map(String::as_str).filter(|f| !super::check::is_program(f)).take(30).collect();
     if !texts.is_empty() && here.has(USE) {
         notes.push(format!("It has more files. When you need one, call {USE} with this skill and the file: {}.", texts.join(", ")));
     }
@@ -109,9 +109,10 @@ pub fn put(name: &str, words: &str, files: &[String], asked: Option<&str>, here:
     if notes.is_empty() { out.trim().into() } else { format!("{}\n\nIn this chat:\n- {}", out.trim(), notes.join("\n- ")) }
 }
 
-/// What the model reads for a question that was asked with a skill. Try any change on a real small model.
+/// What the model reads for a question that was asked with a skill. Try any change on a real small model. Told that
+/// this was "a skill", one wanted to save it as a skill, five times out of five. Told of instructions it followed them.
 pub fn block(name: &str, words: &str) -> String {
-    format!("[I chose the skill \"{name}\" for this. Follow it from here on, until I say stop or ask for something else. Where it speaks of Claude, an agent or the user, that is you and me.]\n<skill name=\"{name}\">\n{words}\n</skill>\n\n")
+    format!("Answer what I write by these instructions. Follow them from now on, until I say stop or ask for something else. Where they speak of Claude, an agent or the user, that is you and me.\n<instructions name=\"{name}\">\n{words}\n</instructions>\n\n")
 }
 
 #[cfg(test)]
@@ -140,7 +141,7 @@ mod tests {
 
     #[test]
     fn what_is_missing_is_said() {
-        let files = ["scripts/a.py".to_string(), "forms.md".into(), "LICENSE.txt".into()];
+        let files = ["scripts/a.py".to_string(), "forms.md".into()];
         let words = "Dispatch a subagent and save the plan to `docs/plan.md`.";
         let said = put("me", words, &files, None, &here(&[USE], &[]));
         assert!(said.contains("the file: forms.md.") && said.contains("can't run in this chat") && said.contains("no helpers") && said.contains("no folder"), "{said}");

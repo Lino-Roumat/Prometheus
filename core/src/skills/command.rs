@@ -27,6 +27,14 @@ pub fn words_for(s: &Skill, model: &Model) -> String {
     s.short.clone().filter(|_| model.place == Place::Local).unwrap_or_else(|| s.words.clone())
 }
 
+/// The files a model hears of when it reads these words of a skill. A short form names the few it needs, and more would
+/// only lead a small model away from what was asked.
+pub fn files_for(s: &Skill, words: &str) -> Vec<String> {
+    let short = s.short.as_deref() == Some(words);
+    let named = |f: &str| words.contains(f.rsplit('/').next().unwrap_or(f));
+    s.files.iter().filter(|f| !f.to_uppercase().contains("LICENSE") && (!short || named(f))).cloned().collect()
+}
+
 /// What the model reads for a question that was asked with a skill, without the rest of the question.
 pub fn told(used: &SkillUse, files: &[String], asked: &str, here: &tongue::Here) -> String {
     tongue::block(&used.name, &tongue::put(&used.name, &used.words, files, Some(asked), here))

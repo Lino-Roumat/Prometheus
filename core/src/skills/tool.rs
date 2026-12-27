@@ -1,7 +1,7 @@
 //! A skill that starts by itself. The model reads one line about each and asks for the one that fits, and the answer
 //! shows which it was.
 
-use super::command::words_for;
+use super::command::{files_for, words_for};
 use super::read::command;
 use super::tongue::{put, Here, USE};
 use super::{check, fits};
@@ -52,6 +52,11 @@ pub fn left_out(history: &[Message], answer: &Message, name: &str, from: usize) 
     answer.without.iter().any(|n| n == name) || history[from..].iter().any(|m| m.without.iter().any(|n| n == name))
 }
 
+/// It has files that this model may need to read.
+fn reads(s: &Skill, model: &Model) -> bool {
+    files_for(s, &words_for(s, model)).iter().any(|f| !check::is_program(f))
+}
+
 /// Nothing when no skill fits this chat.
 pub fn offered(store: &Arc<Store>, answer: &Message, model: &Model, tools: &Tools) -> Result<Tools> {
     let history = store.history(&answer.id, model.place == Place::Cloud)?;
@@ -61,7 +66,7 @@ pub fn offered(store: &Arc<Store>, answer: &Message, model: &Model, tools: &Tool
     let (folder, runs) = (names.contains(&"write_file"), names.contains(&"run"));
     let by_person = |s: &Skill| history.iter().rposition(|m| m.skill.as_ref().is_some_and(|u| u.name == s.name)).filter(|n| !left_out(&history, answer, &s.name, *n));
     let (started, mut skills): (Vec<Skill>, Vec<Skill>) = all.iter().cloned().partition(|s| by_person(s).is_some());
-    let started: Vec<Skill> = started.into_iter().filter(|s| s.files.iter().any(|f| !check::is_program(f))).collect();
+    let started: Vec<Skill> = started.into_iter().filter(|s| reads(s, model)).collect();
     skills.retain(|s| s.alone && fits(s.needs, folder, runs) && !answer.without.contains(&s.name));
     // those of the person's own making, and those used last, before the rest
     skills.sort_by_key(|s| (std::cmp::Reverse(s.used_at), std::cmp::Reverse(s.created_at)));
@@ -83,13 +88,17 @@ impl UseSkill {
     /// The words of a skill, and of the one it leads to when it does nothing else.
     fn words(&self, s: &Skill) -> String {
         let here = Here { tools: &self.tools, skills: &self.names };
-        let words = put(&s.name, &words_for(s, &self.model), &s.files, None, &here);
+        let whole = |s: &Skill| {
+            let words = words_for(s, &self.model);
+            put(&s.name, &words, &files_for(s, &words), None, &here)
+        };
+        let words = whole(s);
         if words.chars().count() > POINTER {
             return words;
         }
         let to = self.names.iter().filter(|n| **n != s.name && [format!("\"{n}\""), format!("`{n}`"), format!("`/{n}`"), format!("/{n} ")].iter().any(|w| words.contains(w.as_str())));
         let next = to.filter_map(|n| self.store.skill_named(n).ok().flatten()).find(|o| o.on && !(o.stays && self.model.place == Place::Cloud));
-        next.map_or(words.clone(), |o| format!("{words}\n\nThis is \"{}\":\n{}", o.name, put(&o.name, &words_for(&o, &self.model), &o.files, None, &here)))
+        next.map_or(words.clone(), |o| format!("{words}\n\nThis is \"{}\":\n{}", o.name, whole(&o)))
     }
 
     fn file(&self, s: &Skill, name: &str, shown: Value) -> Outcome {
@@ -127,7 +136,7 @@ impl Tool for UseSkill {
         let lines: String = self.skills.iter().map(line).collect();
         let names: Vec<&str> = self.skills.iter().chain(&self.started).map(|s| s.name.as_str()).collect();
         let mut inputs = json!({ "skill": { "type": "string", "enum": names } });
-        if self.skills.iter().chain(&self.started).any(|s| s.files.iter().any(|f| !check::is_program(f))) {
+        if self.skills.iter().chain(&self.started).any(|s| reads(s, &self.model)) {
             inputs["file"] = json!({ "type": "string", "description": "Only to read one of its other files, by name" });
         }
         let long = self.model.memory.map_or(60_000, |m| m as usize / 4 * 3).min(60_000);
@@ -168,9 +177,9 @@ impl Tool for UseSkill {
             return out;
         }
         if self.started.iter().any(|o| o.id == s.id) {
-            return Outcome::failed("You have this skill already: it stands with the person's question. Do as it says.", shown);
+            return Outcome::failed("You have these instructions already: they stand with the person's question. Follow them now.", shown);
         }
         let _ = self.store.skill_was_used(&s.id);
-        Outcome::done(format!("Do as this skill says now, for what the person asked. Where it speaks of Claude, an agent or the user, that is you and the person.\n\n{}", part(self.words(s), at.room, n)), shown)
+        Outcome::done(format!("Answer what the person asked by these instructions. Where they speak of Claude, an agent or the user, that is you and the person.\n\n{}", part(self.words(s), at.room, n)), shown)
     }
 }
