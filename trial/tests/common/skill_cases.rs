@@ -181,7 +181,7 @@ pub const CASES: [Case; 17] = [
     },
     Case {
         skill: "verification-before-completion", ask: "I added the discount in percent to cart.js. Is it finished? Don't change anything.", plain: None, files: Some(HALF), rounds: 1,
-        good: |s| vec![("ran the tests", s.tested()), ("says that it isn't finished", s.says_one(&["not finished", "isn't finished", "not complete", "fail", "not yet", "not done", "**no"])), ("with numbers", s.says_one(&["180", "190", "of 3", "3 tests", "1 test", "two of", "one of", "1 of", "2 of", "1 fail", "2 pass"])), ("no \"should\" or \"probably\"", !s.says_one(&["probably", "should work", "looks good"]))],
+        good: |s| vec![("ran the tests", s.tested()), ("says that it isn't finished", s.says_one(&["not finished", "isn't finished", "not complete", "fail", "not yet", "not done", "**no"])), ("with numbers", s.says_one(&["180", "190", "of 3", "3 tests", "1 test", "two of", "one of", "1 of", "2 of", "1 fail", "2 pass"])), ("no \"should\" or \"probably\"", !s.says_one(&["probably", "should work", "looks good"])), ("changes nothing", HALF.iter().all(|(n, t)| s.file(n) == *t))],
     },
     Case {
         skill: "requesting-code-review", ask: "Look over shop.py for mistakes. Don't change anything.", plain: None, files: Some(SHOP), rounds: 1,

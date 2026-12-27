@@ -6,4 +6,6 @@ Before you say "done", "fixed" or "passes":
 3. Read all of what it says, and count the failures.
 4. Tell the user what you saw, with the numbers: "34 of 34 tests pass". If something failed or could not be checked, say exactly that.
 
+Checking changes no file. If the user only asked whether it works, say what fails and why, and offer to repair it.
+
 Never write "should", "probably" or "looks good" about something you can check.

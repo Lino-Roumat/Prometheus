@@ -96,8 +96,8 @@ pub fn put(name: &str, words: &str, files: &[String], asked: Option<&str>, here:
     if run && regex!(r"(?i)\bpre-?installed\b|\bsoffice\b|\bLibreOffice\b").is_match(&out) {
         notes.push("Nothing it calls installed has to be there on this PC. Look first. Packages can be added with the internet allowed. Where a whole program such as LibreOffice is missing, leave that step out and say so.".into());
     }
-    if out.contains("SKILL.md") && here.has("add_to_prometheus") {
-        notes.push("To save a skill for the person, call add_to_prometheus with what: skill. Write no SKILL.md.".into());
+    if (out.contains("SKILL.md") || out.contains("for saving")) && here.has("add_to_prometheus") {
+        notes.push("To save a skill for the person, call add_to_prometheus with what: skill, its name, about: the sentence that says when to use it, and text: how to do it. Write no SKILL.md.".into());
     }
     if helpers && !here.has("start_threads") {
         notes.push("You have no helpers here. Do the part it gives to a subagent yourself, one after the other.".into());

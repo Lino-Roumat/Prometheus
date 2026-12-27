@@ -9,4 +9,4 @@ Look over finished work like a strict colleague who did not write it, before it 
    - **Small**: names, style
    Only what you can show in the code. Say also what is good.
 5. End with one sentence: ready, ready after repairs, or not ready, and why.
-6. Then repair what is critical and important, and run the tests again. Leave the small things to the user.
+6. If the user only wanted your view, stop here and change nothing. Otherwise repair what is critical and important, and run the tests again. Leave the small things to the user.

@@ -35,14 +35,20 @@ pub(crate) fn card(name: &str, when: &str, words: &str, stays: bool) -> std::res
     // some write the whole file, with its head
     let read = super::read::read(words, name);
     let name = if name.trim().is_empty() { read.name.clone() } else { command(name) };
-    let when = if when.trim().is_empty() { read.about.clone() } else { when.trim().to_string() };
+    let (first, rest) = read.words.split_once('\n').unwrap_or(("", &read.words));
+    // small models often write when to use it above the steps, and something shorter where it belongs
+    let (when, words) = if first.to_lowercase().starts_with("use when") && !when.to_lowercase().contains("when") {
+        (first.trim().to_string(), rest.trim().to_string())
+    } else {
+        (if when.trim().is_empty() { read.about.clone() } else { when.trim().to_string() }, read.words.clone())
+    };
     if name.is_empty() {
         return Err("Give the skill a short name.".into());
     }
-    if read.words.chars().count() < 20 {
+    if words.chars().count() < 20 {
         return Err("Write into \"text\" how to do it, step by step, so that it can be done again without knowing this conversation.".into());
     }
-    Ok(Card { name, when, words: read.words, stays, replaces: None, end: None })
+    Ok(Card { name, when, words, stays, replaces: None, end: None })
 }
 
 #[derive(Deserialize)]
@@ -128,5 +134,19 @@ impl App {
     pub(super) fn draft_use(&self, step: &str) -> Result<SkillUse> {
         let (_, _, c) = self.draft(step)?;
         Ok(SkillUse { name: c.name, words: c.words, stays: c.stays })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn when_to_use_it_goes_where_it_belongs() {
+        let c = card("Weekly report", "Weekly report to the boss", "Use when the person asks for a report.\n\n1. Ask what got done.\n2. Ten lines.", true).unwrap();
+        assert_eq!((c.name.as_str(), c.when.as_str(), c.words.as_str()), ("weekly-report", "Use when the person asks for a report.", "1. Ask what got done.\n2. Ten lines."));
+        let c = card("x", "When I say so", "Use when nobody looks.\nThen do this and that.", false).unwrap();
+        assert_eq!((c.when.as_str(), c.words.starts_with("Use when")), ("When I say so", true));
+        assert!(card("x", "", "Too short.", false).is_err());
     }
 }

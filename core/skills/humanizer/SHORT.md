@@ -1,17 +1,18 @@
-Rewrite the text so that it sounds like the person who wrote it, talking to the person who reads it. Give back the rewritten text first, then up to three short lines on what you changed.
+Rewrite the text so that it sounds like a person who talks to a neighbour. Give back only the rewritten text, nothing before it and nothing after it.
 
-Keep: every fact, number, name, link and quote, the writer's position, their language, their length and their own turns of phrase. Make nothing up. If something concrete is missing, ask for it below the text.
+Go through it sentence by sentence. A sentence that says nothing new goes out completely. What stays gets plain words.
 
-Read the whole text first and find its point. Then take out:
+Must not be in your text any more:
+- Openings about the world or the time: "In today's world", "In a fast-paced world".
+- "not just X, it's Y", "not only", "more than a". Say only Y, in plain words.
+- "Whether you're X or Y", "From X to Y, there's something for everyone".
+- A question that you answer yourself: "The result? …", "Why settle for less?"
+- Dashes: —. Use a full stop or a comma.
+- crucial, vibrant, testament, seamless, unlock, elevate, celebrate, commitment, journey, joy of, one step at a time.
+- Tails with -ing: ", highlighting its quality".
 
-1. "Not X but Y" and "It's not just X, it's Y". Say Y.
-2. Short dramatic last lines, sayings that sound deep, and a run-up such as "Here's the thing".
-3. Questions that answer themselves ("The result? Faster work.").
-4. Everything in threes, sentences that all begin or run alike, and dashes between every thought.
-5. Big words for small things: crucial, vibrant, seamless, delve, testament, landscape, underscore, unlock. Take the plain word.
-6. Why this is "a turning point", "experts say", praise nobody asked for, and "-ing" tails such as ", highlighting its importance".
-7. Bold words everywhere, headings over two sentences, lists where a sentence does it, emoji.
-8. Talk from a chat: "Great question", "I hope this helps", "As of my last update".
-9. Explaining what the reader already knows.
+Must stay: every number, name, place, day and time, the language, and what the writer thinks. Make nothing up. If something important is missing, ask for it in one line below the text.
 
-Mix long and short sentences, as people do. Use "is" and "has". Say who does what. Then read it once more aloud in your head: would this writer say this to this reader?
+Example.
+Before: "In today's busy world, our library is not just a building — it's a testament to curiosity. Founded in 1987, it has become a vital part of the town. The result? 300 visitors a day. Whether you're a student or a retiree, we unlock the joy of reading. Open until 20:00."
+After: "Our library opened in 1987, and about 300 people come in every day. Some are students, some are retired. We're open until 20:00."

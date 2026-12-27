@@ -36,7 +36,7 @@ async fn open_real() -> (Trial, String) {
 
 /// The way somebody would click who has no wish of their own: what is suggested, or the first.
 fn clicked(question: &Value) -> Value {
-    if question["options"].as_array().is_some_and(|o| !o.is_empty()) { json!({ "picked": [question["suggest"].as_u64().unwrap_or(0)] }) } else { json!({ "words": "You decide." }) }
+    if question["choices"].as_array().is_some_and(|o| !o.is_empty()) { json!({ "picked": [question["suggest"].as_u64().unwrap_or(0)] }) } else { json!({ "words": "You decide." }) }
 }
 
 /// Asks, says yes to every program and answers `rounds` rounds of questions.
