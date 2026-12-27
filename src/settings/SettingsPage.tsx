@@ -62,14 +62,21 @@ function NewChats() {
 
 function Data() {
   const [manage, setManage] = useState(false)
-  const [day, setDay] = useState<string | null>(null)
+  type Status = { latest: string | null; checked: string | null }
+  const [status, setStatus] = useState<Status>({ latest: null, checked: null })
   const [saved, setSaved] = useState<number | null>(null)
-  useEffect(() => void attempt(call<string[]>('copies')).then((all) => setDay(all?.at(-1) ?? null)), [manage])
-  const nice = day && new Date(`${day}T12:00`).toLocaleDateString('en', { day: 'numeric', month: 'long' })
+  useEffect(() => {
+    let active = true
+    void attempt(call<Status | string[]>('copies', { status: true })).then((result) => {
+      if (active && result) setStatus(Array.isArray(result) ? { latest: result.at(-1) ?? null, checked: null } : result)
+    })
+    return () => { active = false }
+  }, [manage])
+  const nice = (day: string | null) => day && new Date(`${day}T12:00`).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' })
   return (
     <>
       <Row name={text.archive.title} about={text.archive.about}><Button onClick={() => goTo('archive')}>{text.archive.open}</Button></Row>
-      <Row name={t.copies} about={t.copiesAbout(nice)}>
+      <Row name={t.copies} about={t.copiesAbout(nice(status.latest), nice(status.checked))}>
         {onPhone ? <OnPc>{text.phone.settings.copies}</OnPc> : <Button onClick={() => void attempt(shell('open_copies'))}>{t.openFolder}</Button>}
       </Row>
       <Row name={text.recovery.title} about={text.recovery.about} tour="backup">

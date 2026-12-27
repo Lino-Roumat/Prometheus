@@ -31,7 +31,46 @@ pub fn copies(dir: &Path) -> Vec<PathBuf> {
     all
 }
 
-/// Makes the copy of the day, unless there is one, and keeps the last seven.
+/// The hourly check reuses a successful verification only while the same day's
+/// file is unchanged. This record never survives an application restart.
+#[derive(PartialEq, Eq)]
+struct Stamp {
+    day: String,
+    size: u64,
+    modified: std::time::SystemTime,
+}
+
+fn stamp(dir: &Path, day: &str) -> Option<Stamp> {
+    let m = dir.join(format!("prometheus-{day}.db")).symlink_metadata().ok()?;
+    if !m.is_file() || m.len() == 0 { return None; }
+    Some(Stamp { day: day.into(), size: m.len(), modified: m.modified().ok()? })
+}
+
+#[derive(Default)]
+pub(crate) struct Checked(std::sync::Mutex<Option<Stamp>>);
+
+impl Checked {
+    pub fn day(&self, dir: &Path) -> Option<String> {
+        let saved = self.0.lock().unwrap();
+        let checked = saved.as_ref()?;
+        (stamp(dir, &checked.day)? == *checked).then(|| checked.day.clone())
+    }
+
+    pub fn run(&self, store: &Store, dir: &Path, day: &str) -> Result<()> {
+        if self.day(dir).as_deref() == Some(day) {
+            return Ok(());
+        }
+        let before = stamp(dir, day);
+        let made = daily(store, dir, day)?;
+        let after = stamp(dir, day);
+        if made || before == after {
+            *self.0.lock().unwrap() = after;
+        }
+        Ok(())
+    }
+}
+
+/// Keep today's copy only if it still passes the database checks.
 pub fn daily(store: &Store, dir: &Path, day: &str) -> Result<bool> {
     make(store, dir, day)
 }
@@ -42,20 +81,47 @@ pub fn before_update(store: &Store, dir: &Path) -> Result<bool> {
 }
 
 fn make(store: &Store, dir: &Path, day: &str) -> Result<bool> {
+    make_with(dir, day, |part| store.copy_to(part))
+}
+
+fn make_with(dir: &Path, day: &str, write: impl FnOnce(&Path) -> Result<()>) -> Result<bool> {
     let to = dir.join(format!("prometheus-{day}.db"));
-    if to.exists() {
-        return Ok(false);
-    }
     fs::create_dir_all(dir)?;
+    let damaged = match to.symlink_metadata() {
+        Ok(m) if !m.is_file() => return Err(Problem::new("copy_unavailable")),
+        Ok(_) => match Store::verify(&to) {
+            Ok(()) => return Ok(false),
+            Err(p) if p.code == "damaged" && !day.contains('T') => true,
+            Err(p) => return Err(p),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e.into()),
+    };
     let work = tempfile::tempdir_in(dir)?;
-    let part = work.path().join("snapshot.db");
-    store.copy_to(&part)?;
+    let part = tempfile::NamedTempFile::new_in(work.path())?.into_temp_path();
+    write(&part)?;
     Store::verify(&part)?;
-    fs::rename(&part, &to)?;
+    // A snapshot must stand alone. Never attach a stale journal to a fresh copy.
+    for suffix in ["-wal", "-shm", "-journal"] {
+        if side(&to, suffix).try_exists()? { return Err(Problem::new("copy_unavailable")); }
+    }
+    if damaged {
+        // Keep the original outside automatic recovery and rotation. Stage first so
+        // a full disk or a failed verification leaves all existing copies alone.
+        let aside = dir.join(format!("damaged-{day}-{}.db", crate::store::new_id()));
+        fs::rename(&to, &aside)?;
+        if let Err(e) = part.persist_noclobber(&to) {
+            if !to.try_exists()? { fs::rename(&aside, &to)?; }
+            return Err(e.error.into());
+        }
+    } else {
+        part.persist_noclobber(&to).map_err(|e| e.error)?;
+    }
     let for_update = |p: &PathBuf| p.file_name().is_some_and(|n| n.to_string_lossy().contains('T'));
     let (updates, days): (Vec<_>, Vec<_>) = copies(dir).into_iter().filter(|p| !inspect::manual(p)).partition(for_update);
     for (all, keep) in [(updates, KEEP_UPDATES), (days, KEEP)] {
-        for old in &all[..all.len().saturating_sub(keep)] {
+        // If the clock moved backwards, keep the copy we just made.
+        for old in all.iter().filter(|p| **p != to).take(all.len().saturating_sub(keep)) {
             fs::remove_file(old)?;
         }
     }

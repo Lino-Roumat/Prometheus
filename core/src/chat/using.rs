@@ -110,6 +110,7 @@ impl Job {
     async fn step(&self, ready: Ready, step: Step, room: usize, earlier: &[Outcome]) -> Result<Outcome> {
         let store = &self.all.store;
         let started = Instant::now();
+        let round = step.round;
         let step = Mutex::new(step);
         let change = |f: &dyn Fn(&mut Step), result: Option<&str>| {
             let mut s = step.lock().unwrap();
@@ -159,7 +160,7 @@ impl Job {
                     // it is saved again when the step ends
                     let _ = change(&|s| s.shown = shown.clone(), None);
                 };
-                tool.run(inputs, &At { chat_id: &self.chat, message_id: &self.answer, room, show: &show, ask: &ask }).await
+                tool.run(inputs, &At { round, chat_id: &self.chat, message_id: &self.answer, room, show: &show, ask: &ask }).await
             }
         };
         let ended = |s: &mut Step| {

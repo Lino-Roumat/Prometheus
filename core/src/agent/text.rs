@@ -95,6 +95,8 @@ pub fn why(name: &str, e: &io::Error) -> String {
 
 /// As many whole lines as there is room for, from this one on, with how to read on. `most` is the most lines.
 pub struct Part {
+    /// Byte range returned from the normalized text, including completed line breaks.
+    pub range: std::ops::Range<usize>,
     pub said: String,
     pub from: usize,
     pub to: usize,
@@ -114,7 +116,7 @@ pub fn part(name: &str, words: &str, from: Option<usize>, character: Option<usiz
     let mut first = lines.next()?;
     if at > 1 {
         let Some((start, _)) = first.char_indices().nth(at - 1) else {
-            return Some(Part { said: format!("{name}: character {at} is past line {from}. Read again with from_line {from}."), from, to: from, of: count });
+            return Some(Part { range: 0..0, said: format!("{name}: character {at} is past line {from}. Read again with from_line {from}."), from, to: from, of: count });
         };
         first = &first[start..];
     }
@@ -136,7 +138,11 @@ pub fn part(name: &str, words: &str, from: Option<usize>, character: Option<usiz
     };
     let mut head = if from == 1 && at == 1 && to == count && more.is_empty() { name.to_string() } else { format!("{name}, lines {from} to {to} of {count}") };
     if at > 1 { head.push_str(&format!(", starting at character {at}")); }
-    Some(Part { said: format!("{head}:\n{text}{more}"), from, to, of: count })
+    // first is a slice of words, including when we resumed inside a line.
+    let start = first.as_ptr() as usize - words.as_ptr() as usize;
+    let end = start + text.len();
+    let end = end + usize::from(words.as_bytes().get(end) == Some(&b'\n'));
+    Some(Part { range: start..end, said: format!("{head}:\n{text}{more}"), from, to, of: count })
 }
 
 /// Puts `new` in place of `old`. When `old` is not there letter by letter, the space at the start and end of

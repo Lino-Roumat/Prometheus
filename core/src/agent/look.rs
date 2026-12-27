@@ -166,12 +166,12 @@ impl Tool for ReadFile {
             Ok(t) => t.words,
             Err(e) => return Outcome::failed(e, shown),
         };
-        if place.inside {
-            Session::remember(&mut self.0.state(), &place, &words);
-        }
         let Some(p) = part(&place.name, &words, number(&inputs, "from_line"), number(&inputs, "from_char"), number(&inputs, "lines"), at.room) else {
             return Outcome::done(format!("{} is empty.", place.name), shown);
         };
+        if place.inside {
+            self.0.state().seen.entry(place.name).or_default().read(&words, p.range, at.round);
+        }
         (shown["from"], shown["to"], shown["of"]) = (json!(p.from), json!(p.to), json!(p.of));
         Outcome::done(p.said, shown)
     }

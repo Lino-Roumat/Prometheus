@@ -89,3 +89,69 @@ fn a_bad_or_unknown_copy_leaves_the_profile_and_snapshots_alone() {
     assert_eq!(live.setting("memory").unwrap(), Some(false.into()));
     assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
 }
+
+#[test]
+fn same_day_damage_is_preserved_and_replaced_only_after_verification() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("copies");
+    let store = Store::open(&root.path().join("live.db")).unwrap();
+    let checked = Checked::default();
+    let day = "2026-03-20";
+    let to = dir.join(format!("prometheus-{day}.db"));
+    daily(&store, &dir, "2026-03-19").unwrap();
+    let earlier = copies(&dir).pop().unwrap();
+    let original = fs::read(&earlier).unwrap();
+    checked.run(&store, &dir, day).unwrap();
+    assert_eq!(checked.day(&dir).as_deref(), Some(day));
+    assert!(!daily(&store, &dir, day).unwrap());
+    store.set_setting("memory", &false.into()).unwrap();
+    for bad in [&[][..], &original[..100], b"unreadable data"] {
+        fs::write(&to, bad).unwrap();
+        assert_eq!(checked.day(&dir), None);
+        let full = make_with(&dir, day, |part| {
+            fs::write(part, b"incomplete")?;
+            Err(std::io::Error::from(std::io::ErrorKind::StorageFull).into())
+        });
+        assert!(full.is_err());
+        assert!(make_with(&dir, day, |part| Ok(fs::write(part, b"broken")?)).is_err());
+        assert_eq!(fs::read(&to).unwrap(), bad);
+        assert_eq!(fs::read(&earlier).unwrap(), original);
+        checked.run(&store, &dir, day).unwrap();
+        assert_eq!(checked.day(&dir).as_deref(), Some(day));
+        Store::verify(&to).unwrap();
+        assert_eq!(copies(&dir).len(), 2);
+        assert!(fs::read_dir(&dir).unwrap().flatten().any(|e| {
+            e.file_name().to_string_lossy().starts_with("damaged-") && fs::read(e.path()).unwrap() == bad
+        }));
+    }
+    assert_eq!(store.setting("memory").unwrap(), Some(false.into()));
+    let db = Connection::open(&to).unwrap();
+    assert_eq!(db.query_row("SELECT value FROM settings WHERE key='memory'", [], |r| r.get::<_, String>(0)).unwrap(), "false");
+}
+
+#[test]
+fn inaccessible_or_newer_copies_are_not_replaced_and_clock_changes_keep_today() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("copies");
+    let store = Store::open(&root.path().join("live.db")).unwrap();
+    let day = "2026-03-10";
+    let to = dir.join(format!("prometheus-{day}.db"));
+    fs::create_dir_all(&to).unwrap();
+    assert!(daily(&store, &dir, day).is_err());
+    assert!(to.is_dir());
+    fs::remove_dir(&to).unwrap();
+    Connection::open(&to).unwrap().execute_batch("PRAGMA user_version=999").unwrap();
+    let newer = fs::read(&to).unwrap();
+    assert_eq!(daily(&store, &dir, day).unwrap_err().code, "newer_data");
+    assert_eq!(fs::read(&to).unwrap(), newer);
+    fs::remove_file(&to).unwrap();
+    for n in 11..=17 { daily(&store, &dir, &format!("2026-03-{n}")).unwrap(); }
+    assert!(daily(&store, &dir, day).unwrap());
+    assert_eq!(copies(&dir).len(), KEEP);
+    let original = to.metadata().unwrap().permissions();
+    let mut locked = original.clone();
+    locked.set_readonly(true);
+    fs::set_permissions(&to, locked).unwrap();
+    assert!(!daily(&store, &dir, day).unwrap());
+    fs::set_permissions(&to, original).unwrap();
+}

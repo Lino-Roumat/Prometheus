@@ -187,7 +187,7 @@ pub(super) fn load(db: &Connection, id: &str) -> Result<Message> {
         m.memory = memory::step_of(db, id)?;
         m.steps = steps::of_message(db, id)?;
         m.changes = changes::of_message(db, id)?;
-        if !matches!(m.state, State::Done | State::Waiting | State::Running) {
+        if !matches!(m.state, State::Waiting | State::Running) && (m.state != State::Done || m.problem.is_some()) {
             m.earlier = gone::earlier(db, id)?;
         }
     }
