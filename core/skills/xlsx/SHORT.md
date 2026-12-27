@@ -11,11 +11,14 @@ import openpyxl
 from openpyxl.styles import Font
 wb = openpyxl.Workbook()
 ws = wb.active
-hours = {'Ann': [5, 7], 'Bo': [6, 4]}
-ws.append(['Name', 'May', 'June', 'Total'])
-for n, (name, h) in enumerate(hours.items(), 2):
-    ws.append([name, *h, f'=SUM(B{n}:C{n})'])
-ws.append(['Total', '=SUM(B2:B3)', '=SUM(C2:C3)', '=SUM(D2:D3)'])
+rows = [
+    ['Name', 'May', 'June', 'Total'],
+    ['Ann', 5, 7, '=SUM(B2:C2)'],
+    ['Bo', 6, 4, '=SUM(B3:C3)'],
+    ['Total', '=SUM(B2:B3)', '=SUM(C2:C3)', '=SUM(D2:D3)'],
+]
+for row in rows:
+    ws.append(row)
 for cell in ws[1] + ws[ws.max_row]:
     cell.font = Font(bold=True)
 ws.freeze_panes = 'A2'
@@ -23,11 +26,11 @@ ws.column_dimensions['A'].width = 18
 wb.save('hours.xlsx')
 for row in openpyxl.load_workbook('hours.xlsx').active.iter_rows(values_only=True):
     print(row)
-print('All together:', sum(map(sum, hours.values())))
+print('All together:', 5 + 7 + 6 + 4)
 ```
 
-- What the user gives you stands there as a number: `5`. Only what is worked out of it is a formula, so that it goes on counting: `=SUM(B2:B3)`.
-- A formula never points at its own cell. A total in row 5 adds up rows 2 to 4.
-- English names with commas: SUM, SUMIFS, INDEX, MATCH, IF, ROUND.
+- Row 1 has the names, so the first numbers stand in row 2. Write each formula out, and check its letters and rows: column A is the first, and a total never counts its own row or column.
+- What the user gives you is a number: `5`. What comes out of it is a formula, so that it goes on counting: `=SUM(B2:B3)`. English names with commas: SUM, SUMIFS, INDEX, MATCH, IF, ROUND.
+- Many rows? Then write them in a loop, with the row in the formula: `f'=SUM(B{n}:C{n})'`.
 - Numbers are numbers and dates are dates, never text. Give them a look: `cell.number_format = '#,##0.00'`, `'0.0%'` or `'yyyy-mm-dd'`.
 - Change a file: load it, touch only what was asked, and save it under a new name. Never save a file opened with `data_only=True`: its formulas would be gone.
