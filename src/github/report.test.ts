@@ -45,3 +45,14 @@ test('common send claims without a tool are distinguishable from plans and refus
   for (const body of ['I opened PR #3', 'Pull request #13 was created', 'J’ai envoyé la PR']) expect(claimsSend(body)).toBe(true)
   for (const body of ['Should I open a PR?', 'PR #4 was not created', 'I have not sent a PR']) expect(claimsSend(body)).toBe(false)
 })
+
+test('empty files and offsets past the end are not counted as reviewed', () => {
+  const steps = [
+    step('read_file', { path: 'empty' }),
+    step('read_file', { path: 'missed', from: 1, to: 1, of: 2, bytes: 0 }),
+    step('read_file', { path: 'actual', from: 1, to: 1, of: 2, bytes: 7 }),
+  ]
+  const facts = report({ steps } as Message)
+  expect(facts.reads).toEqual(['actual'])
+  expect(facts.sections).toEqual(['actual · Lines 1 to 1 of 2'])
+})

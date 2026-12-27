@@ -84,10 +84,11 @@ impl App {
     /// Puts a repository on this PC for a project. Not part of `call`: only the person chooses where, in a
     /// window of the app.
     pub async fn download_repo(&self, project: &str, repo: &str, parent: &Path) -> Result<Value> {
-        self.store.project(project)?;
+        let before = self.store.project(project)?;
         let (folder, repo) = self.github.download(project, repo, parent, |to| self.agent.check_folder(to)).await?;
-        self.move_to(project, Some(&folder))?;
-        answer(self.store.set_project_repo(project, Some(&repo))?)
+        let linked = self.store.link_download(&before, &folder, &repo)?;
+        self.agent.left(before.folder)?;
+        answer(linked)
     }
 
     /// Files must not change under an answer that works with them.

@@ -102,6 +102,7 @@ const said: Record<string, Say> = {
   github_staging: () => 'A staged edit differs from the working file. Resolve the staging difference in Git first.',
   github_sensitive: () => 'A tracked file that may contain passwords changed. Review it locally and exclude the change before sending.',
   github_sensitive_new: () => 'A file that may contain passwords is being removed together with new files. Send the removal on its own, so that no password can slip through under another name.',
+  github_same_tree: () => 'A GitHub branch already has these files. Nothing was sent. Check that branch and its pull requests before retrying.',
   github_changed: () => 'The project changed while you were deciding, so nothing was sent.',
   folder_taken: () => 'There is already something with this name in that place. Choose another place.',
   folder_locked: () => 'Another program is using git in the project’s folder. Try again in a moment.',

@@ -72,7 +72,13 @@ impl GitHub {
             // Begun before and not finished. Any other branch gets nothing without a pull request the person
             // knows, and the name of one that is only here is no reason to use it.
             let again = f.branch().filter(|b| b.starts_with(OURS) && f.there(b).is_some());
-            Ok((bundle, to.or(again)))
+            let target = to.or(again);
+            if target.is_none() && !bundle.files.is_empty() {
+                if let Some(other) = f.matching_remote(&bundle, &main)? {
+                    return Err(Problem::new("github_same_tree").detail(other));
+                }
+            }
+            Ok((bundle, target))
         });
         let (bundle, branch) = bundle.await?;
         if let Some(f) = bundle.files.iter().find(|f| f.path.contains(".github/workflows/")) {
@@ -86,6 +92,14 @@ impl GitHub {
         let door = runtime.block_on(self.door(CancellationToken::new()))?;
         let f = Folder::open(&r.folder, &self.data)?;
         let branch = r.branch.unwrap_or_else(|| branch_name(title, |n| f.has_branch(n)));
+        // Approval can remain on screen while another client opens or closes a PR.
+        // Never reuse it for a different destination.
+        let now = runtime.block_on(self.pull_of(&r.repo, Some(&branch)))?;
+        match (now, &r.adds) {
+            (None, None) => (),
+            (Some((p, "open")), Some(was)) if p.number == was.number && p.branch == branch => (),
+            _ => return Err(Problem::new("github_changed")),
+        }
         let message = if about.is_empty() { title.to_string() } else { format!("{title}\n\n{about}") };
         let tip = f.send(&r.bundle, &r.repo, &branch, &message, &self.person()?, &door)?.to_string();
         let base = format!("/repos/{}/pulls", r.repo.name);

@@ -172,6 +172,22 @@ impl Store {
         load(&db, id)
     }
 
+    /// One change for both halves of a download. A folder picked while the
+    /// transfer was in flight must win over the older request.
+    pub fn link_download(&self, before: &Project, folder: &str, repo: &Repo) -> Result<Project> {
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        let current = load(&tx, &before.id)?;
+        if current.folder != before.folder || current.repo != before.repo {
+            return Err(Problem::new("github_changed"));
+        }
+        tx.execute("UPDATE projects SET folder = ?2, repo = ?3, updated_at = ?4 WHERE id = ?1",
+            params![before.id, folder, serde_json::to_string(repo)?, now()])?;
+        let project = load(&tx, &before.id)?;
+        tx.commit()?;
+        Ok(project)
+    }
+
     pub fn set_project_repo(&self, id: &str, repo: Option<&Repo>) -> Result<Project> {
         let db = self.db();
         let about = repo.map(serde_json::to_string).transpose()?;

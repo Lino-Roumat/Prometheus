@@ -234,6 +234,22 @@ impl Folder {
         Ok(out)
     }
 
+    /// A push can succeed before follow_push switches the local branch. Do not
+    /// create a second branch for an identical tree, even if the title changed.
+    /// A match alone does not grant permission to adopt someone else's branch.
+    pub fn matching_remote(&self, b: &Bundle, main: &str) -> Result<Option<String>> {
+        let prefix = "refs/remotes/origin/";
+        let refs = self.git.references_glob(&format!("{prefix}{OURS}*")).map_err(broken)?;
+        for r in refs {
+            let r = r.map_err(broken)?;
+            let Some(name) = r.name().map_err(broken)?.strip_prefix(prefix) else { continue };
+            if name != main && r.peel_to_commit().map_err(broken)?.tree_id() == b.tree {
+                return Ok(Some(name.to_string()));
+            }
+        }
+        Ok(None)
+    }
+
     /// Saves the bundle in git, sends it to a branch on GitHub, and leaves the folder on that branch.
     /// Until GitHub has it, nothing about the folder changes.
     pub fn send(&self, b: &Bundle, repo: &Repo, branch: &str, message: &str, who: &Person, door: &Door) -> Result<Oid> {
