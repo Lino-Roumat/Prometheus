@@ -311,6 +311,12 @@ async fn an_own_skill_is_written_and_changed_and_goes_into_a_file() {
     let whole = s.0.call("skill", json!({ "id": new["id"] })).await;
     let again = s.open("SKILL.md", whole["file"].as_str().unwrap()).await;
     assert_eq!(again["skills"][0]["name"], "report");
+    let to = s.0.folder.path().join("all.zip");
+    s.0.app.export(&to).await.unwrap();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&to).unwrap()).unwrap();
+    let mine: Vec<String> = zip.file_names().filter(|n| n.starts_with("Skills/")).map(String::from).collect();
+    assert_eq!(mine, ["Skills/report/SKILL.md"], "those in the list can be got again");
+    assert_eq!(std::io::read_to_string(zip.by_name(&mine[0]).unwrap()).unwrap(), whole["file"].as_str().unwrap());
     assert_eq!(s.0.code("write_skill", json!({ "name": "humanizer", "when": "", "words": "x" })).await, "skill_name_taken");
     assert_eq!(s.0.code("write_skill", json!({ "name": " ", "when": "", "words": "x" })).await, "skill_empty");
     let theirs = s.named("humanizer").await;

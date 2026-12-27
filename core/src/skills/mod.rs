@@ -172,6 +172,11 @@ fn line(o: &Opened, c: &Check, maker: &str, mine: &[Skill], origin: &Origin) -> 
     })
 }
 
+/// A skill as a file that other AI apps read too.
+pub fn as_file(s: &Skill) -> String {
+    read::write(&s.name, format!("{} {}", s.about, s.when).trim(), &s.words, !s.alone)
+}
+
 impl App {
     async fn look_for(&self, l: LookFor) -> Result<Value> {
         let mine = self.store.skills()?;
@@ -270,7 +275,7 @@ impl App {
         let files = self.store.skill_files(id)?;
         let read = read::Read { name: s.name.clone(), about: s.about.clone(), when: s.when.clone(), words: s.words.clone(), ..Default::default() };
         let c = check(&read, &files);
-        let file = read::write(&s.name, &format!("{} {}", s.about, s.when).trim().to_string(), &s.words, !s.alone);
+        let file = as_file(&s);
         Ok(json!({ "skill": s, "words": s.words, "short": s.short, "files": texts(&files), "notes": c.notes, "alarms": c.alarms, "file": file }))
     }
 

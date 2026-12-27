@@ -243,7 +243,7 @@ export const en = {
     copiesAbout: (day: string | null) => (day ? `Last one ${day}. Prometheus keeps up to seven daily and two pre-update copies, plus manual backups.` : 'The first one is being made.'),
     openFolder: 'Open folder',
     export: 'Take everything with you',
-    exportAbout: 'Includes chats, memory, projects, saved file versions and app data. For PDFs and ZIP files, only extracted content is saved. Linked folders are excluded.',
+    exportAbout: 'Includes chats, memory, projects, your skills, saved file versions and app data. For PDFs and ZIP files, only extracted content is saved. Linked folders are excluded.',
     exportDo: 'Export',
     exported: (n: number) => `Saved ${count(n, 'chat')}.`,
     about: 'About',

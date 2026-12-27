@@ -2,7 +2,7 @@
 
 use crate::cards;
 use crate::problem::{Problem, Result};
-use crate::store::{Kind, Memory, Message, Project, Store, JOB};
+use crate::store::{Kind, Memory, Message, Origin, Project, Store, JOB};
 use crate::web;
 use serde_json::json;
 use std::collections::HashSet;
@@ -155,7 +155,15 @@ fn write_all(store: &Store, to: &mut File) -> Result<usize> {
     if !memory.is_empty() {
         add("Memory.md".into(), facts(&memory, &projects).as_bytes())?;
     }
-    add("everything.json".into(), serde_json::to_string_pretty(&json!({ "format": 1, "fileHistory": history, "chats": all, "projects": projects, "memory": memory, "creations": store.creations()?, "settings": store.settings()? }))?.as_bytes())?;
+    // those of the list in Prometheus can always be got again
+    let skills: Vec<_> = store.skills()?.into_iter().filter(|s| s.origin != Origin::Ready).collect();
+    for s in &skills {
+        add(format!("Skills/{}/SKILL.md", s.name), crate::skills::as_file(s).as_bytes())?;
+        for (name, data) in store.skill_files(&s.id)? {
+            add(format!("Skills/{}/{name}", s.name), &data)?;
+        }
+    }
+    add("everything.json".into(), serde_json::to_string_pretty(&json!({ "format": 1, "fileHistory": history, "chats": all, "projects": projects, "memory": memory, "creations": store.creations()?, "skills": skills, "settings": store.settings()? }))?.as_bytes())?;
     zip.finish().map_err(zip_error)?;
     Ok(chats.len())
 }
