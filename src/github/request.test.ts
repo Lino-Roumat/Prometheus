@@ -18,3 +18,11 @@ test('new chat keeps ambiguous names for the person to choose', () => {
   expect(matches('Open repo lino/boaty', repos)).toEqual([repos[2]])
   expect(repositoryRequest('Review this report')).toBe(false)
 })
+
+test('pasted programs and API paths do not launch repository setup', () => {
+  const snippet = "\n```html\nindexedDB.open('x'); fetch('/api/call/chats'); https://github.com/lino/boaty\n```"
+  expect(repositoryRequest('Write this:' + snippet)).toBe(false)
+  expect(repositoryRequest("indexedDB.open('x'); fetch('/api/call/chats')")).toBe(false)
+  expect(repositoryRequest('Open lino/boat')).toBe(true)
+  expect(matches('Review boat on GitHub' + snippet, repos)).toEqual(repos.slice(0, 2))
+})
