@@ -96,48 +96,55 @@ fn works_on_files(words: &str) -> usize {
 /// From here on a skill is about files. Tried on the skills of seven well-known packs.
 const ON_FILES: usize = 8;
 
-pub fn check(read: &Read, files: &[(String, Vec<u8>)]) -> Check {
-    let mut c = Check::default();
+/// What it needs, and codes for what of it doesn't work here. Quick, because nothing but its own words is read.
+pub fn needs(read: &Read, files: &[(String, Vec<u8>)]) -> (Needs, Vec<&'static str>) {
+    let (mut needs, mut notes) = (Needs::default(), vec![]);
     let programs: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).filter(|n| is_program(n)).collect();
     // those its own words send the model to. What only a longer text beside them names, it can do without.
     let named = |n: &&&str| read.words.contains(n.rsplit('/').next().unwrap_or(n));
     let used: Vec<&&str> = programs.iter().filter(named).collect();
     if used.iter().any(|n| runs_on_windows(n)) {
-        c.needs = Needs::Programs;
+        needs = Needs::Programs;
     } else if works_on_files(&read.words) >= ON_FILES {
-        c.needs = Needs::Folder;
+        needs = Needs::Folder;
     }
     if used.iter().any(|n| !runs_on_windows(n)) {
-        c.notes.push("unix");
+        notes.push("unix");
     }
     if used.iter().any(|n| n.ends_with(".py")) {
-        c.notes.push("python");
+        notes.push("python");
     }
     if used.iter().any(|n| ["js", "mjs", "cjs", "ts", "tsx"].contains(&ending(n).as_str())) {
-        c.notes.push("node");
+        notes.push("node");
     }
     if read.hooks {
-        c.notes.push("hooks");
+        notes.push("hooks");
     }
     if regex!(r"(?m)(?:^|[^`\\])!`[^`\n]+`|^```!").is_match(&read.words) {
-        c.notes.push("opening");
+        notes.push("opening");
     }
     let connectors = regex!(r"\bmcp__\w+").find_iter(&format!("{} {}", read.tools, read.words)).count();
     if connectors > 0 {
-        c.notes.push("connector");
+        notes.push("connector");
     }
-    alarms_in("SKILL.md", &format!("{}\n{}\n{}", read.about, read.when, read.words), &mut c.alarms);
+    (needs, notes)
+}
+
+pub fn check(read: &Read, files: &[(String, Vec<u8>)]) -> Check {
+    let (needs, notes) = needs(read, files);
+    let mut alarms = vec![];
+    alarms_in("SKILL.md", &format!("{}\n{}\n{}", read.about, read.when, read.words), &mut alarms);
     for (name, data) in files {
         if SEALED.contains(&ending(name).as_str()) {
-            c.alarms.push(Alarm { what: "sealed", file: name.clone(), line: String::new() });
+            alarms.push(Alarm { what: "sealed", file: name.clone(), line: String::new() });
         } else if let Ok(text) = std::str::from_utf8(data) {
             // schemas and data are long and hold no orders
             if !["xsd", "xml", "json", "csv", "svg", "html", "css"].contains(&ending(name).as_str()) || text.len() < 200_000 {
-                alarms_in(name, text, &mut c.alarms);
+                alarms_in(name, text, &mut alarms);
             }
         }
     }
-    c
+    Check { needs, notes, alarms }
 }
 
 #[cfg(test)]

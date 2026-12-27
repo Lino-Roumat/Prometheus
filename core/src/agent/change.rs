@@ -135,7 +135,7 @@ impl Tool for WriteFile {
                 return done;
             }
             if old.words == text {
-                return Ok((format!("{} already holds exactly this.", place.name), json!({ "path": place.name, "kind": "same" })));
+                return Ok((format!("Nothing changed: {} already holds exactly this. If you wanted to add something, your text didn't have it.", place.name), json!({ "path": place.name, "kind": "same" })));
             }
             let known = state.seen.get(&place.name).is_some_and(|w| *w == old.words);
             if place.inside && !known && !old.words.trim().is_empty() {

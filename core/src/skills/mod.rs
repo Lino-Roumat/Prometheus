@@ -84,7 +84,7 @@ fn made(o: &Opened, origin: Origin) -> NewSkill {
         short: None,
         maker: o.read.maker.clone().unwrap_or(owner),
         icon: String::new(),
-        needs: check(&o.read, &o.files).needs,
+        needs: check::needs(&o.read, &o.files).0,
         alone: !o.read.only_by_command,
         stays: false,
         files: o.files.clone(),
@@ -323,8 +323,8 @@ fn made_by(o: &Opened, origin: &Origin) -> String {
 
 fn ready_shelf(mine: &[Skill]) -> Value {
     let lines: Vec<Value> = ready::all().iter().map(|r| {
-        let (e, c) = (&r.entry, check(&r.skill.read, &r.skill.files));
-        let mut v = line(&r.skill, &Check { needs: e.needs, notes: c.notes, alarms: vec![] }, &e.maker, mine, &Origin::Ready);
+        let (e, notes) = (&r.entry, check::needs(&r.skill.read, &r.skill.files).1);
+        let mut v = line(&r.skill, &Check { needs: e.needs, notes, alarms: vec![] }, &e.maker, mine, &Origin::Ready);
         (v["about"], v["when"], v["alone"], v["icon"]) = (json!(e.about), json!(e.when), json!(e.alone), json!(e.icon));
         v
     }).collect();

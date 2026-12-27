@@ -1,6 +1,6 @@
 //! The person's own skills: written by them, or by a model that shows them first. Only a click of the person saves one.
 
-use super::check::check;
+use super::check::needs;
 use super::read::{command, Read};
 use crate::calls::answer;
 use crate::events::Event;
@@ -89,7 +89,7 @@ impl App {
             maker: String::new(),
             icon: old.as_ref().map_or(String::new(), |o| o.icon.clone()),
             origin: Origin::Own,
-            needs: check(&read, &files).needs,
+            needs: needs(&read, &files).0,
             alone: !when.is_empty(),
             stays: old.as_ref().map_or(from.as_ref().is_some_and(|(_, _, c)| c.stays), |o| o.stays),
             files,

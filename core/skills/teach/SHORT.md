@@ -6,7 +6,7 @@ Teach the user over many sessions. This folder is their course, and what you kno
    - Begin with a question about the lesson before.
    - Explain the one idea in plain words, with an example from their mission.
    - Then let them practise on the page, with an answer to each try right away. In a quiz all choices are about equally long, and the right one stands in a different place each time.
-   - End with one good source to read or watch. Only give addresses you have opened yourself. Say that they can ask you anything.
+   - End with the name of one good book, page or film to go on with. Name it without a link, unless you opened that link in this chat. Say that they can ask you anything.
    - Clean and quiet, easy to read. All lessons share one style, in `assets/style.css`.
 4. Put what they will look up again on one page in `reference/`, such as words, rules or steps.
 5. Give them the lesson to open. When they come back, ask what was hard. Write what they learned or got wrong into `learning-records/0001-short-name.md`, and wishes about teaching into `NOTES.md`.
