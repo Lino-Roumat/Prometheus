@@ -2,7 +2,7 @@
 
 use super::made::MADE;
 use super::{shown, Found, Shelf, HINT};
-use crate::agent::look::number;
+use crate::agent::{number, ROUNDS};
 use crate::agent::text::part;
 use crate::tools::{At, Deed, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
@@ -27,6 +27,11 @@ impl Tool for Show {
 
     fn hint(&self) -> String {
         if self.0.made.is_empty() { HINT.into() } else { format!("{HINT} {MADE}") }
+    }
+
+    /// Stands for all of the tools here. A page is changed one place at a time, so a job takes as many as in a folder.
+    fn rounds(&self) -> usize {
+        ROUNDS
     }
 
     fn deed(&self) -> Deed {

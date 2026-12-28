@@ -33,6 +33,8 @@ pub struct Results {
     pub next: Next,
     /// No failures or incomplete checks to report to the model.
     pub well: bool,
+    /// Nothing worked, not even one of them.
+    pub failed: bool,
 }
 
 impl Job {
@@ -105,7 +107,8 @@ impl Job {
             }
         };
         let (next, well) = (after(&ended), ended.iter().all(|o| o.state == StepState::Done && o.shown["incomplete"] != true));
-        Ok(Results { turns: calls.iter().zip(ended).map(|(c, o)| Turn { of: Some(c.clone()), ..Turn::new("tool", o.said) }).collect(), next, well })
+        let failed = ended.iter().all(|o| o.state == StepState::Failed);
+        Ok(Results { failed, turns: calls.iter().zip(ended).map(|(c, o)| Turn { of: Some(c.clone()), ..Turn::new("tool", o.said) }).collect(), next, well })
     }
 
     fn tell_step(&self, step: &Step) {

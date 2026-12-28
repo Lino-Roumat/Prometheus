@@ -15,4 +15,4 @@ function forPhone<T>(words: T): T {
 // Prometheus is in English for now. The choice of language will be made here.
 export const text = onPhone ? forPhone(en) : en
 export const explain = onPhone ? forPhone(say) : say
-export { inSettings } from './problems'
+export { canGoOn, inSettings } from './problems'
