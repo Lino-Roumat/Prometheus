@@ -1,6 +1,7 @@
 // Sounds by name. They are written as numbers and made while the game runs, so there are no files.
 
 import { get, names, play as playOne, context, preload, unlockAudio } from 'plinkfx'
+import { pageWords } from './pictures.js'
 import { trouble } from './trouble.js'
 
 /** Words that people and models use for a sound that has another name. */
@@ -35,8 +36,7 @@ export const player = (usual) => (name, options = {}) => {
 
 export function getSoundsReady() {
   unlockAudio()
-  const words = [...document.scripts].filter((s) => !s.src && !s.hasAttribute('data-kit')).map((s) => s.textContent).join('\n')
-  preload([...new Set([...words.matchAll(/\bplay\(\s*['"]([\w -]+)['"]/g)].map(([, name]) => find(name)).filter(Boolean))], 2)
+  preload([...new Set([...pageWords().matchAll(/\bplay\(\s*['"]([\w -]+)['"]/g)].map(([, name]) => find(name)).filter(Boolean))], 2)
 }
 
 // Music: four chords, a bass, a tune that follows them, and a beat. In half steps from the first note.

@@ -64,6 +64,7 @@ const WHITE = [255, 255, 255]
 
 /** The line at the top: `bar(() => [['heart', lives], ['coin', coins], 'Level 1'])`. */
 export function bar(tell) {
+  window.barNow = () => [tell()].flat().map((part) => [part].flat().join(' ')).join(', ')
   const size = 36
   let long = 0
   return window.add([

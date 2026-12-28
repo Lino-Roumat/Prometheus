@@ -34,6 +34,7 @@ export function level(map, signs, { floor } = {}) {
     names[y][x] = name
     solid[y][x] = has(parts, 'body')?.isStatic === true
     const thing = window.add([...(has(parts, 'pos') ? [] : [window.pos(place(x, y, name, has(parts, 'sprite')?.size))]), ...(has(parts, 'anchor') ? [] : [window.anchor('center')]), ...parts])
+    thing.sign = { sign: rows[y][x], x, y }
     if (name && names[y - 1]?.[x] === name && inside(name) !== undefined) thing.frame = inside(name)
   }
   if (unknown.size) trouble(`The map has the sign ${[...unknown].map((s) => `"${s}"`).join(', ')}, but nothing says what it is.`)

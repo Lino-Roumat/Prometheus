@@ -44,9 +44,12 @@ export function getReady(name) {
   load(name, p.src, { singular: true, frames: framesOf(p), anims: movesOf(p) })
 }
 
+/** What the scripts of the page say, without the kit itself and what Prometheus puts in front of a page. */
+export const pageWords = () => [...document.scripts].map((s) => s.textContent).filter((words) => !/GAME_PICTURES|__prometheus/.test(words)).join('\n')
+
 /** Every picture that the page writes down is there from the start, so nothing blinks. */
 export function getReadyAll() {
-  const words = [...document.scripts].filter((s) => !s.src && !s.hasAttribute('data-kit')).map((s) => s.textContent).join('\n')
+  const words = pageWords()
   for (const name of pictureNames()) if (new RegExp(`['"\`]${name.replace('background-', '')}['"\`]`).test(words)) getReady(name)
 }
 
