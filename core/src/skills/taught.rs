@@ -14,6 +14,12 @@ const BEGIN: &str = "Begin.";
 /// Stands between a skill and what the person wrote.
 const WANTED: &str = "Here is what I want:\n";
 
+/// A chat that was told how to make a game, by the person or because the model looked it up.
+pub fn makes_a_game(history: &[Message]) -> bool {
+    const NAME: &str = "make-a-game";
+    history.iter().any(|m| m.skill.as_ref().is_some_and(|s| s.name == NAME) || m.steps.iter().any(|s| s.tool == super::USE && s.shown["skill"] == NAME))
+}
+
 #[derive(Default)]
 pub struct Taught {
     /// For each question with a skill: the words of the skill, and what the person wrote themselves.

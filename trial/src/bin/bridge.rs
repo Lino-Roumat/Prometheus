@@ -132,6 +132,10 @@ async fn main() {
         tell: Arc::new(move |e| hears.heard(e)),
         tools: if apps.contains("tool") { vec![Arc::new(LookUp::default())] } else { vec![] },
         runner: Some(fence.clone()),
+        screen: Arc::new({
+            let dist = dist.clone();
+            move |file| std::fs::read(format!("{dist}/{file}")).ok()
+        }),
         updates: Arc::new(updates),
     };
     let boat = tempfile::tempdir().unwrap().keep().join("Boat");

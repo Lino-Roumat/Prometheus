@@ -10,6 +10,7 @@ Each folder holds a skill as its maker published it, with its licence. `list.jso
 
 | Skill | Maker | From | At commit | Licence | Changed |
 | --- | --- | --- | --- | --- | --- |
+| make-a-game | Prometheus | our own | | see its LICENSE | Its starters are also what "Make a game" begins with, see `src/games`. It speaks of the kit in `libraries/kit` |
 | grill-me | Matt Pocock | mattpocock/skills | 688f28b1 | MIT | Holds the text of `grilling`, which the original sends the model to |
 | teach | Matt Pocock | mattpocock/skills | 688f28b1 | MIT | Settings for other programs left out |
 | brainstorming, writing-plans, systematic-debugging, test-driven-development, verification-before-completion, requesting-code-review | Jesse Vincent | obra/superpowers | 522986da | MIT | |

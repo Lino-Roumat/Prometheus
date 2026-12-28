@@ -207,14 +207,16 @@ impl Job {
         tools.extend(threads::telling(&self.all, &chat, &self.model)?);
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort, &history)?;
         let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
+        // told to make the enemies of a game faster, a small model changed things in Prometheus instead
+        let game = skills::makes_a_game(&history);
+        let folder = tools.iter().any(|t| t.writes_files());
         // Max takes its time anyway, and has to know all of its tools
-        if self.is_max() || !tools.iter().any(|t| t.writes_files()) {
+        if self.is_max() || !(game || folder) {
             tools.extend([github, cards, files, threads, inside].into_iter().flatten());
             tools.extend(self.skills(&tools)?);
             return Ok(tools);
         }
         let (quiz, ask): (Tools, Tools) = cards.into_iter().partition(|t| t.spec().name == cards::QUIZ);
-        tools.extend(ask.into_iter().chain(files));
         let wants_repo = history.last().is_some_and(|q| q.role == "user" && q.written_by.is_none()
             && (github::intent::requested(&q.body) || github::intent::audit(&q.body)));
         let mut used: std::collections::HashSet<_> = history.into_iter().flat_map(|m| m.steps).map(|s| s.tool).collect();
@@ -223,14 +225,25 @@ impl Job {
                 used.insert(first.spec().name.to_owned());
             }
         }
-        let kits = vec![
+        // a small one also asked again and again, or opened one kit after the other, instead of beginning
+        let small = game && self.model.place == Place::Local;
+        tools.extend(ask.into_iter().filter(|_| !(small && used.contains(cards::ASK))).chain(files));
+        let mut kits = vec![
             Kit { name: "github", about: github::about(&github), tools: github },
             Kit { name: "threads", about: threads::ABOUT, tools: threads },
             Kit { name: "prometheus", about: inside::ABOUT, tools: inside },
             Kit { name: "quiz", about: cards::ABOUT, tools: quiz },
         ];
-        tools.extend(waiting(kits, &used));
-        tools.extend(self.skills(&tools)?);
+        if small && !folder {
+            kits.retain(|k| k.tools.iter().any(|t| used.contains(t.spec().name)));
+            tools.extend(kits.into_iter().flat_map(|k| k.tools));
+        } else {
+            tools.extend(waiting(kits, &used));
+        }
+        // it has its skill. Another one that fits a word such as "add" would lead it away
+        if !small {
+            tools.extend(self.skills(&tools)?);
+        }
         Ok(tools)
     }
 

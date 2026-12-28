@@ -26,7 +26,7 @@ pub(crate) use command::rest;
 pub(crate) use make::{card, Card};
 pub(crate) use read::command as command_for;
 pub(crate) use ready::give;
-pub(crate) use taught::Taught;
+pub(crate) use taught::{makes_a_game, Taught};
 pub(crate) use tongue::USE;
 pub(crate) use tool::offered;
 

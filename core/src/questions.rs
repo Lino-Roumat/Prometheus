@@ -4,7 +4,7 @@ use crate::calls::answer;
 use crate::chat::{first_title, review};
 use crate::models::Model;
 use crate::problem::{Problem, Result};
-use crate::store::{NewAnswer, NewChat, NewQuestion};
+use crate::store::{Goes, NewAnswer, NewChat, NewQuestion};
 use crate::App;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -46,7 +46,50 @@ pub(crate) struct Again {
     without: Option<String>,
 }
 
+/// What Prometheus answers by itself, without a model.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Ready {
+    /// None starts a new chat with this title.
+    chat_id: Option<String>,
+    #[serde(default)]
+    title: String,
+    project_id: Option<String>,
+    text: String,
+    /// The answer.
+    said: String,
+    /// The one that is chosen now, and goes on with it when it is asked.
+    model: Option<String>,
+    #[serde(default)]
+    effort: String,
+}
+
 impl App {
+    /// A game to begin with, or numbers the person set with the sliders. It stands in the chat like any other answer,
+    /// so a model knows of it, and it can be changed and undone in the same way.
+    pub(crate) fn ready(&self, r: Ready) -> Result<Value> {
+        let _one = self.answers.one.lock().unwrap_or_else(|e| e.into_inner());
+        let (text, said) = (r.text.trim(), r.said.trim());
+        if text.is_empty() || said.is_empty() || (r.chat_id.is_none() && r.title.trim().is_empty()) {
+            return Err(Problem::new("bad_request"));
+        }
+        // a game can be begun before there is any model
+        let model = r.model.as_ref().and_then(|key| self.hub.model(key).ok());
+        let project = r.project_id.as_ref().map(|id| self.store.project(id)).transpose()?;
+        // one that is off, or that this model can't use, is no reason to give nothing
+        let skill = model.as_ref().and_then(|m| self.skill_for(text, m, project.as_ref(), None).ok().flatten());
+        let question = NewQuestion { body: text, skill: skill.as_ref(), ..NewQuestion::default() };
+        let goes = match &r.chat_id {
+            Some(chat) => {
+                self.answers.check_free(chat)?;
+                Goes::Into(chat)
+            }
+            None => Goes::New { title: r.title.trim(), project: r.project_id.as_deref(), model: r.model.as_deref(), effort: &r.effort },
+        };
+        let chat = self.store.ready(&goes, &question, said)?;
+        self.show(&chat)
+    }
+
     pub(crate) fn show(&self, id: &str) -> Result<Value> {
         let chat = self.store.chat(id)?;
         let mut messages = self.store.messages(id)?;

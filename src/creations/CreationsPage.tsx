@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ToArchive } from '../archive/ArchivePage'
 import { titleOf } from '../panel/Card'
 import type { Kind } from '../panel/find'
+import { NewGame } from '../games/NewGame'
 import { goTo } from '../store'
 import { text } from '../text'
 import { Nano } from '../ui/Nano'
@@ -18,6 +19,7 @@ export function CreationsPage() {
   const { all, archived, looking, mark } = useCreations()
   const [words, setWords] = useState('')
   const [group, setGroup] = useState<Group>('all')
+  const [game, setGame] = useState(false)
   const wanted = words.trim().toLowerCase()
   const there = GROUPS.filter((g) => all.some((c) => c.item.kind === g))
   const at = group === 'all' || there.includes(group) ? group : 'all'
@@ -28,6 +30,7 @@ export function CreationsPage() {
         <h1>{t.title}</h1>
         {all.length > 0 && <FindBox label={t.find} value={words} onChange={setWords} />}
         {there.length > 1 && <Pick<Group> label={t.which} value={at} options={[['all', t.all], ...there.map((g): [Group, string] => [g, t.groups[g]])]} onPick={setGroup} />}
+        <Button data-tour="game" onClick={() => setGame(true)}>{text.games.make}</Button>
       </header>
       <ul>
         {shown.map((c) => <Cell key={c.item.id} c={c} onMark={(change) => mark(c.item.id, change)} />)}
@@ -39,6 +42,7 @@ export function CreationsPage() {
         </div>
       )}
       {all.length > 0 && !shown.length && <p className="muted none">{t.none}</p>}
+      {game && <NewGame onClose={() => setGame(false)} />}
       {archived.length > 0 && <ToArchive count={archived.length} />}
     </div>
   )

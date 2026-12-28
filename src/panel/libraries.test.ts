@@ -21,9 +21,13 @@ test('the addresses models write from habit', () => {
     'https://kit.fontawesome.com/abc.js': 'fontawesome',
     'react/jsx-runtime': 'react/jsx-runtime',
     'd3-scale': 'd3',
+    'https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js': 'phaser',
+    'https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js': 'phaser',
+    '//cdn.jsdelivr.net/npm/phaser@4': 'phaser',
+    './game-kit.js': 'phaser',
     three: 'three',
   })) expect(is(address), address).toBe(library)
-  for (const address of ['https://example.com/react.js', './react.js', '/three.js', 'https://cdn.jsdelivr.net/npm/phaser@3', 'constructor', 'vue', '@/components/ui/card']) expect(is(address), address).toBeUndefined()
+  for (const address of ['https://example.com/react.js', './react.js', '/three.js', 'https://cdn.jsdelivr.net/npm/pixi.js@8', 'lib/game-kit.js', 'constructor', 'vue', '@/components/ui/card']) expect(is(address), address).toBeUndefined()
 })
 
 test('what a script imports', () => {

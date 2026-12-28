@@ -67,6 +67,9 @@ export async function openCreation(chatId: string, ref: string, project?: string
   await openChat(chatId)
 }
 
+/** Shows something beside a chat that is about to be opened. A phone has no room for both, so there the person opens it. */
+export const showBeside = (chatId: string, ref: string) => change(chatId, { on: onPhone ? 0 : ++times, at: { is: 'piece', ref, latest: true }, from: null, picked: true })
+
 /** Shows a file of the project beside this chat. */
 export const openFile = (chatId: string, id: string) => change(chatId, { on: ++times, at: { is: 'file', id, own: true }, from: null, mine: look(chatId).watched })
 

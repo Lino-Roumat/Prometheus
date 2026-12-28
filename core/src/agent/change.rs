@@ -1,5 +1,6 @@
 //! Tools that change files. Each works on the project as it is, never on what the model remembers of it.
 
+use super::kit;
 use super::look::{spec, word};
 use super::pages::matters;
 use super::place::{is_secret, plain, Place};
@@ -33,7 +34,7 @@ async fn apply(session: &Arc<Session>, asked: &str, place: Place, shown: &Value,
 }
 
 /// Saves new words and says what is different.
-fn save(place: &Place, old: Option<&Text>, new: String, state: &mut State, known: bool) -> Did {
+fn save(s: &Session, place: &Place, old: Option<&Text>, new: String, state: &mut State, known: bool) -> Did {
     let before = old.map_or("", |t| t.words.as_str());
     let (diff, added, removed) = difference(before, &new);
     let file = old.map_or_else(|| Text::new(&new), |t| t.with(new.clone()));
@@ -51,7 +52,16 @@ fn save(place: &Place, old: Option<&Text>, new: String, state: &mut State, known
     }
     let kind = if old.is_none() { "new" } else { "changed" };
     let shown = json!({ "path": place.name, "kind": kind, "added": added, "removed": removed, "diff": diff });
-    Ok((format!("{} {}: {added} lines added, {removed} removed.", if old.is_none() { "Made" } else { "Changed" }, place.name), shown))
+    let mut said = format!("{} {}: {added} lines added, {removed} removed.", if old.is_none() { "Made" } else { "Changed" }, place.name);
+    match kit::beside(&s.folder, &s.screen, place, &file.words) {
+        Ok(None) => {}
+        Ok(Some(kit)) => {
+            said.push_str(&format!(" {} was put beside it: the kit and Phaser 4, ready to use. Leave that file as it is.", kit.name));
+            state.made.insert(kit.name);
+        }
+        Err(why) => said.push_str(&format!(" {why}")),
+    }
+    Ok((said, shown))
 }
 
 pub struct EditFile(pub Arc<Session>);
@@ -88,11 +98,11 @@ impl Tool for EditFile {
         };
         let every = inputs["every"] == true || inputs["every"] == "true";
         let round = at.round;
-        apply(&self.0, word(&inputs, "path"), place, &shown, at, move |_, state, place| {
+        apply(&self.0, word(&inputs, "path"), place, &shown, at, move |s, state, place| {
             let file = Text::read(&place.path, &place.name)?;
             let (words, times) = replace(&file.words, &old, &new, every)?;
-            let known = state.seen.get(&place.name).is_some_and(|s| s.knows(&file.words, round));
-            let (said, shown) = save(place, Some(&file), words, state, known)?;
+            let known = state.seen.get(&place.name).is_some_and(|k| k.knows(&file.words, round));
+            let (said, shown) = save(s, place, Some(&file), words, state, known)?;
             Ok((if times > 1 { format!("{said} It was there {times} times.") } else { said }, shown))
         })
         .await
@@ -131,15 +141,15 @@ impl Tool for WriteFile {
             Err(end) => return end,
         };
         let round = at.round;
-        apply(&self.0, word(&inputs, "path"), place, &shown, at, move |_, state, place| {
+        apply(&self.0, word(&inputs, "path"), place, &shown, at, move |s, state, place| {
             if !exists(&place.path) {
-                return save(place, None, text, state, true);
+                return save(s, place, None, text, state, true);
             }
             let old = Text::read(&place.path, &place.name)?;
-            let known = old.words.is_empty() || state.seen.get(&place.name).is_some_and(|s| s.knows(&old.words, round));
+            let known = old.words.is_empty() || state.seen.get(&place.name).is_some_and(|k| k.knows(&old.words, round));
             if add {
                 let between = if old.words.is_empty() || old.words.ends_with('\n') || text.starts_with('\n') { "" } else { "\n" };
-                return save(place, Some(&old), format!("{}{between}{text}", old.words), state, known);
+                return save(s, place, Some(&old), format!("{}{between}{text}", old.words), state, known);
             }
             if old.words == text {
                 return Ok((format!("Nothing changed: {} already holds exactly this. If you wanted to add something, your text didn't have it.", place.name), json!({ "path": place.name, "kind": "same" })));
@@ -147,7 +157,7 @@ impl Tool for WriteFile {
             if place.inside && !known {
                 return Err(format!("{} already exists, and you don't know what is in it now. Read it first, including every part of the current file, or use edit_file for a targeted change.", place.name));
             }
-            save(place, Some(&old), text, state, true)
+            save(s, place, Some(&old), text, state, true)
         })
         .await
     }

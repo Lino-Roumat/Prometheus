@@ -23,6 +23,28 @@ const renderer = new THREE.WebGLRenderer(); renderer.setSize(80, 80); document.b
 const camera = new THREE.PerspectiveCamera(); new OrbitControls(camera, renderer.domElement).update()
 renderer.render(new THREE.Scene(), camera); document.getElementById('out').textContent = 'works'
 </script>`),
+  phaserOld: page('<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>', `<p id="out"></p>
+<script>
+class Main extends Phaser.Scene {
+  preload() { const g = this.make.graphics({ x: 0, y: 0, add: false }); g.fillStyle(0xff8800, 1); g.fillRect(0, 0, 32, 32); g.generateTexture('hero', 32, 32) }
+  create() {
+    this.ground = this.physics.add.staticGroup(); this.ground.add(this.add.rectangle(200, 190, 400, 20, 0x444444))
+    this.player = this.physics.add.sprite(100, 50, 'hero').setBounce(0.1).setCollideWorldBounds(true)
+    this.physics.add.collider(this.player, this.ground)
+    this.cursors = this.input.keyboard.createCursorKeys()
+    this.add.text(10, 10, 'Score: 0', { fontSize: '20px', fill: '#fff' })
+    this.time.delayedCall(900, () => { document.getElementById('out').textContent = this.player.body.touching.down && this.player.y > 150 ? 'works' : 'at ' + this.player.y })
+  }
+  update() { if (this.cursors.left.isDown) this.player.setVelocityX(-160) }
+}
+new Phaser.Game({ type: Phaser.AUTO, width: 400, height: 200, physics: { default: 'arcade', arcade: { gravity: { y: 800 }, debug: false } }, scene: Main })
+</script>`),
+  gameKit: page('<script src="./game-kit.js"></script>', `<p id="out"></p>
+<script>makeGame({ levels: [\`
+.....
+.H.o.
+#####\`] })
+setTimeout(() => { document.getElementById('out').textContent = game.all('coin').length === 1 && document.querySelector('canvas') ? 'works' : 'empty' }, 600)</script>`),
   d3: page('<script src="https://d3js.org/d3.v7.min.js"></script>', `<svg width="100" height="20"></svg><p id="out"></p>
 <script>d3.select('svg').selectAll('rect').data([1, 2, 3]).join('rect').attr('width', (d) => d * 10).attr('height', 5)
 document.getElementById('out').textContent = document.querySelectorAll('rect').length === 3 ? 'works' : 'empty'</script>`),

@@ -27,6 +27,7 @@ pub struct Session {
     pub undo: Arc<Undo>,
     /// None when programs can't be run safely yet.
     pub runner: Option<Arc<dyn Runner>>,
+    pub screen: super::kit::ScreenFile,
     pub programs: Programs,
     pub pages: Arc<Pages>,
     pub tell: Tell,

@@ -72,5 +72,5 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
     .await;
     split.end(on);
     result?;
-    Ok(Ended { cut_short: cut, during: calls.end(cut, on), read, written, unseen: 0, writing_ms })
+    Ok(Ended { stuck: false, cut_short: cut, during: calls.end(cut, on), read, written, unseen: 0, writing_ms })
 }

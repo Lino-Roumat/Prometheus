@@ -219,12 +219,12 @@ pub(super) fn load(db: &Connection, id: &str) -> Result<Message> {
     Ok(m)
 }
 
-fn set_head(db: &Connection, chat_id: &str, head: &str) -> Result<()> {
+pub(super) fn set_head(db: &Connection, chat_id: &str, head: &str) -> Result<()> {
     db.execute("UPDATE chats SET head = ?2, updated_at = ?3 WHERE id = ?1", params![chat_id, head, now()])?;
     Ok(())
 }
 
-fn insert_question(db: &Connection, chat_id: &str, parent: Option<&str>, q: &NewQuestion) -> Result<String> {
+pub(super) fn insert_question(db: &Connection, chat_id: &str, parent: Option<&str>, q: &NewQuestion) -> Result<String> {
     let id = new_id();
     if let Some(id) = q.desktop_draft { super::drafts::accept(db, id, chat_id)?; }
     let brings = (!q.brings.is_empty()).then(|| serde_json::to_string(q.brings)).transpose()?;

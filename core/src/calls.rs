@@ -227,6 +227,7 @@ impl App {
                 answer(store.message(&id)?)
             }
             "ask" => self.ask(given(args)?),
+            "ready" => self.ready(given(args)?),
             "allow_changes" => self.allow_changes(&given::<Id>(args)?.id),
             "again" => self.again(given(args)?),
             "branch" => self.show(&store.branch(&given::<Id>(args)?.id)?),

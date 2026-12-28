@@ -38,7 +38,7 @@ fn instructions(files: bool, history: &[Message], shared: &[String]) -> String {
     let linked = |m: &Message| m.role == "user" && m.files.iter().any(|f| f.link.as_ref().is_some_and(|l| l.creation.is_some()) && !shared.contains(&f.id));
     let changes = if history.iter().any(|m| m.role == "assistant" && m.body.contains("```") || linked(m)) { CHANGES } else { WHOLE };
     // without the first of these sentences a small model answers "hi" with a web page
-    format!("{first} Most questions only need words. When asked to make something, write a web page, app, game or chart as one ```html file, a diagram as ```mermaid, a document as ```markdown Its title, and any other file with its name after the language, like ```python main.py. The ```html file runs without internet, but Chart.js, D3, three.js, React and Tailwind load from their usual address, and localStorage is kept. {changes}")
+    format!("{first} Most questions only need words. When asked to make something, write a web page, app, game or chart as one ```html file, a diagram as ```mermaid, a document as ```markdown Its title, and any other file with its name after the language, like ```python main.py. The ```html file runs without internet, but Chart.js, D3, three.js, Phaser, React and Tailwind load from their usual address, and localStorage is kept. {changes}")
 }
 
 /// The creations the person linked that belong to this project, so that a tool changes them for every chat in it.

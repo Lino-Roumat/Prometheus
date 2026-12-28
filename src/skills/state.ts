@@ -13,7 +13,7 @@ import type { Found, Needs, Shelf, Skill } from './types'
 /** The names in core/skills/list.json that are other ones here. */
 const ICONS: Record<string, IconName> = {
   flame: 'flame', bulb: 'bulb', list: 'list', book: 'read', pen: 'pen', megaphone: 'megaphone', mammoth: 'short', palette: 'palette', wand: 'wand', bug: 'bug',
-  flask: 'flask', check: 'check', search: 'search', doc: 'file', table: 'table', slides: 'slides', page: 'file',
+  flask: 'flask', check: 'check', search: 'search', doc: 'file', table: 'table', slides: 'slides', page: 'file', game: 'game',
 }
 export const iconOf = (s: { icon?: string }): IconName => ICONS[s.icon ?? ''] ?? 'cap'
 export const makerOf = (s: Skill): string => (s.origin.is === 'own' ? text.skills.yours : s.maker)

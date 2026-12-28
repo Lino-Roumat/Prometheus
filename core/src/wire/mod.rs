@@ -91,6 +91,8 @@ pub struct Request {
 pub struct Ended {
     /// It hit a length limit and was not finished.
     pub cut_short: bool,
+    /// Prometheus ended it, because it wrote the same line without an end.
+    pub stuck: bool,
     /// The tool it was asking for at that moment. The call is dropped: half a call must not be carried out.
     pub during: Option<String>,
     /// How many tokens it read, when its app says so.

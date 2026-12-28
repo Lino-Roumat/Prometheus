@@ -12,10 +12,12 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  game: ['Make your own game', 'Choose a jumping game, one seen from above, or a puzzle. It works at once, also without internet, and you can play it right away.'],
+  sliders: ['Change it while you play', 'Open the sliders under your game to make it faster or jump higher. Prometheus writes the numbers you like into the game.'],
+  coach: ['Say what should change', 'Write your idea in the chat, such as “make the hero a frog”. The model builds one step at a time and suggests the next one. You need no experience.'],
   decide: ['Threads ask the main chat', 'When a thread misses a decision, it asks the main chat instead of guessing. The main chat answers by itself, or asks you when only you can know.'],
   pass: ['Changes reach the others', 'Tell the main chat what changed and ask it to tell the others. Threads at work take it in, and quiet conversations know it with your next question there.'],
   found: ['Conversations share what fits', 'In a project, a few lines that fit your question come along from its other conversations. Press a name to see them. To turn this off, open Settings, Memory.'],
-  finish: ['Models finish long jobs', 'In a project with files, a model now takes up to 120 steps instead of 8, and can tick off a list. If Prometheus still has to stop it, you see why and can press Go on.'],
   question: 'What color is the hero?',
   heroes: 'Hero looks',
   colour: 'Blue, with three spikes.',
@@ -23,5 +25,5 @@ export const tour = {
   called: 'She is called Mira, in every scene.',
   thread: 'Opening scene',
   green: 'The hero is green now, not blue.',
-  parts: ['Draw the hero', 'Add a shop', 'Save the game'],
+  frog: 'Make the hero a frog',
 } as const

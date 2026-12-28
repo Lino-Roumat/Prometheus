@@ -213,6 +213,9 @@ impl Job {
             if last {
                 wrote.calls.clear();
             }
+            if end.stuck {
+                return Ok(Said { text: wrote.text, before, cut_short: false, ended: Some("in_circles"), next: Next::GoOn, turns });
+            }
             let part = wrote.text.chars().count() > ASIDE || wrote.text.contains("```");
             let mut keep = |text: &str| {
                 if part {
@@ -349,6 +352,9 @@ impl Job {
                         looked = Instant::now();
                         if held(draft).in_circles() {
                             break Ok(Ended { cut_short: true, ..Ended::default() });
+                        }
+                        if held(draft).stuck() {
+                            break Ok(Ended { stuck: true, ..Ended::default() });
                         }
                     }
                     // the thoughts of an answer with Max can be as long as a book

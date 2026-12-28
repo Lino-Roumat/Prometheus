@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { call } from '../host'
+import { asNumbers, type Numbers } from '../games/numbers'
 import { attempt } from '../store'
 import { asPointed, type Pointed } from './pointed'
 
 export type Kept = Record<string, string>
 export interface Trouble { words: string; line: number; own: boolean }
-interface Said { point?: unknown; keep?: unknown; trouble?: unknown; line?: unknown; own?: unknown; blocked?: unknown }
+interface Said { point?: unknown; keep?: unknown; trouble?: unknown; line?: unknown; own?: unknown; blocked?: unknown; numbers?: unknown }
 
 const isChanges = (v: unknown): v is Record<string, string | null> =>
   !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((x) => x === null || typeof x === 'string')
@@ -41,6 +42,8 @@ export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | nul
   const [keeps, setKeeps] = useState(false)
   const [trouble, setTrouble] = useState<Trouble | null>(null)
   const [blocked, setBlocked] = useState(false)
+  /** What the person set with the sliders of a game. */
+  const [numbers, setNumbers] = useState<Numbers>({})
   const here = useRef(true)
   const point = useRef(onPoint)
   point.current = onPoint
@@ -69,6 +72,8 @@ export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | nul
         setTrouble((t) => t ?? { words: words.slice(0, 400), line: typeof line === 'number' ? line : 0, own: own === true })
       }
       if (typeof said.blocked === 'string') setBlocked(true)
+      const set = asNumbers(said.numbers)
+      if (set) setNumbers(set)
       if (said.point === null) point.current?.(null)
       const parts = asPointed(said.point)
       if (parts) point.current?.(parts)
@@ -82,7 +87,8 @@ export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | nul
 
   const startOver = () => {
     forget(id)
+    setNumbers({})
     void read()
   }
-  return { kept, keeps, trouble, blocked, startOver }
+  return { kept, keeps, trouble, blocked, numbers, startOver }
 }

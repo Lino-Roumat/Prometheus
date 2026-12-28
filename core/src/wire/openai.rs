@@ -152,5 +152,5 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
         on(Piece::Sealed(sealed));
     }
     let unseen = if thought_aloud { 0 } else { unseen };
-    Ok(Ended { cut_short, during: calls.end(cut_short, on), read, written, unseen, writing_ms: writing_ms.or(clock.ms()) })
+    Ok(Ended { stuck: false, cut_short, during: calls.end(cut_short, on), read, written, unseen, writing_ms: writing_ms.or(clock.ms()) })
 }

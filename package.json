@@ -1,7 +1,7 @@
 {
   "name": "prometheus",
   "private": true,
-  "version": "1.31.0",
+  "version": "1.32.0",
   "type": "module",
   "scripts": {
     "libraries": "node libraries/build.mjs",
@@ -48,6 +48,7 @@
     "lucide-react": "^1.96.0",
     "marked": "^18.4.4",
     "mermaid": "^13.0.0",
+    "phaser": "^4.3.0",
     "playwright": "^1.63.0",
     "recharts": "^3.11.3",
     "rolldown": "^1.5.1",
