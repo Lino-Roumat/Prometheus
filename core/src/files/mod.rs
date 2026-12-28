@@ -1,7 +1,7 @@
 //! What a model can do with the files of a project, which are kept in Prometheus and not in the project's folder:
 //! - `show.rs`: puts one in front of the person, and reads it.
 //! - `add.rs` and `change.rs`: add to one, or change it. It is saved at once, and the person can take it back.
-//! - `made.rs`: the same for what models made in other conversations of the project. For a model that is a file too.
+//! - `made.rs`: the same for what models made in the conversations of the project. For a model that is a file too.
 //!
 //! `by_hand.rs` is for the person, who changes one without a model.
 //!
@@ -38,7 +38,7 @@ const AGAIN: &str = "The file was changed by somebody else just now, so nothing 
 struct Shelf {
     all: Answers,
     project: String,
-    /// What models made in the other conversations, when the answer began.
+    /// What models made in this conversation and the others, when the answer began.
     made: Vec<Creation>,
     /// The model runs on this PC.
     local: bool,
@@ -54,7 +54,7 @@ enum Found {
 pub(crate) async fn offered(all: &Answers, chat: &Chat, model: &Model, review: bool) -> Result<Tools> {
     let Some(project) = chat.project_id.as_ref().filter(|_| model.tools).map(|id| all.store.project(id)).transpose()? else { return Ok(vec![]) };
     // Opening a creation from another conversation saves a copy in this project.
-    let made = if review { vec![] } else { made::in_others(all, chat, &project.id, model.place == Place::Cloud).await? };
+    let made = if review { vec![] } else { made::in_project(all, chat, &project.id, model.place == Place::Cloud).await? };
     if project.files.is_empty() && made.is_empty() {
         return Ok(vec![]);
     }
@@ -84,7 +84,7 @@ impl Shelf {
     }
 
     /// The file a model means. `Err` is what it is told.
-    fn find(&self, inputs: &Value) -> std::result::Result<Found, String> {
+    fn find(&self, inputs: &Value, at: &At<'_>) -> std::result::Result<Found, String> {
         let said = ["name", "file", "path"].iter().find_map(|n| inputs[*n].as_str()).unwrap_or("").trim();
         let all = self.there();
         let names = || self.names().join(", ");
@@ -102,14 +102,14 @@ impl Shelf {
             _ => return Err(format!("Several files fit \"{said}\". Give one of these names exactly: {}.", names())),
         };
         if let Some(c) = self.made.iter().find(|c| c.id == *id) {
-            return Ok(Found::Made(c.clone()));
+            return Ok(Found::Made(self.own(c, at).unwrap_or(c).clone()));
         }
         self.all.store.file(id).map(|f| Found::File(Box::new(f))).map_err(|_| format!("{said} is not there any more."))
     }
 
     /// Saves a file as `how` makes it from its words, with a way back. `how` says in how many places it changed something.
     async fn rewrite(&self, inputs: &Value, at: &At<'_>, how: impl FnOnce(&str) -> std::result::Result<(String, usize), String> + Send) -> std::result::Result<Outcome, String> {
-        match self.find(inputs)? {
+        match self.find(inputs, at)? {
             Found::File(file) => self.rewrite_file(&file, at, how),
             Found::Made(c) => self.rewrite_made(&c, at, how).await,
         }

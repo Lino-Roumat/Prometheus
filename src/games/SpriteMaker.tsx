@@ -6,6 +6,7 @@ import { COLOURS, FIXED, letters, colourOf } from '../../libraries/sprites/colou
 import { GROUPS, signOf, type Sprite } from '../../libraries/sprites/set'
 import { chosenModel } from '../chosen'
 import { isFile } from '../files/item'
+import { useAsked } from '../panel/home'
 import type { Item } from '../panel/items'
 import { withParts } from '../panel/pointed'
 import { usePanel } from '../panel/state'
@@ -43,6 +44,7 @@ export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: 
   const [who, setWho] = useState('')
   const [busy, setBusy] = useState(false)
   const { ask } = usePanel()
+  const asked = useAsked(item)
   const model = useApp(chosenModel)
   const writing = useApp((s) => !!s.open && s.busy.includes(s.open.chat.id))
   const colours = { ...letters(colourOf(now.colour)!), ...now.own }
@@ -83,7 +85,7 @@ export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: 
     setBusy(true)
     const look = byHand || sprite.colour === readyOf(sprite)?.colour ? sprite.name : `${sprite.name} ${sprite.colour}`
     const there = !byHand || (!!after && (await keepIn({ item, before: code, after, asked: t.keepAsk(title, sprite.name, null), said: t.keepSaid })))
-    if (there && (await ask(withParts(t.askWords(look, who.trim() || t.whoHint, byHand), [], title, isFile(item)), model))) onClose()
+    if (there && (await ask(withParts(t.askWords(look, who.trim() || t.whoHint, byHand), [], asked, isFile(item)), model))) onClose()
     else setBusy(false)
   }
 

@@ -147,7 +147,22 @@ pub fn terms(question: &str) -> Vec<Term> {
     out
 }
 
-/// The same for the index of all messages, where any of them will do.
+/// Which of these a text speaks of.
+pub fn holds(terms: &[Term], text: &str) -> Vec<bool> {
+    let words = split(&without_code(text));
+    terms.iter().map(|t| (0..words.len()).any(|n| t.at(&words, n))).collect()
+}
+
+/// Whether a text speaks of another chat and not of this one, going by their titles. A word that is in both, in any
+/// form, tells nothing: "ability" doesn't mean "Knight ability tree" in a chat called "Rogue abilities".
+pub fn speaks_of(said: &str, other: &str, this: &str) -> bool {
+    let ours = terms(this);
+    let words = split(other).into_iter().map(|(_, w)| w).filter(|w| w != "chat" && !holds(&ours, w).contains(&true));
+    let apart: Vec<Term> = words.flat_map(|w| terms(&w)).filter(|t| !holds(std::slice::from_ref(t), this)[0]).collect();
+    holds(&apart, said).contains(&true)
+}
+
+/// These as a search in the index of all messages, where any of them will do.
 pub fn query(terms: &[Term]) -> String {
     let mut stems: Vec<String> = terms.iter().map(|t| if is_number(&t.stem) { format!("\"{}\"", t.stem) } else { format!("\"{}\"*", t.stem) }).collect();
     stems.dedup();
@@ -329,4 +344,20 @@ pub fn gist(text: &str) -> Vec<String> {
     out.sort();
     out.dedup();
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn another_chat_is_meant_only_by_a_word_of_its_own() {
+        let knight = |said: &str| speaks_of(said, "Knight ability tree", "Rogue abilities");
+        assert!(knight("Show me the diagram of the knight") && knight("the Knights' one"));
+        assert!(!knight("Fix the diagram") && !knight("Make this ability cost 400 XP") && !knight("Which abilities are in it?"));
+        // what is in a code block was not said about it
+        assert!(!knight("Repair it\n```\nknight --> rogue\n```"));
+        assert!(speaks_of("the one of the main chat", "Main chat", "Rogue abilities") && !speaks_of("the one in this chat", "Main chat", "Rogue abilities"));
+        assert!(!speaks_of("Change the ability tree", "Ability tree", "Ability tree"));
+    }
 }

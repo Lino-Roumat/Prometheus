@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { call } from '../host'
 import { ICONS, titleOf, whatIs as whatIsMade } from '../panel/Card'
+import { useHome } from '../panel/home'
 import { refOf, type Item } from '../panel/items'
 import { usePanel } from '../panel/state'
 import { projectOf } from '../projects/state'
 import { field, value } from '../steps/field'
 import { attempt, useApp } from '../store'
+import { nameOf } from '../threads/state'
 import { text } from '../text'
 import type { FileInfo, Message, Step } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
@@ -61,14 +63,16 @@ function useDone(steps: Step[], live: boolean) {
   return { sent, about, undo: back && !live ? () => void undo() : null }
 }
 
-/** The same for something a model made in another chat. `item` is null once this chat no longer shows it. */
+/** The same for something a model made, which says so when that was in another chat. `item` is null once this chat no longer shows it. */
 function OneMade({ item, version, steps, live }: { item: Item | null; version: string; steps: Step[]; live: boolean }) {
   const { on, place, found, go } = usePanel()
   const { sent, undo, about } = useDone(steps, live)
   const ref = refOf(version)
+  const home = useHome(item)
+  const what = about ?? (item ? whatIsMade(item) : t.goneMade)
   return (
     <FileCard
-      icon={item ? ICONS[item.kind] : 'file'} name={item ? titleOf(item) : field(steps[0]!, 'name') ?? ''} about={about ?? (item ? whatIsMade(item) : t.goneMade)}
+      icon={item ? ICONS[item.kind] : 'file'} name={item ? titleOf(item) : field(steps[0]!, 'name') ?? ''} about={home ? t.madeIn(nameOf(home), what) : what}
       on={on && !!item && place?.item === item && place.version === found.places.get(ref)?.version} gone={!item} sent={sent}
       onOpen={() => go(ref)} onUndo={undo}
     />

@@ -22,6 +22,8 @@ export interface Held {
   /** The message of this chat that brought it. Null when it was changed in another one. */
   message: string | null
   chat: string | null
+  /** The other chat it was made in, while that exists. */
+  home: string | null
   changed: boolean
   /** The answer it was first made in is not there any more. */
   gone: boolean
