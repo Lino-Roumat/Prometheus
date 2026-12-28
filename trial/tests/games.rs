@@ -68,7 +68,7 @@ async fn the_same_line_without_an_end_is_stopped() {
     let m = t.done(&chat).await;
     assert_eq!((&m["state"], &m["problem"]["code"]), (&json!("done"), &json!("in_circles")), "{}", m["problem"]);
     let rows = m["body"].as_str().unwrap().lines().count();
-    assert!((60..3000).contains(&rows), "{rows}");
+    assert!((100..3000).contains(&rows), "{rows}");
 }
 
 #[tokio::test]

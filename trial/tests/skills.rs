@@ -74,7 +74,7 @@ async fn the_ready_ones_are_there_once_and_stay_deleted() {
     let t = Trial { app: open(folder.path(), &world, &events), world, events, folder };
     t.call("sources", json!({})).await;
     let s = Skills(t);
-    assert_eq!(s.all().await.len(), 16, "it was deleted, so it stays away");
+    assert_eq!(s.all().await.len(), 17, "it was deleted, so it stays away");
     let shelf = s.0.call("skill_shelf", json!({})).await;
     let at = shelf["skills"].as_array().unwrap().iter().position(|k| k["name"] == "grill-me").unwrap();
     assert_eq!((&shelf["skills"][at]["have"], &shelf["skills"][at + 1]["have"].is_string()), (&Value::Null, &true));
@@ -233,7 +233,7 @@ async fn models_look_at_skills_and_switch_them_when_asked() {
     assert_eq!(s.all().await.len(), 18);
     s.0.call("reply", json!({ "id": asking(&m).unwrap()["id"], "yes": true, "words": "" })).await;
     s.0.done(&chat).await;
-    assert_eq!(s.all().await.len(), 16);
+    assert_eq!(s.all().await.len(), 17);
 }
 
 fn publish(s: &Skills, message: &str, files: &[(&str, &str)]) {
