@@ -1,9 +1,10 @@
 // What the person does with skills. The core owns them; `skills` in the store is what the screen knows.
 
 import { useSyncExternalStore } from 'react'
-import { drafts, EMPTY } from '../chat/drafts'
+import { changeDraft } from '../chat/drafts'
+import { discardSetup } from '../chat/setupDraft'
 import { call } from '../host'
-import { attempt, get, goTo, set, useApp, type State } from '../store'
+import { attempt, get, goTo, notify, set, useApp, type State } from '../store'
 import { text } from '../text'
 import type { Model } from '../types'
 import type { IconName } from '../ui/Icon'
@@ -105,8 +106,8 @@ export function together(all: Found[], n: number): number[] {
 
 /** Begins a new chat with its command. `step` is the one that showed a skill that is not saved yet. */
 export function use(name: string, step?: string) {
-  const { words, files } = drafts.get('new') ?? EMPTY
-  drafts.set('new', { words: `/${name} ${words.replace(/^\/\S*\s*/, '')}`, files, skill: step })
+  void discardSetup().catch(notify)
+  changeDraft('new', ({ words, files }) => ({ words: `/${name} ${words.replace(/^\/\S*\s*/, '')}`, files, skill: step }))
   goTo('home')
 }
 

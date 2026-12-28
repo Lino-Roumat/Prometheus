@@ -18,6 +18,8 @@ export const going = {
   remove: 'Delete message',
   changed: 'Also undo what changed in the files of the project',
   changedAbout: 'Otherwise they stay as they are now, and can’t be undone later.',
+  resumeTitle: 'Continue without the old answer?',
+  resumeAbout: 'Once you resume, the option to bring back the previous answer will disappear. Cancel to restore it first.',
   earlier: 'The new answer was not finished. The old one is still there.',
   bringBack: 'Bring back the old answer',
 }

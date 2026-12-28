@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { call } from '../host'
 import { findItems, type Item, type Version } from '../panel/items'
 import { titleOf, whatIs } from '../panel/Card'
+import { newest } from './newest'
 import { makers } from '../ears'
 import { attempt, useApp } from '../store'
 import type { Held, Wanted } from '../links/types'
@@ -65,13 +66,9 @@ async function find(projectId: string, shown: (known: Known, last: boolean) => b
   }
 }
 
-/** Several chats have the same one when the chat it was made in is gone. */
-const newest = (c: Made, n: number, all: Made[]) => !all.some((o, m) => o.item.id === c.item.id && (o.at > c.at || (o.at === c.at && m < n)))
-
 /** Those that were not deleted, the pinned and the newest first. */
 const all = ({ found, marks }: Known): Creation[] =>
-  found
-    .filter(newest)
+  newest(found)
     .filter((c) => !marks.get(c.item.id)?.deleted)
     .map((c) => ({ ...c, pinned: !!marks.get(c.item.id)?.pinned, archived: !!marks.get(c.item.id)?.hidden }))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at)
@@ -88,8 +85,10 @@ export function useCreations(projectId = '', code = false) {
     const look = find(projectId, (known, last) => {
       if (!current) return false
       // only the first time is each part shown as it comes
-      if (first || last) before.set(projectId, known)
-      draw((n) => n + 1)
+      if (first || last) {
+        before.set(projectId, known)
+        draw((n) => n + 1)
+      }
       return true
     })
     void attempt(look).then(() => current && setLooking(false))
