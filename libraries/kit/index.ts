@@ -4,10 +4,11 @@
 import type PhaserHere from 'phaser'
 import { Game, piecesOf, type Kind, type Told } from './game'
 import { Keys } from './keys'
-import { troubleIn } from './levels'
+import { levelsOf, troubleIn } from './levels'
 import { SQUARE } from './looks'
 import type { Given } from './numbers'
 import { LETTERS } from './ready'
+import { READY_LEVELS } from './ready-levels'
 import { Screen } from './screen'
 import { beingMade, tune } from './tune'
 import { whyLost } from './winnable'
@@ -47,14 +48,15 @@ function makeGame(told: Told): Game {
   const numbers = tune({ ...NUMBERS[kind], ...told.numbers }, words, (name, now) => {
     if (name === 'lives') game.lives = now
   })
-  const game = new Game({ ...told, levels: told.levels ?? [] }, kind, numbers, pieces, letters, keys, screen, words)
+  const levels = levelsOf(told.levels, READY_LEVELS[kind])
+  const trouble = troubleIn(levels, letters)
+  const game = new Game(told, kind, trouble.good, numbers, pieces, letters, keys, screen, words)
   window.game = game
-  const trouble = troubleIn(game.levels, letters)
-  // all of them are told, and the game still tries to start when only a letter is strange
+  // all of it is told, and the game still begins with the levels that can be played
   trouble.words.forEach((t) => reportError(new Error(t)))
-  if (trouble.stops) return game
+  if (!game.levels.length) return game
   // it takes a moment, so the game is there first
-  if (beingMade()) setTimeout(() => game.levels.forEach((level, n) => {
+  if (beingMade()) setTimeout(() => levels.forEach((level, n) => {
     const why = whyLost(level, kind)
     if (why) reportError(new Error(`Level ${n + 1} can’t be won: ${why}.`))
   }), 300)

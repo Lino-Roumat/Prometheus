@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
-import { levelOf, troubleIn } from '../../libraries/kit/levels'
+import { levelOf, levelsOf, troubleIn } from '../../libraries/kit/levels'
 import { slidersOf } from '../../libraries/kit/numbers'
 import { LETTERS } from '../../libraries/kit/ready'
+import { READY_LEVELS } from '../../libraries/kit/ready-levels'
 import { whyLost } from '../../libraries/kit/winnable'
 import { changed, swapsOf } from '../panel/edits'
 import { asNumbers, swapOf, withNumbers, written, type Numbers } from './numbers'
@@ -21,12 +22,22 @@ test('a level is drawn with letters, and what is wrong with it is said', () => {
     ####
   `)
   expect([level.wide, level.high, level.cells[0]]).toEqual([4, 3, ['.', '.', 'o', '.']])
-  expect(troubleIn([level], LETTERS)).toEqual({ words: [], stops: false })
+  expect(troubleIn([level], LETTERS)).toEqual({ words: [], good: [level] })
   const strange = troubleIn([level, levelOf('H.Q')], LETTERS)
   expect(strange.words.join()).toContain('Level 2 has the letter "Q"')
-  expect(strange.stops).toBe(false)
-  expect(troubleIn([levelOf('...')], LETTERS)).toMatchObject({ words: ['Level 1 has no hero. Draw exactly one H.'], stops: true })
-  expect(troubleIn([], LETTERS).stops).toBe(true)
+  expect(strange.good).toHaveLength(2)
+  // one without a hero is left out, and the others can be played
+  expect(troubleIn([levelOf('...'), level], LETTERS)).toEqual({ words: ['Level 1 has no hero. Draw exactly one H.'], good: [level] })
+})
+
+test('levels come with the kit, or are drawn in one of several ways', () => {
+  const ready = ['H.D', 'HoD']
+  const two = [levelOf('H.D'), levelOf('HoD')]
+  expect(levelsOf(undefined, ready)).toEqual(two)
+  expect(levelsOf(['ready', '\n  .o.\n  H.D\n'], ready)).toEqual([...two, levelOf('.o.\nH.D')])
+  // a small model wrote each line as a text of its own
+  expect(levelsOf(['ready', '.o.', 'H.D', '###'], ready)).toEqual([...two, levelOf('.o.\nH.D\n###')])
+  expect(levelsOf([['H.D'], ['HoD']], [])).toEqual(two)
 })
 
 test('a level that nobody can win is found, and no other', () => {
@@ -58,8 +69,10 @@ test('the games to begin with are whole, and their cards show them', () => {
   for (const kind of STARTERS) {
     const page = pageOf(kind)
     const levels = [...page.matchAll(/`([^`]*)`/g)].map((m) => levelOf(m[1]!))
-    expect(troubleIn(levels, LETTERS), kind).toEqual({ words: [], stops: false })
+    expect(troubleIn(levels, LETTERS), kind).toEqual({ words: [], good: levels })
     expect(levels.map((l) => whyLost(l, kind)).join(''), kind).toBe('')
+    // the same ones come with the kit
+    expect(READY_LEVELS[kind].map(levelOf)).toEqual(levels)
     const { squares, back } = pictureOf(kind)
     expect(back).toMatch(/^#/)
     expect(squares.filter((s) => s.name === 'hero')).toHaveLength(1)

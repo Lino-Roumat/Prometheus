@@ -3,7 +3,7 @@
 
 import type {} from 'phaser'
 import type { Keys } from './keys'
-import { levelOf, isEmpty, type Level } from './levels'
+import { isEmpty, type Level } from './levels'
 import { BACKS, drawing, LOOKS, SQUARE } from './looks'
 import type { Given } from './numbers'
 import { READY } from './ready'
@@ -49,7 +49,7 @@ export interface Told {
   looks?: Record<string, string>
   /** The game's own pieces, by the letter that stands for them. */
   pieces?: Record<string, Piece & { name?: string }>
-  levels: (string | string[])[]
+  levels?: (string | string[])[]
   /** The door opens when every coin is taken. */
   needCoins?: boolean
   words?: Partial<Words>
@@ -74,7 +74,6 @@ export class Game {
   level = 0
   /** Steps taken in a puzzle. */
   steps = 0
-  readonly levels: Level[]
   state: 'title' | 'play' | 'over' = 'title'
   private on: PieceOnMap[] = []
   private solid = new Set<string>()
@@ -86,9 +85,7 @@ export class Game {
   /** What the level had at its start, so a door knows whether it waits for something. */
   private had: Record<string, number> = {}
 
-  constructor(readonly told: Told, readonly kind: Kind, readonly numbers: Record<string, number>, readonly pieces: Record<string, Piece>, private letters: Record<string, string>, readonly keys: Keys, private screen: Screen, private words: Words) {
-    this.levels = told.levels.map(levelOf)
-  }
+  constructor(readonly told: Told, readonly kind: Kind, readonly levels: Level[], readonly numbers: Record<string, number>, readonly pieces: Record<string, Piece>, private letters: Record<string, string>, readonly keys: Keys, private screen: Screen, private words: Words) {}
 
   // ---- what a game of its own may use ----
 
