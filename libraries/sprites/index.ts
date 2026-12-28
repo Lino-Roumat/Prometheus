@@ -8,7 +8,8 @@ import { walk } from './walk'
 /** Each with its four pictures of walking. The first one stands. */
 const drawn = new Map<string, HTMLCanvasElement[]>()
 
-function draw({ colour, own }: Sprite, rows: string[], chosen: string | null): HTMLCanvasElement {
+/** `rows` are its own, or those of one of its steps. */
+export function draw({ colour, own }: Pick<Sprite, 'colour' | 'own'>, rows: string[], chosen: string | null): HTMLCanvasElement {
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(...rows.map((r) => r.length)), height: rows.length })
   const pen = canvas.getContext('2d')!
   const colours = { ...letters(chosen ?? colourOf(colour) ?? COLOURS.grey!), ...own }

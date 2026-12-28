@@ -5,16 +5,17 @@ import type { Item } from '../panel/items'
 import type { FileInfo } from '../types'
 import type { IconName } from '../ui/Icon'
 
-const IN = 'file/'
+/** The id of a file as an item begins so. */
+export const FILE = 'file/'
 const endOf = (name: string) => /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ''
 
 export function itemOf(file: Pick<FileInfo, 'id' | 'name'>, content: string): Item {
   const end = endOf(file.name)
   // what is done in one that runs is kept under this id, see core/src/store/creations.rs
-  const id = IN + file.id
+  const id = FILE + file.id
   return { id, kind: kindOf(end, content, true), name: file.name, named: true, language: end, versions: [{ ref: id, messageId: '', content, live: false, cut: false, at: 0 }], changing: false, missed: false }
 }
-export const isFile = (item: Item) => item.id.startsWith(IN)
+export const isFile = (item: Item) => item.id.startsWith(FILE)
 
 const isPdf = (f: Pick<FileInfo, 'name'>) => endOf(f.name) === 'pdf'
 /** What is read of it is the whole file, and not only the words in it. */

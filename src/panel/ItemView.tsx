@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { isGame } from '../games/pictures'
+import { SpriteMaker } from '../games/SpriteMaker'
 import { whole } from '../games/whole'
 import { shell } from '../host'
 import { attempt } from '../store'
@@ -63,12 +65,14 @@ export function ItemView({ items, item, version, at, count, go, can, saves = tru
   const v = item.versions[version]!
   const title = titleOf(item)
   const pointing = usePointing(item, v.content)
+  const [draws, setDraws] = useState(false)
   return (
     <>
       {head(title, (
         <>
           <Versions at={at} count={count} go={go} />
           {can && <IconButton icon="point" label={pointing.on ? t.point.close : t.point.open} aria-pressed={pointing.on} onClick={() => pointing.turn(!pointing.on)} />}
+          {can && item.kind === 'web' && isGame(v.content) && <IconButton icon="sprite" label={text.sprites.open} onClick={() => setDraws(true)} />}
           <CopyButton value={v.content} label={text.copy} />
           {saves && <SaveButton key={v.ref} item={item} content={v.content} />}
         </>
@@ -77,6 +81,7 @@ export function ItemView({ items, item, version, at, count, go, can, saves = tru
       {v.cut && <div className="panel-note"><span>{t.cutAbout}</span></div>}
       {note}
       {pointing.runs ? <PageView items={items} item={item} version={version} title={title} repairs={at === count - 1 && (can || v.cut || item.changing)} pointing={pointing} /> : <div ref={pointing.box} className="panel-piece">{children}</div>}
+      {draws && <SpriteMaker item={item} code={v.content} title={title} onClose={() => setDraws(false)} />}
       {can && pointing.on && <ChangeBar item={item} title={title} pointing={pointing} />}
     </>
   )

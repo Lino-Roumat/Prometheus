@@ -1,7 +1,7 @@
 // The colours of the sprites. A few letters are always the same, and four are tones of a colour that can be chosen.
 
 /** Letters that mean the same in every sprite. A dot is nothing. */
-const FIXED: Record<string, string> = {
+export const FIXED: Record<string, string> = {
   k: '#1a1c2c', D: '#38465a', d: '#566a80', g: '#94a7bb', h: '#d3dce6', w: '#f4f4f4', y: '#ffcd5d', Y: '#d99a2b', o: '#ff9d3b', c: '#4cc9f0',
   n: '#a9714b', m: '#7a4a33', M: '#4f2e25', s: '#f4c79c', S: '#cf9670', r: '#d8404a', R: '#93253d', p: '#ff9aa8',
 }

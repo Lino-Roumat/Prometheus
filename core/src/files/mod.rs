@@ -3,9 +3,12 @@
 //! - `add.rs` and `change.rs`: add to one, or change it. It is saved at once, and the person can take it back.
 //! - `made.rs`: the same for what models made in other conversations of the project. For a model that is a file too.
 //!
+//! `by_hand.rs` is for the person, who changes one without a model.
+//!
 //! What a file said before is in `store/versions.rs`. New ones are made with `inside/add.rs`.
 
 mod add;
+mod by_hand;
 mod change;
 mod made;
 mod show;
