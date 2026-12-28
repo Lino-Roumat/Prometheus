@@ -2,8 +2,8 @@
 
 const LIKE = {
   jump: ['Make the hero a frog', 'Add a third level', 'Make the enemies faster'],
-  above: ['Make the hero a cat', 'Add a third level', 'Hide a treasure behind a wall'],
-  puzzle: ['Make the boxes look like sheep', 'Add a harder level', 'Show how many steps are best'],
+  above: ['Make the hero a cat', 'Add a third level', 'Add a treasure worth 10 points'],
+  puzzle: ['Make the boxes look like sheep', 'Add a small new level', 'Make the hero a dog'],
 }
 
 export const games = {

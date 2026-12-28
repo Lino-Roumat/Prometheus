@@ -1,5 +1,5 @@
 // The game kit: a small game in a few lines, with everything around it. It stands on Phaser, which is there before it.
-// How a game is written for it: core/skills/make-a-game/KIT.md.
+// How a game is written for it: core/skills/make-a-game/SKILL.md.
 
 import type PhaserHere from 'phaser'
 import { Game, piecesOf, type Kind, type Told } from './game'
@@ -9,7 +9,8 @@ import { SQUARE } from './looks'
 import type { Given } from './numbers'
 import { LETTERS } from './ready'
 import { Screen } from './screen'
-import { tune } from './tune'
+import { beingMade, tune } from './tune'
+import { whyLost } from './winnable'
 import { words as own } from './words'
 
 declare global {
@@ -50,6 +51,11 @@ function makeGame(told: Told): Game {
   // all of them are told, and the game still tries to start when only a letter is strange
   trouble.words.forEach((t) => reportError(new Error(t)))
   if (trouble.stops) return game
+  // it takes a moment, so the game is there first
+  if (beingMade()) setTimeout(() => game.levels.forEach((level, n) => {
+    const why = whyLost(level, kind)
+    if (why) reportError(new Error(`Level ${n + 1} can’t be won: ${why}.`))
+  }), 300)
 
   const most = (of: 'wide' | 'high') => Math.max(...game.levels.map((l) => l[of]))
   const [wide, high] = kind === 'puzzle' ? [Math.max(8, most('wide')), Math.max(6, most('high'))] : [Math.min(SEEN.wide, most('wide')), Math.min(SEEN.high, most('high'))]

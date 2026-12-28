@@ -6,7 +6,7 @@ import type { Words } from './words'
 
 /** Inside Prometheus the app writes changed numbers into the game. In the window of the Play button nobody hears us. */
 const inPreview = () => '__prometheus' in window
-const beingMade = () => inPreview() || location.hostname === 'play.localhost' || /[?&]tune\b/.test(location.search)
+export const beingMade = () => inPreview() || location.hostname === 'play.localhost' || /[?&]tune\b/.test(location.search)
 
 /** Says to Prometheus what is different, by name: what the code says, and what it is now. See `src/panel/creation.ts`. */
 function tell(sliders: Slider[], now: Record<string, number>) {

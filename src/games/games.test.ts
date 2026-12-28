@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { levelOf, troubleIn } from '../../libraries/kit/levels'
 import { slidersOf } from '../../libraries/kit/numbers'
 import { LETTERS } from '../../libraries/kit/ready'
+import { whyLost } from '../../libraries/kit/winnable'
 import { changed, swapsOf } from '../panel/edits'
 import { asNumbers, swapOf, withNumbers, written, type Numbers } from './numbers'
 import { pageOf, pictureOf, STARTERS } from './starters'
@@ -28,6 +29,23 @@ test('a level is drawn with letters, and what is wrong with it is said', () => {
   expect(troubleIn([], LETTERS).stops).toBe(true)
 })
 
+test('a level that nobody can win is found, and no other', () => {
+  const why = (kind: string, drawn: string) => whyLost(levelOf(drawn), kind)
+  expect(why('above', '#####\n#H.D#\n#####')).toBe('')
+  expect(why('above', '######\n#H.#D#\n######')).toContain('the door D')
+  expect(why('above', '#######\n#HD#K##\n#######')).toContain('the key K')
+  expect(why('above', '#####\n#H#o#\n#####')).toContain('the coins o')
+  // a piece of its own may be a way through
+  expect(why('above', '######\n#H.#D#\n#T...#\n######')).toBe('')
+  expect(why('jump', 'H.#D')).toBe('')
+  expect(why('puzzle', '######\n#HB.x#\n######')).toBe('')
+  expect(why('puzzle', '######\n#BH.x#\n######')).toContain('can’t all be pushed')
+  expect(why('puzzle', '#######\n#HB.xx#\n#######')).toContain('2 places x and only 1 boxes')
+  // two boxes in a narrow way: the first one has to go into the side way
+  expect(why('puzzle', '########\n#HB...x#\n####.###\n########')).toBe('')
+  expect(why('puzzle', '#######\n#..#..#\n#.HB.x#\n#.B..##\n#..x..#\n#######')).toBe('')
+})
+
 test('each number gets a slider with ends that make sense', () => {
   const [speed, wind, luck] = slidersOf({ speed: 900, windPower: [2, 0, 10], luck: 0.5, broken: NaN })
   expect(speed).toMatchObject({ label: 'Speed', was: 900, least: 40, most: 900 })
@@ -41,6 +59,7 @@ test('the games to begin with are whole, and their cards show them', () => {
     const page = pageOf(kind)
     const levels = [...page.matchAll(/`([^`]*)`/g)].map((m) => levelOf(m[1]!))
     expect(troubleIn(levels, LETTERS), kind).toEqual({ words: [], stops: false })
+    expect(levels.map((l) => whyLost(l, kind)).join(''), kind).toBe('')
     const { squares, back } = pictureOf(kind)
     expect(back).toMatch(/^#/)
     expect(squares.filter((s) => s.name === 'hero')).toHaveLength(1)

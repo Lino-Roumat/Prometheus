@@ -222,7 +222,10 @@ impl Job {
             Kit { name: "quiz", about: cards::ABOUT, tools: quiz },
         ];
         tools.extend(waiting(kits, &used));
-        tools.extend(self.skills(&tools)?);
+        // it has its skill. Another one that fits a word such as "add" only leads a small model away
+        if !(game && self.model.place == Place::Local) {
+            tools.extend(self.skills(&tools)?);
+        }
         Ok(tools)
     }
 

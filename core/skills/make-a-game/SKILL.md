@@ -76,7 +76,7 @@ The title screen, score, lives, levels, sliders, buttons on a touch screen and t
 | `+` | heart | a life more |
 | `B`, `x` | box, goal | only in `puzzle`: every goal needs a box |
 
-A level without a door ends when all boxes are on goals, or when all coins are taken. `needCoins: true` keeps doors closed until then too.
+Prometheus says so when a level seen from above or a puzzle can't be won. Keep a puzzle small, at most 9 squares across and 7 down, and go through its solution yourself before you give it to them. A level without a door ends when all boxes are on goals, or when all coins are taken. `needCoins: true` keeps doors closed until then too.
 
 **numbers:** each gets a slider. `jump`: speed 220, jump 520, gravity 1200, enemySpeed 60, lives 3. `above`: speed 180, enemySpeed 70, sight 3 (squares), lives 3. `puzzle`: stepTime 120. Any other name is a number of your own: `wind: 40`, or with its ends `wind: [40, 0, 200]`. Read it as `game.numbers.wind`.
 

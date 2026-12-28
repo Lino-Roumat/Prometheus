@@ -28,7 +28,7 @@ async fn a_game_to_begin_with_is_there_without_asking_a_model() {
     t.done(chat).await;
     let asked = t.world.state.questions("strata").pop().unwrap();
     let tools: Vec<&str> = asked["tools"].as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
-    assert!(tools.contains(&"more_tools") && !tools.contains(&"change_in_prometheus"), "it is the game that changes: {tools:?}");
+    assert!(tools.contains(&"more_tools") && !tools.contains(&"change_in_prometheus") && !tools.contains(&"use_skill"), "it is the game that changes: {tools:?}");
     let asked = asked.to_string();
     assert!(asked.contains("Coin Hop") && asked.contains("makeGame"), "{asked}");
 
