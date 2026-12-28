@@ -4,9 +4,11 @@ use crate::store::{Message, Step, StepState, ANSWERS};
 use regex::Regex;
 use std::sync::LazyLock;
 
-pub fn requested(history: &[Message]) -> bool {
+/// Outside of a project there is nothing to change but what is on GitHub: "Review this film" is a question like any other.
+pub fn requested(history: &[Message], project: bool) -> bool {
     history.iter().rev().filter(|m| m.role == "user" && m.written_by.as_deref() != Some(ANSWERS))
         .find(|m| !continuation(&m.body))
+        .filter(|m| project || crate::github::intent::requested(&m.body))
         .is_some_and(|m| review(&m.body) || m.skill.as_ref().is_some_and(|s| review(&s.name)))
 }
 
@@ -18,18 +20,46 @@ pub(super) fn continuation(words: &str) -> bool {
     AGAIN.is_match(words.trim())
 }
 
+/// Review only when that is all the person asks for. A limit inside a wish, such as "make the jump
+/// higher, but don't change the level", is for the model to follow and takes nothing away from it.
 fn review(question: &str) -> bool {
-    static LOOK: LazyLock<Regex> = LazyLock::new(|| Regex::new(
-        r"(?i)\b(reviews?|audits?|auditer|audite[rz]?|auditing|reviewing|inspect|inspecte[rz]?|examine[rz]?|analy[sz]e (this |the |my )?(code|files?|folder|changes)|revise le code|revue|relis|relire|read[ -]only|lecture seule|look over|look for (bugs|mistakes)|check .{0,80} for (bugs|errors|mistakes)|no (edits|changes)|without (editing|changing|modifying)|(?:do not|don['’]t) (edit|change|modify|write)|ne (?:change|modifie) rien)\b"
-    ).unwrap());
     // An example tool call may include a PR title or file content called "Review".
     let words = question.trim_start().strip_prefix("Use:").map_or(question, |args| args.split('{').next().unwrap_or(args));
+    let words = &words.replace('’', "'");
+    // "Don't change anything", but not "don't change anything else" or "don't change the colours".
+    static LIMIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(
+        r"(?i)\b(?:(?:do not|don't|never|without) (?:edit|chang|modify|touch|writ)(?:e|ing)?(?: (?:anything|any (?:of (?:my|the) )?(?:code|files?)|(?:my|the|this) (?:code|files?|project|folder|repo(?:sitory)?)|it))?|no (?:edits|changes)|ne (?:change|modifie|touche) rien|sans rien (?:changer|modifier|toucher))( (?:else|to|in|of|about|for|d'autre|dans|au|à|aux)\b| +[a-z]+)?"
+    ).unwrap());
+    let mut limited = false;
+    let words = LIMIT.replace_all(words, |c: &regex::Captures| {
+        limited |= c.get(1).is_none_or(|next| matches!(next.as_str().trim().to_lowercase().as_str(), "and" | "but" | "just" | "only" | "yet" | "please" | "now" | "then" | "et" | "mais"));
+        " "
+    });
+    static WISH: LazyLock<Regex> = LazyLock::new(|| Regex::new(
+        r"(?i)(?:^|[.!?;:,\n(]|\b(?:and|then|but|or|also|please|you|to|now|just|et|puis|mais|ou|tu|de|à))\s*(?:make (?:(?:it|this|that|them|my|the|its|every|all|each) )|add|build|create|fix|repair|correct|change|modify|remove|delete|rename|replace|turn|improve|update|rewrite|refactor|implement|apply|slow|speed|raise|lower|move|edit|ajoute|crée|corrige|répare|remplace|supprime|mets|rends|améliore|change|modifie)(?:[rz]|er|ez)?\b"
+    ).unwrap());
+    if WISH.is_match(&words) {
+        return false;
+    }
+    static LOOK: LazyLock<Regex> = LazyLock::new(|| Regex::new(
+        r"(?ix)
+        # asked for right away, or after 'please' and the like
+        (?:^|[.!?;:,\n(]|\b(?:please|you|to|and|then|just|only|now|let's|me|et|puis|tu|de|à|peux-tu|pourrais-tu)\b)\s*
+            (?:(?:carefully|quickly|critically)\s+)?
+            (?:review|audit|auditer|auditez?|inspect|inspecte[rz]?|examine[rz]?|relis|relire|relisez|revise\ le\ code)\b
+        # or as a thing to do
+        |\b(?:do|give|run|start|need|want|get|fais|fait|faire|donne)\b[^.!?\n]{0,40}\b(?:review|audit|revue)\b
+        |[-/]review\b|\bin\ review\ mode\b|\b(?:code\ review|revue\ de\ code)\b
+        |\banaly[sz]e\ (?:this\ |the\ |my\ )?(?:code|files?|folder|changes)\b
+        |\b(?:read[\ -]only|lecture\ seule|look\ over|look\ for\ (?:bugs|mistakes))\b
+        |\bcheck\ .{0,80}\ for\ (?:bugs|errors|mistakes)\b"
+    ).unwrap());
     // A follow-up may refer to a past review while requesting a new edit.
     static PAST: LazyLock<Regex> = LazyLock::new(|| Regex::new(
         r"(?i)\b(?:from|after|based on) (?:the |your |our )(?:last |previous )?(?:review|audit)\b"
     ).unwrap());
-    let words = PAST.replace_all(words, " ");
-    crate::github::intent::audit(&words) || LOOK.is_match(&words)
+    let words = PAST.replace_all(&words, " ");
+    limited || LOOK.is_match(&words) || crate::github::intent::audit(&words)
 }
 
 // An allowlist, including when a model asks for a tool it was never offered.
@@ -129,10 +159,16 @@ mod tests {
 
     #[test]
     fn reviews_and_commands() {
-        for q in ["In review mode", "Review PR #3", "/requesting-code-review file.py", "Look over shop.py", "Audit", "Analyse ce projet", "En lecture seule", "Don't edit anything"] {
+        for q in ["In review mode", "Review PR #3", "/requesting-code-review file.py", "Look over shop.py", "Audit", "Analyse ce projet", "En lecture seule", "Don't edit anything",
+            "Can you review my code?", "Do a full review of this folder", "requesting-code-review", "Look over shop.py for mistakes. Don't change anything.",
+            "What does game.js do? Don’t change it.", "Explain the code, no changes please", "Fais une revue de ce dossier", "Review the code and make a list of mistakes"] {
             assert!(review(q), "{q}");
         }
-        for q in ["Preview this page", "Update the repository", "Apply the proposed fix", "Fix the issues from your review", "Use: open_pull_request {\"title\":\"Review\"}"] {
+        for q in ["Preview this page", "Update the repository", "Apply the proposed fix", "Fix the issues from your review",
+            "Make the jump higher, but don't change the level", "Slow the enemies down. Don't change anything else.", "Don't change the colours, only the font",
+            "Fix the score without changing the code of the levels", "Build a game. The ground must be read-only", "Rends le héros plus rapide, ne change rien d'autre",
+            "Review shop.py and fix the mistakes", "Add a page with customer reviews", "Write a review of the film Dune", "What do the reviews say about this phone?",
+            "The enemy doesn't move and I don't know why", "Make this one slower, no changes to the others", "Use: open_pull_request {\"title\":\"Review\"}"] {
             assert!(!review(q), "{q}");
         }
     }

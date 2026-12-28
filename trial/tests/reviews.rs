@@ -102,3 +102,15 @@ async fn continuing_an_audit_does_not_restore_writes() {
     let q = requests.iter().find(|r| r["messages"].to_string().contains("Pick up where you left off.") && r["tools"].is_array()).unwrap();
     assert!(!q["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == "write_file"));
 }
+
+#[tokio::test]
+async fn a_limit_inside_a_wish_leaves_the_tools_and_so_does_a_review_of_a_film() {
+    let b = Boat::new().await;
+    b.write("game.js", "const JUMP = 5\n");
+    let m = ask(&b, "off", r#"Make the jump higher, but don't change the levels. Use: edit_file {"path":"game.js","old_text":"JUMP = 5","new_text":"JUMP = 9"}"#).await;
+    assert_eq!(states(&m), ["done"], "{m}");
+    assert_eq!(b.read("game.js"), "const JUMP = 9\n");
+    assert!(!m["body"].as_str().unwrap().contains("Read-only"));
+    let id = b.t.ask(None, QWEN, "Review the film Dune").await;
+    assert!(!b.t.done(&id).await["body"].as_str().unwrap().contains("Read-only"));
+}
