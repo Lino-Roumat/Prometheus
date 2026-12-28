@@ -98,7 +98,7 @@ test('a game with a library from the internet has it inside, and hears what it m
 
 test('a missing file alone rules out the clean sharing message', async ({ page, open }) => {
   await open('strata')
-  const game = PAGES.threeNew!.replace('</body>', '<canvas></canvas><img src="hero.png"></body>')
+  const game = PAGES.threeNew!.replace('</body>', '<canvas></canvas><img src="hero.png"><script>addEventListener("keydown", () => {})</script></body>')
   await ask(page, `Write this:\n${game}`)
   await expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeAttached({ timeout: 15_000 })
   await panel(page).getByRole('button', { name: 'Share your game' }).click()
