@@ -117,3 +117,41 @@ test('a conversation is linked, from this project first and from anywhere', asyn
   await sent.click()
   await expect(answer(page)).toContainText('The storm comes on Friday.')
 })
+
+test.describe('two chats with a diagram that nobody named', () => {
+  test.use({ broken: true })
+
+  test('a repair goes to the one it was asked for, and a card says when it is from the other chat', async ({ page, open }) => {
+    const draw = (ability: string) => `Write this:\n\`\`\`mermaid\nflowchart LR\n  subgraph Tier II — 300 XP\n    A[${ability}] --> B[Strike]\n  end\n\`\`\``
+    const mend = (name: string) => `Use: change_project_file ${JSON.stringify({ name, old_text: 'Tier II — 300 XP', new_text: 'Tier II' })}`
+    const chart = page.locator('.file-card').getByRole('button', { name: /^Flowchart/ })
+    const address = await open('strata')
+    await ship(page)
+    await thread(page, draw('Shield Bash'))
+    // the pretend model gives all of them the same name
+    const call = async (name: string, data: object) => (await page.request.post(`${new URL(address).origin}/api/call/${name}`, { data })).json()
+    const knight = (await call('chats', {})).find((c: { main: boolean }) => !c.main).id
+    await call('change_chat', { id: knight, title: 'Knight abilities' })
+    await page.reload()
+    await thread(page, draw('Backstab'))
+    await expect(panel(page)).toContainText('Something in it doesn’t work.')
+    await panel(page).getByRole('button', { name: 'Ask to repair it' }).click()
+    await expect(page.locator('.question').last()).toContainText('Only “Flowchart”')
+    await finished(page)
+    await ask(page, mend('Flowchart'))
+    await expect(inside(page).getByText('Backstab')).toBeVisible({ timeout: 15_000 })
+    await finished(page)
+    await expect(chart).toHaveAccessibleName(/^Flowchart\s*Changed and saved: 1 line added, 1 line removed/)
+
+    // the other one is as it was, and is changed only under its full name
+    await ask(page, mend('Flowchart (Knight abilities)'))
+    await expect(inside(page).getByText('Shield Bash')).toBeVisible({ timeout: 15_000 })
+    await finished(page)
+    await expect(chart.last()).toHaveAccessibleName(/^Flowchart\s*From “Knight abilities”\. Changed and saved/)
+    // and a change that is asked for in the panel says which one it means
+    await panel(page).getByRole('button', { name: 'Change something in it' }).click()
+    await panel(page).getByRole('textbox', { name: 'What should change' }).fill('Make it blue')
+    await panel(page).getByRole('button', { name: 'Change it' }).click()
+    await expect(page.locator('.question').last()).toContainText('Only “Flowchart (Knight abilities)”')
+  })
+})

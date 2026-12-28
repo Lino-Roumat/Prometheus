@@ -14,7 +14,7 @@ import type { FileInfo } from '../types'
 import { Button, IconButton, Pick } from '../ui/parts'
 import { useKnownSources } from '../web/state'
 import { nameOf } from '../threads/state'
-import { titleOf } from './Card'
+import { useAsked } from './home'
 import { ChangeNote } from './ChangeBar'
 import { CodeView } from './CodeView'
 import type { ChangedFile } from './contents'
@@ -52,7 +52,7 @@ function PieceView({ place: { item, version }, hidesChat }: { place: Place; hide
   const v = item.versions[version]!
   const sources = useKnownSources(v.messageId)
   const last = item.versions.length - 1
-  const title = titleOf(item)
+  const title = useAsked(item)
   return (
     <ItemView
       items={found.items} item={item} version={version} at={version} count={last + 1} go={toVersion}

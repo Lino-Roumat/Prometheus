@@ -11,8 +11,9 @@ import { text } from '../text'
 import { Icon } from '../ui/Icon'
 import { Nano } from '../ui/Nano'
 import { Button, IconButton } from '../ui/parts'
+import { useAsked } from './home'
 import type { Item } from './items'
-import { partOf, selected, withParts, type Part, type Pointed } from './pointed'
+import { onlyAbout, partOf, selected, withParts, type Part, type Pointed } from './pointed'
 import { toggle, usePanel } from './state'
 
 const t = text.panel.point
@@ -60,10 +61,11 @@ export function usePointing(item: Item, content: string) {
 }
 
 /** Where the person says what should change. */
-export function ChangeBar({ item, title, pointing: { parts, runs, leaveOut, turn } }: { item: Item; title: string; pointing: ReturnType<typeof usePointing> }) {
+export function ChangeBar({ item, pointing: { parts, runs, leaveOut, turn } }: { item: Item; pointing: ReturnType<typeof usePointing> }) {
   const [words, setWords] = useState('')
   const [sending, setSending] = useState(false)
   const { ask } = usePanel()
+  const title = useAsked(item)
   const model = useApp(chosenModel)
   const busy = useApp((s) => !!s.open && s.busy.includes(s.open.chat.id))
   const area = useRef<HTMLTextAreaElement>(null)
@@ -130,7 +132,7 @@ export function ChangeNote({ title, changing, missed, changed, hidesChat }: { ti
   if (missed) {
     const again = async () => {
       setSending(true)
-      if (model) await ask(t.wholeAsk(title), model)
+      if (model) await ask(onlyAbout(t.wholeAsk(title), title), model)
       setSending(false)
     }
     return <div className="panel-note" role="status"><span>{t.missed}</span><Button disabled={!model || sending} onClick={() => void again()}>{t.whole}</Button></div>

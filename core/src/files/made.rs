@@ -1,5 +1,5 @@
-//! What models made in the other conversations of a project. For a model these are files like the others, so it
-//! opens and changes them with the same tools. A change is a new version of the same creation, wherever it was made.
+//! What models made in the conversations of a project. For a model these are files like the others, so it opens and
+//! changes them with the same tools. A change is a new version of the same creation, wherever it was made.
 //! Only a screen can find creations in answers (`src/panel/find.ts`), so it is asked for them.
 
 use super::{Changed, Shelf};
@@ -8,29 +8,47 @@ use crate::agent::text::part;
 use crate::chat::{parts::file_block, tokens, Answers};
 use crate::events::Event;
 use crate::inside::creations::{Creation, PATIENCE, SHORT};
+use crate::inside::names::plain;
 use crate::inside::Back;
 use crate::models::{Model, Place};
 use crate::problem::Result;
 use crate::store::{Act, Chat, Copy, Store};
+use crate::threads::{speaks_of, told};
 use crate::tools::{At, Outcome};
 use serde_json::{json, Value};
 
 /// The newest ones, by name. More would cost every question too much.
 const LISTED: usize = 40;
+/// A question with fewer words may not say what it is about.
+const SAYS: usize = 5;
 
-pub(super) const MADE: &str = "What was made in the other conversations of this project is among these files. When the work is about one of them, such as a page, open it with show_project_file first and change it there. Never make it again from memory.";
+pub(super) const MADE: &str = "What was made in this conversation and in the others of this project is among these files. When the work is about one of them, such as a page, open it with show_project_file first and change it there. Never make it again from memory. A name with a conversation behind it, in brackets, is from that conversation: leave it alone unless the person asks for that one.";
 
-/// Those the model may know of. The creations of this chat stand in its own words, unless another chat changed them.
-pub(super) async fn in_others(all: &Answers, chat: &Chat, project: &str, cloud: bool) -> Result<Vec<Creation>> {
+/// Those the model may know of, the ones of this chat first. Only its own would be no reason for the tools, because
+/// they stand in its own words. But beside others they have to be there, or a model takes the one that is.
+pub(super) async fn in_project(all: &Answers, chat: &Chat, project: &str, cloud: bool) -> Result<Vec<Creation>> {
     if !all.store.others_made(project, &chat.id)? {
         return Ok(vec![]);
     }
     let ask = |ask| Event::Creations { ask, project_id: Some(project.into()), whole: None };
+    let mut there = all.creations.ask(&all.tell, SHORT, ask).await.unwrap_or_default();
+    there.retain(|c| !c.archived);
+    there.sort_by_key(|c| c.chat_id != chat.id);
+    let names: Vec<String> = there.iter().map(|c| plain(&c.name)).collect();
     let mut out = vec![];
-    for c in all.creations.ask(&all.tell, SHORT, ask).await.unwrap_or_default() {
-        if out.len() < LISTED && !c.archived && (c.chat_id != chat.id || c.shared) && !(cloud && all.store.made_locally(&c.id)?) {
-            out.push(c);
+    for mut c in there {
+        if out.len() == LISTED || cloud && all.store.made_locally(&c.id)? {
+            continue;
         }
+        // many are only called "Flowchart", and two chats that do the same kind of work choose the same names
+        if c.chat_id != chat.id && (!c.named || names.iter().filter(|n| **n == plain(&c.name)).count() > 1) {
+            let from = all.store.chat(&c.chat_id)?;
+            c.name = format!("{} ({})", c.name, told::name(&from.title, from.main));
+        }
+        out.push(c);
+    }
+    if out.iter().all(|c| c.chat_id == chat.id && !c.shared) {
+        out.clear();
     }
     Ok(out)
 }
@@ -73,6 +91,23 @@ impl Shelf {
         let home = self.all.store.home_of(&c.id).map_err(broke)?;
         (self.all.tell)(Event::Versions { chats: [Some(at.chat_id.to_string()), home].into_iter().flatten().collect() });
         Ok(file)
+    }
+
+    /// The one of this chat, when a model chose one of another chat with the same name and the person said nothing of
+    /// that chat. Small models do so again and again, however the names are written.
+    pub(super) fn own(&self, c: &Creation, at: &At<'_>) -> Option<&Creation> {
+        let (called, from) = c.name.strip_suffix(')')?.rsplit_once(" (")?;
+        let own = self.made.iter().find(|o| o.chat_id == at.chat_id && plain(&o.name) == plain(called))?;
+        let store = &self.all.store;
+        let question = store.task_of(at.message_id).ok()??;
+        let mut said = question.body.clone();
+        // "Yes" is about what was said before
+        if said.split_whitespace().count() < SAYS {
+            let before = store.messages_before(&question.id).unwrap_or_default();
+            before.iter().rev().take(2).for_each(|m| said.extend([" ", &m.body]));
+        }
+        let named = plain(&said).contains(&plain(&c.name)) || speaks_of(&said, from, &store.chat(at.chat_id).ok()?.title);
+        (!named).then_some(own)
     }
 
     pub(super) async fn show_made(&self, c: &Creation, inputs: &Value, at: &At<'_>) -> std::result::Result<Outcome, String> {

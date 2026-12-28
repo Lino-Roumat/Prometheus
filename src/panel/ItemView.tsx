@@ -82,7 +82,7 @@ export function ItemView({ items, item, version, at, count, go, can, saves = tru
       {note}
       {pointing.runs ? <PageView items={items} item={item} version={version} title={title} repairs={at === count - 1 && (can || v.cut || item.changing)} pointing={pointing} /> : <div ref={pointing.box} className="panel-piece">{children}</div>}
       {draws && <SpriteMaker item={item} code={v.content} title={title} onClose={() => setDraws(false)} />}
-      {can && pointing.on && <ChangeBar item={item} title={title} pointing={pointing} />}
+      {can && pointing.on && <ChangeBar item={item} pointing={pointing} />}
     </>
   )
 }

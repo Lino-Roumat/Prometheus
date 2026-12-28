@@ -9,7 +9,9 @@ import { Nano } from '../ui/Nano'
 import { Button } from '../ui/parts'
 import { useCreation, type Trouble } from './creation'
 import type { usePointing } from './ChangeBar'
+import { useAsked } from './home'
 import type { Item } from './items'
+import { onlyAbout } from './pointed'
 import { usePanel } from './state'
 import { wholePage, withKept, type Page } from './page'
 
@@ -20,9 +22,10 @@ type Pointing = ReturnType<typeof usePointing>
 const canSeal = !onPhone || 'trustedTypes' in window
 
 /** Something in it went wrong, with a way to have the model repair it. */
-function Repair({ title, trouble, lines, repairs }: { title: string; trouble: Trouble; lines: string; repairs: boolean }) {
+function Repair({ item, trouble, lines, repairs }: { item: Item; trouble: Trouble; lines: string; repairs: boolean }) {
   const [asked, setAsked] = useState(false)
   const { ask } = usePanel()
+  const title = useAsked(item)
   const chatId = useApp((s) => s.open?.chat.id)
   const busy = useApp((s) => !!chatId && s.busy.includes(chatId))
   const model = useApp(chosenModel)
@@ -30,7 +33,7 @@ function Repair({ title, trouble, lines, repairs }: { title: string; trouble: Tr
   const repair = async () => {
     if (!model) return
     setAsked(true)
-    if (!(await ask(t.repairAsk(title, trouble.words, line), model))) setAsked(false)
+    if (!(await ask(onlyAbout(t.repairAsk(title, trouble.words, line), title), model))) setAsked(false)
   }
   return (
     <div className="panel-note" role="status">
@@ -57,7 +60,7 @@ function Running({ page, item, code, title, repairs, pointing: { frame, point, r
   const lines = trouble?.own && page.lines === page.html ? '' : page.lines
   return (
     <>
-      {trouble && <Repair title={title} trouble={trouble} lines={lines} repairs={repairs} />}
+      {trouble && <Repair item={item} trouble={trouble} lines={lines} repairs={repairs} />}
       {repairs && <Tried item={item} numbers={numbers} code={code} title={title} />}
       <div className="page">
         {address && <iframe key={address} ref={frame} onLoad={ready} title={title} src={address} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" allow="" />}
