@@ -29,7 +29,7 @@ import { Steps } from '../steps/Steps'
 import type { Message, OpenChat, Progress } from '../types'
 import { Icon } from '../ui/Icon'
 import { Nano } from '../ui/Nano'
-import { Button, CopyButton, IconButton } from '../ui/parts'
+import { Button, CopyButton, Dialog, IconButton } from '../ui/parts'
 import { Sources, WebNote } from '../web/SourceList'
 import { withSources } from '../web/sources'
 import { useSources } from '../web/state'
@@ -134,13 +134,26 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
 function Resume({ m }: { m: Message }) {
   const model = useApp(chosenModel)
   const [pending, setPending] = useState(false)
+  const [confirm, setConfirm] = useState(false)
   const resume = async () => {
+    setConfirm(false)
     if (!model || pending) return
     setPending(true)
     try { await send({ chatId: m.chatId, text: text.github.start.request, model }) }
     catch (e) { notify(e) } finally { setPending(false) }
   }
-  return <Button disabled={!model || pending || (m.place === 'local' && model.place === 'cloud')} onClick={() => void resume()}>{text.github.start.resume}</Button>
+  const disabled = !model || pending || (m.place === 'local' && model.place === 'cloud')
+  return <>
+    <Button disabled={disabled} onClick={() => m.earlier ? setConfirm(true) : void resume()}>{text.github.start.resume}</Button>
+    {confirm && <Dialog title={text.going.resumeTitle} onClose={() => setConfirm(false)}>
+      <h2>{text.going.resumeTitle}</h2>
+      <p>{text.going.resumeAbout}</p>
+      <div className="actions">
+        <Button autoFocus onClick={() => setConfirm(false)}>{text.cancel}</Button>
+        <Button kind="danger" disabled={disabled} onClick={() => void resume()}>{text.github.start.resume}</Button>
+      </div>
+    </Dialog>}
+  </>
 }
 
 export function Answer({ m, running, last, busy }: { m: Message; running: Progress | null; last: boolean; busy: boolean }) {

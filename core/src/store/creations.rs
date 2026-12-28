@@ -12,6 +12,8 @@ use std::collections::BTreeMap;
 const MOST: i64 = 2_500_000;
 /// About how many letters of answers go to the screen at once. More chats come when it asks again.
 const AT_ONCE: usize = 1_000_000;
+/// Yield the database even when thousands of chats have no creations.
+const CHAT_BATCH: usize = 256;
 
 /// How the person wants it listed. Only what is given is changed.
 #[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq)]
@@ -166,21 +168,23 @@ impl Store {
     /// `from` is how many chats to pass over, the one used last being the first. `project` for only its chats.
     pub fn makers(&self, from: usize, project: Option<&str>) -> Result<Makers> {
         let db = self.db();
-        let ids: Vec<String> = db.prepare("SELECT id FROM chats WHERE ?1 IS NULL OR project_id = ?1 ORDER BY updated_at DESC, id")?.query_map([project], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let ids: Vec<String> = db.prepare("SELECT id FROM chats WHERE ?1 IS NULL OR project_id = ?1 ORDER BY updated_at DESC, id LIMIT ?2 OFFSET ?3")?.query_map(params![project, CHAT_BATCH + 1, from], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        // Keep the active chain on the outside of the join. Otherwise SQLite
+        // may scan every message in the database once per chat.
         let mut line = db.prepare(
             "WITH RECURSIVE line (id, parent, depth) AS (
                SELECT m.id, m.parent_id, 0 FROM chats c JOIN messages m ON m.id = c.head WHERE c.id = ?1
                UNION ALL SELECT m.id, m.parent_id, depth + 1 FROM line JOIN messages m ON m.id = line.parent)
-             SELECT m.id, m.body, m.created_at, m.copy_of IS NOT NULL, m.state = 'done' AND m.problem IS NULL FROM line JOIN messages m ON m.id = line.id
+             SELECT m.id, m.body, m.created_at, m.copy_of IS NOT NULL, m.state = 'done' AND m.problem IS NULL FROM line CROSS JOIN messages m ON m.id = line.id
              WHERE m.role = 'assistant' AND m.state NOT IN ('waiting', 'running') AND (instr(m.body, '```') OR instr(m.body, '~~~')
                OR EXISTS (SELECT 1 FROM message_files x JOIN links l ON l.file_id = x.file_id WHERE x.message_id = m.id AND l.creation_id IS NOT NULL)) ORDER BY depth DESC",
         )?;
         let mut steps = db.prepare("SELECT round, body_at FROM steps WHERE message_id = ?1 ORDER BY position")?;
         let mut out = Makers::default();
         let mut size = 0;
-        for (n, chat) in ids.iter().enumerate().skip(from) {
-            if size > AT_ONCE {
-                out.next = Some(n);
+        for (n, chat) in ids.iter().enumerate() {
+            if n == CHAT_BATCH || size > AT_ONCE {
+                out.next = Some(from + n);
                 break;
             }
             let mut answers = line.query_map([chat], |r| Ok(Maker { id: r.get(0)?, body: r.get(1)?, created_at: r.get(2)?, copied: r.get(3)?, ended: r.get(4)?, steps: vec![] }))?.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -209,6 +213,27 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn even_empty_chats_yield_and_only_the_active_history_is_listed() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::open(&folder.path().join("batch.db")).unwrap();
+        for n in 0..=CHAT_BATCH {
+            store.db().execute("INSERT INTO chats (id, title, effort, created_at, updated_at) VALUES (?1, '', 'off', 1, ?2)", params![format!("c{n}"), n]).unwrap();
+        }
+        store.db().execute_batch("INSERT INTO messages (id, chat_id, role, body, state, created_at) VALUES
+            ('old', 'c0', 'assistant', '~~~old', 'done', 1),
+            ('live', 'c0', 'assistant', '~~~live', 'done', 2);
+            UPDATE chats SET head = 'live' WHERE id = 'c0';").unwrap();
+        let first = store.makers(0, None).unwrap();
+        assert_eq!(first.next, Some(CHAT_BATCH));
+        assert!(first.chats.is_empty());
+        let last = store.makers(first.next.unwrap(), None).unwrap();
+        assert_eq!(last.next, None);
+        assert_eq!(last.chats.len(), 1);
+        assert_eq!(last.chats[0].answers.len(), 1);
+        assert_eq!(last.chats[0].answers[0].id, "live");
+    }
 
     #[test]
     fn many_answers_come_in_parts() {

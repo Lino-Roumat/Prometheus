@@ -102,3 +102,27 @@ async fn continuing_an_audit_does_not_restore_writes() {
     let q = requests.iter().find(|r| r["messages"].to_string().contains("Pick up where you left off.") && r["tools"].is_array()).unwrap();
     assert!(!q["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == "write_file"));
 }
+
+#[tokio::test]
+async fn review_survives_follow_up_questions_and_restart_until_an_edit_is_requested() {
+    let mut b = Boat::new().await;
+    let v = b.t.call("ask", json!({"projectId":b.project, "model":QWEN, "effort":"off", "text":"Audit this project"})).await;
+    let id = v["chat"]["id"].as_str().unwrap();
+    b.t.done(id).await;
+    b.t.app.close().await;
+    b.t.app = common::open(b.t.folder.path(), &b.t.world, &b.t.events);
+    b.t.call("sources", json!({})).await;
+    for follow in ["Continue with the rest of the files", "What else did you find?", "Continue in French", "Resume the interrupted task"] {
+        let text = format!(r#"{follow}. Use: write_file {{"path":"new.js","text":"wrong"}}"#);
+        b.t.ask(Some(id), QWEN, &text).await;
+        let m = b.t.done(id).await;
+        assert!(m["body"].as_str().unwrap().contains("Blocked `write_file`"), "{m}");
+        assert!(!b.at.join("new.js").exists());
+    }
+    for q in b.t.world.state.questions("strata") {
+        assert!(!q["tools"].to_string().contains("write_file"));
+    }
+    b.t.ask(Some(id), QWEN, r#"Go ahead with the fixes. Use: write_file {"path":"new.js","text":"requested"}"#).await;
+    b.t.done(id).await;
+    assert_eq!(b.read("new.js"), "requested");
+}

@@ -178,11 +178,11 @@ impl Job {
 
     async fn offered(&mut self) -> Result<Tools> {
         let history = self.all.store.messages_before(&self.answer)?;
-        self.review = super::review::requested(&history);
+        let chat = self.all.store.chat(&self.chat)?;
+        self.review = super::review::requested(&history, chat.project_id.is_some());
         if !self.model.tools || self.all.no_tools.lock().unwrap().contains(&self.model.key) {
             return Ok(vec![]);
         }
-        let chat = self.all.store.chat(&self.chat)?;
         let (mut tools, github) = self.all.toolbox.offered(&chat, &self.model)?;
         let files = files::offered(&self.all, &chat, &self.model, self.review).await?;
         if self.review {
