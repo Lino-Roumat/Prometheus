@@ -12,10 +12,12 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  allow: ['Go on after a review', 'A chat that is read-only after a review says so now. Ask for a change in your own words, or press Allow changes, and the model can work again.'],
+  asks: ['You decide what stays', 'A model asks before it changes the instructions of a project. An online model also asks before it remembers something.'],
   protect: ['Keep your next message', 'You can start typing while your previous message is sending. Your next draft stays in the box. Creations also opens faster in large libraries.'],
   resume: ['Pick up an interrupted task', 'Choose Resume task in the chat to continue with the saved request and recent steps. On PC, paste a GitHub repository link in a new chat to open it.'],
-  review: ['Review a project without edits', 'Ask for a review to see which lines the model read and what it could not check. Ask for changes in a new message when you’re ready.'],
-  coverage: 'Read-only review · tool activity',
+  typed: 'Make the button blue',
+  project: 'Garden',
+  instruction: 'Answer in short lists.',
   sample: 'src/cart.js · lines 12–36 of 80',
-  gap: 'No project tests run.',
 } as const

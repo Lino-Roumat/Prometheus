@@ -101,7 +101,7 @@ impl Store {
                      SELECT ?1, 0
                      UNION SELECT (SELECT main_id FROM jobs WHERE thread_id = up.id ORDER BY rowid LIMIT 1), n + 1 FROM up WHERE up.id IS NOT NULL AND n < 20)
                    SELECT max(n) - 1 FROM up";
-        Ok(self.db().query_row(sql, [thread], |r| r.get(0))?)
+        Ok(self.db().query_row(sql, [thread], |r| r.get::<_, i64>(0))? as usize)
     }
 
     /// Nobody waits for this thread any more, and what it gave out goes to the chat it had its own job from.
@@ -163,9 +163,9 @@ impl Store {
             // what was remembered and what was changed in the project belong to the answer that did it
             tx.execute(
                 "INSERT INTO messages (id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out,
-                   created_at, files_left, learned, facts_left, usage, copy_of, written_by, brings, said, without)
+                   created_at, files_left, learned, facts_left, usage, copy_of, written_by, brings, said, without, allows)
                  SELECT ?1, ?2, ?3, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out,
-                   created_at, files_left, 1, facts_left, usage, coalesce(copy_of, id), written_by, brings, said, without FROM messages WHERE id = ?4",
+                   created_at, files_left, 1, facts_left, usage, coalesce(copy_of, id), written_by, brings, said, without, allows FROM messages WHERE id = ?4",
                 params![id, chat, parent, old],
             )?;
             tx.execute("INSERT INTO message_files (message_id, file_id, position) SELECT ?1, file_id, position FROM message_files WHERE message_id = ?2", params![id, old])?;

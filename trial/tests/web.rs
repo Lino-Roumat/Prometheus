@@ -143,7 +143,7 @@ async fn the_export_names_the_sources() {
     let to = t.folder.path().join("all.zip");
     t.app.export(&to).await.unwrap();
     let mut zip = zip::ZipArchive::new(std::fs::File::open(to).unwrap()).unwrap();
-    let name = zip.file_names().find(|n| n.starts_with("Chats/")).unwrap().to_string();
+    let name = zip.file_names().map(|n| n.unwrap().to_string()).find(|n| n.starts_with("Chats/")).unwrap();
     let page = std::io::read_to_string(zip.by_name(&name).unwrap()).unwrap();
     assert!(page.contains("Sources:\n\n- [1] All about otters: https://www.example.com/otters\n"), "{page}");
 }
@@ -156,5 +156,20 @@ async fn everyday_reviews_do_not_trigger_a_repository_audit() {
         assert!(m["problem"].is_null(), "{m}");
         assert!(!m["body"].to_string().contains("Read-only review"));
         assert!(t.world.state.questions("ollama")[0]["tools"].to_string().contains("web_search"));
+    }
+}
+
+#[tokio::test]
+async fn reviews_people_wrote_leave_web_search_on_in_a_project() {
+    let t = Trial::new(&["strata"]).await;
+    let project = t.call("save_project", json!({ "name": "Coffee" })).await;
+    let v = t.call("ask", json!({ "projectId": project["id"], "model": QWEN, "effort": "off", "web": true, "text": "Look up reviews of coffee grinders" })).await;
+    let id = v["chat"]["id"].as_str().unwrap();
+    assert_eq!(v["readOnly"], false);
+    t.done(id).await;
+    t.call("ask", json!({ "chatId": id, "model": QWEN, "effort": "off", "web": true, "text": "And which one is the quietest?" })).await;
+    t.done(id).await;
+    for q in t.world.state.questions("strata").iter().filter(|q| q["tools"].is_array()) {
+        assert!(q["tools"].to_string().contains("web_search"), "{q}");
     }
 }

@@ -13,17 +13,16 @@ on:
       app_sha:
         description: SHA256 of the phone app tried on a pretend phone
         value: ${{ jobs.app.outputs.app_sha }}
-    secrets:
-      ANDROID_KEY:
-        description: What the published phone app is signed with, see "The phone app" in ARCHITECTURE.md
 
+# These run what a pull request brings and what many packages bring, so no secret is ever given to them.
 permissions:
   contents: read
 
 # Tools from outside GitHub are named by their exact version, so that nobody can swap them for something else.
 
+# A push to main may not stop the checks of a release: called from there, github.workflow is "Release".
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,9 +31,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
         shell: bash
@@ -46,16 +45,33 @@ jobs:
       - run: cargo test --locked --no-fail-fast -p prometheus-core -p prometheus-line -p prometheus-phone -p prometheus-trial
       - run: npx playwright install --with-deps chromium
       - run: npm run screens
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: screens, path: test-results }
+
+  rust:
+    name: Rust style and packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update && rustup default stable
+        shell: bash
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo clippy --locked --all-targets -p prometheus-core -p prometheus-line -p prometheus-phone -p prometheus-trial -- -D warnings
+        # a new Rust can find something in old code, which is no reason to hold back a release
+        continue-on-error: ${{ github.workflow == 'Release' }}
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      # what may be passed over, and why, is in .cargo/audit.toml
+      - run: cargo audit
 
   windows-core:
     name: Core tests on Windows
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
         shell: bash
@@ -69,9 +85,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable && rustup target add aarch64-linux-android x86_64-linux-android
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
@@ -79,14 +95,7 @@ jobs:
       - name: Get the Android tools this app is made with
         run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" "ndk;$(sed -n 's/.*ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)" > /dev/null
       - run: npm run build:app
-      # without the real key, as in a pull request, it can be tried but not published
-      - name: Unpack the key
-        env:
-          KEY: ${{ secrets.ANDROID_KEY }}
-        if: env.KEY != ''
-        run: |
-          (umask 077; base64 -d <<< "$KEY" > "$RUNNER_TEMP/android.p12")
-          echo "ANDROID_KEY_FILE=$RUNNER_TEMP/android.p12" >> "$GITHUB_ENV"
+      # with a key for trying, see scripts/sign-app.sh for the one it is published with
       - name: Make the app
         run: ./gradlew --no-daemon :app:lintRelease :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
         working-directory: android
@@ -98,13 +107,13 @@ jobs:
           sudo chmod 666 /dev/kvm
           mv android/app/build/outputs/apk/release/app-release.apk Prometheus.apk
           scripts/try-app.sh android/app/build/outputs/apk/debug/app-debug.apk Prometheus.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: app-pictures, path: test-results, if-no-files-found: ignore }
       - id: hash
         name: Record the tested app's checksum
         run: echo "sha=$(sha256sum Prometheus.apk | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: app, path: Prometheus.apk, if-no-files-found: error }
 
   fence:
@@ -112,7 +121,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
         shell: bash
@@ -128,9 +137,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
         shell: bash
@@ -148,7 +157,7 @@ jobs:
           if ($setup.Count -ne 1) { throw 'Expected one installer' }
           $hash = (Get-FileHash $setup[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "sha=$hash" >> $env:GITHUB_OUTPUT
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: installer

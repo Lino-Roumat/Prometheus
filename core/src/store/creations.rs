@@ -168,7 +168,7 @@ impl Store {
     /// `from` is how many chats to pass over, the one used last being the first. `project` for only its chats.
     pub fn makers(&self, from: usize, project: Option<&str>) -> Result<Makers> {
         let db = self.db();
-        let ids: Vec<String> = db.prepare("SELECT id FROM chats WHERE ?1 IS NULL OR project_id = ?1 ORDER BY updated_at DESC, id LIMIT ?2 OFFSET ?3")?.query_map(params![project, CHAT_BATCH + 1, from], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let ids: Vec<String> = db.prepare("SELECT id FROM chats WHERE ?1 IS NULL OR project_id = ?1 ORDER BY updated_at DESC, id LIMIT ?2 OFFSET ?3")?.query_map(params![project, CHAT_BATCH as i64 + 1, from as i64], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         // Keep the active chain on the outside of the join. Otherwise SQLite
         // may scan every message in the database once per chat.
         let mut line = db.prepare(
@@ -219,7 +219,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let store = Store::open(&folder.path().join("batch.db")).unwrap();
         for n in 0..=CHAT_BATCH {
-            store.db().execute("INSERT INTO chats (id, title, effort, created_at, updated_at) VALUES (?1, '', 'off', 1, ?2)", params![format!("c{n}"), n]).unwrap();
+            store.db().execute("INSERT INTO chats (id, title, effort, created_at, updated_at) VALUES (?1, '', 'off', 1, ?2)", params![format!("c{n}"), n as i64]).unwrap();
         }
         store.db().execute_batch("INSERT INTO messages (id, chat_id, role, body, state, created_at) VALUES
             ('old', 'c0', 'assistant', '~~~old', 'done', 1),

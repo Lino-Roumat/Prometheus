@@ -5,6 +5,7 @@ import { lookOfSending } from '../github/ask'
 import { lookOfChanging, lookOfCreating, lookOfMerging } from '../github/keep'
 import { field, value } from '../steps/field'
 import { RemoveCard } from '../inside/RemoveCard'
+import { namesOf } from '../inside/steps'
 import { ThreadsCard } from '../threads/ThreadsCard'
 import { text } from '../text'
 import type { Message, Step } from '../types'
@@ -20,7 +21,7 @@ const own = text.did.ask
 
 /** What the core sends with a step that asks. */
 export interface Asked {
-  what: 'to_cloud' | 'automatic_updates' | 'memory_cloud' | 'readOutside' | 'changeOutside' | 'secret' | 'delete' | 'run' | 'pull_request' | 'comment' | 'merge' | 'create_repo' | 'change_repo'
+  what: 'to_cloud' | 'automatic_updates' | 'memory_cloud' | 'instructions' | 'remember' | 'readOutside' | 'changeOutside' | 'secret' | 'delete' | 'run' | 'pull_request' | 'comment' | 'merge' | 'create_repo' | 'change_repo'
   path?: string
   folder?: boolean
   undo?: boolean
@@ -34,6 +35,8 @@ export interface Asked {
   /** For a chat that would go on with a model that runs online. */
   model?: string
   service?: string
+  /** What a remembered fact says until now. */
+  before?: string
   /** For what goes to GitHub: see src/github/ask.tsx. */
   private?: boolean
   about?: string
@@ -79,6 +82,12 @@ function lookOf(s: Step, a: Asked, m: Message): Look {
       return { icon: 'globe', title: own.autoTitle, why: own.autoWhy, yes: own.autoYes, no: own.autoNo, facts: [] }
     case 'memory_cloud':
       return { icon: 'globe', title: own.memoryCloud, why: own.memoryCloudWhy, yes: own.memoryCloudYes, no: own.memoryCloudNo, facts: [] }
+    case 'instructions': {
+      const more = field(s, 'field') === 'add_to_instructions'
+      return { icon: 'pen', title: (more ? own.addInstructions : own.newInstructions)(namesOf(s)[0] ?? ''), why: own.instructionsWhy, yes: more ? own.add : own.change, no: own.leave, facts: [[more ? own.added : own.becomes, field(s, 'to') || own.nothing]] }
+    }
+    case 'remember':
+      return { icon: 'bulb', title: a.before ? own.changeFact : own.remember, why: own.rememberWhy, yes: a.before ? own.change : own.rememberYes, no: a.before ? own.leave : own.rememberNo, facts: [...(a.before ? [[own.was, a.before] as [string, string]] : []), [a.before ? own.becomes : own.fact, namesOf(s)[0] ?? '']] }
     case 'readOutside':
       return { icon: 'file', title: t.outside, why: t.outsideWhy, facts: [[f.where, path], goesTo] }
     case 'secret':

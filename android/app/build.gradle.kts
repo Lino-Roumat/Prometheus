@@ -23,24 +23,14 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
-    // Android only installs an update that is signed with the same key as before. The real one is a secret of the
-    // repository, see "The phone app" in ARCHITECTURE.md. Without it the app can be tried, but not published.
-    val key = System.getenv("ANDROID_KEY_FILE")
-    signingConfigs {
-        if (key != null) create("published") {
-            storeFile = file(key)
-            // the file itself is the secret, this only opens it
-            storePassword = "prometheus"
-            keyAlias = "prometheus"
-            keyPassword = "prometheus"
-        }
-    }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro")
-            signingConfig = signingConfigs.getByName(if (key != null) "published" else "debug")
+            // A key for trying. A release puts the real one on it afterwards (scripts/sign-app.sh), so nothing that
+            // builds the app ever sees that.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     buildFeatures { buildConfig = true }

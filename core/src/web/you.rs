@@ -87,7 +87,7 @@ impl You {
             .json(&body);
         let reply = q.send().await.map_err(http::unreachable)?;
         let status = reply.status().as_u16();
-        let text = reply.text().await.map_err(http::unreachable)?;
+        let text = http::whole(reply).await?;
         match status {
             200..=299 => {}
             // 402 asks for payment, which Prometheus never does
@@ -125,8 +125,8 @@ fn message(text: &str) -> Option<Value> {
     if let Ok(v) = serde_json::from_str(text) {
         return Some(v);
     }
-    let parts = text.lines().filter_map(|l| serde_json::from_str::<Value>(l.strip_prefix("data:")?.trim()).ok());
-    parts.filter(|v| v.get("result").is_some() || v.get("error").is_some()).last()
+    let mut parts = text.lines().filter_map(|l| serde_json::from_str::<Value>(l.strip_prefix("data:")?.trim()).ok());
+    parts.rfind(|v| v.get("result").is_some() || v.get("error").is_some())
 }
 
 fn refusal(text: &str) -> Problem {

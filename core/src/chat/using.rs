@@ -42,7 +42,7 @@ impl Job {
         let (body_at, thinking_at) = { let d = held(draft); (js_len(&d.body) as i64, js_len(&d.thinking) as i64) };
         let mut ready: Vec<Ready> = calls.iter().map(|c| {
             if self.review && !super::review::allowed(&c.name) {
-                Ready::Wrong("Read-only review. This tool is blocked. Report what remains unverified.".into())
+                Ready::Wrong("Read-only review. This tool is blocked. Report what remains unverified. To change something, the person presses \"Allow changes\" above the message box.".into())
             } else {
                 look_at(tools, c, before)
             }

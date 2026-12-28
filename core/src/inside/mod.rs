@@ -6,8 +6,10 @@
 //! - `remove.rs`: archiving and deleting. The person sees the list first and decides.
 //!
 //! What can be taken back is done at once, and `back.rs` takes it back. What can't, or would send words of the
-//! person to a service online, is asked first. What only a person at the PC can do, such as signing in or
-//! choosing a folder, is left to them, with a button that leads there.
+//! person to a service online, is asked first. So is what every later answer follows, because a web page could have
+//! told the model to write it: new instructions for a project that is there, and a fact from a model online. What only
+//! a person at the PC can do, such as signing in or choosing a folder, is left to them, with a button that leads
+//! there.
 
 mod add;
 mod back;
@@ -192,9 +194,12 @@ impl Inside {
         if self.cloud() || to.place == Place::Local {
             return Ok(());
         }
-        let mut question = shown.clone();
-        question["ask"] = json!({ "what": "to_cloud", "model": to.name, "service": to.source_name });
-        let reply = at.ask(question).await;
+        self.asks(json!({ "what": "to_cloud", "model": to.name, "service": to.source_name }), shown, at).await
+    }
+
+    /// Asks the person whether to do what the step shows. `src/agent/AskCard.tsx` has the words.
+    async fn asks(&self, ask: Value, shown: &Value, at: &At<'_>) -> std::result::Result<(), Outcome> {
+        let reply = at.ask(with(shown, json!({ "ask": ask }))).await;
         if reply.yes { Ok(()) } else { Err(Outcome::refused(&reply, shown.clone())) }
     }
 }

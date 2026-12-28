@@ -2,9 +2,13 @@
 
 use crate::models::Place;
 use crate::problem::{Problem, Result};
+use futures_util::StreamExt;
 use reqwest::{Client, Response, StatusCode, Url};
 use serde_json::Value;
 use std::time::Duration;
+
+/// The list of every model there is takes a few megabytes.
+pub const LARGEST: usize = 32 * 1024 * 1024;
 
 /// "Local" means this PC and nothing else. Another machine on the home network counts as cloud.
 pub fn place_of(url: &str) -> Place {
@@ -76,11 +80,33 @@ pub fn unreachable(e: reqwest::Error) -> Problem {
     Problem::new("unreachable").detail(text)
 }
 
+/// Everything of a reply, or the beginning of one that is longer than `most`, and whether that was all of it.
+/// A broken service could go on for ever and fill the memory of the PC.
+async fn begins(r: Response, most: usize) -> reqwest::Result<(Vec<u8>, bool)> {
+    let (mut out, mut parts) = (vec![], r.bytes_stream());
+    while let Some(part) = parts.next().await {
+        out.extend_from_slice(&part?);
+        if out.len() > most {
+            out.truncate(most);
+            return Ok((out, false));
+        }
+    }
+    Ok((out, true))
+}
+
+/// The words of a reply that is not an answer of a model, such as a list of models or what a search found.
+pub async fn whole(r: Response) -> Result<String> {
+    match begins(r, LARGEST).await.map_err(unreachable)? {
+        (all, true) => Ok(String::from_utf8_lossy(&all).into_owned()),
+        _ => Err(Problem::new("reply_too_big")),
+    }
+}
+
 /// Turns a refusal into a problem, keeping the server's own explanation.
 pub async fn refused(r: Response) -> Problem {
     let status = r.status();
-    let text = r.text().await.unwrap_or_default();
-    explain(status, &text)
+    let (said, _) = begins(r, 64 * 1024).await.unwrap_or_default();
+    explain(status, &String::from_utf8_lossy(&said))
 }
 
 pub fn explain(status: StatusCode, text: &str) -> Problem {
@@ -136,11 +162,28 @@ async fn read(r: reqwest::Result<Response>) -> Result<Value> {
     if !r.status().is_success() {
         return Err(refused(r).await);
     }
-    let text = r.text().await.map_err(unreachable)?;
+    let text = whole(r).await?;
     if text.trim().is_empty() {
         return Ok(Value::Null);
     }
     serde_json::from_str(&text).map_err(|_| Problem::new("not_a_model_server"))
+}
+
+/// A reply as a service would send it.
+#[cfg(test)]
+pub(super) async fn pretend(status: u16, body: String) -> Response {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let door = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", door.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (mut visitor, _) = door.accept().await.unwrap();
+        let _ = visitor.read(&mut [0; 4096]).await;
+        let head = format!("HTTP/1.1 {status} OK\r\ncontent-length: {}\r\n\r\n", body.len());
+        // whoever has heard enough hangs up
+        let _ = visitor.write_all(head.as_bytes()).await;
+        let _ = visitor.write_all(body.as_bytes()).await;
+    });
+    client(&url, None).unwrap().get(&url).send().await.unwrap()
 }
 
 #[cfg(test)]
@@ -155,6 +198,15 @@ mod tests {
         for u in ["https://openrouter.ai/api/v1", "http://192.168.1.5:8080", "http://localhost.evil.com", "http://127.0.0.1.evil.com", "nonsense"] {
             assert_eq!(place_of(u), Place::Cloud, "{u}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_reply_that_never_ends_is_not_read_to_its_end() {
+        let long = "x".repeat(LARGEST + 1);
+        assert_eq!(whole(pretend(200, long.clone()).await).await.unwrap_err().code, "reply_too_big");
+        assert_eq!(whole(pretend(200, "short".into()).await).await.unwrap(), "short");
+        assert_eq!(begins(pretend(200, long.clone()).await, 100).await.unwrap(), (vec![b'x'; 100], false));
+        assert_eq!(refused(pretend(500, long).await).await.code, "server_error");
     }
 
     #[test]

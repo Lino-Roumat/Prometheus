@@ -1,80 +1,13 @@
 //! The coding agent: a model that works in the folder of a project.
 
 mod common;
+use common::game::asking;
+use common::work::*;
 use common::*;
 use prometheus_core::events::Event;
 use serde_json::{json, Value};
 use std::fs;
-use std::path::{Path, PathBuf};
-
-struct Work {
-    t: Trial,
-    project: String,
-    _folder: tempfile::TempDir,
-    at: PathBuf,
-}
-
-impl Work {
-    async fn new(files: &[(&str, &str)]) -> Work {
-        let t = Trial::new(&["strata"]).await;
-        let folder = tempfile::tempdir().unwrap();
-        let at = folder.path().join("boat");
-        fs::create_dir(&at).unwrap();
-        for (path, text) in files {
-            fs::create_dir_all(at.join(path).parent().unwrap()).unwrap();
-            fs::write(at.join(path), text).unwrap();
-        }
-        let project = t.call("save_project", json!({ "name": "Boat" })).await["id"].as_str().unwrap().to_string();
-        let p = t.app.set_folder(&project, &at).unwrap();
-        assert!(p["folder"].as_str().unwrap().ends_with("boat"));
-        Work { t, project, _folder: folder, at }
-    }
-
-    /// Lets the pretend model use these tools one after the other. Returns the chat.
-    async fn begin(&self, steps: &[(&str, Value)]) -> String {
-        let uses: Vec<String> = steps.iter().map(|(name, inputs)| format!("{name} {inputs}")).collect();
-        self.say(&format!("Use: {}", uses.join(" then "))).await
-    }
-
-    async fn say(&self, words: &str) -> String {
-        let v = self.t.call("ask", json!({ "projectId": self.project, "text": words, "model": QWEN, "effort": "off" })).await;
-        v["chat"]["id"].as_str().unwrap().into()
-    }
-
-    async fn all(&self, steps: &[(&str, Value)]) -> Value {
-        let id = self.begin(steps).await;
-        self.t.done(&id).await
-    }
-
-    fn read(&self, path: &str) -> Option<String> {
-        fs::read_to_string(self.at.join(path)).ok()
-    }
-
-    /// Waits until a step asks, answers it, and gives back what was asked.
-    async fn reply(&self, chat: &str, yes: bool, words: &str) -> Value {
-        let m = self.t.until(chat, |m, _| asking(m).is_some()).await;
-        let step = asking(&m).unwrap();
-        self.t.call("reply", json!({ "id": step["id"], "yes": yes, "words": words })).await;
-        self.t.until(chat, |m, _| asking(m).is_none_or(|s| s["id"] != step["id"])).await;
-        step["shown"]["ask"].clone()
-    }
-}
-
-fn shell(unix: &str, windows: &str) -> String {
-    if cfg!(windows) { windows } else { unix }.into()
-}
-
-fn asking(m: &Value) -> Option<&Value> {
-    m["steps"].as_array().unwrap().iter().find(|s| s["state"] == "asking")
-}
-
-fn states(m: &Value) -> Vec<&str> {
-    m["steps"].as_array().unwrap().iter().map(|s| s["state"].as_str().unwrap()).collect()
-}
-
-fn changes(m: &Value) -> Vec<(&str, &str)> {
-    m["changes"]["changes"].as_array().unwrap().iter().map(|c| (c["kind"].as_str().unwrap(), c["path"].as_str().unwrap())).collect()
-}
+use std::path::Path;
 
 /// Writing a file takes a model minutes, and until it is written no step is there to look at.
 #[tokio::test]
@@ -151,54 +84,6 @@ async fn a_question_that_changes_nothing_leaves_no_trace() {
 }
 
 #[tokio::test]
-async fn deleting_asks_only_for_what_was_there_before() {
-    let w = Work::new(&[("old.txt", "old"), ("keep.txt", "keep")]).await;
-    let id = w
-        .begin(&[
-            ("write_file", json!({ "path": "new.txt", "text": "new" })),
-            ("delete", json!({ "path": "new.txt" })),
-            ("delete", json!({ "path": "old.txt" })),
-            ("delete", json!({ "path": "keep.txt" })),
-        ])
-        .await;
-    assert_eq!(w.reply(&id, true, "").await, json!({ "what": "delete", "path": "old.txt", "folder": false, "undo": true, "secret": false }));
-    w.t.until(&id, |m, _| asking(m).is_some_and(|s| s["shown"]["path"] == "keep.txt")).await;
-    w.reply(&id, false, "I still need that one").await;
-    let m = w.t.done(&id).await;
-    assert_eq!(states(&m), ["done", "done", "done", "refused"]);
-    assert!(m["body"].as_str().unwrap().contains("They said: I still need that one"));
-    assert_eq!((w.read("old.txt"), w.read("keep.txt").as_deref()), (None, Some("keep")));
-    assert_eq!(changes(&m), [("deleted", "old.txt")]);
-}
-
-#[tokio::test]
-async fn passwords_and_places_outside_ask() {
-    let w = Work::new(&[(".env", "TOKEN=abcdefgh12345\n")]).await;
-    fs::write(w.at.parent().unwrap().join("letter.txt"), "dear").unwrap();
-    let id = w
-        .begin(&[
-            ("read_file", json!({ "path": ".env" })),
-            ("read_file", json!({ "path": ".env" })),
-            ("read_file", json!({ "path": "../letter.txt" })),
-            ("write_file", json!({ "path": "../letter.txt", "text": "x" })),
-            ("find_text", json!({ "text": "abcdefgh" })),
-        ])
-        .await;
-    assert_eq!(w.reply(&id, true, "").await["what"], "secret");
-    // the second time it was already allowed
-    let outside = w.reply(&id, true, "").await;
-    assert_eq!(outside["what"], "readOutside");
-    assert!(outside["path"].as_str().unwrap().ends_with("letter.txt"));
-    let m = w.t.until(&id, |m, _| asking(m).is_some_and(|s| s["shown"]["ask"]["what"] == "changeOutside")).await;
-    assert_eq!(asking(&m).unwrap()["shown"]["diff"], "+x\n");
-    w.reply(&id, false, "").await;
-    let m = w.t.done(&id).await;
-    assert_eq!(states(&m), ["done", "done", "done", "refused", "done"]);
-    assert!(m["body"].as_str().unwrap().contains("may hold passwords: .env"));
-    assert_eq!(fs::read_to_string(w.at.parent().unwrap().join("letter.txt")).unwrap(), "dear");
-}
-
-#[tokio::test]
 async fn programs_run_ask_for_the_internet_and_never_show_passwords() {
     let w = Work::new(&[(".env", "TOKEN=abcdefgh12345\n")]).await;
     let id = w
@@ -240,22 +125,6 @@ async fn a_file_the_model_does_not_know_is_not_replaced() {
     let m = w.all(&[write.clone(), ("read_file", json!({ "path": "a.txt" })), write]).await;
     assert_eq!(states(&m), ["failed", "done", "done"]);
     assert_eq!(w.read("a.txt").unwrap(), "new\n");
-}
-
-#[tokio::test]
-async fn stopping_while_it_asks_means_no() {
-    let w = Work::new(&[("old.txt", "old")]).await;
-    let id = w.begin(&[("write_file", json!({ "path": "b.txt", "text": "b" })), ("delete", json!({ "path": "old.txt" }))]).await;
-    let m = w.t.until(&id, |m, _| asking(m).is_some()).await;
-    let step = asking(&m).unwrap()["id"].clone();
-    // nothing can be undone while it works
-    assert_eq!(w.t.code("undo_changes", json!({ "id": m["id"], "edited": "ask" })).await, "still_answering");
-    w.t.call("stop", json!({ "id": id })).await;
-    let m = w.t.done(&id).await;
-    assert_eq!((m["state"].as_str(), states(&m)), (Some("stopped"), vec!["done", "stopped"]));
-    assert_eq!(changes(&m), [("new", "b.txt")], "what it did before can still be undone");
-    assert_eq!(w.t.code("reply", json!({ "id": step, "yes": true })).await, "not_asking");
-    assert!(w.read("old.txt").is_some());
 }
 
 #[tokio::test]

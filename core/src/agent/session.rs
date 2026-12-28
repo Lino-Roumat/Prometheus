@@ -90,6 +90,7 @@ impl Session {
         // each time for what is outside, once in an answer for a file of the project
         let ask = if !place.inside { "readOutside" } else if is_secret(&place.name) && !known { "secret" } else { return Ok(place) };
         self.ask(ask, &place, shown, at).await?;
+        self.folder.still(asked, &place).map_err(|e| Outcome::failed(e, shown.clone()))?;
         if place.inside {
             self.state().allowed.insert(place.name.clone());
         }

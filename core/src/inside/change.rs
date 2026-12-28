@@ -6,7 +6,7 @@ use super::settings::{self, on};
 use super::{broke, finish, kind, themselves, with, Did, Inside};
 use crate::models::Place;
 use crate::problem::Problem;
-use crate::store::{ChatChange, CreationMark, ProjectChange};
+use crate::store::{ChatChange, CreationMark, Project, ProjectChange};
 use crate::tools::{At, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -57,6 +57,25 @@ fn choice(to: &Value, known: &[&str]) -> Result<String, String> {
 
 fn wrong_field(what: &str, fields: &str) -> String {
     format!("Say in \"field\" what to change of the {what}: {fields}.")
+}
+
+/// What was asked for of a project.
+fn to_project(p: &Project, a: &Asked<'_>) -> Result<ProjectChange, String> {
+    let to = words(a.to);
+    let mut change = ProjectChange::default();
+    match a.field {
+        "name" if to.is_empty() => return Err("Give the new name in \"to\".".into()),
+        "name" => change.name = Some(to),
+        "about" => change.about = Some(to),
+        "instructions" => change.instructions = Some(to),
+        "add_to_instructions" => change.instructions = Some(format!("{}\n{to}", p.instructions).trim().into()),
+        "pinned" => change.pinned = Some(switch(a.to)?),
+        "icon" => change.icon = Some(choice(a.to, &ICONS)?),
+        "colour" => change.colour = Some(choice(a.to, &COLOURS)?),
+        "main_conversation" => {}
+        _ => return Err(wrong_field("project", "name, about, instructions, add_to_instructions, pinned, icon, colour or main_conversation")),
+    }
+    Ok(change)
 }
 
 /// One change that was asked for.
@@ -122,36 +141,41 @@ impl Change {
         Ok(save().map_err(broke))
     }
 
-    fn project(&self, a: &Asked<'_>) -> Did {
+    async fn project(&self, a: &Asked<'_>, at: &At<'_>) -> Result<Did, Outcome> {
         let (me, store) = (&self.0, self.0.store());
-        let p = me.project(a.name)?;
-        let to = words(a.to);
-        let mut change = ProjectChange::default();
-        match a.field {
-            "name" if to.is_empty() => return Err("Give the new name in \"to\".".into()),
-            "name" => change.name = Some(to.clone()),
-            "about" => change.about = Some(to.clone()),
-            "instructions" => change.instructions = Some(to.clone()),
-            "add_to_instructions" => change.instructions = Some(format!("{}\n{to}", p.instructions).trim().into()),
-            "pinned" => change.pinned = Some(switch(a.to)?),
-            "icon" => change.icon = Some(choice(a.to, &ICONS)?),
-            "colour" => change.colour = Some(choice(a.to, &COLOURS)?),
-            "main_conversation" => {
+        let (mut p, mut change) = match me.project(a.name).and_then(|p| Ok((to_project(&p, a)?, p))) {
+            Ok((change, p)) => (p, change),
+            Err(said) => return Ok(Err(said)),
+        };
+        let shown = with(a.shown, json!({ "names": [p.name], "to": words(a.to), "go": { "project": p.id } }));
+        if change.instructions.as_ref().is_some_and(|new| *new != p.instructions) {
+            me.asks(json!({ "what": "instructions" }), &shown, at).await?;
+            // the person may have written there while it asked
+            let again = || {
+                let p = store.project(&p.id).map_err(broke)?;
+                Ok((to_project(&p, a)?, p))
+            };
+            (change, p) = match again() {
+                Ok(both) => both,
+                Err(said) => return Ok(Err(said)),
+            };
+        }
+        let save = || {
+            if a.field == "main_conversation" {
                 let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
-                store.end_main(&p.id, &format!("Main chat until {} {}", now.day(), now.month())).map_err(broke)?;
+                store.end_main(&p.id, &format!("Main chat until {} {}", now.day(), now.month()))?;
                 let shown = with(a.shown, json!({ "names": [p.name], "go": { "project": p.id } }));
                 return Ok(("The next question on the project's page begins a new main conversation. The old one stays in the project.".into(), shown));
             }
-            _ => return Err(wrong_field("project", "name, about, instructions, add_to_instructions, pinned, icon, colour or main_conversation")),
-        }
-        let shown = with(a.shown, json!({ "names": [p.name], "to": to, "go": { "project": p.id } }));
-        let before = project_as(&p, &change);
-        let now = project_as(&store.change_project(&p.id, &change).map_err(broke)?, &change);
-        if before == now {
-            return Ok(("It is so already.".into(), with(&shown, json!({ "same": true }))));
-        }
-        let next = if a.field.ends_with("instructions") { " They count from the next question on." } else { "" };
-        Ok((format!("Done: {} of the project \"{}\" is \"{}\" now.{next}", a.field, p.name, crate::chat::cut(&to, 200)), Back::Project { id: p.id, before, now }.into(shown)))
+            let before = project_as(&p, &change);
+            let now = project_as(&store.change_project(&p.id, &change)?, &change);
+            if before == now {
+                return Ok(("It is so already.".into(), with(&shown, json!({ "same": true }))));
+            }
+            let next = if a.field.ends_with("instructions") { " They count from the next question on." } else { "" };
+            Ok::<_, Problem>((format!("Done: {} of the project \"{}\" is \"{}\" now.{next}", a.field, p.name, crate::chat::cut(&words(a.to), 200)), Back::Project { id: p.id.clone(), before, now }.into(shown.clone())))
+        };
+        Ok(save().map_err(broke))
     }
 
     async fn creation(&self, a: &Asked<'_>) -> Did {
@@ -167,18 +191,29 @@ impl Change {
         Ok(("Done.".into(), Back::Creation { id: c.id.clone(), before: CreationMark { pinned: Some(c.pinned), ..CreationMark::default() }, now }.into(shown)))
     }
 
-    fn memory(&self, a: &Asked<'_>, at: &At<'_>) -> Did {
+    async fn memory(&self, a: &Asked<'_>, at: &At<'_>) -> Result<Did, Outcome> {
         let (me, store) = (&self.0, self.0.store());
-        let all = me.facts()?;
-        let old = one_of("remembered fact", &all, a.name, |m| (&m.id, &m.text))?;
         let to = words(a.to);
-        if to.is_empty() {
-            return Err("Give the new sentence in \"to\". To forget something, use remove_from_prometheus.".into());
+        let find = || {
+            if to.is_empty() {
+                return Err("Give the new sentence in \"to\". To forget something, use remove_from_prometheus.".into());
+            }
+            one_of("remembered fact", &me.facts()?, a.name, |m| (&m.id, &m.text)).cloned()
+        };
+        let old = match find() {
+            Ok(old) => old,
+            Err(said) => return Ok(Err(said)),
+        };
+        let shown = with(a.shown, json!({ "names": [to], "go": { "view": "memory" } }));
+        if me.cloud() {
+            me.asks(json!({ "what": "remember", "before": old.text }), &shown, at).await?;
         }
-        me.remembered(at.message_id)?;
-        let now = store.write_fact(Some(&old.id), &as_fact(old, to)).map_err(broke)?;
-        let shown = with(a.shown, json!({ "names": [now.text], "go": { "view": "memory" } }));
-        Ok(("Done.".into(), Back::Facts { before: vec![old.clone()], now: Some(now) }.into(shown)))
+        let save = || {
+            me.remembered(at.message_id)?;
+            let now = store.write_fact(Some(&old.id), &as_fact(&old, to.clone())).map_err(broke)?;
+            Ok(("Done.".into(), Back::Facts { before: vec![old.clone()], now: Some(now) }.into(shown)))
+        };
+        Ok(save())
     }
 
     async fn setting(&self, a: &Asked<'_>, at: &At<'_>) -> Outcome {
@@ -206,11 +241,8 @@ impl Change {
                 return Ok((format!("{} is {readable} already.", s.name), with(&shown, json!({ "same": true }))));
             }
             if (s.name == settings::CLOUD || s.key == "updates") && value == json!(true) {
-                let mut question = shown.clone();
-                question["ask"] = json!({ "what": if s.key == "updates" { "automatic_updates" } else { "memory_cloud" } });
-                let reply = at.ask(question).await;
-                if !reply.yes {
-                    refused = Some(Outcome::refused(&reply, shown));
+                if let Err(no) = me.asks(json!({ "what": if s.key == "updates" { "automatic_updates" } else { "memory_cloud" } }), &shown, at).await {
+                    refused = Some(no);
                     return Err(String::new());
                 }
             }
@@ -330,15 +362,13 @@ impl Tool for Change {
         let field = plain(inputs["field"].as_str().unwrap_or("")).replace(' ', "_");
         let field = if field == "color" { "colour" } else if field == "title" { "name" } else { &field };
         let a = Asked { name: inputs["name"].as_str().unwrap_or("").trim(), field, to: &inputs["to"], shown: &shown };
+        let or_refused = |did: Result<Did, Outcome>| did.map_or_else(|refused| refused, |did| finish(did, shown.clone()));
         let out = match kind(&inputs, &KINDS) {
-            Some("conversation") => match self.conversation(&a, at).await {
-                Ok(did) => finish(did, shown.clone()),
-                Err(refused) => refused,
-            },
-            Some("project") => finish(self.project(&a), shown.clone()),
+            Some("conversation") => or_refused(self.conversation(&a, at).await),
+            Some("project") => or_refused(self.project(&a, at).await),
             Some("creation") => finish(self.creation(&a).await, shown.clone()),
             Some("skill") => finish(self.0.change_skill(a.name, a.field, a.to, &shown), shown.clone()),
-            Some("memory") => finish(self.memory(&a, at), shown.clone()),
+            Some("memory") => or_refused(self.memory(&a, at).await),
             Some("setting") => self.setting(&a, at).await,
             Some("model") => finish(self.model(&a).await, shown.clone()),
             Some("connector") => self.connector(&a).await,

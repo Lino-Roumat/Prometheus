@@ -17,10 +17,11 @@ pub(crate) mod parts;
 mod project;
 mod prompt;
 mod recall;
-mod review;
+pub(crate) mod review;
 mod rounds;
 mod title;
 mod using;
+mod wishes;
 
 pub(crate) use draft::from_js;
 pub(crate) use fit::cut;

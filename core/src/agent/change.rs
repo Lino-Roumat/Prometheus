@@ -15,7 +15,12 @@ use std::fs;
 use std::sync::Arc;
 
 /// Files outside the project are not part of the copy, so there the change is made without one.
-async fn apply(session: &Arc<Session>, place: Place, shown: &Value, at: &At<'_>, how: impl FnOnce(&Session, &mut State, &Place) -> Did + Send + 'static) -> Outcome {
+async fn apply(session: &Arc<Session>, asked: &str, place: Place, shown: &Value, at: &At<'_>, how: impl FnOnce(&Session, &mut State, &Place) -> Did + Send + 'static) -> Outcome {
+    let asked = asked.to_string();
+    let how = move |s: &Session, state: &mut State, place: &Place| {
+        s.folder.still(&asked, place)?;
+        how(s, state, place)
+    };
     if place.inside {
         return session.change(shown, at, move |s, state| how(s, state, &place)).await;
     }
@@ -83,7 +88,7 @@ impl Tool for EditFile {
         };
         let every = inputs["every"] == true || inputs["every"] == "true";
         let round = at.round;
-        apply(&self.0, place, &shown, at, move |_, state, place| {
+        apply(&self.0, word(&inputs, "path"), place, &shown, at, move |_, state, place| {
             let file = Text::read(&place.path, &place.name)?;
             let (words, times) = replace(&file.words, &old, &new, every)?;
             let known = state.seen.get(&place.name).is_some_and(|s| s.knows(&file.words, round));
@@ -126,7 +131,7 @@ impl Tool for WriteFile {
             Err(end) => return end,
         };
         let round = at.round;
-        apply(&self.0, place, &shown, at, move |_, state, place| {
+        apply(&self.0, word(&inputs, "path"), place, &shown, at, move |_, state, place| {
             if !exists(&place.path) {
                 return save(place, None, text, state, true);
             }
@@ -213,7 +218,9 @@ impl Tool for Delete {
             }
         }
         let copied = looked.shown["copied"].clone();
-        self.0.change(&shown, at, move |_, state| {
+        let asked = asked.to_string();
+        self.0.change(&shown, at, move |s, state| {
+            s.folder.still(&asked, &place)?;
             let about = fs::symlink_metadata(&path).map_err(|e| why(&place.name, &e))?;
             let gone = match (about.is_symlink(), about.is_dir()) {
                 (true, _) => fs::remove_file(&path).or_else(|_| fs::remove_dir(&path)),

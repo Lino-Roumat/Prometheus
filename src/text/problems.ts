@@ -36,6 +36,7 @@ const said: Record<string, Say> = {
   network: () => 'The connection could not be made.',
   connection_lost: (app) => `The connection to ${app} was lost. What it wrote is kept.`,
   timed_out: (app) => `${app} took too long.`,
+  reply_too_big: (app) => `${app} sent far more than an answer can be, so Prometheus stopped reading.`,
   not_a_model_server: () => 'Something answered, but it is not a model service.',
   server_error: (app) => `${app} had a problem on its side. Trying again often helps.`,
   refused: (app) => `${app} did not accept the question.`,

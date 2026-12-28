@@ -56,3 +56,24 @@ for (const stage of ['new', 'existing', 'failed']) {
     await expect(box(page)).toHaveValue('words for my next question')
   })
 }
+
+test('what is typed behind a message that is being sent is all that stays', async ({ open, page }) => {
+  await open('ollama')
+  await ask(page, 'first message')
+  await expect(answer(page)).toContainText('You said: first message')
+  let release!: () => void
+  const gate = new Promise<void>(ok => { release = ok })
+  await page.route('**/api/call/ask', async r => {
+    await gate
+    await r.continue()
+  }, { times: 1 })
+  const pending = page.waitForRequest('**/api/call/ask')
+  await ask(page, 'second message')
+  await pending
+  await page.keyboard.type(' and one more')
+  await expect(box(page)).toHaveValue('second message and one more')
+  release()
+  await expect(answer(page)).toContainText('You said: second message')
+  await expect(answer(page)).not.toContainText('one more')
+  await expect(box(page)).toHaveValue('and one more')
+})

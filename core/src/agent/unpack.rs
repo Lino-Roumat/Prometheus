@@ -55,7 +55,7 @@ fn plan(zip: &mut Open, folder: &Folder, to: &Place) -> Result<Plan, String> {
     for n in 0..zip.len() {
         let entry = zip.by_index_raw(n).map_err(|e| format!("The zip is damaged: {e}."))?;
         // some programs write folders the way Windows does
-        let name = entry.name().replace('\\', "/");
+        let name = entry.name().unwrap_or_else(|_| String::from_utf8_lossy(entry.name_raw())).replace('\\', "/");
         if entry.is_dir() || name.ends_with('/') || litter(&name) {
             continue;
         }
@@ -88,7 +88,7 @@ fn plan(zip: &mut Open, folder: &Folder, to: &Place) -> Result<Plan, String> {
 }
 
 /// Returns the names of what could not be read.
-fn unpack(zip: &mut Open, plan: &Plan, state: &mut State) -> Result<Vec<String>, String> {
+fn unpack(zip: &mut Open, plan: &Plan, folder: &Folder, state: &mut State) -> Result<Vec<String>, String> {
     let mut room = LARGEST;
     let mut bad = vec![];
     for (n, place) in &plan.files {
@@ -97,6 +97,7 @@ fn unpack(zip: &mut Open, plan: &Plan, state: &mut State) -> Result<Vec<String>,
             bad.push(place.name.clone());
             continue;
         };
+        folder.still(&place.name, place)?;
         let new = !place.path.exists();
         if let Some(parent) = place.path.parent() {
             fs::create_dir_all(parent).map_err(failed)?;
@@ -184,8 +185,8 @@ impl Tool for Unpack {
             Err(e) => return Outcome::failed(e, shown),
         };
         let after = shown.clone();
-        self.session.change(&shown, at, move |_, state| {
-            let bad = unpack(&mut zip, &plan, state)?;
+        self.session.change(&shown, at, move |s, state| {
+            let bad = unpack(&mut zip, &plan, &s.folder, state)?;
             let names: Vec<String> = plan.files.iter().map(|(_, p)| p.name.clone()).filter(|n| !bad.contains(n)).collect();
             let mut said = format!("Unpacked {} files: {}.", names.len(), few(&names));
             if let Some(own) = &plan.own {

@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn a_branch_with_a_slash_is_told_from_a_folder() {
         let (a, b, c) = ("a".repeat(40), "b".repeat(40), "c".repeat(40));
-        let data = format!("001e# service=git-upload-pack\n0000015{} HEAD\0multi_ack symref=HEAD:refs/heads/main\n003d{} refs/heads/main\n0044{} refs/heads/feat/one\n003e{} refs/tags/v1\n0000", format!("5{a}"), a, b, c);
+        let data = format!("001e# service=git-upload-pack\n00000155{} HEAD\0multi_ack symref=HEAD:refs/heads/main\n003d{} refs/heads/main\n0044{} refs/heads/feat/one\n003e{} refs/tags/v1\n0000", a, a, b, c);
         let refs = read_refs(data.as_bytes());
         assert_eq!(refs.len(), 4, "{refs:?}");
         let is = |place: &str| choose(&refs, place);

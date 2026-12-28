@@ -2,77 +2,11 @@
 
 mod common;
 use common::game::asking;
+use common::inside::*;
 use common::*;
 use prometheus_core::events::Event;
 use serde_json::{json, Value};
 use std::time::Duration;
-
-const FREE: &str = "openrouter::google/gemma-4-31b:free";
-
-struct Inside(Trial);
-
-impl Inside {
-    async fn new() -> Inside {
-        Inside(Trial::new(&["strata"]).await)
-    }
-
-    /// Lets the model use a tool in a new conversation. Returns the conversation and the step once it is over.
-    async fn does(&self, tool: &str, inputs: Value) -> (String, Value) {
-        self.does_as(QWEN, tool, inputs).await
-    }
-
-    async fn does_as(&self, model: &str, tool: &str, inputs: Value) -> (String, Value) {
-        let chat = self.0.ask(None, model, &format!("Use: {tool} {inputs}")).await;
-        let m = self.0.done(&chat).await;
-        (chat, m["steps"][0].clone())
-    }
-
-    /// The same for something that asks first.
-    async fn asks(&self, tool: &str, inputs: Value) -> (String, Value) {
-        let chat = self.0.ask(None, QWEN, &format!("Use: {tool} {inputs}")).await;
-        let m = self.0.until(&chat, |m, _| asking(m).is_some()).await;
-        (chat, asking(&m).unwrap().clone())
-    }
-
-    async fn reply(&self, chat: &str, step: &Value, mut reply: Value) -> Value {
-        reply["id"] = step["id"].clone();
-        self.0.call("reply", reply).await;
-        self.0.done(chat).await["steps"][0].clone()
-    }
-
-    async fn undo(&self, step: &Value) {
-        self.0.call("undo_step", json!({ "id": step["id"] })).await;
-    }
-
-    async fn start(&self) -> Value {
-        self.0.call("start", json!({})).await
-    }
-
-    async fn project(&self, name: &str) -> Value {
-        self.0.call("save_project", json!({ "name": name })).await
-    }
-
-    async fn projects(&self) -> Vec<Value> {
-        self.start().await["projects"].as_array().unwrap().clone()
-    }
-
-    async fn facts(&self) -> Vec<String> {
-        let all = self.0.call("memories", json!({})).await;
-        all.as_array().unwrap().iter().map(|m| m["text"].as_str().unwrap().into()).collect()
-    }
-
-    /// What the model was told after it used the tool, as the pretend one repeats it.
-    async fn found(&self, chat: &str) -> String {
-        self.0.done(chat).await["body"].as_str().unwrap().split_once("I found: ").unwrap().1.trim().into()
-    }
-
-    /// A chat with something the pretend model answered.
-    async fn talked(&self, words: &str) -> String {
-        let chat = self.0.ask(None, QWEN, words).await;
-        self.0.done(&chat).await;
-        chat
-    }
-}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_setting_changes_at_once_and_can_be_taken_back() {
@@ -161,7 +95,8 @@ async fn a_project_is_made_filled_and_changed() {
     i.undo(&moved).await;
     assert_eq!(i.0.chat(&here).await["chat"]["projectId"], Value::Null);
 
-    let (_, more) = i.does("change_in_prometheus", json!({ "what": "project", "name": "Garden", "field": "add_to_instructions", "to": "Use metres." })).await;
+    let (chat, more) = i.asks("change_in_prometheus", json!({ "what": "project", "name": "Garden", "field": "add_to_instructions", "to": "Use metres." })).await;
+    let more = i.reply(&chat, &more, json!({ "yes": true })).await;
     assert_eq!(i.projects().await[0]["instructions"], "Answer in short lists.\nUse metres.");
     i.undo(&more).await;
     assert_eq!(i.projects().await[0]["instructions"], "Answer in short lists.");
@@ -172,43 +107,6 @@ async fn a_project_is_made_filled_and_changed() {
     let (_, step) = i.does("add_to_prometheus", json!({ "what": "project", "name": "Mistake" })).await;
     i.undo(&step).await;
     assert_eq!(i.projects().await.len(), 1);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn the_person_decides_what_goes() {
-    let i = Inside::new().await;
-    let (a, b, c) = (i.talked("Write this: one").await, i.talked("Write this: two").await, i.talked("Write this: three").await);
-    for (id, title) in [(&a, "Old a"), (&b, "Old b"), (&c, "Old c")] {
-        i.0.call("change_chat", json!({ "id": id, "title": title })).await;
-    }
-    let use_it = json!({ "what": "conversation", "names": ["Old a", "old b", "Old z"], "how": "archive" });
-    let (chat, step) = i.asks("remove_from_prometheus", use_it.clone()).await;
-    let ask = &step["shown"]["ask"];
-    assert_eq!((&ask["what"], &ask["items"][0]["name"], &ask["items"][1]["name"], ask["items"].as_array().unwrap().len()), (&json!("remove"), &json!("Old a"), &json!("Old b"), 2));
-    assert_eq!(i.0.chat(&a).await["chat"]["archived"], false, "nothing happens before the yes");
-    let step = i.reply(&chat, &step, json!({ "yes": true, "picked": [1] })).await;
-    assert_eq!((&step["state"], &step["shown"]["names"]), (&json!("done"), &json!(["Old b"])));
-    let said = i.found(&chat).await;
-    assert!(said.contains("The person kept: \"Old a\"") && said.contains("no conversation called \"Old z\""), "{said}");
-    assert_eq!((&i.0.chat(&a).await["chat"]["archived"], &i.0.chat(&b).await["chat"]["archived"]), (&json!(false), &json!(true)));
-    i.undo(&step).await;
-    assert_eq!(i.0.chat(&b).await["chat"]["archived"], false);
-
-    let (chat, step) = i.asks("remove_from_prometheus", use_it).await;
-    let step = i.reply(&chat, &step, json!({ "yes": false })).await;
-    assert_eq!(step["state"], "refused");
-    assert_eq!(i.0.chat(&a).await["chat"]["archived"], false);
-
-    let (chat, step) = i.asks("remove_from_prometheus", json!({ "what": "conversation", "names": ["Old a", "Old b"], "how": "delete" })).await;
-    let step = i.reply(&chat, &step, json!({ "yes": true })).await;
-    assert_eq!(step["shown"]["back"], Value::Null, "what is deleted can't be brought back");
-    assert_eq!(i.0.code("chat", json!({ "id": a })).await, "not_found");
-
-    // the conversation it is asked in goes once it has said so
-    let (chat, step) = i.asks("remove_from_prometheus", json!({ "what": "conversation", "names": ["this"], "how": "delete" })).await;
-    assert_eq!(step["shown"]["ask"]["here"], true);
-    i.0.call("reply", json!({ "id": step["id"], "yes": true })).await;
-    wait_for("the end of it", async || i.0.try_call("chat", json!({ "id": chat })).await.is_err()).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -266,34 +164,6 @@ async fn a_project_goes_with_its_main_conversation() {
     assert!(i.projects().await.is_empty());
     assert_eq!(i.0.code("chat", json!({ "id": main })).await, "not_found", "its conversations go too");
     assert_eq!(i.0.chat(&chat).await["messages"][1]["steps"][0]["state"], "done");
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn memory_is_kept_changed_and_forgotten() {
-    let i = Inside::new().await;
-    // a model here leaves it to what looks for facts after each answer
-    let (_, step) = i.does("add_to_prometheus", json!({ "what": "memory", "text": "You have a boat." })).await;
-    assert_eq!((&step["shown"]["same"], i.facts().await.len()), (&json!(true), 0));
-    i.0.connect_online().await;
-    let (_, saved) = i.does_as(FREE, "add_to_prometheus", json!({ "what": "memory", "text": "You have two boats." })).await;
-    assert_eq!(i.facts().await, ["You have two boats."]);
-    i.undo(&saved).await;
-    assert!(i.facts().await.is_empty());
-
-    for text in ["You have a boat.", "You live in Lyon."] {
-        i.0.call("write_fact", json!({ "text": text, "kind": "you" })).await;
-    }
-    let (_, step) = i.does("change_in_prometheus", json!({ "what": "memory", "name": "You have a boat", "to": "You have a sailing boat." })).await;
-    assert!(i.facts().await.contains(&"You have a sailing boat.".to_string()));
-    i.undo(&step).await;
-    assert!(i.facts().await.contains(&"You have a boat.".to_string()));
-
-    let (chat, step) = i.asks("remove_from_prometheus", json!({ "what": "memory", "names": ["everything"], "how": "delete" })).await;
-    assert_eq!(step["shown"]["ask"]["items"].as_array().unwrap().len(), 2);
-    let step = i.reply(&chat, &step, json!({ "yes": true })).await;
-    assert!(i.facts().await.is_empty());
-    i.undo(&step).await;
-    assert_eq!(i.facts().await.len(), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -358,28 +228,6 @@ async fn models_and_connectors() {
     let (chat, step) = i.asks("remove_from_prometheus", json!({ "what": "connector", "names": ["OpenRouter"], "how": "delete" })).await;
     i.reply(&chat, &step, json!({ "yes": true })).await;
     assert!(!i.0.call("sources", json!({})).await.to_string().contains("OpenRouter"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_model_online_learns_nothing_that_stays_here() {
-    let i = Inside::new().await;
-    i.0.connect_online().await;
-    i.talked("My secret garden").await;
-    i.0.call("write_fact", json!({ "text": "You have a boat.", "kind": "you" })).await;
-    let said = i.found(&i.does_as(FREE, "look_in_prometheus", json!({ "what": "conversations" })).await.0).await;
-    assert!(!said.contains("secret") && said.contains("1 conversations were answered by models on the person's PC"), "{said}");
-    assert!(!i.found(&i.does_as(FREE, "look_in_prometheus", json!({ "what": "conversations", "words": "My secret garden" })).await.0).await.contains("You said"));
-    let (chat, step) = i.does_as(FREE, "look_in_prometheus", json!({ "what": "memory" })).await;
-    assert_eq!(step["state"], "failed");
-    assert!(!i.found(&chat).await.contains("boat"));
-
-    // it can save what it is told, and turning memory on for it is the person's to decide
-    i.does_as(FREE, "add_to_prometheus", json!({ "what": "memory", "text": "You like tea." })).await;
-    assert_eq!(i.facts().await.len(), 2);
-    let (chat, step) = i.asks("change_in_prometheus", json!({ "what": "setting", "name": "memory_for_cloud_models", "to": "on" })).await;
-    assert_eq!(step["shown"]["ask"]["what"], "memory_cloud");
-    i.reply(&chat, &step, json!({ "yes": true })).await;
-    assert_eq!(i.start().await["settings"]["memoryCloud"], true);
 }
 
 #[tokio::test(flavor = "multi_thread")]

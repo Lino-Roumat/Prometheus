@@ -176,7 +176,7 @@ async fn projects_are_exported() {
     let to = t.folder.path().join("all.zip");
     t.app.export(&to).await.unwrap();
     let mut zip = zip::ZipArchive::new(std::fs::File::open(&to).unwrap()).unwrap();
-    let mut names: Vec<String> = zip.file_names().map(String::from).collect();
+    let mut names: Vec<String> = zip.file_names().map(|n| n.unwrap().into()).collect();
     names.sort();
     assert_eq!(names, ["Projects/Start a company/Files/ideas.md", "Projects/Start a company/Instructions.md", "everything.json"]);
     let mut all = String::new();

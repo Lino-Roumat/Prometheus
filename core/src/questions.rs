@@ -1,7 +1,7 @@
 //! Asking, asking again, and opening a chat. Part of `call`, see calls.rs.
 
 use crate::calls::answer;
-use crate::chat::first_title;
+use crate::chat::{first_title, review};
 use crate::models::Model;
 use crate::problem::{Problem, Result};
 use crate::store::{NewAnswer, NewChat, NewQuestion};
@@ -50,7 +50,20 @@ impl App {
         let chat = self.store.chat(id)?;
         let mut messages = self.store.messages(id)?;
         let running = self.answers.catch_up(id, &mut messages);
-        answer(json!({ "chat": chat, "messages": messages, "running": running, "versions": self.store.versions(id)? }))
+        let read_only = review::requested(&messages, chat.project_id.is_some());
+        answer(json!({ "chat": chat, "messages": messages, "running": running, "versions": self.store.versions(id)?, "readOnly": read_only }))
+    }
+
+    /// The button beside "Read-only". It counts from the newest question on, so that trying again works as well.
+    pub(crate) fn allow_changes(&self, chat: &str) -> Result<Value> {
+        {
+            let _one = self.answers.one.lock().unwrap_or_else(|e| e.into_inner());
+            self.answers.check_free(chat)?;
+            if let Some(q) = self.store.messages(chat)?.iter().rfind(|m| review::says(m)) {
+                self.store.allow_changes(&q.id)?;
+            }
+        }
+        self.show(chat)
     }
 
     /// Refused before anything is saved, so the person's text and picture stay in the message box.

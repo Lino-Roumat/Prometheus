@@ -78,7 +78,7 @@ async fn an_answer_waits_for_clicks_and_goes_on_in_a_new_one() {
     let to = t.folder.path().join("all.zip");
     t.app.export(&to).await.unwrap();
     let mut zip = zip::ZipArchive::new(std::fs::File::open(&to).unwrap()).unwrap();
-    let name = zip.file_names().find(|n| n.ends_with(".md") && n.starts_with("Chats/")).unwrap().to_string();
+    let name = zip.file_names().map(|n| n.unwrap().to_string()).find(|n| n.ends_with(".md") && n.starts_with("Chats/")).unwrap();
     let page = std::io::read_to_string(zip.by_name(&name).unwrap()).unwrap();
     assert!(page.contains("Let me look.\n\nWho comes along? Two of us\n"), "{page}");
 }
@@ -178,7 +178,7 @@ async fn a_quiz_stays_and_the_model_hears_how_it_went() {
     let to = t.folder.path().join("all.zip");
     t.app.export(&to).await.unwrap();
     let mut zip = zip::ZipArchive::new(std::fs::File::open(&to).unwrap()).unwrap();
-    let name = zip.file_names().find(|n| n.ends_with(".md") && n.starts_with("Chats/")).unwrap().to_string();
+    let name = zip.file_names().map(|n| n.unwrap().to_string()).find(|n| n.ends_with(".md") && n.starts_with("Chats/")).unwrap();
     let page = std::io::read_to_string(zip.by_name(&name).unwrap()).unwrap();
     assert!(page.contains("Right: Yangtze. You chose:") && page.contains("It is 6,300 km long."), "{page}");
 }

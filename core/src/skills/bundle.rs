@@ -70,7 +70,7 @@ pub fn from_zip(data: &[u8], top: bool) -> Result<Vec<Opened>> {
     let mut all: BTreeMap<String, (usize, u64)> = BTreeMap::new();
     for n in 0..zip.len() {
         let e = zip.by_index_raw(n).map_err(broken)?;
-        let name = e.name().replace('\\', "/");
+        let Ok(name) = e.name().map(|n| n.replace('\\', "/")) else { continue };
         if e.is_dir() || name.ends_with('/') || e.is_symlink() || e.encrypted() {
             continue;
         }

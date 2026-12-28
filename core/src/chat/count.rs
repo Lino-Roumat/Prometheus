@@ -34,7 +34,7 @@ impl Count {
         all.limit = limit;
         all.input_guessed |= end.read.is_none();
         all.output_guessed |= end.written.is_none();
-        all.speed = (self.timed > 0 && self.ms > 0).then(|| self.timed as f64 * 1000.0 / self.ms as f64);
+        all.speed = (self.timed > 0 && self.ms > 0).then_some(self.timed as f64 * 1000.0 / self.ms as f64);
         all.clone()
     }
 }

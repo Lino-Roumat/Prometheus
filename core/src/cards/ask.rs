@@ -188,7 +188,7 @@ mod tests {
         let good = json!([{ "question": "Where to?", "choices": [{ "name": "Lisbon", "about": "By the sea" }, { "name": "Porto" }], "suggest": "Porto" }]);
         let one = Question { question: "Where to?".into(), choices: vec![Choice { name: "Lisbon".into(), about: "By the sea".into() }, Choice { name: "Porto".into(), about: String::new() }], several: false, suggest: Some(1) };
         for inputs in [json!({ "questions": good }), json!({ "questions": good.to_string() }), json!({ "questions": good[0] }), good[0].clone()] {
-            assert_eq!(read(&inputs), [one.clone()], "{inputs}");
+            assert_eq!(read(&inputs), std::slice::from_ref(&one), "{inputs}");
         }
         let odd = read(&json!({ "questions": [
             { "text": "Which?", "options": ["A) Red", "B) Blue", "Other (please say)", "B) Blue"], "several": "true", "suggest": "Red" },
