@@ -32,3 +32,24 @@ test('what a game still fetches is told', () => {
   expect(fetched(page)).toEqual({ sites: ['pics.org', 'sounds.net'], files: ['hero.png', 'enemy.png', 'assets/sky.png'] })
   expect(fetched('<a href="https://a.org">a</a><script>makeGame({})</script>')).toEqual({ sites: [], files: [] })
 })
+
+test('missing files and malformed addresses stay visible beside responsive images', () => {
+  expect(fetched('<img src="hero file.png">')).toEqual({ sites: [], files: ['hero file.png'] })
+  expect(fetched(`<img src="https://" srcset="data:image/png;base64,AA 1x, //pics.example/b.png 2x">
+    <source srcset='small.png, big.png 2x'><img src="https://[bad">
+    <link imagesrcset="https://pics.example/c.png 3x">`)).toEqual({
+    sites: ['pics.example'], files: ['https://', 'https://[bad', 'small.png', 'big.png'],
+  })
+})
+
+test('only modules and assets left outside the bundle need a warning', async () => {
+  const page = `<script src="game-kit.js"></script><img src="data:image/png;base64,AA">
+    <script type="module">import { Scene } from "https://esm.sh/three"</script>`
+  expect(fetched(page)).toEqual({ sites: [], files: [] })
+  expect(await alone(page)).toContain('/* three.js')
+  expect(fetched(`<script type="importmap">{"imports":{"level":"https://maps.example/a.js"}}</script>
+    <script type="module">import { map } from "https://example.org/levels.js"
+    import 'level'; export * from "./local.js"; import("https://cdn.example/extra")</script>`)).toEqual({
+    sites: ['example.org', 'maps.example', 'cdn.example'], files: ['./local.js'],
+  })
+})

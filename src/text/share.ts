@@ -5,8 +5,8 @@ export const share = {
   open: 'Share your game',
   about: 'Whoever plays it doesn’t need Prometheus.',
   file: 'Send it to someone',
-  fileAbout: 'The whole game becomes one file. Send it by mail, in a chat or on a USB stick. It opens in any browser on a computer.',
-  offline: 'It needs no internet, because everything is inside.',
+  fileAbout: 'Save the game as an HTML file. Open it in a browser to test it before sharing.',
+  offline: 'No outside files detected. Try playing with the internet turned off.',
   save: 'Save the game',
   saved: 'Saved',
   size: (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`),
@@ -30,5 +30,5 @@ export const share = {
   /** For a model, when we can't read in the code which keys there are. */
   keysWords: 'Add buttons on the screen for every key this game uses. Put this at the end of the page, with the keys of this game: <script>touchKeys(\'ArrowLeft\', \'ArrowRight\', \'Space\')</script>. touchKeys is there already and makes the buttons.',
   sites: (all: string[]) => `It still needs the internet, for ${all.join(', ')}.`,
-  files: (all: string[]) => `It asks for files that aren’t in it: ${all.join(', ')}.`,
+  files: (all: string[]) => `Check these files or addresses before sharing: ${all.join(', ')}.`,
 }

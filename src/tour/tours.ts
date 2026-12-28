@@ -25,7 +25,7 @@ export interface Tour {
 }
 
 export const tours: Tour[] = [
+  { version: '1.37.0', stops: [{ words: t.checkGame, picture: OneFile }] },
   { version: '1.36.0', stops: [{ words: t.share, picture: OneFile }] },
   { version: '1.35.0', stops: [{ words: t.sounds, picture: Heard }, { words: t.shaped, picture: Another }] },
-  { version: '1.34.1', stops: [{ words: t.kept, go: 'settings', at: 'updates' }] },
 ]
