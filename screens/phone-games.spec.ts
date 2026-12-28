@@ -49,3 +49,24 @@ test('a phone draws a sprite with a finger', async ({ add }) => {
   await expect(maker).toHaveCount(0)
   await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
 })
+
+test('a phone chooses a sound with a finger', async ({ add }) => {
+  const { phone } = await add('strata')
+  await menu(phone, 'Creations')
+  await phone.getByRole('button', { name: 'Make a game' }).tap()
+  await phone.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Seen from above' }).tap()
+  await phone.getByRole('button', { name: 'Lost Key' }).tap()
+  await phone.getByRole('button', { name: 'Change the sounds' }).tap()
+  const maker = phone.getByRole('dialog', { name: 'Sound maker' })
+  await maker.getByRole('button', { name: 'Coin coin' }).tap()
+  const wrong = await maker.evaluate((d) => [...d.querySelectorAll('button, input')].flatMap((e) => {
+    const r = (e.closest('label') ?? e).getBoundingClientRect()
+    return r.right > innerWidth + 1 || r.left < -1 || r.height < 43 || r.width < 43 ? [`${e.getAttribute('aria-label') ?? e.textContent} ${Math.round(r.width)} by ${Math.round(r.height)}`] : []
+  }))
+  expect(wrong).toEqual([])
+  if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/sound-maker-phone.png` })
+  await maker.getByRole('button', { name: 'gem', exact: true }).tap()
+  await maker.getByRole('button', { name: 'Keep it in the game' }).tap()
+  await expect(maker).toHaveCount(0)
+  await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
+})

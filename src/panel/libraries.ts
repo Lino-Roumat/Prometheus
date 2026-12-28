@@ -15,6 +15,8 @@ const KIT = { load: ['phaser', 'game-kit'], is: 'phaser' }
 /** Ready pixel pictures, for games without the kit. The kit has them inside. Not only "sprites.js", because many games
  *  call a file of their own so. */
 const SPRITES = { load: ['ready-sprites'], is: 'ready-sprites' }
+/** Ready sounds and music, in the same way. */
+const SOUNDS = { load: ['ready-sounds'], is: 'ready-sounds' }
 const KNOWN: Record<string, Known> = {
   react: REACT,
   'react-dom': { load: ['react'], is: 'react-dom' },
@@ -31,6 +33,8 @@ const KNOWN: Record<string, Known> = {
   'game-kit.js': KIT,
   'ready-sprites': SPRITES,
   'ready-sprites.js': SPRITES,
+  'ready-sounds': SOUNDS,
+  'ready-sounds.js': SOUNDS,
   'chart.js': { load: ['chart'], is: 'chart' },
   d3: { load: ['d3'], is: 'd3' },
   mermaid: { load: ['mermaid'], is: 'mermaid' },
@@ -40,11 +44,11 @@ const KNOWN: Record<string, Known> = {
   'font-awesome': AWESOME,
   '@fortawesome/fontawesome-free': AWESOME,
 }
-const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', 'ready-sprites', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
+const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', 'ready-sprites', 'ready-sounds', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
 
 /** The library behind an address on the internet or a name in an import. */
 export function knownAt(address: string): Known | null {
-  const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=(?:game-kit|ready-sprites)\.js$)/, '')
+  const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=(?:game-kit|ready-sprites|ready-sounds)\.js$)/, '')
   if (/^[./]/.test(at) && !at.startsWith('//')) return null
   const web = /^(?:https?:)?\/\/([^/]+)\/?(.*)$/i.exec(at)
   if (!web) return byName(at)
@@ -93,10 +97,13 @@ const RUNS = /^(?:module|text\/(?:babel|jsx|component))$/i
 /** Light was counted in another way before this version of Three.js. */
 const NEW_LIGHT = 155
 
+const own = (name: string) => new RegExp(`\\b(?:function|const|let|var|class)\\s+${name}\\b`)
 /** It draws ready pictures. They are brought also without the line that asks for them, because a small model that was told
  *  to add this line wrote it over the beginning of its script. */
-export const drawsSprites = (page: string) =>
-  /(?<![.\w$])sprite(?:\.(?:url|walk|make|instead))?\(\s*["'`{]/.test(page) && !/\b(?:function|const|let|var|class)\s+sprite\b/.test(page)
+export const drawsSprites = (page: string) => /(?<![.\w$])sprite(?:\.(?:url|walk|make|instead))?\(\s*["'`{]/.test(page) && !own('sprite').test(page)
+/** The same for ready sounds and music. */
+export const makesSounds = (page: string) =>
+  /(?<![.\w$])ready(?:Sound|Music)\(/.test(page) || ['sound', 'music'].some((what) => new RegExp(`(?<![.\\w$])${what}(?:\\.make)?\\(\\s*["'\`]`).test(page) && !own(what).test(page))
 
 /** The page without the addresses of libraries, and the marks in front of it that bring them in. */
 export function withLibraries(html: string): { marks: string; html: string } {
@@ -143,6 +150,7 @@ export function withLibraries(html: string): { marks: string; html: string } {
   html = html.replace(/@import\s+(?:url\(\s*)?["']?(?:https?:)?\/\/fonts\.[^;"']+["']?\s*\)?\s*;/gi, gone)
   if (jsx) ['react', 'jsx'].forEach((l) => load.add(l))
   if (!load.has('game-kit') && drawsSprites(html)) load.add('ready-sprites')
+  if (!load.has('game-kit') && makesSounds(html)) load.add('ready-sounds')
 
   const files = ORDER.filter((l) => load.has(l)).map((l) => `<script library="${l}"></script>`)
   if (three < NEW_LIGHT) files.push('<script>__prometheus.oldThree()</script>')

@@ -55,7 +55,7 @@ fn save(s: &Session, place: &Place, old: Option<&Text>, new: String, state: &mut
     let mut said = format!("{} {}: {added} lines added, {removed} removed.", if old.is_none() { "Made" } else { "Changed" }, place.name);
     match kit::beside(&s.folder, &s.screen, place, &file.words) {
         Ok(all) => for file in all {
-            let what = if file.name.ends_with("game-kit.js") { "the kit and Phaser 4" } else { "the ready pictures" };
+            let what = kit::is(&file.name);
             said.push_str(&format!(" {} was put beside it: {what}, ready to use. Leave that file as it is.", file.name));
             state.made.insert(file.name);
         },

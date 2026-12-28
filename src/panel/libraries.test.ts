@@ -78,3 +78,10 @@ test('the ready sprites come without the line that asks for them', () => {
   for (const code of ["this.add.sprite(1, 2, 'hero')", "const sprite = (n) => n; sprite('a')", "function sprite(n) {} sprite('a')", "drawSprite('a')", 'sprite(x)']) expect(marks(code)).toBe('')
   expect(withLibraries(`<script src="game-kit.js"></script><script>sprite('bat')</script>`).marks).not.toContain('ready-sprites')
 })
+
+test('the ready sounds come without the line that asks for them', () => {
+  const marks = (code: string) => withLibraries(`<canvas></canvas><script>${code}</script>`).marks
+  for (const code of ["sound('coin')", "music('dungeon')", "if (won) { readySound('win') }", "sound.make('zap', [1, , 900])"]) expect(marks(code)).toBe('<script library="ready-sounds"></script>')
+  for (const code of ["this.sound.play('coin')", "const sound = (n) => n; sound('a')", "function music(n) {} music('a')", "playSound('coin')", 'sound(x)']) expect(marks(code)).toBe('')
+  expect(withLibraries(`<script src="game-kit.js"></script><script>sound('coin')</script>`).marks).not.toContain('ready-sounds')
+})

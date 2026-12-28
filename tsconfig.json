@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "screens", "libraries/kit", "libraries/sprites", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "screens", "libraries/kit", "libraries/sprites", "libraries/sounds", "vite.config.ts", "playwright.config.ts"]
 }

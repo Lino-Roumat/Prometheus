@@ -61,14 +61,18 @@ export class Pusher {
     const box = this.on(column, row, 'box')[0]
     if (box ? !free(column + x, row + y) : !free(column, row)) {
       // what is in the way may still say something
-      if (!box) this.on(column, row).filter((p) => p.piece.solid).forEach((p) => p.piece.touch?.(game, p))
+      if (!box) this.on(column, row).filter((p) => p.piece.solid).forEach((p) => game.touched(p))
       return
     }
     const moves: [PieceOnMap, number, number][] = [[game.hero, column, row]]
     if (box) moves.push([box, column + x, row + y])
     this.before.push(moves.map(([p]) => { const a = this.at(p); return [p, a.column, a.row] }))
     game.steps++
-    this.go(moves, () => this.on(column, row).filter((p) => !p.piece.solid).forEach((p) => p.piece.touch?.(game, p)))
+    game.noises.make(box ? 'box' : 'step')
+    this.go(moves, () => {
+      if (box && this.on(column + x, row + y, 'goal').length) game.noises.make('goal')
+      this.on(column, row).filter((p) => !p.piece.solid).forEach((p) => game.touched(p))
+    })
   }
 
   leansOn = () => false

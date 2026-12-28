@@ -11,5 +11,6 @@ test('a game that leaves Prometheus takes with it what it counts on', async () =
   expect(await whole(asks)).toBe(has)
   // also when nobody wrote that it needs them
   expect(await whole(`<script>sprite('bat')</script>`)).toBe(has)
+  expect(await whole(`<script>sound('coin')</script>`)).toContain('/* /libraries/ready-sounds.js */')
   expect(await whole('<script>let a = 1</script>')).toBe('<script>let a = 1</script>')
 })

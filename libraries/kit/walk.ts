@@ -50,6 +50,7 @@ export class Walker {
     this.sinceWish = tapped('jump') ? 0 : this.sinceWish + seconds
     if (this.sinceWish < EARLY && this.sinceGround < LATE) {
       body.setVelocityY(-numbers.jump!)
+      this.game.noises.make('jump')
       this.sinceWish = this.sinceGround = 9
       this.rising = true
     }

@@ -17,6 +17,7 @@ makeGame({
   kind: 'jump', // or 'above' when it is seen from above, or 'puzzle' to push boxes
   numbers: { speed: 220, jump: 520, gravity: 1200, enemySpeed: 60, lives: 3 },
   looks: { back: '#a5d8ff', wall: 'crate', hero: 'knight', enemy: 'slime purple', coin: 'coin', door: 'door' },
+  music: 'adventure',
   levels: [
     'ready',
     // the next level goes here
@@ -27,7 +28,7 @@ makeGame({
 
 Looks: back, wall, hero, enemy, coin, door, spike, key, box, goal. Each is a ready picture, with a colour if you like ('slime purple'), or one sign ('🐸'), or a colour.
 Ready pictures: knight, mage, rogue, archer, viking, king, princess, slime, skeleton, bat, ghost, goblin, spider, zombie, devil, golem, rat, snake, dragon, potion, chest, coin, heart, gem, bomb, key, sword, wall, floor, grass, water, lava, rock, door, stairs, spikes, crate.
-Score, lives, title and sliders are there already. Give makeGame nothing that is not named here.
+Score, lives, title, sliders and sounds are there already. Give makeGame nothing that is not named here.
 
 A new level is one drawing in front of the line "// the next level goes here". Write only the new one, never the old ones again:
     `

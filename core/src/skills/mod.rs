@@ -5,7 +5,8 @@
 //! - `tongue.rs` puts the words for the tools there are here. `command.rs` and `tool.rs` start one, `taught.rs` tells
 //!   the model about it.
 //! - `ready.rs` holds those that come with Prometheus, `programs.rs` lets one run its own programs.
-//! - `pictures.rs` tells of the ready pictures for games, in chats where the skill for games was not used.
+//! - `pictures.rs` and `sounds.rs` tell of the ready pictures and sounds for games, mostly in chats where the skill for
+//!   games was not used.
 //! - `make.rs` is for the person's own, and those a model writes for them.
 //!
 //! A skill gives a model words and never a right: whatever it does goes through the same tools and the same
@@ -20,6 +21,7 @@ pub(crate) mod pictures;
 pub(crate) mod programs;
 mod read;
 mod ready;
+pub(crate) mod sounds;
 mod taught;
 mod tongue;
 mod tool;

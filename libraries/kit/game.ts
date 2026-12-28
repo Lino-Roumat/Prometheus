@@ -5,9 +5,11 @@ import type {} from 'phaser'
 import type { Keys } from './keys'
 import { isEmpty, type Level } from './levels'
 import { BACKS, drawing, inStyle, isSprite, LOOKS, SQUARE, walks } from './looks'
+import { Noises } from './noises'
 import type { Given } from './numbers'
 import { READY } from './ready'
 import type { Screen } from './screen'
+import { isOn, turn } from '../sounds/player'
 import type { Words } from './words'
 import { Steps } from './steps'
 import { Pusher } from './push'
@@ -21,6 +23,8 @@ export interface Piece {
   is?: string
   /** A colour, or a sign such as 🐸. */
   look?: string
+  /** What is heard when the hero takes it or something ends it, such as 'potion'. */
+  sound?: string
   /** Nobody gets through. */
   solid?: boolean
   /** How wide and high it is for others, in parts of the picture. A square has 32. */
@@ -48,6 +52,10 @@ export interface Told {
   kind?: Kind
   numbers?: Record<string, Given>
   looks?: Record<string, string>
+  /** What is heard, by the name of the piece or of what happens. `false` for a game without sounds. */
+  sounds?: Record<string, string> | false
+  /** Goes round while it is played, such as 'dungeon'. */
+  music?: string
   /** The game's own pieces, by the letter that stands for them. */
   pieces?: Record<string, Piece & { name?: string }>
   levels?: (string | string[])[]
@@ -81,13 +89,16 @@ export class Game {
   private walls!: Phaser.Physics.Arcade.StaticGroup
   private movers!: Phaser.Physics.Arcade.Group
   private safeUntil = 0
+  readonly noises: Noises
   private mover!: Walker | Pusher
   private walking = new Steps()
   private from = { x: 0, y: 0 }
   /** What the level had at its start, so a door knows whether it waits for something. */
   private had: Record<string, number> = {}
 
-  constructor(readonly told: Told, readonly kind: Kind, readonly levels: Level[], readonly numbers: Record<string, number>, readonly pieces: Record<string, Piece>, private letters: Record<string, string>, readonly keys: Keys, private screen: Screen, private words: Words) {}
+  constructor(readonly told: Told, readonly kind: Kind, readonly levels: Level[], readonly numbers: Record<string, number>, readonly pieces: Record<string, Piece>, private letters: Record<string, string>, readonly keys: Keys, private screen: Screen, private words: Words) {
+    this.noises = new Noises(told.sounds, told.music)
+  }
 
   // ---- what a game of its own may use ----
 
@@ -137,6 +148,7 @@ export class Game {
 
   remove(p: PieceOnMap) {
     if (!this.on.includes(p)) return
+    if (this.state === 'play') this.noises.gone(p.name, p.piece)
     this.on = this.on.filter((o) => o !== p)
     p.destroy()
   }
@@ -145,6 +157,7 @@ export class Game {
   hurt() {
     if (this.state !== 'play' || this.scene.time.now < this.safeUntil) return
     if (--this.lives <= 0) return this.lose()
+    this.noises.make('hurt')
     this.safeUntil = this.scene.time.now + SAFE
     this.scene.cameras.main.shake(120, 0.008)
     this.mover.back(this.from)
@@ -159,14 +172,15 @@ export class Game {
   next() {
     if (this.state !== 'play') return
     if (this.level + 1 >= this.levels.length) return this.win()
+    this.noises.make('door')
     this.open(this.level + 1)
     this.say(`${this.words.level} ${this.level + 1}`, 1.5)
   }
   win() {
-    this.end(this.words.won)
+    this.end(this.words.won, 'win')
   }
   lose() {
-    this.end(this.words.lost)
+    this.end(this.words.lost, 'lose')
   }
 
   /** Why the door doesn't open yet, in words for the player. Empty when it does. */
@@ -189,6 +203,8 @@ export class Game {
     this.lives = this.numbers.lives ?? 3
     this.state = 'play'
     this.screen.uncover()
+    this.noises.make('start')
+    this.noises.play()
     this.open(0)
   }
 
@@ -203,9 +219,11 @@ export class Game {
     this.scene.scene.restart()
   }
 
-  private end(words: string) {
+  private end(words: string, noise: string) {
     if (this.state === 'over') return
     this.state = 'over'
+    this.noises.quiet()
+    this.noises.make(noise)
     let best = this.score
     try {
       best = Math.max(best, Number(localStorage.getItem(BEST) ?? 0))
@@ -292,13 +310,20 @@ export class Game {
     }
     for (const p of [...this.on]) {
       if (p === this.hero || !p.active || this.state !== 'play') continue
-      if (p.piece.touch && (p.piece.solid ? this.mover.leansOn(p) : touch(p, this.hero))) p.piece.touch(this, p)
+      if (p.piece.touch && (p.piece.solid ? this.mover.leansOn(p) : touch(p, this.hero))) this.touched(p)
       for (const [name, then] of Object.entries(p.piece.meets ?? {})) {
         for (const other of name === 'wall' ? this.on.filter((o) => o.piece.solid) : this.all(name)) if (p.active && other !== p && touch(p, other)) then(this, p, other)
       }
     }
     const level = this.levels[this.level]!
     if (this.kind === 'jump' && this.hero.active && this.hero.y > level.high * SQUARE + SQUARE) this.fell()
+  }
+  /** The hero is on it. */
+  touched(p: PieceOnMap) {
+    const { lives } = this
+    p.piece.touch?.(this, p)
+    // the hero took something of the game's own that nobody gave a sound
+    if (!this.on.includes(p) && this.lives >= lives && !this.noises.knows(p.name, p.piece)) this.noises.make('coin')
   }
   private fell() {
     this.safeUntil = 0
@@ -324,7 +349,10 @@ export class Game {
     if (this.kind !== 'puzzle' || this.score) counts.push([w.score, this.score])
     if (this.kind !== 'puzzle') counts.push([w.lives, this.state === 'title' ? (this.numbers.lives ?? 3) : this.lives])
     if (this.levels.length > 1) counts.push([w.level, `${this.level + 1}/${this.levels.length}`])
-    this.screen.show(counts, this.kind === 'puzzle' ? [[w.undo, () => { this.keys.press('z'); this.keys.release('z') }], [w.restart, () => this.again()]] : [])
+    this.screen.show(counts, [
+      ...(this.kind === 'puzzle' ? [[w.undo, () => { this.keys.press('z'); this.keys.release('z') }], [w.restart, () => this.again()]] as [string, () => void][] : []),
+      ...(this.noises.any ? [[isOn() ? '🔊' : '🔇', () => turn(!isOn()), w.sound] as [string, () => void, string]] : []),
+    ])
   }
 }
 

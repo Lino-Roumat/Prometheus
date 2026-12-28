@@ -2,6 +2,7 @@
 // How a game is written for it: core/skills/make-a-game/SKILL.md.
 
 import type PhaserHere from 'phaser'
+import { music, sound } from '../sounds'
 import { sprite } from '../sprites'
 import { Game, piecesOf, type Kind, type Told } from './game'
 import { Keys } from './keys'
@@ -12,6 +13,7 @@ import { LETTERS } from './ready'
 import { READY_LEVELS } from './ready-levels'
 import { Screen } from './screen'
 import { beingMade, tune } from './tune'
+import { NOISES } from './usual'
 import { whyLost } from './winnable'
 import { words as own } from './words'
 
@@ -20,6 +22,8 @@ declare global {
     Phaser: typeof PhaserHere
     makeGame: (told: Told) => Game
     sprite: typeof sprite
+    sound: typeof sound
+    music: typeof music
     tune: (numbers: Record<string, Given>) => Record<string, number>
     game?: Game
   }
@@ -40,6 +44,8 @@ function makeGame(told: Told): Game {
   if (!NUMBERS[kind]) throw new Error(`There is no kind "${kind}". There are: ${Object.keys(NUMBERS).join(', ')}.`)
   const words = { ...own, ...told.words }
   const { pieces, letters } = piecesOf(told, LETTERS)
+  // models put `coin: 'bell'` right into makeGame, where nobody would ever look for it
+  for (const [name, says] of Object.entries(told)) if (typeof says === 'string' && (NOISES[name] || pieces[name])) reportError(new Error(`makeGame has no "${name}". A sound stands in sounds: { ${name}: '${says}' }, and a look in looks: { ${name}: '${says}' }.`))
   document.title = told.title ?? document.title
 
   const keys = new Keys((acts) => {
@@ -93,5 +99,7 @@ function makeGame(told: Told): Game {
 window.makeGame = makeGame
 /** The ready sprites, for pieces that draw something by themselves. */
 window.sprite = sprite
+/** The ready sounds and the music, for whatever else can happen in a game. */
+Object.assign(window, { sound, music, readySound: sound, readyMusic: music })
 /** For a game that is written without `makeGame`: its numbers, with sliders. */
 window.tune = (numbers) => tune(numbers, own)

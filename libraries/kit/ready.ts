@@ -55,13 +55,14 @@ export const READY: Record<string, Piece> = {
   heart: { size: [22, 22], touch(game, me) { game.remove(me); game.addLife() } },
   key: { size: [26, 20], touch(game, me) { game.remove(me) } },
   spike: { size: [20, 16], touch(game) { game.hurt() } },
-  spring: { size: [26, 14], touch(game) { if (!game.hero.body || game.hero.body.velocity.y >= 0) game.bounce(1.5) } },
+  spring: { size: [26, 14], touch(game) { if (!game.hero.body || game.hero.body.velocity.y >= 0) { game.bounce(1.5); game.noises.make('spring') } } },
   door: {
     size: [16, 30],
     touch(game) {
       const why = game.whyClosed()
-      if (why) game.say(why)
-      else game.next()
+      if (!why) return game.next()
+      game.say(why)
+      game.noises.closed()
     },
   },
   box: {},

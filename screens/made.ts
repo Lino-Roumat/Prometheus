@@ -53,6 +53,14 @@ sprite.instead({ '👺': 'goblin' })
 pen.font = '26px sans-serif'; pen.fillText('👺', 33, 26)
 const has = (x) => [...pen.getImageData(x, 0, 32, 32).data].some((n) => n)
 document.getElementById('out').textContent = has(0) && has(32) && sprite.walk('slime').length === 4 && sprite.url('potion').startsWith('data:image/png') ? 'works' : 'empty'</script>`),
+  readySounds: page('', `<button id="go" onclick="tell()">Go</button><p id="out">waits</p>
+<script>
+sound.make('zap', [, , 900, 0.01, 0.02, 0.1])
+function tell() {
+  sound('coin'); sound('zap'); sound('laser low'); music('dungeon')
+  out.textContent = typeof sound.names === 'object' && music.names.includes('dungeon') ? 'works' : 'empty'
+}
+if (!sound.on) out.textContent = 'off'; else tell()</script>`),
   d3: page('<script src="https://d3js.org/d3.v7.min.js"></script>', `<svg width="100" height="20"></svg><p id="out"></p>
 <script>d3.select('svg').selectAll('rect').data([1, 2, 3]).join('rect').attr('width', (d) => d * 10).attr('height', 5)
 document.getElementById('out').textContent = document.querySelectorAll('rect').length === 3 ? 'works' : 'empty'</script>`),
