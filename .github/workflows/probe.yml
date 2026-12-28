@@ -1,0 +1,42 @@
+name: Probe
+
+# For a moment only: how long the check of an installer's publisher takes on a Windows that did nothing yet.
+on:
+  push:
+    branches: [claude/project-thread-6gdofq]
+
+permissions:
+  contents: read
+
+jobs:
+  publisher:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.32.1 --repo $env:GITHUB_REPOSITORY --pattern '*-setup.exe' --dir old
+          $setup = (Get-ChildItem old\*-setup.exe)[0]
+          Start-Process $setup.FullName '/S' -Wait
+          $env:PROMETHEUS_INSTALLER = $setup.FullName
+          $env:PROMETHEUS_CURRENT_APP = "$env:LOCALAPPDATA\Prometheus\prometheus.exe"
+          $shell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          $env:PSModulePath = "$shell\Modules"
+          $words = Get-Content core/src/update/publisher.ps1 -Raw
+          foreach ($i in 1..4) {
+            $info = [System.Diagnostics.ProcessStartInfo]::new("$shell\powershell.exe")
+            '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $words | ForEach-Object { $info.ArgumentList.Add($_) }
+            $info.WorkingDirectory = $shell
+            $info.CreateNoWindow = $true
+            $watch = [System.Diagnostics.Stopwatch]::StartNew()
+            $p = [System.Diagnostics.Process]::Start($info)
+            $p.WaitForExit()
+            Write-Host "TIME $i $([math]::Round($watch.Elapsed.TotalSeconds, 1)) s, code $($p.ExitCode)"
+          }
