@@ -14,7 +14,8 @@ import { StaysAsk } from '../skills/StaysAsk'
 import { IconButton } from '../ui/parts'
 import { EffortMenu } from './EffortMenu'
 import { FileChip } from './FileChip'
-import { drafts, EMPTY, type Draft } from './drafts'
+import { accepted, changeDraft, drafts, useDraft, type Draft } from './drafts'
+import { discardSetup, saveSetup } from './setupDraft'
 import { useDrop } from './drop'
 import { addFile } from './files'
 import { ModelMenu } from './ModelMenu'
@@ -26,7 +27,9 @@ import { Globe } from '../web/Globe'
 /** With a project and no chat, `main` begins its main chat, and without it a conversation beside that. */
 export function Composer({ chatId, projectId, main, placeholder }: { chatId?: string; projectId?: string; main?: boolean; placeholder: string }) {
   const id = chatId ?? (projectId && (main ? projectId : `new:${projectId}`)) ?? 'new'
-  const [draft, setDraft] = useState(drafts.get(id) ?? EMPTY)
+  const draft = useDraft(id)
+  const destinationId = useRef(id)
+  const inFlight = useRef(false)
   const [setup, setSetup] = useState(false)
   const [reading, setReading] = useState(0)
   const [sending, setSending] = useState(false)
@@ -48,11 +51,14 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
   const area = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
 
-  const change = (next: (d: Draft) => Draft) => setDraft((d) => {
-    const n = next(d)
-    drafts.set(id, n)
-    return n
-  })
+  const change = (next: (d: Draft) => Draft) => {
+    const key = destinationId.current
+    changeDraft(key, d => {
+      const n = next(d)
+      if (key === 'new' && d.words !== n.words) void discardSetup().catch(notify)
+      return n
+    })
+  }
   // on a phone that would bring up the keyboard before anything was read, and beside others only one is in use
   useEffect(() => {
     if (onPhone || (chatId && (get().open?.chat.id ?? chatId) !== chatId)) return
@@ -89,7 +95,7 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
     if (sending || !draft.words.trim()) return
     setSending(true)
     const said = asks ? await answerCard(asks, { words: draft.words }) : await attempt(call('reply', { id: step, yes: false, words: draft.words }).then(() => true))
-    if (said) change((d) => ({ ...d, words: '' }))
+    if (said) change(d => d.revision === draft.revision && d.words === draft.words ? { ...d, words: '' } : d)
     setSending(false)
   }
 
@@ -97,24 +103,28 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
   const send = async (destination?: string, picked = false) => {
     if (get().opening) return
     if (question) return instead(question.step)
-    if (!ready) return
+    if (!ready || inFlight.current) return
+    inFlight.current = true
     setSending(true)
     try {
       if (!picked && id === 'new' && !onPhone && repositoryRequest(draft.words)) {
-        await call('repo_request', { words: draft.words.trim() })
-        setSetup(true)
+        await saveSetup(draft.words.trim())
+        if (drafts.get(id)?.words === draft.words) setSetup(true)
         return
       }
-      await ask({ chatId, projectId: destination ?? projectId, main, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model })
+      await ask({ chatId, projectId: destination ?? projectId, main, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model }, chat => {
+        accepted(id, draft, chat)
+        destinationId.current = chat
+        if (id === 'new') void discardSetup(draft.words.trim()).catch(notify)
+      })
       setSetup(false)
-      drafts.delete(id)
-      setDraft(EMPTY)
     } catch (e) {
       // nothing was sent, so the words stay in the box
       const p = asProblem(e)
       if (p.code === 'skill_stays' && p.app) setStays(p.app)
       else notify(p)
     } finally {
+      inFlight.current = false
       setSending(false)
     }
   }
@@ -170,7 +180,7 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
       </div>
       {setup && <Start words={draft.words} send={p => send(p, true)} close={() => {
         setSetup(false)
-        void call('repo_request', { words: null }).catch(notify)
+        void discardSetup().catch(notify)
       }} />}
       {commands.list}
       {stays && <StaysAsk name={stays} onYes={() => void send()} onClose={() => setStays(null)} />}

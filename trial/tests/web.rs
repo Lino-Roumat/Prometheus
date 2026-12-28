@@ -147,3 +147,14 @@ async fn the_export_names_the_sources() {
     let page = std::io::read_to_string(zip.by_name(&name).unwrap()).unwrap();
     assert!(page.contains("Sources:\n\n- [1] All about otters: https://www.example.com/otters\n"), "{page}");
 }
+
+#[tokio::test]
+async fn everyday_reviews_do_not_trigger_a_repository_audit() {
+    for words in ["Write a book review", "Look up published reviews of headphones", "Review the best coffee grinders online"] {
+        let t = Trial::new(&["ollama"]).await;
+        let (_, m) = ask(&t, None, words).await;
+        assert!(m["problem"].is_null(), "{m}");
+        assert!(!m["body"].to_string().contains("Read-only review"));
+        assert!(t.world.state.questions("ollama")[0]["tools"].to_string().contains("web_search"));
+    }
+}

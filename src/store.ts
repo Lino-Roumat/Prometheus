@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useSyncExternalStore } from 'react'
 import { putBack } from './chat/drafts'
+import { restoreSetup } from './chat/setupDraft'
 import { asProblem, call, listen, shell } from './host'
 import { keepOwn, withOwn } from './phone/own'
 import { onPhone } from './phone/on'
@@ -125,10 +126,9 @@ async function load() {
     newer = all.newer
     // what was typed before an update must be there when the message boxes are drawn
     const settings = withOwn(all.read.settings)
-    if (!onPhone) settings.back = await call<Settings['back']>('recover_drafts')
     if (!onPhone) {
-      const words = await call<string | null>('repo_request')
-      if (words) putBack({ new: words })
+      settings.back = await call<Settings['back']>('recover_drafts')
+      await restoreSetup(settings.back?.words?.new)
     }
     putBack(settings.back?.words ?? {})
     set({ ...all.read, settings, ready: true, stuck: null, away: false })

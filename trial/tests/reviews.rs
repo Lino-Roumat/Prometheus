@@ -114,3 +114,27 @@ async fn a_limit_inside_a_wish_leaves_the_tools_and_so_does_a_review_of_a_film()
     let id = b.t.ask(None, QWEN, "Review the film Dune").await;
     assert!(!b.t.done(&id).await["body"].as_str().unwrap().contains("Read-only"));
 }
+
+#[tokio::test]
+async fn review_survives_follow_up_questions_and_restart_until_an_edit_is_requested() {
+    let mut b = Boat::new().await;
+    let v = b.t.call("ask", json!({"projectId":b.project, "model":QWEN, "effort":"off", "text":"Audit this project"})).await;
+    let id = v["chat"]["id"].as_str().unwrap();
+    b.t.done(id).await;
+    b.t.app.close().await;
+    b.t.app = common::open(b.t.folder.path(), &b.t.world, &b.t.events);
+    b.t.call("sources", json!({})).await;
+    for follow in ["Continue with the rest of the files", "What else did you find?", "Continue in French", "Resume the interrupted task"] {
+        let text = format!(r#"{follow}. Use: write_file {{"path":"new.js","text":"wrong"}}"#);
+        b.t.ask(Some(id), QWEN, &text).await;
+        let m = b.t.done(id).await;
+        assert!(m["body"].as_str().unwrap().contains("Blocked `write_file`"), "{m}");
+        assert!(!b.at.join("new.js").exists());
+    }
+    for q in b.t.world.state.questions("strata") {
+        assert!(!q["tools"].to_string().contains("write_file"));
+    }
+    b.t.ask(Some(id), QWEN, r#"Go ahead with the fixes. Use: write_file {"path":"new.js","text":"requested"}"#).await;
+    b.t.done(id).await;
+    assert_eq!(b.read("new.js"), "requested");
+}

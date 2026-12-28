@@ -49,8 +49,8 @@ function From({ chat: id }: { chat?: string | null }) {
 /** Code, a document or a web page that a model wrote. */
 function PieceView({ place: { item, version }, hidesChat }: { place: Place; hidesChat: () => boolean }) {
   const { found, asked, toVersion } = usePanel()
-  const sources = useKnownSources()
   const v = item.versions[version]!
+  const sources = useKnownSources(v.messageId)
   const last = item.versions.length - 1
   const title = titleOf(item)
   return (
