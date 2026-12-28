@@ -13,6 +13,10 @@ export interface Tune {
   drums?: string
   /** Round tones instead of the sharp ones of an old console. */
   soft?: boolean
+  /** So many half tones, up or down. */
+  higher?: number
+  /** Times as loud. */
+  louder?: number
 }
 
 const TONES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b']
@@ -45,6 +49,7 @@ export const longest = (t: Tune) => Math.max(1, ...[t.lead, t.second, t.bass, t.
 
 /** All of it as one wave. When it goes round, what still sounds at its end goes on at its beginning. `higher` is a factor. */
 export function played(tune: Tune, round: boolean, higher = 1, quicker = 1): Float32Array {
+  higher *= 2 ** ((tune.higher ?? 0) / 12)
   const step = 30 / (tune.speed * quicker)
   const steps = longest(tune)
   const length = Math.round((steps * step + (round ? 0 : 0.25)) * RATE)
@@ -74,5 +79,6 @@ export function played(tune: Tune, round: boolean, higher = 1, quicker = 1): Flo
     const drum = DRUMS[drums[at % drums.length]!]
     if (drum) add(drum, at)
   }
-  return all
+  const { louder = 1 } = tune
+  return louder === 1 ? all : all.map((s) => s * louder)
 }

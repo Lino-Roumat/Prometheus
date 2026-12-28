@@ -69,8 +69,9 @@ export function goRound(key: string, wave: (() => Float32Array) | null) {
 }
 
 function begin() {
+  if (off || !tune || tune.source) return
   const to = open()
-  if (!to || off || !tune || tune.source) return
+  if (!to) return
   if (to.context.state === 'suspended' && !document.hidden) void to.context.resume()
   tune.source = Object.assign(source(to.context, tune.wave()), { loop: true })
   tune.source.connect(to.music)

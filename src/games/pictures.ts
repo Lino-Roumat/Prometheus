@@ -21,7 +21,6 @@ export interface Use {
 }
 
 const ours = (names: string) => new RegExp(`<script\\b[^>]*\\bsrc\\s*=\\s*["']?(?:\\./)?(?:${names})\\.js["']?[^>]*>\\s*<\\/script\\s*>`, 'i')
-const OURS = ours('game-kit|ready-sprites')
 const LOOKS = /\blooks\s*:\s*\{/
 const LOOK = /(["']?)([A-Za-z_][\w-]*)\1(\s*:\s*)(["'`])((?:(?!\4)[^\\\n])*)\4/g
 /** A piece of the game's own, with its name in front of its look. */
@@ -109,11 +108,11 @@ export const withOurs = (code: string, name: 'ready-sprites' | 'ready-sounds' = 
   ours(`game-kit|${name}`).test(code) ? code : code.replace(/<script\b/i, `<script src="${name}.js"></script>\n$&`)
 
 /** Cut where a picture can be made: at the beginning of the first script after ours. Ours is put in when it is missing. */
-function placeFor(code: string): [string, string] | null {
-  code = withOurs(code)
-  const ours = OURS.exec(code)
-  if (!ours) return null
-  const after = ours.index + ours[0].length
+export function placeFor(code: string, name: 'ready-sprites' | 'ready-sounds' = 'ready-sprites'): [string, string] | null {
+  code = withOurs(code, name)
+  const there = ours(`game-kit|${name}`).exec(code)
+  if (!there) return null
+  const after = there.index + there[0].length
   const next = /<script\b(?![^>]*\bsrc\s*=)[^>]*>/i.exec(code.slice(after))
   if (!next) return null
   const at = after + next.index + next[0].length
