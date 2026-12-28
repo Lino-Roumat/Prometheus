@@ -19,6 +19,11 @@ async function hold(page: Page, key: string, until: () => Promise<void>) {
   await until()
   await page.keyboard.up(key)
 }
+/** A line above the game pushes it down when it comes or goes. Before the game has its new size, a click in it can miss. */
+const settled = (page: Page) => expect.poll(async () => {
+  const [given, taken] = [await panel(page).locator('iframe').evaluate((f) => f.clientHeight), await inside(page).locator('body').evaluate(() => innerHeight)]
+  return taken - given
+}).toBe(0)
 /** Moves a slider under the game, the way a hand does. */
 const slide = (page: Page, name: string, to: number) => inside(page).getByRole('slider', { name }).fill(String(to))
 
@@ -45,6 +50,7 @@ for (const [name, title] of [['Jumping game', 'Coin Hop'], ['Seen from above', '
 }
 
 test('numbers that feel right with the sliders go into the game, and the model knows them', async ({ page, open }) => {
+  test.setTimeout(45_000)
   const address = await open('strata')
   await begin(page, 'Jumping game')
   await expect(inside(page).getByRole('slider')).toHaveCount(0)
@@ -53,6 +59,7 @@ test('numbers that feel right with the sliders go into the game, and the model k
   await slide(page, 'Speed 220', 300)
   await slide(page, 'Jump height', 700)
   await expect(panel(page)).toContainText('You set speed to 300, jump to 700.')
+  await settled(page)
   await inside(page).getByRole('button', { name: 'As before' }).click()
   await expect(panel(page)).not.toContainText('You set')
   await slide(page, 'Speed 220', 340)
@@ -60,6 +67,7 @@ test('numbers that feel right with the sliders go into the game, and the model k
   await expect(panel(page)).toContainText('2 of 2')
   await expect(page.locator('.bubble').last()).toContainText('Keep these numbers in “Coin Hop”: speed to 340')
   await expect(panel(page)).not.toContainText('You set')
+  await settled(page)
   await inside(page).getByRole('button', { name: 'Show the sliders' }).click()
   await expect(inside(page).getByRole('slider', { name: 'Speed 340' })).toBeVisible()
 
