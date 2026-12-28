@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The lost gems</title>
+<body>
+<script src="game-kit.js"></script>
+<script>
+// ===== NUMBERS: how the game feels =====
+const GAME = {
+  look: 'pixel',            // 'cartoon' or 'pixel'
+  title: 'The lost gems',
+  music: 'adventure',
+  hero: 'walker',
+  hearts: 3,
+  heroSpeed: 220,
+  enemySpeed: 60,
+  chaseSpeed: 110,
+  sees: 260,                // how near the hero must be before an enemy runs after it
+}
+
+// ===== WORDS: what people and signs say =====
+const TALK = {
+  start: 'Find all gems. The key opens the door.',
+  man: 'Hello! The gems are hidden behind the door. I saw a key in the east.',
+  sign: 'Beware of the slimes. They run after you.',
+  locked: 'The door is locked. A key is needed.',
+}
+
+// ===== LEVELS: seen from above, one sign is one tile =====
+// @ hero   W wall   T tree   P pine   ~ water   . path   * gem   K key   D door (locked)   s enemy   M man   ! sign   H heart
+const LEVELS = [
+  { floor: 'floor-grass', map: `
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+T    T      ~~~~        P    T
+T @     !   ~~~~   s         T
+T  ....     ~~~~        K    T
+T    .  M          PP        T
+T P  .........       T   P   T
+T            .    s          T
+TTTT    T    .               T
+T            .     ~~~   T   T
+T  WWWWWWWDWWW     ~~~       T
+T  W         W        s      T
+T  W *    *  W   T        H  T
+T  W    s    W        P      T
+T  W *       W               T
+T  WWWWWWWWWWW    T      *   T
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+` },
+]
+
+// ===== WHAT EACH SIGN IS =====
+const wall = (picture, shape = 0.9) => [sprite(picture), area({ scale: shape }), body({ isStatic: true }), 'wall']
+const SIGNS = {
+  'W': () => wall('wall', 1),
+  'T': () => wall('tree'),
+  'P': () => wall('pine'),
+  '~': () => wall('floor-water', 1),
+  '.': () => [sprite('floor-path'), z(-5)],
+  '*': () => [sprite('gem'), area(), floats(), 'gem'],
+  'K': () => [sprite('key'), area(), floats(), 'key'],
+  'H': () => [sprite('heart'), area(), floats(), 'heart'],
+  'D': () => [...wall('door', 1), 'door'],
+  'M': () => [...wall('man'), 'talks', { words: TALK.man }],
+  '!': () => [...wall('sign'), 'talks', { words: TALK.sign }],
+  's': () => [sprite('slime', { anim: 'walk' }), area({ scale: 0.7 }), body(), 'enemy', { way: rand(360), home: null }],
+  '@': () => [sprite(GAME.hero), area({ scale: vec2(0.6, 0.7) }), body(), opacity(1), z(10), 'hero'],
+}
+
+startGame({ look: GAME.look })
+
+// ===== THE GAME =====
+scene('game', ({ number = 0, hearts = GAME.hearts } = {}) => {
+  music(GAME.music)
+  const map = level(LEVELS[number].map, SIGNS, { floor: LEVELS[number].floor })
+  const hero = get('hero')[0]
+  const gemsInLevel = get('gem').length
+  let gems = 0
+  let keys = 0
+  let safe = false            // true for a moment after being hurt
+  let over = false
+  cameraFollows(hero)
+  bar(() => [['heart', hearts], ['gem', `${gems}/${gemsInLevel}`], ['key', keys]])
+  say(TALK.start)
+
+  // --- moving ---
+  hero.onUpdate(() => {
+    if (over) return
+    const way = vec2(
+      (isKeyDown(['right', 'd']) ? 1 : 0) - (isKeyDown(['left', 'a']) ? 1 : 0),
+      (isKeyDown(['down', 's']) ? 1 : 0) - (isKeyDown(['up', 'w']) ? 1 : 0),
+    )
+    if (way.len() > 0) hero.move(way.unit().scale(GAME.heroSpeed))
+    hero.play(way.x > 0 ? 'right' : way.x < 0 ? 'left' : way.y < 0 ? 'up' : way.y > 0 ? 'walk' : 'idle')
+  })
+
+  // --- enemies walk about, and run after a hero that is near ---
+  onUpdate('enemy', (enemy) => {
+    if (over) return
+    const near = enemy.pos.dist(hero.pos) < GAME.sees
+    if (near) return enemy.move(hero.pos.sub(enemy.pos).unit().scale(GAME.chaseSpeed))
+    if (chance(0.01)) enemy.way = rand(360)
+    enemy.move(Vec2.fromAngle(enemy.way).scale(GAME.enemySpeed))
+  })
+
+  // --- touching things ---
+  hero.onCollide('gem', (gem) => {
+    gem.destroy()
+    burst(gem.pos)
+    play('gem')
+    gems += 1
+    if (gems < gemsInLevel) return
+    over = true
+    play('level-complete')
+    if (number + 1 < LEVELS.length) message('Well done!', 'Press space to go on', () => go('game', { number: number + 1, hearts }))
+    else message('You found all gems!', 'Press space to play again', () => go('game'))
+  })
+  hero.onCollide('key', (key) => { key.destroy(); keys += 1; play('key'); say('You found a key!') })
+  hero.onCollide('heart', (heart) => { heart.destroy(); hearts += 1; play('heart') })
+  hero.onCollide('talks', (thing) => { say(thing.words); play('message') })
+  hero.onCollide('door', (door) => {
+    if (keys < 1) { play('locked'); return say(TALK.locked) }
+    keys -= 1
+    door.destroy()
+    play('door-open')
+  })
+  hero.onCollide('enemy', () => {
+    if (over || safe) return
+    hearts -= 1
+    shake(6)
+    if (hearts < 1) {
+      over = true
+      music(null)
+      play('game-over')
+      return message('Game over', 'Press space to try again', () => go('game'))
+    }
+    play('hurt')
+    safe = true
+    hero.opacity = 0.5
+    wait(1.2, () => { safe = false; hero.opacity = 1 })
+  })
+})
+
+go('game')
+</script>
+</body>
+</html>

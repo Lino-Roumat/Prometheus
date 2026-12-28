@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jump and run</title>
+<body>
+<script src="game-kit.js"></script>
+<script>
+// ===== NUMBERS: how the game feels =====
+const GAME = {
+  look: 'cartoon',          // 'cartoon' or 'pixel'
+  title: 'Jump and run',
+  music: 'happy',
+  hero: 'hero',
+  lives: 3,
+  heroSpeed: 300,
+  jumpPower: 850,
+  jumps: 1,                 // 2 = may jump again in the air
+  gravity: 2200,
+  walkerSpeed: 70,
+  flyerSpeed: 110,
+  coinPoints: 10,
+  stompPoints: 50,
+}
+
+// ===== LEVELS: one sign is one tile =====
+// @ hero   # ground   = platform   o coin   * gem   s slime (walks)   b bee (flies)   ^ spikes   T spring   F flag (goal)
+const LEVELS = [
+  { background: 'hills', map: `
+                                                            
+                                                            
+                                                            
+                          *                                 
+               o o       ===        o o o                   
+              =====              b  =====                   
+        o o                                      o o     F  
+  @    =====       s      ^     s          T    =====    #  
+##############  ############  ###########################   
+##############  ############  ###########################   
+` },
+  { background: 'desert', map: `
+                                                                 
+                                                                 
+                        o o o                                    
+                        =====      *                             
+              o o                 ===      b                     
+             =====   b                          o o o            
+      o o                   T                   =====         F  
+  @  =====     s    ^^    ####     s    ^    s         s     ##  
+##############  ##########  ###############  ##################  
+##############  ##########  ###############  ##################  
+` },
+  { background: 'castle', map: `
+                                                                      
+                                                                      
+                 *                    o o o                           
+                ===       b           =====      b        *           
+            o              o o                           ===          
+           ===            =====   b                               F   
+     o                              T     o o                    ##   
+  @ ===   s   ^^    s         ^    ###   =====   s   ^^   s     ###   
+#########  ##########  ########  ############  ##################     
+#########  ##########  ########  ############  ##################     
+` },
+]
+
+// ===== WHAT EACH SIGN IS =====
+const SIGNS = {
+  '#': () => [sprite('ground'), area(), body({ isStatic: true }), 'ground'],
+  '=': () => [sprite('platform'), area(), body({ isStatic: true }), thin(), 'ground'],
+  'o': () => [sprite('coin'), area(), floats(), 'coin'],
+  '*': () => [sprite('gem'), area(), floats(), 'gem'],
+  's': () => [sprite('slime', { anim: 'walk' }), area({ scale: 0.8 }), walks({ speed: GAME.walkerSpeed }), 'enemy', 'slime'],
+  'b': () => [sprite('bee', { anim: 'walk' }), area({ scale: 0.8 }), flies({ speed: GAME.flyerSpeed }), 'enemy', 'bee'],
+  '^': () => [sprite('spikes'), area({ scale: 0.7 }), 'spikes'],
+  'T': () => [sprite('spring'), area(), 'spring'],
+  'F': () => [sprite('flag', { anim: 'wave' }), area(), 'flag'],
+  '@': () => [sprite(GAME.hero), area({ scale: vec2(0.7, 0.95) }), body({ jumpForce: GAME.jumpPower }), opacity(1), z(10), 'hero'],
+}
+
+startGame({ look: GAME.look, gravity: GAME.gravity })
+
+// ===== THE GAME =====
+scene('game', ({ number = 0, score = 0, lives = GAME.lives } = {}) => {
+  background(LEVELS[number].background)
+  music(GAME.music)
+  const map = level(LEVELS[number].map, SIGNS)
+  const hero = get('hero')[0]
+  let jumpsLeft = GAME.jumps
+  let safe = false            // true for a moment after being hurt
+  let over = false            // true when the level ends
+  cameraFollows(hero, { ahead: 100 })
+  bar(() => [['heart', lives], ['coin', score], `Level ${number + 1}`])
+  if (number === 0) say('Arrow keys: run. Space: jump. Jump on enemies!')
+
+  // --- moving ---
+  const walk = (way) => {
+    if (over) return
+    hero.move(way * GAME.heroSpeed, 0)
+    hero.flipX = way < 0
+  }
+  const jump = () => {
+    if (over || jumpsLeft < 1) return
+    jumpsLeft -= 1
+    hero.jump(GAME.jumpPower)
+    play('jump')
+  }
+  onKeyDown(['left', 'a'], () => walk(-1))
+  onKeyDown(['right', 'd'], () => walk(1))
+  onKeyPress(['space', 'up', 'w'], jump)
+  hero.onGround(() => { jumpsLeft = GAME.jumps })
+  hero.onFall(() => { jumpsLeft = Math.min(jumpsLeft, GAME.jumps - 1) })
+  hero.onUpdate(() => {
+    const walking = isKeyDown(['left', 'right', 'a', 'd'])
+    if (!safe) hero.play(!hero.isGrounded() ? 'jump' : walking ? 'walk' : 'idle')
+    hero.pos.x = clamp(hero.pos.x, 30, map.width - 30)
+    if (hero.pos.y > map.height + 100) hurt(true)
+  })
+
+  // --- touching things ---
+  hero.onCollide('coin', (coin) => { coin.destroy(); score += GAME.coinPoints; play('coin') })
+  hero.onCollide('gem', (gem) => { gem.destroy(); score += GAME.coinPoints * 5; play('gem'); burst(gem.pos) })
+  hero.onCollide('spring', (spring) => { hero.jump(GAME.jumpPower * 1.5); spring.play('out'); play('spring') })
+  hero.onCollide('spikes', () => hurt())
+  hero.onCollide('enemy', (enemy) => {
+    const fromAbove = hero.vel.y > 0 && hero.pos.y < enemy.pos.y - 15
+    if (!fromAbove) return hurt()
+    enemy.destroy()
+    burst(enemy.pos)
+    score += GAME.stompPoints
+    hero.jump(GAME.jumpPower * 0.6)
+    play('stomp')
+  })
+  hero.onCollide('flag', () => {
+    if (over) return
+    over = true
+    play('level-complete')
+    if (number + 1 < LEVELS.length) message(`Level ${number + 1} done!`, 'Press space to go on', () => go('game', { number: number + 1, score, lives }))
+    else message('You won!', `${score} points. Press space to play again`, () => go('game'))
+  })
+
+  function hurt(fell = false) {
+    if (over || (safe && !fell)) return
+    lives -= 1
+    shake(8)
+    if (lives < 1) {
+      over = true
+      music(null)
+      play('game-over')
+      hero.destroy()
+      return message('Game over', `${score} points. Press space to try again`, () => go('game'))
+    }
+    play('hurt')
+    if (fell) return go('game', { number, score, lives })
+    safe = true
+    hero.play('hurt')
+    hero.jump(GAME.jumpPower * 0.5)
+    hero.opacity = 0.5
+    wait(1.2, () => { safe = false; hero.opacity = 1 })
+  }
+})
+
+go('game')
+</script>
+</body>
+</html>

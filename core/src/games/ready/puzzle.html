@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Push the boxes</title>
+<body>
+<script src="game-kit.js"></script>
+<script>
+// ===== NUMBERS: how the game feels =====
+const GAME = {
+  look: 'cartoon',          // 'cartoon' or 'pixel'
+  title: 'Push the boxes',
+  music: 'calm',
+  hero: 'walker',
+  stepTime: 0.12,           // seconds for one step
+}
+
+// ===== LEVELS: seen from above, one sign is one tile =====
+// @ hero   W wall   . floor   b box   x target (a box belongs here)   B box on a target
+const LEVELS = [
+  `
+WWWWWWW
+W.....W
+W.@bx.W
+W.....W
+W..bx.W
+W.....W
+WWWWWWW
+`,
+  `
+WWWWWWWW
+W......W
+W.b.b..W
+W..@.W.W
+W.x..x.W
+W....WWW
+WWWWWW
+`,
+  `
+  WWWWWW
+  W....W
+WWW.b..W
+W.x.Wb.W
+W.x.@..W
+W.x.Wb.W
+WWW....W
+  WWWWWW
+`,
+]
+
+startGame({ look: GAME.look, background: '#2b2d42' })
+
+// ===== THE GAME =====
+scene('game', ({ number = 0 } = {}) => {
+  music(GAME.music)
+  let steps = 0
+  let moving = false
+  let over = false
+  const history = []          // for taking a step back
+
+  // the floor, walls and targets come from the map; the hero and the boxes move from tile to tile
+  const floor = () => [sprite('floor-stone'), z(-5)]
+  const target = () => [sprite('target'), z(-4), 'target']
+  const spots = { hero: null, boxes: [] }
+  const put = (kind) => ({ x, y }) => {
+    if (kind === 'hero') spots.hero = { x, y }
+    else spots.boxes.push({ x, y })
+    return floor()
+  }
+  const map = level(LEVELS[number], {
+    'W': () => [sprite('wall-brown'), 'wall'],
+    '.': () => floor(),
+    'x': () => [floor(), target()],
+    'b': put('box'),
+    'B': (at) => { put('box')(at); return [floor(), target()] },
+    '@': put('hero'),
+  })
+  const middle = (at) => vec2((at.x + 0.5) * TILE, (at.y + 0.5) * TILE)
+  const hero = add([sprite(GAME.hero), pos(middle(spots.hero)), anchor('center'), z(10), 'hero', { at: spots.hero }])
+  const boxes = spots.boxes.map((at) => add([sprite('crate'), pos(middle(at)), anchor('center'), z(5), 'box', { at }]))
+  camPos(map.width / 2, map.height / 2)
+  camScale(Math.min(1, 480 / map.height))
+  bar(() => [`Level ${number + 1}`, `Steps ${steps}`, 'Z: step back', 'R: again'])
+
+  const signAt = (x, y) => map.rows[y]?.[x] ?? ' '
+  const boxAt = (x, y) => boxes.find((b) => b.at.x === x && b.at.y === y)
+  const isTarget = (at) => 'xB'.includes(signAt(at.x, at.y))
+  const slide = (thing, at) => {
+    thing.at = at
+    return tween(thing.pos, middle(at), GAME.stepTime, (p) => (thing.pos = p))
+  }
+  const showBoxes = () => boxes.forEach((b) => b.use(sprite(isTarget(b.at) ? 'crate-done' : 'crate')))
+  showBoxes()
+
+  function step(dx, dy, look) {
+    if (moving || over) return
+    hero.play(look)
+    const to = { x: hero.at.x + dx, y: hero.at.y + dy }
+    const box = boxAt(to.x, to.y)
+    const behind = { x: to.x + dx, y: to.y + dy }
+    if (signAt(to.x, to.y) === 'W') return
+    if (box && (signAt(behind.x, behind.y) === 'W' || boxAt(behind.x, behind.y))) return play('thud')
+    history.push({ hero: hero.at, boxes: boxes.map((b) => b.at) })
+    steps += 1
+    moving = true
+    if (box) { slide(box, behind); play('slide') }
+    else play('step-stone')
+    slide(hero, to).onEnd(() => { moving = false; showBoxes(); check() })
+  }
+
+  function check() {
+    if (!boxes.every((b) => isTarget(b.at))) return
+    over = true
+    play('puzzle-solved')
+    if (number + 1 < LEVELS.length) message('Solved!', `${steps} steps. Press space to go on`, () => go('game', { number: number + 1 }))
+    else message('All puzzles solved!', 'Press space to play again', () => go('game'))
+  }
+
+  function stepBack() {
+    const last = history.pop()
+    if (!last || moving || over) return
+    steps -= 1
+    slide(hero, last.hero)
+    boxes.forEach((b, n) => slide(b, last.boxes[n]))
+    showBoxes()
+  }
+
+  onKeyPressRepeat(['left', 'a'], () => step(-1, 0, 'left'))
+  onKeyPressRepeat(['right', 'd'], () => step(1, 0, 'right'))
+  onKeyPressRepeat(['up', 'w'], () => step(0, -1, 'up'))
+  onKeyPressRepeat(['down', 's'], () => step(0, 1, 'walk'))
+  onKeyPress('z', stepBack)
+  onKeyPress('r', () => go('game', { number }))
+})
+
+go('game')
+</script>
+</body>
+</html>

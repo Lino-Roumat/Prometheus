@@ -41,14 +41,26 @@ function fontAwesome() {
   return `{const s=document.createElement('style');s.textContent=${JSON.stringify(css)};document.head.append(s)}`
 }
 
+/** The pictures of the game kit, one in a line, so that a game that is shared takes only its own (core/src/games). */
+function gamePictures() {
+  const at = 'libraries/game/pictures'
+  const known = JSON.parse(readFileSync(`${at}/pictures.json`, 'utf8'))
+  const lines = Object.entries(known).map(([name, { kind: _, about: __, ...looks }]) => {
+    for (const look of Object.keys(looks)) looks[look].src = `data:image/png;base64,${readFileSync(`${at}/${look}/${name}.png`).toString('base64')}`
+    return `GAME_PICTURES[${JSON.stringify(name)}]=${JSON.stringify(looks)};`
+  })
+  return `window.GAME_PICTURES={};\n${lines.join('\n')}\n`
+}
+
 const all = {
+  'game-pictures': gamePictures,
   modules: () => part('modules'),
   diagram: () => part('diagram'),
   tailwind: () => part('tailwind') + read('@tailwindcss/browser/dist/index.global.js'),
   mermaid: () => `${read('mermaid/dist/mermaid.min.js')};__prometheus.libraries.mermaid={default:window.mermaid}`,
   fontawesome: fontAwesome,
 }
-for (const name of ['react', 'jsx', 'recharts', 'lucide-react', 'lucide', 'three', 'chart', 'd3', 'marked']) all[name] = () => together(name)
+for (const name of ['react', 'jsx', 'recharts', 'lucide-react', 'lucide', 'three', 'chart', 'd3', 'marked', 'game-kit']) all[name] = () => together(name)
 
 rmSync(OUT, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })

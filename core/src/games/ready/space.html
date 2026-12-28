@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star defender</title>
+<body>
+<script src="game-kit.js"></script>
+<script>
+// ===== NUMBERS: how the game feels =====
+const GAME = {
+  look: 'cartoon',          // 'cartoon' or 'pixel'
+  title: 'Star defender',
+  music: 'space',
+  background: 'space',
+  ship: 'ship',
+  lives: 3,
+  shipSpeed: 420,
+  laserSpeed: 800,
+  shotEvery: 0.22,          // seconds between two shots
+  hitPoints: 10,
+}
+
+// ===== WAVES: they come one after the other. every = seconds between two enemies =====
+const WAVES = [
+  { enemy: 'enemy-ship-green', count: 8, speed: 130, health: 1, every: 0.9 },
+  { enemy: 'meteor', count: 10, speed: 200, health: 2, every: 0.7 },
+  { enemy: 'enemy-ship', count: 10, speed: 170, health: 2, every: 0.7, shoots: true },
+  { enemy: 'ufo', count: 1, speed: 60, health: 30, every: 1, shoots: true, size: 2.5, boss: true },
+]
+
+startGame({ look: GAME.look, background: GAME.background })
+
+// ===== THE GAME =====
+scene('game', () => {
+  music(GAME.music)
+  let score = 0
+  let lives = GAME.lives
+  let wave = 0
+  let lastShot = 0
+  let safe = false            // true for a moment after being hurt
+  let over = false
+  const ship = add([sprite(GAME.ship), pos(width() / 2, height() - 70), anchor('center'), area({ scale: 0.7 }), opacity(1), z(10), 'ship'])
+  bar(() => [['heart', lives], ['star', score], `Wave ${wave + 1}/${WAVES.length}`])
+
+  // --- moving and shooting ---
+  ship.onUpdate(() => {
+    if (over) return
+    const x = (isKeyDown(['right', 'd']) ? 1 : 0) - (isKeyDown(['left', 'a']) ? 1 : 0)
+    const y = (isKeyDown(['down', 's']) ? 1 : 0) - (isKeyDown(['up', 'w']) ? 1 : 0)
+    ship.move(x * GAME.shipSpeed, y * GAME.shipSpeed)
+    ship.pos.x = clamp(ship.pos.x, 40, width() - 40)
+    ship.pos.y = clamp(ship.pos.y, height() / 2, height() - 40)
+    if (isKeyDown('space') && time() - lastShot > GAME.shotEvery) shoot()
+  })
+  function shoot() {
+    lastShot = time()
+    add([sprite('laser'), pos(ship.pos.x, ship.pos.y - 40), anchor('center'), area(), move(UP, GAME.laserSpeed), offscreen({ destroy: true }), 'laser'])
+    play('laser', { volume: 0.6 })
+  }
+
+  // --- waves ---
+  async function run() {
+    for (wave = 0; wave < WAVES.length; wave++) {
+      const w = WAVES[wave]
+      for (let n = 0; n < w.count; n++) {
+        if (over) return
+        enemy(w)
+        await wait(w.every)
+      }
+      while (get('enemy').length) await wait(0.3)
+      if (over) return
+      play('ding-correct')
+      await wait(1)
+    }
+    wave = WAVES.length - 1
+    end('You won!', 'victory')
+  }
+  function enemy(w) {
+    const it = add([sprite(w.enemy, { size: w.size ?? 1 }), pos(rand(80, width() - 80), -50), anchor('center'), area({ scale: 0.8 }), opacity(1), 'enemy', { health: w.health, way: rand(100), shotAt: time() + rand(1, 3) }])
+    it.onUpdate(() => {
+      it.pos.x = clamp(it.pos.x + Math.sin(time() * 2 + it.way) * 90 * dt(), 40, width() - 40)
+      it.pos.y += w.speed * dt()
+      if (w.boss && it.pos.y > 130) it.pos.y = 130
+      if (it.pos.y > height() + 60) { it.destroy(); hurt() }
+      if (w.shoots && !over && time() > it.shotAt) {
+        it.shotAt = time() + (w.boss ? 0.7 : rand(1.5, 3))
+        const way = ship.pos.sub(it.pos).unit()
+        add([sprite('laser-red'), pos(it.pos), anchor('center'), rotate(way.angle() + 90), area(), move(way, 300), offscreen({ destroy: true }), 'enemy-laser'])
+        play('pew', { volume: 0.4 })
+      }
+    })
+  }
+
+  // --- touching things ---
+  onCollide('laser', 'enemy', (laser, it) => {
+    laser.destroy()
+    it.health -= 1
+    it.opacity = 0.5
+    wait(0.06, () => (it.opacity = 1))
+    if (it.health > 0) return play('hit-light')
+    it.destroy()
+    burst(it.pos, { count: 14 })
+    score += GAME.hitPoints
+    play('explosion-small')
+  })
+  ship.onCollide('enemy', (it) => { it.health -= 5; if (it.health <= 0) it.destroy(); hurt() })
+  ship.onCollide('enemy-laser', (laser) => { laser.destroy(); hurt() })
+
+  function hurt() {
+    if (over || safe) return
+    lives -= 1
+    shake(10)
+    play('explosion')
+    if (lives < 1) return end('Game over', 'game-over')
+    safe = true
+    ship.opacity = 0.4
+    wait(1.5, () => { safe = false; ship.opacity = 1 })
+  }
+  function end(title, sound) {
+    if (over) return
+    over = true
+    music(null)
+    play(sound)
+    if (lives < 1) ship.destroy()
+    message(title, `${score} points. Press space to play again`, () => go('game'))
+  }
+  run()
+})
+
+go('game')
+</script>
+</body>
+</html>
