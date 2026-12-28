@@ -17,7 +17,7 @@ fn name(path: &Path) -> &str {
     path.file_name().and_then(|n| n.to_str()).unwrap_or_default()
 }
 
-fn entry(path: &Path) -> Value {
+pub(super) fn entry(path: &Path) -> Value {
     let kind = if manual(path) { "manual" } else if name(path).contains('T') { "update" } else { "daily" };
     json!({"name":name(path),"kind":kind,"bytes":path.metadata().ok().map(|m| m.len())})
 }
@@ -33,7 +33,14 @@ impl App {
     /// None makes a new copy. Only a successful test leaves it in the copies folder.
     pub async fn check_copy(&self, selected: Option<String>) -> Result<Value> {
         let (live, dir) = (self.store.clone(), self.copies_dir.clone());
-        tokio::task::spawn_blocking(move || drill(live, &dir, selected)).await.map_err(|_| unavailable())?
+        let manual = selected.is_none();
+        let result = tokio::task::spawn_blocking(move || drill(live, &dir, selected)).await.map_err(|_| unavailable())??;
+        if manual {
+            if let Some(name) = result["copy"]["name"].as_str() {
+                self.external.queue(self.copies_dir.join(name));
+            }
+        }
+        Ok(result)
     }
 }
 
@@ -48,12 +55,9 @@ pub(super) fn drill(live: Arc<Store>, dir: &Path, selected: Option<String>) -> R
         fresh.to_path_buf()
     };
     let staged = work.path().join("staged.db");
-    let restored = work.path().join("prometheus.db");
     let before = prepare(&source, &staged)?;
-    drop(install(&restored, &staged)?);
-    Store::verify(&restored)?;
-    let mut report = report(&restored, &live, dir.parent().ok_or_else(unavailable)?)?;
-    report["omitted"] = json!(before.saturating_sub(report["messages"].as_i64().unwrap_or(before)).max(0));
+    let restored = recover(&staged, work.path())?;
+    let mut report = summary(&restored, &live, dir.parent().ok_or_else(unavailable)?, before)?;
     let path = if selected.is_none() {
         let to = dir.join(format!("prometheus-{}T{}-manual.db", today(), now()));
         // Never overwrite another backup, even on a simultaneous click.
@@ -62,6 +66,19 @@ pub(super) fn drill(live: Arc<Store>, dir: &Path, selected: Option<String>) -> R
     } else { source };
     report["copy"] = entry(&path);
     Ok(report)
+}
+
+pub(super) fn recover(staged: &Path, work: &Path) -> Result<std::path::PathBuf> {
+    let restored = work.join("prometheus.db");
+    drop(install(&restored, staged)?);
+    Store::verify(&restored)?;
+    Ok(restored)
+}
+
+pub(super) fn summary(restored: &Path, live: &Store, data: &Path, before: i64) -> Result<Value> {
+    let mut result = report(restored, live, data)?;
+    result["omitted"] = json!(before.saturating_sub(result["messages"].as_i64().unwrap_or(before)).max(0));
+    Ok(result)
 }
 
 fn status(path: &Path, directory: bool) -> &'static str {

@@ -1,6 +1,8 @@
 //! The daily copy of everything, and going back to one when the data is damaged.
 
 mod inspect;
+mod external;
+pub(crate) use external::External;
 #[cfg(test)]
 mod checks;
 
@@ -134,7 +136,7 @@ pub fn put_aside(folder: &Path) -> Result<PathBuf> {
     let kept = folder.join(format!("kept-{}-{}", today(), crate::store::now()));
     fs::create_dir(&kept)?;
     let mut moved: Vec<(PathBuf, PathBuf)> = vec![];
-    for name in ["prometheus.db", "prometheus.db-wal", "prometheus.db-shm", "prometheus.db-journal", "copies"] {
+    for name in ["prometheus.db", "prometheus.db-wal", "prometheus.db-shm", "prometheus.db-journal", "copies", "second-copy.json"] {
         let (from, to) = (folder.join(name), kept.join(name));
         let done = from.try_exists().and_then(|there| if there { fs::rename(&from, &to).map(|()| moved.push((from, to))) } else { Ok(()) });
         if let Err(e) = done {
@@ -191,6 +193,10 @@ fn install(file: &Path, staged: &Path) -> Result<Store> {
 fn prepare(copy: &Path, staged: &Path) -> Result<i64> {
     // Restore read-only snapshots too, without inheriting their filesystem permissions.
     std::io::copy(&mut fs::File::open(copy)?, &mut fs::File::create_new(staged)?)?;
+    migrate(staged)
+}
+
+fn migrate(staged: &Path) -> Result<i64> {
     let messages = if staged.metadata()?.len() > 0 {
         let db = rusqlite::Connection::open_with_flags(staged, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         db.query_row("SELECT count(*) FROM messages", [], |r| r.get(0)).ok()

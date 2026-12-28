@@ -60,6 +60,7 @@ pub struct App {
     github: Arc<github::GitHub>,
     copies_dir: PathBuf,
     checked: Arc<backup::Checked>,
+    external: Arc<backup::External>,
     /// Something to tell the person at start, such as data brought back from a copy.
     notice: Option<Problem>,
     /// The last thing deleted on the Memory page, to put it back when asked.
@@ -83,8 +84,9 @@ impl App {
         agent.pick_up();
         let answers = chat::Answers::new(store.clone(), hub.clone(), c.tell.clone(), tools::Toolbox { always: c.tools, web: web.clone(), store: store.clone(), agent: agent.clone(), github: github.clone(), updates: c.updates });
         let checked = Arc::new(backup::Checked::default());
-        keep_copies(store.clone(), copies_dir.clone(), c.tell, checked.clone());
-        Ok(App { store, hub, web, answers, agent, github, copies_dir, checked, notice, deleted_facts: Mutex::default(), skills })
+        let external = Arc::new(backup::External::new(&c.folder));
+        keep_copies(store.clone(), copies_dir.clone(), c.tell, checked.clone(), external.clone());
+        Ok(App { store, hub, web, answers, agent, github, copies_dir, checked, external, notice, deleted_facts: Mutex::default(), skills })
     }
 
     pub fn copies_dir(&self) -> &Path {
@@ -104,11 +106,18 @@ impl App {
     }
 }
 
-fn keep_copies(store: Arc<Store>, dir: PathBuf, tell: Tell, checked: Arc<backup::Checked>) {
+fn keep_copies(store: Arc<Store>, dir: PathBuf, tell: Tell, checked: Arc<backup::Checked>, external: Arc<backup::External>) {
     tokio::spawn(async move {
         loop {
             let (store, dir, checked) = (store.clone(), dir.clone(), checked.clone());
-            let made = tokio::task::spawn_blocking(move || checked.run(&store, &dir, &backup::today())).await;
+            let made = tokio::task::spawn_blocking(move || {
+                let day = backup::today();
+                checked.run(&store, &dir, &day)?;
+                Ok::<_, Problem>(dir.join(format!("prometheus-{day}.db")))
+            }).await;
+            if let Ok(Ok(path)) = &made {
+                external.queue(path.clone());
+            }
             if let Ok(Err(p)) = made {
                 (tell)(events::Event::Problem { problem: Problem { code: "copy_failed".into(), ..p } });
             }

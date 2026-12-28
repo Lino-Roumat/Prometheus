@@ -153,6 +153,28 @@ fn sealed_page(app: &AppHandle, address: &http::Uri) -> http::Response<Vec<u8>> 
 
 /// Only the desktop can inspect filenames and create a manual database copy.
 #[tauri::command]
+fn second_status(core_: State<'_, Core>) -> Result<Value> {
+    core(&core_)?.second_status()
+}
+
+#[tauri::command]
+async fn second_folder(calls: State<'_, Calls>, app: AppHandle, core_: State<'_, Core>, remove: bool) -> Result<Value> {
+    let _running = calls.begin()?;
+    let core = core(&core_)?;
+    if remove { return core.second_folder(None).await; }
+    match ask_folder(&app, None).await {
+        Some(path) => core.second_folder(Some(path)).await,
+        None => core.second_status(),
+    }
+}
+
+#[tauri::command]
+async fn test_second(calls: State<'_, Calls>, core_: State<'_, Core>) -> Result<Value> {
+    let _running = calls.begin()?;
+    core(&core_)?.test_second().await
+}
+
+#[tauri::command]
 fn saved_copies(core_: State<'_, Core>) -> Result<Value> {
     Ok(core(&core_)?.saved_copies())
 }
@@ -318,7 +340,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(from_the_screen(tauri::generate_handler![call, export, save_text, choose_folder, download_repo, open_folder, open_file, programs, call_back, preview, saved_copies, check_copy, open_copies, open_data, start_fresh, start_again, open_link, ready, minimize, maximize, close, phone::phones, play::play]))
+        .invoke_handler(from_the_screen(tauri::generate_handler![call, export, save_text, choose_folder, download_repo, open_folder, open_file, programs, call_back, preview, second_folder, second_status, test_second, saved_copies, check_copy, open_copies, open_data, start_fresh, start_again, open_link, ready, minimize, maximize, close, phone::phones, play::play]))
         .build(context)
         .expect("the window could not be made")
         .run(|app, event| {

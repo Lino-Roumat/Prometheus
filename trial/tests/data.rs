@@ -110,3 +110,36 @@ async fn settings_are_remembered_but_private_ones_stay_inside() {
     assert_eq!(s["settings"], json!({ "theme": "dark" }));
     assert_eq!(t.code("set", json!({ "key": "seen:ollama", "value": [] })).await, "bad_request");
 }
+
+#[tokio::test]
+async fn the_desktop_checks_external_bytes_and_keeps_manual_backups_when_the_drive_is_gone() {
+    let t = Trial::new(&[]).await;
+    wait_for("the checked daily backup", async || t.call("copies", json!({"status":true})).await["checked"].is_string()).await;
+    let drive = tempfile::tempdir().unwrap();
+    let status = || t.app.second_status().unwrap();
+    assert!(status().is_null());
+    assert!(t.app.second_folder(Some(t.folder.path().into())).await.is_err());
+    t.app.second_folder(Some(drive.path().into())).await.unwrap();
+    wait_for("the second copy", async || status()["busy"] == false).await;
+    assert!(status()["last"]["time"].is_number());
+    assert!(t.try_call("second_status", json!({})).await.is_err());
+    let saved = t.app.check_copy(None).await.unwrap();
+    wait_for("the manual copy", async || status()["busy"] == false).await;
+    let last = status()["last"].clone();
+    assert_eq!(last["name"], saved["copy"]["name"]);
+    assert_eq!(t.app.test_second().await.unwrap(), saved);
+    let path = PathBuf::from(status()["folder"].as_str().unwrap()).join(last["name"].as_str().unwrap());
+    assert!(!t.call("start", json!({})).await.to_string().contains(path.parent().unwrap().file_name().unwrap().to_str().unwrap()));
+    fs::write(&path, "broken").unwrap();
+    assert!(t.app.test_second().await.is_err());
+    assert_eq!(fs::read(path).unwrap(), b"broken");
+
+    drive.close().unwrap();
+    let another = t.app.check_copy(None).await.unwrap();
+    wait_for("the unavailable drive", async || status()["busy"] == false).await;
+    assert_eq!(status()["failed"], true);
+    assert_eq!(status()["last"], last);
+    assert!(t.app.copies_dir().join(another["copy"]["name"].as_str().unwrap()).is_file());
+    t.app.second_folder(None).await.unwrap();
+    assert!(status().is_null());
+}

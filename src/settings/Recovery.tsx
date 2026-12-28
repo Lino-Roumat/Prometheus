@@ -62,6 +62,79 @@ function Report({ result: r, made }: { result: Result; made: boolean }) {
   )
 }
 
+interface Second {
+  folder: string
+  busy: boolean
+  failed: boolean
+  last: { name: string; time: number } | null
+}
+
+function SecondFolder({ busy, refresh }: { busy: boolean; refresh: Result | null }) {
+  const [folder, setFolder] = useState<Second | null>(null)
+  const [action, setAction] = useState<'choose' | 'test' | null>(null)
+  const [error, fail] = useState('')
+  const [tested, show] = useState<Result | null>(null)
+  useEffect(() => {
+    if (action || busy) return
+    let active = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const read = async () => {
+      try {
+        const status = await shell<Second | null>('second_status')
+        if (!active) return
+        setFolder(status)
+        if (status?.busy) timer = setTimeout(read, 500)
+      } catch {
+        if (active) fail(t.statusError)
+      }
+    }
+    void read()
+    return () => { active = false; clearTimeout(timer) }
+  }, [action, busy, refresh])
+  useEffect(() => { show(null); fail('') }, [refresh])
+
+  async function choose(remove: boolean) {
+    setAction('choose')
+    fail('')
+    show(null)
+    try { setFolder(await shell<Second | null>('second_folder', { remove })) }
+    catch { fail(t.chooseError) }
+    finally { setAction(null) }
+  }
+  async function test() {
+    setAction('test')
+    fail('')
+    show(null)
+    try { show(await shell<Result>('test_second')) }
+    catch { fail(t.testError) }
+    finally { setAction(null) }
+  }
+  const locked = busy || !!action || folder?.busy
+  return (
+    <section className="recovery-report" aria-label={t.second}>
+      <strong>{t.second}</strong>
+      <p className="muted">{t.secondAbout}</p>
+      {folder && <>
+        <code>{folder.folder}</code>
+        {folder.last ? <>
+          <span>{t.last(new Date(folder.last.time).toLocaleString('en'))}</span>
+          <small>{folder.last.name}</small>
+        </> : <span>{t.never}</span>}
+        {folder.busy ? <p aria-live="polite">{t.saving}</p>
+          : folder.failed && <p className="caution" role="alert">{t.unavailable}</p>}
+      </>}
+      <div className="actions">
+        <Button disabled={locked} onClick={() => void choose(false)}>{folder ? t.change : t.choose}</Button>
+        {folder?.last && <Button disabled={locked} onClick={() => void test()}>{t.testSecond}</Button>}
+        {folder && <Button disabled={locked} onClick={() => void choose(true)}>{t.remove}</Button>}
+      </div>
+      {action === 'test' && <p role="status">{t.checking}</p>}
+      {error && <p role="alert" className="caution">{error}</p>}
+      {tested && <Report result={tested} made={false} />}
+    </section>
+  )
+}
+
 export function Recovery({ close }: { close: () => void }) {
   const [copies, list] = useState<Copy[] | null>(null)
   const [selected, select] = useState('')
@@ -108,6 +181,7 @@ export function Recovery({ close }: { close: () => void }) {
       {problem && <p role="alert" className="caution">{t.failed} {problem}</p>}
       {result && <Report result={result} made={made} />}
       <p className="muted">{t.keep}</p>
+      <SecondFolder busy={busy} refresh={result} />
       <details><summary>{t.steps}</summary><p>{t.how}</p><code>{t.path}</code></details>
     </Dialog>
   )
