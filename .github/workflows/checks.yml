@@ -29,7 +29,8 @@ jobs:
   tests:
     name: Tests with pretend models
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # it needs up to 18, and a slow download once took 5 more
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -69,7 +70,8 @@ jobs:
   windows-core:
     name: Core tests on Windows
     runs-on: windows-latest
-    timeout-minutes: 20
+    # it needs up to 18
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
