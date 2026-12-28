@@ -295,9 +295,9 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
         tools.iter().filter_map(|t| t.about(&q.body)).for_each(|words| out[last].text.push_str(&format!("\n\n{words}")));
         // a game from before there was a kit, or one that lies in the project
         if !review && !skills::makes_a_game(&history) {
-            let pages = out[1..].iter().map(|t| t.text.as_str()).chain(files.words());
+            let pages = files.words().chain(out[1..].iter().map(|t| t.text.as_str()));
             if let Some(words) = skills::pictures::hint(&q.body, pages, model.place == Place::Cloud) {
-                out[last].text.push_str(&format!("\n\n{words}"));
+                out[last].text.insert_str(0, &format!("{words}\n\n"));
             }
         }
     }

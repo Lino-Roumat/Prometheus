@@ -6,6 +6,7 @@ import { colourOf } from '../../libraries/sprites/colours'
 import { mirrored, type Sprite } from '../../libraries/sprites/set'
 import { inside } from './numbers'
 import { type Drawing, readyOf } from './pixels'
+import { hasInstead, shapesIn, signsIn, withShape, withSign } from './plain'
 
 /** Somebody or something in a game that has a look. */
 export interface Use {
@@ -13,8 +14,9 @@ export interface Use {
   name: string
   /** Such as "slime purple", a sign or a colour. */
   look: string
-  /** Where the code says so: in the looks of the kit, with a piece of the game's own, or where it is drawn. */
-  at: 'looks' | 'piece' | 'drawn'
+  /** Where the code says so: in the looks of the kit, with a piece of the game's own, or where it is drawn: as a sprite,
+   *  as a sign, or as a shape. */
+  at: 'looks' | 'piece' | 'drawn' | 'sign' | 'shape'
 }
 
 const OURS = /<script\b[^>]*\bsrc\s*=\s*["']?(?:\.\/)?(?:game-kit|ready-sprites)\.js["']?[^>]*>\s*<\/script\s*>/i
@@ -44,7 +46,7 @@ export function usesIn(code: string): Use[] {
     const look = `${name} ${colour ?? ''}`.trim()
     out.set(`${look}()`, { name: look, look, at: 'drawn' })
   }
-  return [...out.values()]
+  return [...out.values(), ...(hasKit(code) ? [] : [...shapesIn(code), ...signsIn(code)])]
 }
 
 /** The pictures somebody drew for this game, by name. */
@@ -77,9 +79,15 @@ const makes = ({ name, colour, rows, own }: Drawing) => `sprite.make('${name}', 
 /** The code with this picture in it, for this use of it when one is given. Null when there is no place for it. */
 export function withPicture(code: string, drawing: Drawing, use?: Use): string | null {
   const ready = readyOf(drawing)
+  const instead = use?.at === 'sign' && !hasInstead(code)
   const there = [...code.matchAll(MADE)].filter((m) => m[2]!.toLowerCase() === drawing.name)
   // the last one counts, and the others only confuse
   for (const m of there.slice(ready ? 0 : 1).reverse()) code = code.slice(0, m.index) + code.slice(m.index + m[0].length).replace(/^\n/, '')
+  if (instead || use?.at === 'shape') {
+    const at = placeFor(code)
+    if (!at) return null
+    code = instead ? `${at[0]}\nsprite.instead({  })\n${at[1].replace(/^\n/, '')}` : at.join('')
+  }
   if (!ready) {
     const first = there[0]
     if (first) code = code.slice(0, first.index) + makes(drawing) + code.slice(first.index + first[0].length)
@@ -111,6 +119,8 @@ function placeFor(code: string): [string, string] | null {
 }
 
 function withLook(code: string, use: Use, look: string, { name, colour }: Drawing): string | null {
+  if (use.at === 'sign') return withSign(code, use, look)
+  if (use.at === 'shape') return withShape(code, use, `sprite('${name}'${look === name ? '' : `, '${colour}'`})`)
   if (use.at === 'piece') return code.replace(PIECE, (all, before: string, _q, name: string) => (name === use.name ? `${before}'${look}'` : all))
   if (use.at === 'drawn') {
     return code.replace(ASKED, (all, open: string, q: string, was: string, _comma, _q, tone?: string) => {

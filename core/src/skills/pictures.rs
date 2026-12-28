@@ -13,10 +13,29 @@ fn line(begins: &str) -> &'static str {
     SKILL.lines().find(|l| l.starts_with(begins)).unwrap_or("")
 }
 
-const PAGE: &str = "sprite('knight') gives a small canvas of 16 by 16 pixels, and sprite('slime', 'purple') one in another colour. Draw it on a canvas with sharp pixels:\n\nctx.imageSmoothingEnabled = false\nctx.drawImage(sprite('knight'), x, y, 48, 48)\n\nWithout a canvas: img.src = sprite.url('potion'), and the style image-rendering: pixelated.\nWith Phaser: this.textures.addCanvas('hero', sprite('knight')) in create, then this.add.sprite(x, y, 'hero').setScale(3), and pixelArt: true in the config.";
+const CANVAS: &str = "ctx.imageSmoothingEnabled = false\nctx.drawImage(sprite('skeleton'), x, y, 32, 32)";
+const IMAGE: &str = "img.src = sprite.url('skeleton'), with the style image-rendering: pixelated";
+const PHASER: &str = "this.textures.addCanvas('hero', sprite('skeleton')) in create, then this.add.sprite(x, y, 'hero').setScale(2), and pixelArt: true in the config";
+const WALK: &str = "sprite.walk('skeleton') gives four pictures to show one after the other while it walks: sprite.walk('skeleton')[Math.floor(performance.now() / 150) % 4].";
 
 /// How a page uses them by itself. Stands on top of the file that comes beside it in a project too.
-pub static GUIDE: LazyLock<String> = LazyLock::new(|| format!("{PAGE}\n\n{}\n\n{}\n\n{}", line("Ready pictures:"), line("Colours:"), own()));
+pub static GUIDE: LazyLock<String> = LazyLock::new(|| format!(
+    "sprite('skeleton') gives a small canvas of 16 by 16 pixels, and sprite('slime', 'purple') one in another colour. On a canvas:\n\n{CANVAS}\n\nWithout a canvas: {IMAGE}.\nWith Phaser: {PHASER}.\n{WALK}\n\n{}\n\n{}\n\n{}",
+    line("Ready pictures:"), line("Colours:"), own(),
+));
+
+/// The two changes a game needs, in its own words. A small model that got a general guide drew skeletons from rectangles.
+fn steps(game: &str) -> String {
+    static PEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"([A-Za-z_$][\w$]*)\s*=\s*[^=;\n]*\.getContext\(\s*["'`]2d"#).unwrap());
+    let way = if let Some(pen) = PEN.captures(game) { CANVAS.replace("ctx", &pen[1]) } else if game.contains("Phaser") { PHASER.into() } else { IMAGE.into() };
+    let mut all = vec![];
+    if !game.contains("ready-sprites.js") {
+        all.push("In front of the game's own <script> comes this line: <script src=\"ready-sprites.js\"></script>".to_string());
+    }
+    all.push(format!("Where the game draws somebody or something, draw a ready picture instead:\n{way}"));
+    let list: String = all.iter().enumerate().map(|(n, s)| format!("{}. {s}\n", n + 1)).collect();
+    format!("[Pixel pictures for this game are ready. Don't make them from rectangles or signs. To use them:\n{list}sprite('slime', 'purple') is the same in another colour. {WALK}")
+}
 
 fn own() -> &'static str {
     let from = SKILL.find("**A picture of your own:**").unwrap_or(0);
@@ -34,20 +53,21 @@ fn about_looks(question: &str) -> bool {
     SAYS.is_match(question)
 }
 
-/// Words for a question in a chat with a game that has no guide yet. `pages` is where the game may be: what was said
-/// before, and the files of the project. `able` is a model that can draw as well.
-pub fn hint<'a>(question: &str, mut pages: impl Iterator<Item = &'a str>, able: bool) -> Option<String> {
+/// Words to stand in front of a question in a chat with a game that has no guide yet. `pages` is where the game may be:
+/// what was said before, and the files of the project. `able` is a model that can draw as well.
+pub fn hint<'a>(question: &str, pages: impl DoubleEndedIterator<Item = &'a str>, able: bool) -> Option<String> {
     if !about_looks(question) {
         return None;
     }
-    let game = pages.find(|p| is_game(p))?;
-    let names = format!("{}\n{}", line("Ready pictures:"), line("Colours:"));
-    let own = if able { format!("\n\n{}", own()) } else { String::new() };
-    Some(if game.contains("makeGame(") {
-        format!("[In looks of makeGame each piece can be a ready pixel picture, with a colour if you like, such as hero: 'knight', enemy: 'slime purple' or back: 'floor black'. {names}{own}]")
+    // the last one is how the game is now
+    let game = pages.rev().find(|p| is_game(p))?;
+    let how = if game.contains("makeGame(") {
+        "[In looks of makeGame each piece can be a ready pixel picture, with a colour if you like, such as hero: 'knight', enemy: 'slime purple' or back: 'floor black'.".into()
     } else {
-        format!("[Ready pixel pictures come with Prometheus. Use them in the game when they fit. Put <script src=\"ready-sprites.js\"></script> in front of its own script, without writing that file. Then {PAGE}\n\n{names}{own}]")
-    })
+        steps(game)
+    };
+    let own = if able { format!("\n\n{}", own()) } else { String::new() };
+    Some(format!("{how}\n{}\n{}{own}]", line("Ready pictures:"), line("Colours:")))
 }
 
 #[cfg(test)]
@@ -75,5 +95,10 @@ mod tests {
         assert_eq!(ask("Use the ready sprites", "<p>A page about cats</p>"), None);
         assert!(ask("Make the hero a knight", "<script>makeGame({ kind: 'jump' })</script>").is_some_and(|w| w.contains("looks of makeGame") && !w.contains("ready-sprites.js")));
         assert!(hint("Draw a frog picture", [OLD].into_iter(), true).unwrap().contains("sprite.make"));
+        // in the words of the game
+        let of = |page: &str| hint("Use sprites", [page].into_iter(), false).unwrap();
+        assert!(of("<canvas></canvas><script>const pen = c.getContext('2d'); onkeydown = go</script>").contains("pen.drawImage(sprite("));
+        assert!(of("<script>new Phaser.Game({})</script>").contains("addCanvas") && of(OLD).contains("sprite.url("));
+        assert!(!of("<script src=\"ready-sprites.js\"></script><script>new Phaser.Game({})</script>").contains("In front of"));
     }
 }

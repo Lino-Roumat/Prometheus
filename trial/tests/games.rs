@@ -27,11 +27,8 @@ async fn a_game_to_begin_with_is_there_without_asking_a_model() {
     t.ask(Some(chat), QWEN, "Make the hero a frog").await;
     t.done(chat).await;
     let asked = t.world.state.questions("strata").pop().unwrap();
-    let tools: Vec<&str> = asked["tools"].as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
-    for no in ["change_in_prometheus", "more_tools", "use_skill"] {
-        assert!(!tools.contains(&no), "it is the game that changes: {tools:?}");
-    }
-    assert!(tools.contains(&"ask_person"));
+    // it is the game that changes. Told to make the hero green, a small model asked which green
+    assert_eq!(asked["tools"], Value::Null, "{asked}");
     let asked = asked.to_string();
     assert!(asked.contains("Coin Hop") && asked.contains("makeGame"), "{asked}");
 
@@ -39,6 +36,45 @@ async fn a_game_to_begin_with_is_there_without_asking_a_model() {
     let kept = t.call("ready", json!({ "chatId": chat, "text": "Keep these numbers", "said": "Done.", "model": QWEN })).await;
     let bodies: Vec<&str> = kept["messages"].as_array().unwrap().iter().map(|m| m["body"].as_str().unwrap()).collect();
     assert_eq!((bodies.len(), bodies[4], bodies[5]), (6, "Keep these numbers", "Done."));
+}
+
+/// A game from before there was a kit, or one a model wrote without it.
+#[tokio::test]
+async fn a_game_without_the_kit_hears_of_the_ready_pictures() {
+    let t = Trial::new(&["strata"]).await;
+    let old = "Here it is.\n\n```html\n<canvas id=c></canvas><script>const pen = c.getContext('2d'); let score = 0; addEventListener('keydown', go)</script>\n```";
+    let made = t.call("ready", json!({ "title": "Dungeon", "text": "Make a dungeon", "said": old, "model": QWEN, "effort": "off" })).await;
+    let chat = made["chat"]["id"].as_str().unwrap();
+    let asked = async |words: &str| {
+        t.ask(Some(chat), QWEN, words).await;
+        t.done(chat).await;
+        t.world.state.questions("strata").pop().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].to_string()
+    };
+    let said = asked("Can the enemies look like skeletons?").await;
+    assert!(said.contains("ready-sprites.js") && said.contains("pen.drawImage(sprite(") && said.contains("dragon") && said.ends_with("Can the enemies look like skeletons?\""), "{said}");
+    assert_eq!(asked("Make it faster").await, "\"Make it faster\"");
+
+    // in the project's files as well
+    let project = t.call("save_project", json!({ "name": "Tiny RPG" })).await["id"].clone();
+    let game = "<canvas id=c></canvas><script>const pen = c.getContext('2d'); let score = 0; addEventListener('keydown', go)</script>";
+    let file = t.call("add_file", json!({ "name": "tiny-rpg.html", "mime": "text/plain", "size": game.len(), "text": game })).await["id"].clone();
+    t.call("add_project_file", json!({ "id": project, "file": file })).await;
+    let id = t.call("ask", json!({ "projectId": project, "text": "The hero should look like a knight", "model": QWEN, "effort": "off" })).await["chat"]["id"].as_str().unwrap().to_string();
+    t.done(&id).await;
+    assert!(t.world.state.questions("strata").iter().any(|q| q.to_string().contains("pen.drawImage(sprite(")));
+}
+
+/// Without its command, a small model wrote a game of its own that never ended.
+#[tokio::test]
+async fn plain_words_for_a_game_bring_the_kit() {
+    let t = Trial::new(&["strata"]).await;
+    let chat = t.ask(None, QWEN, "Make me a dungeon game with skeletons.").await;
+    let m = t.done(&chat).await;
+    assert_eq!(t.chat(&chat).await["messages"][0]["skill"]["name"], "make-a-game", "{m}");
+    assert!(t.world.state.questions("strata").iter().any(|q| q.to_string().contains("game-kit.js")));
+    let chat = t.ask(None, QWEN, "What is a good game?").await;
+    t.done(&chat).await;
+    assert_eq!(t.chat(&chat).await["messages"][0]["skill"], Value::Null);
 }
 
 #[tokio::test]

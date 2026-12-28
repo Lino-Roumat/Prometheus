@@ -36,7 +36,7 @@ impl Files {
     }
 
     /// The words of each of them.
-    pub fn words(&self) -> impl Iterator<Item = &str> {
+    pub fn words(&self) -> impl DoubleEndedIterator<Item = &str> {
         self.texts.iter().filter_map(|f| f.text.as_deref())
     }
 

@@ -99,3 +99,46 @@ test('the pen draws lines, on both sides, and fills what hangs together', () => 
   expect(filled(wall, [1, 0], '1', false)).toEqual(wall)
   expect([' My Frög! ', 'König 2', '!!'].map(nameFrom)).toEqual(['my-frog', 'konig-2', ''])
 })
+
+const SHAPES = `<canvas id="map"></canvas>
+<script>
+const pen = map.getContext('2d')
+let hero = { x: 5, y: 5 }
+class Boss { draw() { pen.fillStyle = 'crimson'; pen.fillRect(this.x, this.y, this.wide, this.high) } }
+addEventListener('keydown', () => {
+  pen.fillStyle = '#ffd43b'
+  pen.fillRect(hero.x * 32, Math.round(hero.y) * 32, 28, 28)
+  for (const e of game.enemies) {
+    pen.beginPath(); pen.arc(e.x + 16, e.y + 16, e.size, 0, 7); pen.fill()
+    pen.fillRect(e.x, e.y - 6, e.hp / 2, 4)
+  }
+  for (const c of chests) { pen.fillRect(c.x, c.y, 32, 32); pen.fillRect(c.x + 4, c.y, 20, 12) }
+})
+</script>`
+
+test('in a game without sprites, whoever is one shape can become one', () => {
+  // the chest has two shapes, and the bar over an enemy is no enemy
+  expect(usesIn(SHAPES)).toEqual([{ name: 'boss', look: 'crimson', at: 'shape' }, { name: 'hero', look: '#ffd43b', at: 'shape' }, { name: 'enemies', look: '#ffd43b', at: 'shape' }])
+  const hero = withPicture(SHAPES, ready('knight', 'blue'), usesIn(SHAPES)[1])!
+  expect(hero).toContain('<script src="ready-sprites.js"></script>\n<script>')
+  expect(hero).toContain("pen.drawImage(sprite('knight', 'blue'), hero.x * 32, Math.round(hero.y) * 32, 28, 28)\n")
+  const both = withPicture(hero, FROG, usesIn(hero).find((u) => u.name === 'enemies'))!
+  expect(both).toContain("pen.drawImage(sprite('frog'), (e.x + 16) - (e.size), (e.y + 16) - (e.size), (e.size) * 2, (e.size) * 2); pen.fill()")
+  expect(both.match(/<script src="ready-sprites/g)).toHaveLength(1)
+  expect(usesIn(both).map((u) => `${u.at} ${u.look}`)).toEqual(['drawn knight blue', 'drawn frog', 'shape crimson'])
+})
+
+test('a sign on a canvas gives its place to a sprite', () => {
+  const game = `<canvas></canvas><script>const looks = { goblin: '👺', key: "🗝️" }; onkeydown = () => pen.fillText(looks.goblin, 1, 2)</script>`
+  expect(usesIn(game)).toEqual([{ name: '👺', look: '👺', at: 'sign' }, { name: '🗝️', look: '🗝️', at: 'sign' }])
+  const one = withPicture(game, ready('goblin'), usesIn(game)[0])!
+  expect(one).toContain(`<script src="ready-sprites.js"></script>\n<script>\nsprite.instead({ '👺': 'goblin' })\nconst looks`)
+  const two = withPicture(one, ready('key', 'red'), usesIn(one)[1])!
+  expect(two).toContain(`sprite.instead({ '👺': 'goblin', '🗝️': 'key red' })`)
+  expect(usesIn(two).map((u) => u.look)).toEqual(['goblin', 'key red'])
+  // one drawn by hand has to be there before it takes a place
+  const mine = withPicture(two, FROG, usesIn(two)[0])!
+  expect(mine.indexOf('sprite.make(')).toBeLessThan(mine.indexOf('sprite.instead('))
+  // words alone are no picture
+  expect(usesIn(`<canvas></canvas><button>'🗝️'</button><script>onkeydown = 1</script>`)).toEqual([])
+})

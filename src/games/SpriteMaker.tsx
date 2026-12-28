@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from 'react'
 import { COLOURS, FIXED, letters, colourOf } from '../../libraries/sprites/colours'
-import { GROUPS } from '../../libraries/sprites/set'
+import { GROUPS, signOf, type Sprite } from '../../libraries/sprites/set'
 import { chosenModel } from '../chosen'
 import { isFile } from '../files/item'
 import type { Item } from '../panel/items'
@@ -24,15 +24,17 @@ type Tool = keyof typeof t.tools
 const TONES = ['1', '2', '3', '4']
 
 const nameOf = (use: Use) => t.pieces[use.name] ?? use.name
+/** What it looks like, or what it could look like when it is a colour, a shape or a sign so far. */
+const drawingFor = (use: Use, made: Map<string, Sprite>) => drawingOf(use.look, made) ?? drawingOf(signOf(use.look) ?? (use.name === 'back' ? 'floor' : use.name), made)
 
 export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: string; title: string; onClose: () => void }) {
   const { made, uses } = useMemo(() => {
     const made = madeIn(code)
     return { made, uses: usesIn(code).map((use) => ({ use, drawing: drawingOf(use.look, made) })) }
   }, [code])
-  const first = uses.find((u) => u.drawing && u.use.name === 'hero') ?? uses.find((u) => u.drawing)
+  const first = uses.find((u) => /hero|player/i.test(u.use.name)) ?? uses.find((u) => u.drawing) ?? uses[0]
   const [use, setUse] = useState<Use | undefined>(first?.use)
-  const [now, setNow] = useState<Drawing>(first?.drawing ?? READY[0]!)
+  const [now, setNow] = useState<Drawing>((first && drawingFor(first.use, made)) ?? READY[0]!)
   const [before, setBefore] = useState<Drawing[]>([])
   const [tool, setTool] = useState<Tool>('pen')
   const [both, setBoth] = useState(isEven(now.rows))
@@ -98,7 +100,7 @@ export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: 
             <h3>{t.inGame}</h3>
             <div className="sprite-uses">
               {uses.map(({ use: u, drawing }) => (
-                <button key={`${u.at} ${u.name}`} type="button" aria-pressed={u === use} onClick={() => (drawing ? take(drawing, u) : setUse(u))}>
+                <button key={`${u.at} ${u.name}`} type="button" aria-pressed={u === use} onClick={() => take(drawingFor(u, made) ?? now, u)}>
                   {drawing ? <Face drawing={drawing} /> : <span className="sprite other" style={{ background: CSS.supports('color', u.look) ? u.look : undefined }}>{CSS.supports('color', u.look) ? '' : u.look}</span>}
                   <span>{nameOf(u)}</span>
                 </button>

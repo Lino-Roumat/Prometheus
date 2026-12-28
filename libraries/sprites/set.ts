@@ -34,10 +34,10 @@ export const SPRITES = new Map(Object.values(GROUPS).flat().map((s) => [s.name, 
 const SAME: Record<string, string> = {
   wizard: 'mage', witch: 'mage', warrior: 'knight', fighter: 'knight', soldier: 'knight', hero: 'knight', player: 'knight', thief: 'rogue', ninja: 'rogue', assassin: 'rogue',
   ranger: 'archer', hunter: 'archer', elf: 'archer', barbarian: 'viking', dwarf: 'viking', queen: 'princess', man: 'villager', merchant: 'villager',
-  monster: 'slime', blob: 'slime', bones: 'skeleton', spirit: 'ghost', orc: 'goblin', troll: 'goblin', demon: 'devil', imp: 'devil', boss: 'dragon', mouse: 'rat', worm: 'snake',
+  monster: 'slime', blob: 'slime', enemy: 'slime', enemie: 'slime', foe: 'slime', bones: 'skeleton', spirit: 'ghost', orc: 'goblin', troll: 'goblin', demon: 'devil', imp: 'devil', boss: 'dragon', mouse: 'rat', worm: 'snake',
   gold: 'coin', money: 'coin', diamond: 'gem', crystal: 'gem', ruby: 'gem', jewel: 'gem', treasure: 'chest', bottle: 'potion', life: 'heart', dagger: 'sword', blade: 'sword',
   wand: 'staff', food: 'meat', chicken: 'meat', fire: 'torch', paper: 'scroll', map: 'scroll', armor: 'shield', armour: 'shield',
-  brick: 'wall', bricks: 'wall', tile: 'floor', stone: 'rock', boulder: 'rock', bush: 'tree', gate: 'door', ladder: 'stairs', exit: 'stairs', spike: 'spikes', trap: 'spikes', box: 'crate',
+  brick: 'wall', bricks: 'wall', tile: 'floor', ground: 'floor', stone: 'rock', boulder: 'rock', bush: 'tree', gate: 'door', ladder: 'stairs', exit: 'stairs', spike: 'spikes', trap: 'spikes', box: 'crate',
 }
 
 /** The signs that show the same thing. */

@@ -7,6 +7,8 @@ import { walk } from './walk'
 
 /** Each with its four pictures of walking. The first one stands. */
 const drawn = new Map<string, HTMLCanvasElement[]>()
+const ours = new WeakSet<object>()
+export const isSprite = (picture: unknown) => typeof picture === 'object' && picture !== null && ours.has(picture)
 
 /** `rows` are its own, or those of one of its steps. */
 export function draw({ colour, own }: Pick<Sprite, 'colour' | 'own'>, rows: string[], chosen: string | null): HTMLCanvasElement {
@@ -37,6 +39,7 @@ function all(name: string, colour: string): HTMLCanvasElement[] {
   if (!what) throw new Error(`There is no sprite "${name}". There are: ${[...SPRITES.keys()].join(', ')}.`)
   const made = walk(what.sprite.rows).map((rows) => draw(what.sprite, rows, what.colour))
   drawn.set(key, made)
+  made.forEach((canvas) => ours.add(canvas))
   return made
 }
 
