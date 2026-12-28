@@ -12,6 +12,7 @@ import { isGame } from './game'
 import { GameControls, useGame } from './GameBar'
 import type { Item } from './items'
 import { usePanel } from './state'
+import { withOwn } from './own'
 import { fileName, wholePage, withKept, type Page } from './page'
 
 const t = text.panel
@@ -42,15 +43,21 @@ function Repair({ title, trouble, lines, repairs }: { title: string; trouble: Tr
 }
 
 /** One page, running where it can reach nothing. The seal itself is in core/src/preview.rs. */
-function Running({ page, item, title, repairs, pointing: { frame, point, ready, on } }: { page: Page; item: Item; title: string; repairs: boolean; pointing: Pointing }) {
+function Running({ page, from, item, title, repairs, pointing: { frame, point, ready, on } }: { page: Page; from: string; item: Item; title: string; repairs: boolean; pointing: Pointing }) {
   const plays = useMemo(() => isGame(page), [page])
   const game = useGame(frame, on)
   const { kept, keeps, trouble, blocked, startOver, open } = useCreation(item.id, frame, point, game.leave)
   const [address, setAddress] = useState<string | null>(null)
+  const [whole, setWhole] = useState(page)
   useEffect(() => {
     if (!kept) return
     let current = true
-    void attempt(shell<string>('preview', { page: withKept(page, kept, plays ? { game: true } : undefined) })).then((a) => current && setAddress(a))
+    void withOwn(page, from).then(async (whole) => {
+      if (!current) return
+      setWhole(whole)
+      const a = await attempt(shell<string>('preview', { page: withKept(whole, kept, plays ? { game: true } : undefined) }))
+      if (current) setAddress(a)
+    })
     return () => {
       current = false
       setAddress(null)
@@ -66,7 +73,7 @@ function Running({ page, item, title, repairs, pointing: { frame, point, ready, 
     game.setStill(false)
     open()
   }
-  const controls = plays && <GameControls game={game} again={again} page={page} name={fileName(item, title)} />
+  const controls = plays && <GameControls game={game} again={again} page={whole} name={fileName(item, title)} />
   return (
     <>
       {trouble && <Repair title={title} trouble={trouble} lines={lines} repairs={repairs} />}
@@ -85,10 +92,10 @@ function Running({ page, item, title, repairs, pointing: { frame, point, ready, 
 
 /** Something that runs or is drawn. `repairs` when a model can be asked to mend it here. */
 export function PageView({ items, item, version, title, repairs, pointing }: { items: Item[]; item: Item; version: number; title: string; repairs: boolean; pointing: Pointing }) {
-  const { live } = item.versions[version]!
+  const { live, messageId } = item.versions[version]!
   const page = useMemo(() => (live ? null : wholePage(items, item, version)), [items, item, version, live])
   if (!page) return <div className="panel-wait"><Nano mood="run" size={78} place="local" /><p>{t.pageSoon}</p></div>
   if (!canSeal) return <div className="panel-wait"><Nano mood="error" size={78} place="local" /><p>{text.phone.cannotSeal}</p></div>
   // the items are new ones each time the chat changes, and that alone must not open the page again
-  return <Running key={page.marks + page.html} page={page} item={item} title={title} repairs={repairs} pointing={pointing} />
+  return <Running key={page.marks + page.html} page={page} from={messageId} item={item} title={title} repairs={repairs} pointing={pointing} />
 }

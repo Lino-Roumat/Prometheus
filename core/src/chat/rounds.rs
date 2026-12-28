@@ -8,6 +8,8 @@ use super::fit::{cost, described, fit, make_room, Hold};
 use super::job::{Desk, Job};
 use super::prompt;
 use crate::events::{Event, Phase};
+use crate::games::TRY;
+use crate::models::Place;
 use crate::problem::Result;
 use crate::store::{new_id, StepState};
 use crate::tools::{Missing, Next, Tools, CALCULATE};
@@ -152,9 +154,12 @@ impl Job {
         bench.hold.beside(bench.desk.route.memory, &tools);
         let mut turns = read(&bench.hold, &tools)?;
         let (mut round, mut silent, mut cuts, mut refusals, mut checks, mut lost, mut before) = (0, 0, 0, 0, 0, false, String::new());
+        // a small model that has a page in front of it to change calls all kinds of tools instead, so it gets none then
+        let (small, mut write) = (self.model.place == Place::Local, false);
         loop {
             self.phase(Phase::Reading);
             let limit = tools.iter().map(|t| t.rounds()).max().unwrap_or(0) * patience;
+            let last = round >= limit || silent > 1 || lost;
             let route = &bench.desk.route;
             let request = Request {
                 dialect: route.dialect,
@@ -167,10 +172,10 @@ impl Job {
                 max_tokens: bench.most,
                 temperature: None,
                 tools: tools.iter().map(|t| t.spec()).collect(),
-                no_more_tools: round >= limit || silent > 1 || lost,
+                no_more_tools: last || std::mem::take(&mut write),
             };
             let end = self.listen(&request, draft, &tools).await;
-            let last = request.no_more_tools;
+            let mute = request.no_more_tools;
             turns = request.turns;
             let end = match end {
                 Err(p) if p.code == "no_tools" && round == 0 => {
@@ -197,7 +202,7 @@ impl Job {
             bench.hold.counted(&turns, &tools, end.read);
             let mut wrote = held(draft).end_round();
             held(draft).usage = bench.count.add(&end, &wrote, bench.desk.route.memory, || turns.iter().map(cost).sum::<u64>() + described(&tools));
-            if last {
+            if mute {
                 wrote.calls.clear();
             }
             let part = wrote.text.chars().count() > ASIDE || wrote.text.contains("```");
@@ -211,6 +216,7 @@ impl Job {
             if wrote.calls.is_empty() && !last && !end.cut_short && !wrote.text.is_empty() && checks < CHECKS {
                 if let Some(told) = self.missing(&tools, &wrote.text, bench, &turns, draft).await? {
                     checks += 1;
+                    write = small && tools.iter().any(|t| t.spec().name == TRY);
                     keep(&wrote.text);
                     turns.push(Turn::new("assistant", wrote.text));
                     turns.push(told);
@@ -250,6 +256,7 @@ impl Job {
                 return Ok(Said { text: if part { String::new() } else { wrote.text }, before, cut_short: false, next: results.next, turns });
             }
             self.more(&mut tools, bench);
+            write = small && results.adds;
             // the newest picture is enough, and each takes as much room as a page of words
             if results.turns.iter().any(|t| !t.pictures.is_empty()) {
                 turns.iter_mut().filter(|t| t.of.is_some()).for_each(|t| t.pictures.clear());

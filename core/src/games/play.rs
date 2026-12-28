@@ -33,11 +33,13 @@ pub struct TryGame {
     tell: Tell,
     /// One of the kit was there before this answer.
     there: bool,
+    /// What the person has of their own.
+    own: String,
 }
 
 impl TryGame {
-    pub fn new(store: Arc<Store>, screens: Arc<Screens<Played>>, tell: Tell, there: bool) -> TryGame {
-        TryGame { store, screens, tell, there }
+    pub fn new(store: Arc<Store>, screens: Arc<Screens<Played>>, tell: Tell, there: bool, own: String) -> TryGame {
+        TryGame { store, screens, tell, there, own }
     }
 }
 
@@ -60,7 +62,7 @@ impl Tool for TryGame {
     }
 
     fn hint(&self) -> String {
-        if self.there { format!("There is a game in this chat that loads {KIT}.\n{}", *GUIDE) } else { String::new() }
+        if self.there { format!("There is a game in this chat that loads {KIT}.\n{}{}", *GUIDE, self.own) } else { String::new() }
     }
 
     fn starting(&self, i: &Value) -> Value {

@@ -54,9 +54,9 @@ impl App {
     }
 
     /// Refused before anything is saved, so the person's text and picture stay in the message box.
-    fn check_pictures(&self, model: &Model, files: &[String]) -> Result<()> {
+    fn check_pictures(&self, model: &Model, files: &[String], chat: Option<&str>, words: &str) -> Result<()> {
         for id in files {
-            if !model.vision && self.store.file(id)?.info.kind == "image" {
+            if !model.vision && self.store.file(id)?.info.kind == "image" && !crate::games::plays(&self.store, chat, words)? {
                 return Err(Problem::new("no_vision").app(&model.name));
             }
         }
@@ -71,7 +71,7 @@ impl App {
             return Err(Problem::new("bad_request"));
         }
         let model = self.hub.model(&a.model)?;
-        self.check_pictures(&model, &a.files)?;
+        self.check_pictures(&model, &a.files, a.chat_id.as_deref(), text)?;
         let new = NewAnswer { model: &model, effort: &a.effort, web: a.web };
         let there = match (&a.chat_id, &a.project_id) {
             (None, Some(project)) if a.main => self.store.main_chat(project)?,
@@ -116,7 +116,7 @@ impl App {
         let id = match a.text.as_deref().map(str::trim) {
             Some("") if old.files.is_empty() => return Err(Problem::new("bad_request")),
             Some(text) => {
-                self.check_pictures(&model, &old.files.iter().map(|f| f.id.clone()).collect::<Vec<_>>())?;
+                self.check_pictures(&model, &old.files.iter().map(|f| f.id.clone()).collect::<Vec<_>>(), Some(&old.chat_id), text)?;
                 let project = self.store.chat(&old.chat_id)?.project_id.map(|id| self.store.project(&id)).transpose()?;
                 let skill = self.skill_for(text, &model, project.as_ref(), None)?;
                 self.store.edit_question(&a.message_id, text, skill.as_ref(), &new)?

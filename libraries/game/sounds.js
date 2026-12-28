@@ -17,6 +17,18 @@ export function makeSound(name, sound) {
   own[name] = Array.isArray(sound) ? { layers: sound } : sound.layers ? sound : { layers: [sound] }
 }
 
+/** A sound file of the person. */
+const FILE = /^data:audio|\.(?:mp3|wav|ogg|m4a)$/i
+const files = new Map()
+function playFile(name, { volume = 1, loop = false } = {}) {
+  if (!files.has(name)) files.set(name, new Audio(name))
+  // the same one can sound twice at a time
+  const sound = files.get(name).cloneNode()
+  Object.assign(sound, { volume: Math.min(1, volume), loop })
+  sound.play().catch((e) => e.name === 'NotAllowedError' ? undefined : trouble(`The sound "${name.slice(0, 80)}" can't be played.`))
+  return { stop: () => sound.pause() }
+}
+
 function find(name) {
   if (own[name]) return own[name]
   const plain = String(name).toLowerCase().replace(/[\s_]+/g, '-').replace(/-?(?:sound|sfx)$/, '')
@@ -28,6 +40,7 @@ function find(name) {
 /** Kaplay's `play`, for the names of the kit too. */
 export const player = (usual) => (name, options = {}) => {
   if (typeof name !== 'string') return usual(name, options)
+  if (FILE.test(name)) return playFile(name, options)
   const sound = find(name)
   if (sound) return playOne(sound, { volume: options.volume, loop: options.loop, rate: options.speed })
   if (window.getSound(name)) return usual(name, options)
@@ -56,6 +69,15 @@ export function music(name, { volume = 0.5 } = {}) {
   running?.stop()
   running = null
   if (!name) return
+  if (FILE.test(name)) {
+    let playing = null
+    const c = context()
+    // a browser is silent until somebody presses something
+    const begin = () => (c.state === 'running' ? (playing ??= playFile(name, { volume, loop: true })) : timer = setTimeout(begin, 200))
+    let timer = setTimeout(begin)
+    running = { name, stop: () => (clearTimeout(timer), playing?.stop()) }
+    return
+  }
   const t = TUNES[name]
   if (!t) return trouble(`There is no music "${name}". There are: ${Object.keys(TUNES).join(', ')}`)
   const c = context()

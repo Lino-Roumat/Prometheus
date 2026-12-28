@@ -50,8 +50,8 @@ async fn a_game_begins_with_a_ready_one_and_is_played_before_the_answer_ends() {
     assert_eq!(offered(&all[0]), ["start_game", "try_game"]);
     // it reads the whole game and how the kit is used, once
     let read = all[1]["messages"].to_string();
-    assert!(read.contains("const LEVELS = [") && read.contains("Pictures, only these names:"), "{read}");
-    assert_eq!(read.matches("Pictures, only these names:").count(), 1);
+    assert!(read.contains("const LEVELS = [") && read.contains("Pictures, by these names:"), "{read}");
+    assert_eq!(read.matches("Pictures, by these names:").count(), 1);
     let told = all.iter().rev().find(|q| q["messages"].to_string().contains("Not done yet.")).unwrap()["messages"].to_string();
     assert!(told.contains("These changes were left out") && told.contains("- coinPoints: 99,"), "{told}");
 
@@ -62,20 +62,23 @@ async fn a_game_begins_with_a_ready_one_and_is_played_before_the_answer_ends() {
     let next = all.iter().rev().find(|q| q["messages"].to_string().contains("Make the bees slower") && q["tools"].is_array()).unwrap();
     assert_eq!(offered(next), ["try_game"]);
     let read = next["messages"].to_string();
-    assert!(read.contains("Pictures, only these names:") && read.contains("The ready game stands in the answer.") && read.matches("const LEVELS = [").count() == 1, "{read}");
+    assert!(read.contains("Pictures, by these names:") && read.contains("The ready game stands in the answer.") && read.matches("const LEVELS = [").count() == 1, "{read}");
 }
 
 #[tokio::test]
 async fn a_model_plays_a_game_itself_and_sees_it_when_it_can() {
     let t = Trial::new(&["strata"]).await;
     let picture = "data:image/jpeg;base64,/9j/4AAQ";
-    let id = t.ask(None, QWEN, &format!(r#"A small game please. Use: {START} then try_game {{"script":"await press('Space'); return look()"}}"#)).await;
+    let id = t.ask(None, QWEN, &format!("A small game please. Use: {START} Then say: Have fun.")).await;
+    t.done(&id).await;
+    // right after it began one, it can only write
+    let all = t.world.state.questions("strata");
+    assert_eq!(all.iter().map(|q| q["tool_choice"].as_str().unwrap_or("")).collect::<Vec<_>>()[..2], ["", "none"], "{all:?}");
+    t.ask(Some(&id), QWEN, r#"Is the game fine? Use: try_game {"script":"await press('Space'); return look()"} Then say: It is fine."#).await;
     let (_, script) = play(&t, 0, json!({ "tried": { "returned": "{\"hero\":1}", "picture": picture } })).await;
     assert_eq!(script.as_deref(), Some("await press('Space'); return look()"));
-    // what the pretend model repeats holds a change, so it is played once more
-    play(&t, 1, json!({ "tried": {} })).await;
     let m = t.done(&id).await;
-    assert_eq!(m["steps"][1]["shown"]["returned"], "{\"hero\":1}");
+    assert_eq!(m["steps"][0]["shown"]["returned"], "{\"hero\":1}");
     let sees = t.call("sources", json!({})).await.as_array().unwrap().iter().flat_map(|s| s["models"].as_array().unwrap().clone()).find(|m| m["key"] == QWEN).unwrap()["vision"] == true;
     let all = t.world.state.questions("strata").last().unwrap()["messages"].clone();
     let shown = all.as_array().unwrap().iter().filter(|m| m["role"] == "user" && m["content"].to_string().contains(picture)).count();
@@ -109,7 +112,7 @@ async fn in_a_folder_the_game_is_a_page_with_the_kit_beside_it() {
     assert!(steps(&m).contains(&("try_page", "done")), "{m}");
     let q = t.world.state.questions("strata");
     assert_eq!(offered(&q[0]), ["start_game"]);
-    assert!(q[1]["messages"].to_string().contains("Change index.html with edit_file"));
+    assert!(q[1]["messages"].to_string().contains("Do it in index.html with edit_file"));
 
     // what is there stays, and the kit is known now
     let m = say(format!("Build another game. Use: {START}")).await;

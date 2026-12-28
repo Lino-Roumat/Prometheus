@@ -33,6 +33,8 @@ pub struct Results {
     pub next: Next,
     /// No failures or incomplete checks to report to the model.
     pub well: bool,
+    /// One of them put something into the answer.
+    pub adds: bool,
 }
 
 impl Job {
@@ -104,11 +106,12 @@ impl Job {
                 ended
             }
         };
+        let adds = ended.iter().any(|o| o.adds.is_some());
         ended.iter().filter_map(|o| o.adds.as_deref()).for_each(|words| held(draft).put(words));
         let (next, well) = (after(&ended), ended.iter().all(|o| o.state == StepState::Done && o.shown["incomplete"] != true));
         Ok(Results { turns: calls.iter().zip(ended).map(|(c, o)| {
             Turn { of: Some(c.clone()), pictures: o.picture.into_iter().filter(|_| self.model.vision).collect(), ..Turn::new("tool", o.said) }
-        }).collect(), next, well })
+        }).collect(), next, well, adds })
     }
 
     fn tell_step(&self, step: &Step) {

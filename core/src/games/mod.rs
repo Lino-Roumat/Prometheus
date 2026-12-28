@@ -27,6 +27,7 @@ pub const START: &str = "start_game";
 pub const TRY: &str = "try_game";
 /// The skill that asks for the look and the rules first.
 const SKILL: &str = "game";
+const FILES: &str = "\nPictures and sounds in the project are used by where they lie: sprite('art/cat.png'), play('art/bark.mp3').";
 
 /// Finds a file that comes with the interface, such as the kit.
 pub type Parts = Arc<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
@@ -60,14 +61,27 @@ pub fn about(store: &Store, history: &[Message]) -> Result<About> {
     Ok(About { wanted: question.is_some_and(|q| speaks_of(&q.body) || q.skill.as_ref().is_some_and(|s| s.name == SKILL)), there })
 }
 
+/// Whether a question is about a game, with the chat it is asked in. Its pictures can be used by a model that can't see.
+pub fn plays(store: &Store, chat: Option<&str>, words: &str) -> Result<bool> {
+    Ok(speaks_of(words) || chat.map(|c| store.messages(c)).transpose()?.is_some_and(|all| all.iter().any(|m| m.role == "assistant" && m.body.contains(KIT))))
+}
+
+/// What the person gave of their own, for the guide. The screen puts them into the page, see src/panel/own.ts.
+fn own(history: &[Message]) -> String {
+    let mut names: Vec<&str> = history.iter().filter(|m| m.role == "user").flat_map(|m| &m.files).filter(|f| f.kind == "image").map(|f| f.name.as_str()).collect();
+    names.dedup();
+    let Some(last) = names.last() else { return String::new() };
+    format!("\nMy own pictures, by their names: {}. One is used like any other: sprite('{last}').", names.join(", "))
+}
+
 /// For a chat without a folder.
-pub fn in_chat(store: &Arc<Store>, screens: &Arc<Screens<Played>>, tell: &crate::events::Tell, about: About) -> Tools {
+pub fn in_chat(store: &Arc<Store>, screens: &Arc<Screens<Played>>, tell: &crate::events::Tell, about: About, history: &[Message]) -> Tools {
     if !about.wanted && !about.there {
         return vec![];
     }
-    let tries: Tools = vec![Arc::new(TryGame::new(store.clone(), screens.clone(), tell.clone(), about.there))];
+    let tries: Tools = vec![Arc::new(TryGame::new(store.clone(), screens.clone(), tell.clone(), about.there, own(history)))];
     // a second one in the same chat only when the person speaks of a game
-    let starts: Tools = if about.wanted { vec![Arc::new(StartGame { folder: None, there: about.there })] } else { vec![] };
+    let starts: Tools = if about.wanted { vec![Arc::new(StartGame { folder: None, there: about.there, own: own(history) })] } else { vec![] };
     starts.into_iter().chain(tries).collect()
 }
 
@@ -77,7 +91,7 @@ pub fn in_folder(session: &Arc<Session>, parts: &Parts, about: About) -> Result<
     if !about.wanted && !there {
         return Ok(vec![]);
     }
-    Ok(vec![Arc::new(StartGame { folder: Some((session.clone(), parts.clone())), there })])
+    Ok(vec![Arc::new(StartGame { folder: Some((session.clone(), parts.clone())), there, own: FILES.into() })])
 }
 
 /// The kit as one file, for a game that lies in a folder.

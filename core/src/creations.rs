@@ -57,6 +57,14 @@ enum Shared {
     Page { marks: String, html: String },
 }
 
+/// Pictures that a page calls by the names they had when the person gave them to the chat.
+#[derive(Deserialize)]
+struct Named {
+    /// The message with the page.
+    id: String,
+    names: Vec<String>,
+}
+
 #[derive(Deserialize)]
 struct Keep {
     id: String,
@@ -105,6 +113,16 @@ impl App {
                 Shared::App { step } => self.agent.apps.share(&step)?,
                 Shared::Page { marks, html } => crate::games::share::page(&marks, &html, &*self.parts),
             }),
+            "creation_pictures" => {
+                let n: Named = given(args)?;
+                let mut found = BTreeMap::new();
+                for f in store.messages(&store.message(&n.id)?.chat_id)?.iter().rev().filter(|m| m.role == "user").flat_map(|m| &m.files).filter(|f| f.kind == "image") {
+                    if n.names.contains(&f.name) && !found.contains_key(&f.name) {
+                        found.insert(f.name.clone(), store.picture(&f.id)?);
+                    }
+                }
+                answer(found)
+            }
             "creation_mark" => {
                 let m: Mark = given(args)?;
                 answer(store.mark_creation(&m.id, &m.mark)?)

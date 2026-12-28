@@ -14,8 +14,9 @@ let left = 60; loop(1, () => { if (over) return; left -= 1; if (left < 1) hurt()
 add([sprite('fire'), pos(hero.pos), anchor('center'), area(), move(hero.flipX ? LEFT : RIGHT, 500), offscreen({ destroy: true }), 'shot'])   // something that flies
 onCollide('shot', 'enemy', (shot, enemy) => { shot.destroy(); enemy.destroy() })
 
-Pictures, only these names:
+Pictures, by these names:
 {pictures}
+What is missing there: any emoji is a picture too, such as sprite('🦊') or sprite('🚀').
 Backgrounds: {backgrounds}, night, space
 Music: happy, adventure, calm, tense, space, fast
 Sounds: coin, gem, key, heart, jump, double-jump, spring, step-grass, hurt, hit-light, stomp, enemy-die, explosion, explosion-small, laser, pew, fireball, bomb, whoosh, powerup, extra-life, unlock, locked, door-open, chest-open, secret-found, slide, splash, thud, click, message, ding-correct, error, countdown, alarm, checkpoint, level-complete, victory, lose, game-over

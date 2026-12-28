@@ -12,6 +12,7 @@ import { wait } from '../ui/wait'
 import { isGame } from './game'
 import { findItems } from './items'
 import { withLibraries } from './libraries'
+import { withOwn } from './own'
 import { wholePage, withKept, type Tried } from './page'
 
 const t = text.tryOut
@@ -109,7 +110,7 @@ async function tryOut({ chatId, messageId, body }: TryOut): Promise<string[] | n
   if (!made.length) return missed ? [t.missed] : null
   const trouble: string[] = missed ? [t.missed] : []
   for (const item of made) {
-    const page = wholePage(items, item, item.versions.length - 1)
+    const page = await withOwn(wholePage(items, item, item.versions.length - 1), messageId)
     trouble.push(...(await openPage(await shell<string>('preview', { page: withKept(page, {}, await drawn(false)) }), page.lines)).trouble)
   }
   return trouble
@@ -126,7 +127,7 @@ async function tryGame({ chatId, messageId, body, script }: TryGame): Promise<{ 
   const game = plays.findLast(({ item }) => item.versions.at(-1)!.messageId === messageId) ?? plays.at(-1)
   const missed = until((steps) => steps).flatMap(({ lost }) => (lost?.messageId === messageId ? lost.swaps : [])).map(({ find }) => find.trim().split('\n')[0]!.trim() || '(empty)').slice(0, PAGES * 2)
   if (!game?.page) return { missed }
-  const address = await shell<string>('preview', { page: withKept(game.page, {}, await drawn(false)) })
+  const address = await shell<string>('preview', { page: withKept(await withOwn(game.page, messageId), {}, await drawn(false)) })
   return { tried: await openPage(address, game.page.lines, script), missed }
 }
 

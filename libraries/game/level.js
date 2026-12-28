@@ -38,6 +38,8 @@ export function level(map, signs, { floor } = {}) {
     if (name && names[y - 1]?.[x] === name && inside(name) !== undefined) thing.frame = inside(name)
   }
   if (unknown.size) trouble(`The map has the sign ${[...unknown].map((s) => `"${s}"`).join(', ')}, but nothing says what it is.`)
+  // a low level stands on the bottom of the screen, also when nothing is followed
+  cameraFollows(null)
   return { width: now.width, height: now.height, rows }
 }
 
@@ -70,11 +72,12 @@ export function cameraFollows(thing, { ahead = 0 } = {}) {
   const look = () => {
     if (!now) return
     const [w, h] = [window.width(), window.height()]
+    const { x, y: down } = thing?.pos ?? { x: w / 2, y: h / 2 }
     const within = (at, all, seen) => (all <= seen ? all / 2 : Math.min(all - seen / 2, Math.max(seen / 2, at)))
     // a low level stands on the bottom of the screen
-    const y = now.height <= h ? now.height - h / 2 : within(thing.pos.y, now.height, h)
-    window.camPos(within(thing.pos.x + ahead, now.width, w), y)
+    const y = now.height <= h ? now.height - h / 2 : within(down, now.height, h)
+    window.camPos(within(x + ahead, now.width, w), y)
   }
   look()
-  thing.onUpdate(look)
+  thing?.onUpdate(look)
 }

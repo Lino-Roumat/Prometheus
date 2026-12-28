@@ -2,6 +2,7 @@
 // look with one word. A picture that only one look has is taken from the other one. Those made of pixels were made
 // six times bigger with hard edges, so that they stay sharp on every screen.
 
+import { drawEmoji, isEmoji, isFile, shortName } from './own.js'
 import { trouble } from './trouble.js'
 
 /** How wide a tile is on the screen of a game. */
@@ -24,7 +25,7 @@ export function useLook(name, loadSprite, sprite) {
 /** What the kit knows about a picture: how big it is in tiles, where it sits in one, and how it moves. */
 export function about(name) {
   const p = all()[name]
-  if (!p) return null
+  if (!p) return isEmoji(name) ? drawEmoji(name, look) : null
   const from = p[look] ? look : look === 'pixel' ? 'cartoon' : 'pixel'
   return p[from] ? { ...p[from], from } : null
 }
@@ -61,6 +62,7 @@ export function isReady(name) {
 
 /** Kaplay's `sprite`, for the names of the kit too. Their size is counted in tiles: `sprite('hero', { size: 2 })`. */
 export function sprite(name, options = {}) {
+  if (typeof name === 'string' && isFile(name)) return ofPerson(name, options)
   const p = typeof name === 'string' ? about(name) : null
   if (!p) {
     if (typeof name === 'string' && !window.getSprite(name)) return missing(name)
@@ -80,10 +82,17 @@ export function sprite(name, options = {}) {
   return Object.assign(comp, { picture: name, size })
 }
 
+/** A picture of the person: a tile high, and as wide as that makes it. */
+function ofPerson(name, { size = 1, ...more }) {
+  if (!ready.has(name)) load(name, name)
+  ready.add(name)
+  return Object.assign(own(name, { height: TILE * size, ...more }), { picture: shortName(name), size, play: () => undefined })
+}
+
 /** A box with the name on it, so that the game goes on. */
 function missing(name) {
   const word = name.split('-')[0]
   const near = pictureNames().filter((n) => n.startsWith(word.slice(0, 3)))
-  trouble(`There is no picture "${name}". ${near.length ? `Close to it: ${near.join(', ')}. ` : ''}There are: ${pictureNames().join(', ')}`)
+  trouble(`There is no picture "${name}". Take an emoji instead, such as '🦊', or one of these. ${near.length ? `Close to it: ${near.join(', ')}. ` : ''}All: ${pictureNames().join(', ')}`)
   return Object.assign(window.rect(TILE, TILE, { radius: 8 }), { picture: name, size: 1, play: () => undefined, curAnim: () => undefined, frame: 0, flipX: false })
 }

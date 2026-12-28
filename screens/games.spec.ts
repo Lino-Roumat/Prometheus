@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright/test'
-import { answer, ask, expect, test } from './run'
+import { answer, ask, expect, pickModel, test } from './run'
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Side panel' })
 const frame = (page: Page) => page.frames().find((f) => f.parentFrame() && /preview|:\d+\//.test(f.url()))!
@@ -12,7 +12,7 @@ async function play(page: Page, kind: string) {
   await expect.poll(() => run<number>(page, "typeof get === 'function' ? ['hero', 'ship'].flatMap((t) => get(t)).length : 0"), { timeout: 10_000 }).toBe(1)
 }
 /** Inside the game, where the kit put its functions. */
-const run = <T>(page: Page, code: string) => frame(page).evaluate((c) => (0, eval)(c) as T, code)
+const run = async <T>(page: Page, code: string) => frame(page).evaluate((c) => (0, eval)(c) as T, code)
 const time = (page: Page) => run<number>(page, 'time()')
 
 for (const kind of ['jump', 'explore', 'puzzle', 'space'])
@@ -128,4 +128,18 @@ test.describe('made by a model', () => {
       await expect(panel(page)).not.toContainText('doesn’t work')
     })
   })
+})
+
+test('a picture of the person stands in the game, also for a model that can’t see', async ({ page, open }) => {
+  await open('ollama')
+  await pickModel(page, 'qwen3:8b')
+  const cat = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  await page.locator('input[type=file]').setInputFiles({ name: 'my cat.png', mimeType: 'image/png', buffer: cat })
+  await expect(page.getByRole('img', { name: 'my cat.png' })).toBeVisible()
+  const game = ready('jump').replace("hero: 'hero'", "hero: 'my cat.png'").replace("sprite('bee', { anim: 'walk' })", "sprite('🦊')")
+  await ask(page, `Make a game with my cat. Write this:\n\`\`\`html\n${game}\n\`\`\``)
+  await expect.poll(() => run<string>(page, "JSON.stringify(get('hero').map((h) => [h.picture, h.height]))").catch(() => ''), { timeout: 20_000 }).toBe('[["my cat.png",64]]')
+  // it is drawn, and any emoji is a picture too
+  expect(await run(page, "get('hero')[0].width > 0 && get('bee')[0].picture === '🦊' && getSprite('🦊').loaded")).toBe(true)
+  await expect(panel(page)).not.toContainText('doesn’t work')
 })

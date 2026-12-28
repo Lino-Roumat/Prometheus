@@ -75,8 +75,8 @@ fn turn(store: &Store, m: &Message, model: &Model, is_question: bool, added: &Ad
             None if apart => text.push_str(&format!("[{} was added here. It comes with the last question.]\n\n", f.name)),
             None => text.push_str(&whole(std::slice::from_ref(file))),
             Some(data) if model.vision => pictures.push(Picture { mime: file.mime.clone(), base64: STANDARD.encode(data) }),
-            _ if is_question => return Err(Problem::new("no_vision")),
-            // the chat moved to a model that cannot see, so it is told a picture was here
+            _ if is_question && !crate::games::plays(store, Some(&m.chat_id), &m.body)? => return Err(Problem::new("no_vision")),
+            // the chat moved to a model that cannot see, or the picture goes into a game, which nobody has to see for that
             _ => text.push_str(&format!("[A picture was here: {}]\n\n", f.name)),
         }
     }

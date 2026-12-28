@@ -194,7 +194,7 @@ impl Job {
             return Ok(tools);
         }
         if !tools.iter().any(|t| t.writes_files()) {
-            tools.extend(games::in_chat(&self.all.store, &self.all.games, &self.all.tell, play));
+            tools.extend(games::in_chat(&self.all.store, &self.all.games, &self.all.tell, play, &history));
         }
         let cards = cards::offered(&self.all, &self.answer)?;
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort)?;
