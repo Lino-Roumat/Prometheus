@@ -195,8 +195,10 @@ impl Job {
         let cards = cards::offered(&self.all, &self.answer)?;
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort)?;
         let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
+        // told to make the enemies of a game faster, a small model changed things in Prometheus instead
+        let game = skills::makes_a_game(&history);
         // Max takes its time anyway, and has to know all of its tools
-        if self.is_max() || !tools.iter().any(|t| t.writes_files()) {
+        if self.is_max() || !(game || tools.iter().any(|t| t.writes_files())) {
             tools.extend([github, cards, files, threads, inside].into_iter().flatten());
             tools.extend(self.skills(&tools)?);
             return Ok(tools);
