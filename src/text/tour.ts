@@ -13,13 +13,10 @@ export const tour = {
   notes: 'Read more',
 
   found: ['Conversations share what fits', 'In a project, a few lines that fit your question come along from its other conversations. Press a name to see them. To turn this off, open Settings, Memory.'],
+  finish: ['Models finish long jobs', 'In a project with files, a model now takes up to 120 steps instead of 8, and can tick off a list. If Prometheus still has to stop it, you see why and can press Go on.'],
   drafts: ['Pick up an unsent message', 'On your PC, return to a chat or project after a restart to find your saved text. Attach files again before sending.'],
-  allow: ['Go on after a review', 'A chat that is read-only after a review says so now. Ask for a change in your own words, or press Allow changes, and the model can work again.'],
-  asks: ['You decide what stays', 'A model asks before it changes the instructions of a project. An online model also asks before it remembers something.'],
   question: 'What color is the hero?',
   heroes: 'Hero looks',
   colour: 'Blue, with three spikes.',
-  typed: 'Make the button blue',
-  project: 'Garden',
-  instruction: 'Answer in short lists.',
+  parts: ['Draw the hero', 'Add a shop', 'Save the game'],
 } as const

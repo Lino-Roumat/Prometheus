@@ -125,3 +125,24 @@ test('a change is asked for beside the file itself', async ({ page, open }) => {
   const { messages } = await (await page.request.post(`${address}/api/call/chat`, { data: { id: chats[0].id } })).json()
   expect(messages.at(-2).body).toContain('notes.txt”\n```')
 })
+
+test('a project without a folder has the list of steps, and what Prometheus ended can go on', async ({ page, open }) => {
+  await open('strata')
+  await ship(page)
+  await ask(page, 'Use: to_do {"steps":["Name the acts","Draw the map"],"done":[1]}')
+  await finished(page)
+  await expect(answer(page).getByRole('region', { name: 'Steps' })).toContainText('1 of 2 done')
+
+  const change = (n: number) => `change_project_file ${JSON.stringify({ name: 'notes.txt', old_text: `Nobody ${n}`, new_text: 'Bo' })}`
+  await ask(page, `Use: ${Array.from({ length: 9 }, (_, n) => change(n)).join(' then ')}`)
+  await finished(page)
+  const why = answer(page).getByRole('alert')
+  await expect(why).toContainText('The model was getting nowhere')
+  await expect(why.getByRole('button', { name: 'Go on' })).toBeInViewport({ ratio: 1 })
+  await why.getByRole('button', { name: 'Go on' }).click()
+  await expect(page.getByText('Go on', { exact: true })).toBeVisible()
+  // the older answer keeps its reason, and only the newest one can go on
+  await expect(page.getByRole('article')).toHaveCount(3)
+  await expect(page.getByRole('article').nth(1).getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('article').nth(1).getByRole('button', { name: 'Go on' })).toHaveCount(0)
+})

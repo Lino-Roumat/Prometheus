@@ -120,6 +120,12 @@ fn undone(m: &Message) -> &'static str {
     }
 }
 
+/// It broke off, or Prometheus ended it before the model was done, see rounds.rs.
+fn unfinished(m: &Message) -> bool {
+    matches!(m.state, State::Interrupted | State::Failed | State::Stopped)
+        || m.problem.as_ref().is_some_and(|p| ["step_limit", "in_circles"].contains(&p.code.as_str()))
+}
+
 /// What there was no room for, besides older messages.
 #[derive(Default)]
 pub struct Left {
@@ -180,7 +186,7 @@ fn conversation(store: &Store, history: &[Message], model: &Model, tools: &Tools
             t.text.insert_str(0, &told::found(&find::again(store, spots, project, model.place == Place::Cloud)?));
         }
         if n == question && m.written_by.is_none() && super::review::continuation(&m.body)
-            && history[..n].last().is_some_and(|a| matches!(a.state, State::Interrupted | State::Failed | State::Stopped)) {
+            && history[..n].last().is_some_and(unfinished) {
             // Pin a short checkpoint to the newest turn, even when earlier turns are cut.
             // Use only this model's permitted history. Step summaries omit inputs and outputs.
             if let Some(start) = history[..n].iter().rposition(|q| q.role == "user" && q.written_by.is_none()

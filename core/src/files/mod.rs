@@ -13,6 +13,7 @@ mod show;
 pub(crate) use made::news;
 
 use crate::agent::text::difference;
+use crate::agent::ToDo;
 use crate::chat::Answers;
 use crate::events::Event;
 use crate::inside::creations::Creation;
@@ -54,8 +55,13 @@ pub(crate) async fn offered(all: &Answers, chat: &Chat, model: &Model, review: b
     if project.files.is_empty() && made.is_empty() {
         return Ok(vec![]);
     }
-    let me = Arc::new(Shelf { all: all.clone(), project: project.id, made, local: model.place == Place::Local });
-    Ok(vec![Arc::new(show::Show(me.clone())), Arc::new(add::Add(me.clone())), Arc::new(change::Change(me))])
+    let me = Arc::new(Shelf { all: all.clone(), project: project.id.clone(), made, local: model.place == Place::Local });
+    let mut tools: Tools = vec![Arc::new(show::Show(me.clone())), Arc::new(add::Add(me.clone())), Arc::new(change::Change(me))];
+    // with a folder, the coding agent brings the list
+    if project.folder.is_none() {
+        tools.push(Arc::new(ToDo::new(all.store.clone(), false)));
+    }
+    Ok(tools)
 }
 
 impl Shelf {

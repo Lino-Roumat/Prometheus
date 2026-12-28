@@ -30,6 +30,7 @@ pub(crate) use lessons::{bare, looks_secret};
 pub use max::MAX;
 pub use parts::closest;
 pub use title::from_question as first_title;
+pub(crate) use wishes::{wish, Wish};
 
 use crate::events::{Calling, Phase, Tell};
 use crate::inside::creations::Creation;

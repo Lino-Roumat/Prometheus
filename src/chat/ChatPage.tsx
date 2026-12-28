@@ -26,12 +26,15 @@ function useFollow(key: string, count: number) {
     grown.observe(inside.current!)
     grown.observe(b)
     let before = b.scrollTop
+    let height = b.scrollHeight
     const scrolled = () => {
       const left = b.scrollHeight - b.scrollTop - b.clientHeight
-      // only going up counts as leaving: a growing answer also makes distance
-      if (b.scrollTop < before - 2 && left > 40) follow.current = false
+      // only going up counts as leaving: a growing answer also makes distance, and one whose steps fold away at its end
+      // moves up by itself. That end can hold a button.
+      if (b.scrollTop < before - 2 && left > 40 && b.scrollHeight >= height) follow.current = false
       else if (left < 40) follow.current = true
       before = b.scrollTop
+      height = b.scrollHeight
       setAway(left > 300)
     }
     b.addEventListener('scroll', scrolled, { passive: true })

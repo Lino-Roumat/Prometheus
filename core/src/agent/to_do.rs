@@ -2,12 +2,13 @@
 //! a part, and the person sees how far it is. Each step holds the whole list as it is then, and the last one counts.
 
 use super::look::spec;
+use crate::chat::{wish, Wish};
 use crate::store::{Message, StepState, Store};
 use crate::tools::{At, Missing, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 pub const TO_DO: &str = "to_do";
@@ -25,9 +26,12 @@ pub struct Part {
 
 pub struct ToDo {
     store: Arc<Store>,
+    /// The chat works in a folder, where nearly everything asked is work.
+    folder: bool,
     /// None until it is used in this answer.
     parts: Mutex<Option<Vec<Part>>>,
-    reminded: AtomicBool,
+    /// How many steps were open when the model was last reminded of them.
+    reminded: AtomicUsize,
 }
 
 fn plain(name: &str) -> String {
@@ -101,8 +105,8 @@ fn left(before: &[Message]) -> Option<Vec<Part>> {
 }
 
 impl ToDo {
-    pub fn new(store: Arc<Store>) -> ToDo {
-        ToDo { store, parts: Mutex::default(), reminded: false.into() }
+    pub fn new(store: Arc<Store>, folder: bool) -> ToDo {
+        ToDo { store, folder, parts: Mutex::default(), reminded: usize::MAX.into() }
     }
 
     fn parts(&self) -> MutexGuard<'_, Option<Vec<Part>>> {
@@ -147,7 +151,9 @@ impl Tool for ToDo {
     }
     fn about(&self, question: &str) -> Option<String> {
         let many = asked(question);
-        (many > 2).then(|| format!("(These are {many} things. Write them down with to_do first, then begin.)"))
+        // elsewhere a small model made a list of three names it was only asked about, and then asked back
+        let only_asks = !self.folder && question.contains('?') && wish(question, true) == Wish::Neither;
+        (many > 2 && !only_asks).then(|| format!("(These are {many} things. Write them down with to_do first, then begin.)"))
     }
     fn alongside(&self) -> bool {
         true
@@ -161,10 +167,14 @@ impl Tool for ToDo {
     async fn missing(&self, said: &str) -> Option<Missing> {
         let left = open(self.parts().as_ref()?);
         // it may wait for an answer
-        if left.is_empty() || said.trim_end().ends_with('?') || self.reminded.swap(true, Relaxed) {
+        if left.is_empty() || said.trim_end().ends_with('?') {
             return None;
         }
-        Some(Missing::Say(format!("These steps of your list are still open: {}. Do them now. Tick off with to_do what is done already. If you can't go on without me, say what you need.", left.join("; "))))
+        // once more only when something got done since, so that it comes to an end
+        if self.reminded.fetch_min(left.len(), Relaxed) <= left.len() {
+            return None;
+        }
+        Some(Missing::GoOn(format!("These steps of your list are still open: {}. Do them now. Tick off with to_do what is done already. If you can't go on without me, say what you need.", left.join("; "))))
     }
 }
 

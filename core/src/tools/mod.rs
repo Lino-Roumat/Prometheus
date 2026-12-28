@@ -112,6 +112,8 @@ pub enum Missing {
     Use(Vec<Value>),
     /// Something the model forgot. It is told.
     Say(String),
+    /// Work that is still open. It is told as often as the tool says so, which has to see that the work gets on.
+    GoOn(String),
 }
 
 /// Where a tool is being used.
