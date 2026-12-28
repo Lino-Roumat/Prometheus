@@ -43,7 +43,6 @@ makeGame({
   looks: { back: '#a5d8ff', hero: '🐸' },
   levels: [
     `
-    ....................
     .........o.o........
     ........#####.......
     .H..o.o.......E...D.
@@ -60,7 +59,7 @@ The title screen, score, lives, levels, sliders, buttons on a touch screen and t
 
 **kind:** `jump` is seen from the side, with gravity. `above` is seen from above. `puzzle` goes one square at a time, and boxes can be pushed.
 
-**levels:** each is a drawing, one letter for a square, all rows equally long, with exactly one H. The picture shows 20 squares across and 12 down, and follows the hero through larger levels. A new level is one more drawing in front of the line `// the next level goes here`.
+**levels:** each is a drawing, one letter for a square, all rows equally long, with exactly one H. The picture shows 20 squares across and 12 down, and follows the hero through larger levels. In `jump` the sky above the drawing is there by itself, so leave out empty rows at the top. A new level is one more drawing in front of the line `// the next level goes here`.
 
 | Letter | Piece | What it does |
 | --- | --- | --- |

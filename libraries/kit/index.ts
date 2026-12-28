@@ -29,6 +29,8 @@ const NUMBERS: Record<Kind, Record<string, Given>> = {
 }
 /** The most squares the picture shows at once. A larger level is followed by the camera. */
 const SEEN = { wide: 20, high: 12 }
+/** A jump needs some room, however few rows were drawn. */
+const LEAST = { jump: 10, above: 1, puzzle: 6 }
 
 function makeGame(told: Told): Game {
   const kind = told.kind ?? 'jump'
@@ -58,7 +60,7 @@ function makeGame(told: Told): Game {
   }), 300)
 
   const most = (of: 'wide' | 'high') => Math.max(...game.levels.map((l) => l[of]))
-  const [wide, high] = kind === 'puzzle' ? [Math.max(8, most('wide')), Math.max(6, most('high'))] : [Math.min(SEEN.wide, most('wide')), Math.min(SEEN.high, most('high'))]
+  const [wide, high] = kind === 'puzzle' ? [Math.max(8, most('wide')), Math.max(LEAST.puzzle, most('high'))] : [Math.min(SEEN.wide, most('wide')), Math.min(SEEN.high, Math.max(LEAST[kind], most('high')))]
   const phaser = new window.Phaser.Game({
     // a drawing that others can look at, so Prometheus can tell whether the game moves
     type: window.Phaser.CANVAS,

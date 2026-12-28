@@ -23,7 +23,6 @@ makeGame({
   looks: { back: '#a5d8ff', hero: '🐸', enemy: '👾' },
   levels: [
     `
-    ....................
     .........o.o........
     ........#####.......
     .H..o.o.......E...D.
@@ -37,7 +36,7 @@ makeGame({
 
 kind: jump (from the side), above (from above), puzzle (boxes are pushed).
 Letters: . nothing, # wall, H hero (exactly one), E enemy, o coin, D door to the next level, K key (the door waits for it), ^ spike, S spring, + heart, B box, x place for a box.
-All rows of a level are equally long. A jump goes 3 squares up and 5 across. A game seen from above has walls all around.
+All rows of a level are equally long. Leave out empty rows at the top, the sky is there by itself. A jump goes 3 squares up and 5 across. A game seen from above has walls all around.
 A look is a colour or one sign. Looks: back, wall, hero, enemy, coin, door, spike, key, box, goal.
 Score, lives, title and sliders are there by themselves.
 

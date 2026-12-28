@@ -226,12 +226,15 @@ export class Game {
     this.safeUntil = 0
     const level = this.levels[this.level]!
     const [wide, high] = [level.wide * SQUARE, level.high * SQUARE]
+    const [seenWide, seenHigh] = [scene.scale.width, scene.scale.height]
+    // nobody has to draw the sky
+    const sky = this.kind === 'jump' ? Math.max(0, seenHigh - high) : 0
     const camera = scene.cameras.main
     camera.setBackgroundColor(this.told.looks?.back ?? BACKS[this.kind])
     if (this.kind !== 'puzzle') {
       this.walls = scene.physics.add.staticGroup()
       this.movers = scene.physics.add.group()
-      scene.physics.world.setBounds(0, 0, wide, high, true, true, this.kind === 'above', this.kind === 'above')
+      scene.physics.world.setBounds(0, -sky, wide, high + sky, true, true, this.kind === 'above', this.kind === 'above')
     }
     const pieces: [string, number, number][] = []
     level.cells.forEach((row, r) => row.forEach((letter, c) => {
@@ -252,8 +255,7 @@ export class Game {
     this.had = { coin: this.all('coin').length, goal: this.all('goal').length }
     this.from = { x: this.hero.x, y: this.hero.y }
     // a level smaller than the picture is in the middle of it
-    const [seenWide, seenHigh] = [scene.scale.width, scene.scale.height]
-    camera.setBounds(Math.min(0, (wide - seenWide) / 2), Math.min(0, (high - seenHigh) / 2), Math.max(wide, seenWide), Math.max(high, seenHigh))
+    camera.setBounds(Math.min(0, (wide - seenWide) / 2), sky ? -sky : Math.min(0, (high - seenHigh) / 2), Math.max(wide, seenWide), Math.max(high, seenHigh))
     camera.startFollow(this.hero, true, 0.15, 0.15)
     this.mover = this.kind === 'puzzle' ? new Pusher(this) : new Walker(this)
     if (this.kind !== 'puzzle') {
