@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { whole } from '../games/whole'
 import { shell } from '../host'
 import { attempt } from '../store'
 import { text } from '../text'
@@ -19,7 +20,8 @@ function SaveButton({ item, content }: { item: Item; content: string }) {
     return () => clearTimeout(timer)
   }, [done])
   // false when the person closed the window without saving
-  const save = async () => setDone((await attempt(shell<boolean>('save_text', { name: fileName(item, titleOf(item)), text: content }))) === true)
+  const write = async () => shell<boolean>('save_text', { name: fileName(item, titleOf(item)), text: await whole(content) })
+  const save = async () => setDone((await attempt(write())) === true)
   return <IconButton icon={done ? 'check' : 'save'} label={done ? t.saved : t.save} onClick={() => void save()} />
 }
 

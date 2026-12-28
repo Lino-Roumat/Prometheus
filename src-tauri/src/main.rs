@@ -286,7 +286,7 @@ fn main() {
             app.manage(fenced.clone());
             let phones = Phones::new(Arc::new(keys::WindowsKeys), Ways::Everywhere, Arc::new(Tailscale::default()), Arc::new(move |e| drop(handle.emit_to("main", "core", e))));
             app.manage(phones.clone());
-            let (hears, windows) = (phones.clone(), app.handle().clone());
+            let (hears, windows, files) = (phones.clone(), app.handle().clone(), app.handle().clone());
             let config = Config {
                 folder,
                 secrets: Arc::new(keys::WindowsKeys),
@@ -297,6 +297,7 @@ fn main() {
                 }),
                 tools: vec![],
                 runner: Some(fenced),
+                screen: Arc::new(move |file| phone::screen_file(&files, file)),
                 updates: updates.clone(),
             };
             let core: Core = tauri::async_runtime::block_on(async { App::open(config) });

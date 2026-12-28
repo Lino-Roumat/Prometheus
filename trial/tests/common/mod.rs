@@ -33,7 +33,7 @@ pub fn open_with(folder: &Path, world: &World, events: &Arc<Mutex<Vec<Event>>>, 
     let events = events.clone();
     let tell: Tell = Arc::new(move |e| events.lock().unwrap().push(e));
     let updates = Arc::new(Updates::new(folder.join("updates"), world.shop.clone(), tell.clone()));
-    App::open(Config { updates, folder: folder.into(), secrets: Arc::new(InMemory::default()), addresses: world.addresses.clone(), tell, tools, runner: Some(Arc::new(Unfenced { on: true.into() })) }).unwrap()
+    App::open(Config { updates, folder: folder.into(), secrets: Arc::new(InMemory::default()), addresses: world.addresses.clone(), tell, tools, runner: Some(Arc::new(Unfenced { on: true.into() })), screen: Arc::new(|name| Some(format!("// {name}\n").into_bytes())) }).unwrap()
 }
 
 /// How long something may take before a test gives up. On a computer that has just started, Windows once took

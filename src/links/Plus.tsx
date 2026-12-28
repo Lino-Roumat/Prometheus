@@ -1,4 +1,5 @@
 import { useState, type RefObject } from 'react'
+import { NewGame } from '../games/NewGame'
 import { WAYS } from '../phone/ways'
 import { onPhone } from '../phone/on'
 import { text } from '../text'
@@ -14,6 +15,7 @@ const t = text.links
  *  when the menu closes. */
 export function Plus({ picker, chatId, projectId, onLink, onSkill }: { picker: RefObject<HTMLInputElement | null>; chatId?: string; projectId?: string | null; onLink: (f: FileInfo) => void; onSkill: () => void }) {
   const [what, setWhat] = useState<What | null>(null)
+  const [game, setGame] = useState(false)
   const way = ([name, about]: readonly string[], icon: IconName, act: () => void) => (
     <button key={name} type="button" className="item way" onClick={act}>
       <i><Icon name={icon} size={onPhone ? 22 : 18} /></i>
@@ -36,8 +38,10 @@ export function Plus({ picker, chatId, projectId, onLink, onSkill }: { picker: R
           {way(t.creation, 'creations', () => { close(); setWhat('creation') })}
           {way(t.chat, 'speech', () => { close(); setWhat('chat') })}
           {way(text.skills.box.add, 'cap', () => { close(); onSkill() })}
+          {!chatId && !projectId && way(text.games.add, 'game', () => { close(); setGame(true) })}
         </>}
       </Popover>
+      {game && <NewGame onClose={() => setGame(false)} />}
       {what && <LinkDialog what={what} chatId={chatId} projectId={projectId ?? null} onLink={onLink} onClose={() => setWhat(null)} />}
     </>
   )

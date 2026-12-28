@@ -1,0 +1,83 @@
+// The game kit: a small game in a few lines, with everything around it. It stands on Phaser, which is there before it.
+// How a game is written for it: core/skills/make-a-game/KIT.md.
+
+import type PhaserHere from 'phaser'
+import { Game, piecesOf, type Kind, type Told } from './game'
+import { Keys } from './keys'
+import { troubleIn } from './levels'
+import { SQUARE } from './looks'
+import type { Given } from './numbers'
+import { LETTERS } from './ready'
+import { Screen } from './screen'
+import { tune } from './tune'
+import { words as own } from './words'
+
+declare global {
+  interface Window {
+    Phaser: typeof PhaserHere
+    makeGame: (told: Told) => Game
+    tune: (numbers: Record<string, Given>) => Record<string, number>
+    game?: Game
+  }
+}
+
+const NUMBERS: Record<Kind, Record<string, Given>> = {
+  jump: { speed: 220, jump: 520, gravity: 1200, enemySpeed: 60, lives: 3 },
+  above: { speed: 180, enemySpeed: 70, sight: 3, lives: 3 },
+  puzzle: { stepTime: 120 },
+}
+/** The most squares the picture shows at once. A larger level is followed by the camera. */
+const SEEN = { wide: 20, high: 12 }
+
+function makeGame(told: Told): Game {
+  const kind = told.kind ?? 'jump'
+  if (!NUMBERS[kind]) throw new Error(`There is no kind "${kind}". There are: ${Object.keys(NUMBERS).join(', ')}.`)
+  const words = { ...own, ...told.words }
+  const { pieces, letters } = piecesOf(told, LETTERS)
+  document.title = told.title ?? document.title
+
+  const keys = new Keys((acts) => {
+    // whoever still jumps when the game ends doesn't mean to begin again
+    if ((game.state === 'title' || (game.state === 'over' && screen.calm)) && (acts.includes('go') || acts.includes('jump'))) game.begin()
+  })
+  const screen = new Screen(words, keys, kind)
+  const numbers = tune({ ...NUMBERS[kind], ...told.numbers }, words, (name, now) => {
+    if (name === 'lives') game.lives = now
+  })
+  const game = new Game({ ...told, levels: told.levels ?? [] }, kind, numbers, pieces, letters, keys, screen, words)
+  window.game = game
+  const trouble = troubleIn(game.levels, letters)
+  // all of them are told, and the game still tries to start when only a letter is strange
+  trouble.words.forEach((t) => reportError(new Error(t)))
+  if (trouble.stops) return game
+
+  const most = (of: 'wide' | 'high') => Math.max(...game.levels.map((l) => l[of]))
+  const [wide, high] = kind === 'puzzle' ? [Math.max(8, most('wide')), Math.max(6, most('high'))] : [Math.min(SEEN.wide, most('wide')), Math.min(SEEN.high, most('high'))]
+  const phaser = new window.Phaser.Game({
+    // a drawing that others can look at, so Prometheus can tell whether the game moves
+    type: window.Phaser.CANVAS,
+    parent: screen.stage,
+    width: wide * SQUARE,
+    height: high * SQUARE,
+    pixelArt: true,
+    banner: false,
+    audio: { noAudio: true },
+    input: { keyboard: false },
+    autoFocus: false,
+    scale: { mode: window.Phaser.Scale.FIT, autoCenter: window.Phaser.Scale.CENTER_BOTH },
+    physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 0 } } },
+    scene: {
+      create(this: Phaser.Scene) { game.create(this) },
+      // after a pause of the window nobody should fall through the floor
+      update(_: number, ms: number) { game.update(Math.min(ms, 50) / 1000) },
+    },
+  })
+  // the sliders below take some of its room
+  new ResizeObserver(() => { if (phaser.isRunning) phaser.scale.refresh() }).observe(screen.stage)
+  screen.cover(told.title ?? '', [told.about ?? ''], words.how[kind], words.start, () => game.begin())
+  return game
+}
+
+window.makeGame = makeGame
+/** For a game that is written without `makeGame`: its numbers, with sliders. */
+window.tune = (numbers) => tune(numbers, own)

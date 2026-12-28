@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { isFile } from '../files/item'
+import { Tried } from '../games/Tried'
 import { shell } from '../host'
 import { onPhone } from '../phone/on'
 import { chosenModel } from '../chosen'
@@ -40,8 +42,8 @@ function Repair({ title, trouble, lines, repairs }: { title: string; trouble: Tr
 }
 
 /** One page, running where it can reach nothing. The seal itself is in core/src/preview.rs. */
-function Running({ page, item, title, repairs, pointing: { frame, point, ready } }: { page: Page; item: Item; title: string; repairs: boolean; pointing: Pointing }) {
-  const { kept, keeps, trouble, blocked, startOver } = useCreation(item.id, frame, point)
+function Running({ page, item, code, title, repairs, pointing: { frame, point, ready } }: { page: Page; item: Item; code: string; title: string; repairs: boolean; pointing: Pointing }) {
+  const { kept, keeps, trouble, blocked, numbers, startOver } = useCreation(item.id, frame, point)
   const [address, setAddress] = useState<string | null>(null)
   useEffect(() => {
     if (!kept) return
@@ -57,6 +59,7 @@ function Running({ page, item, title, repairs, pointing: { frame, point, ready }
   return (
     <>
       {trouble && <Repair title={title} trouble={trouble} lines={lines} repairs={repairs} />}
+      {repairs && !isFile(item) && <Tried numbers={numbers} code={code} title={title} />}
       <div className="page">
         {address && <iframe key={address} ref={frame} onLoad={ready} title={title} src={address} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" allow="" />}
       </div>
@@ -70,10 +73,10 @@ function Running({ page, item, title, repairs, pointing: { frame, point, ready }
 
 /** Something that runs or is drawn. `repairs` when a model can be asked to mend it here. */
 export function PageView({ items, item, version, title, repairs, pointing }: { items: Item[]; item: Item; version: number; title: string; repairs: boolean; pointing: Pointing }) {
-  const { live } = item.versions[version]!
+  const { live, content } = item.versions[version]!
   const page = useMemo(() => (live ? null : wholePage(items, item, version)), [items, item, version, live])
   if (!page) return <div className="panel-wait"><Nano mood="run" size={78} place="local" /><p>{t.pageSoon}</p></div>
   if (!canSeal) return <div className="panel-wait"><Nano mood="error" size={78} place="local" /><p>{text.phone.cannotSeal}</p></div>
   // the items are new ones each time the chat changes, and that alone must not open the page again
-  return <Running key={page.marks + page.html} page={page} item={item} title={title} repairs={repairs} pointing={pointing} />
+  return <Running key={page.marks + page.html} page={page} item={item} code={content} title={title} repairs={repairs} pointing={pointing} />
 }

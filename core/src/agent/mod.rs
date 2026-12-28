@@ -3,6 +3,7 @@
 
 pub mod apps;
 mod change;
+pub mod kit;
 pub(crate) mod look;
 mod open;
 pub mod page;
@@ -43,6 +44,7 @@ pub struct Agent {
     store: Arc<Store>,
     undo: Arc<Undo>,
     runner: Option<Arc<dyn Runner>>,
+    screen: kit::ScreenFile,
     /// What the person opened with Play.
     pub apps: Arc<Apps>,
     /// The pages that are being tried out.
@@ -54,14 +56,14 @@ pub struct Agent {
 }
 
 impl Agent {
-    pub fn new(store: Arc<Store>, data: PathBuf, runner: Option<Arc<dyn Runner>>, tell: Tell) -> Agent {
+    pub fn new(store: Arc<Store>, data: PathBuf, runner: Option<Arc<dyn Runner>>, screen: kit::ScreenFile, tell: Tell) -> Agent {
         let mut never = vec![data.clone()];
         for name in ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData"] {
             never.extend(std::env::var_os(name).map(PathBuf::from));
         }
         let never = never.into_iter().filter_map(|p| p.canonicalize().ok()).collect();
         let apps = Arc::new(Apps::new(store.clone(), runner.clone(), tell.clone()));
-        Agent { store, undo: Arc::new(Undo::new(data.join("undo"))), runner, apps, pages: Arc::default(), zips: zips::Zips(data.join("zips")), never, tell }
+        Agent { store, undo: Arc::new(Undo::new(data.join("undo"))), runner, screen, apps, pages: Arc::default(), zips: zips::Zips(data.join("zips")), never, tell }
     }
 
     /// The work of one answer in a project with a folder.
@@ -73,6 +75,7 @@ impl Agent {
             store: self.store.clone(),
             undo: self.undo.clone(),
             runner: self.runner.clone().filter(|r| r.ready()),
+            screen: self.screen.clone(),
             programs: Default::default(),
             pages: self.pages.clone(),
             tell: self.tell.clone(),

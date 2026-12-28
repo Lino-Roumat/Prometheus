@@ -1,6 +1,7 @@
 [
   { "name": "grill-me", "icon": "flame", "maker": "Matt Pocock", "about": "Asks you hard questions about a plan until no decision is left open." },
   { "name": "brainstorming", "icon": "bulb", "maker": "Jesse Vincent", "alone": true, "about": "Finds out what you really want before anything gets built, one question at a time.", "when": "Use when the person has an early idea for something new and wants to think it through with you before it is made." },
+  { "name": "make-a-game", "icon": "game", "maker": "Prometheus", "alone": true, "about": "Makes a small game with you, step by step, also when you never made one.", "when": "Use when the person wants to make a game, or to change or go on with one." },
   { "name": "writing-plans", "icon": "list", "maker": "Jesse Vincent", "alone": true, "needs": "folder", "about": "Turns an idea into a plan of small, clear steps.", "when": "Use when the person asks for a plan for building or changing something in this project." },
   { "name": "teach", "icon": "book", "maker": "Matt Pocock", "needs": "folder", "about": "Teaches you a subject over many lessons, and remembers what you can do already." },
   { "name": "humanizer", "icon": "pen", "maker": "Siqi Chen", "alone": true, "about": "Rewrites a text so that it doesn't sound like an AI wrote it.", "when": "Use when the person wants a text of theirs to sound natural, human or less like AI." },

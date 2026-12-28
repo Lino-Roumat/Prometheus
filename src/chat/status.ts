@@ -63,5 +63,6 @@ export function useStatus(m: Message, running: Progress | null, asks: boolean): 
   if (m.state === 'failed') return { mood: 'error', words: t.failed }
   if (m.state === 'stopped') return { mood: 'idle', words: t.stopped }
   if (m.state === 'interrupted') return { mood: 'idle', words: t.interrupted }
-  return { mood: 'idle', words: t.worked(m.totalMs ?? 0) }
+  // no model wrote it
+  return { mood: 'idle', words: m.model ? t.worked(m.totalMs ?? 0) : text.games.ready }
 }

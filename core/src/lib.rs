@@ -45,6 +45,8 @@ pub struct Config {
     pub tools: tools::Tools,
     /// Runs programs for the coding agent. Without it, the agent only works with files.
     pub runner: Option<Arc<dyn agent::runner::Runner>>,
+    /// Finds a file of the interface, such as a library that goes into a project with a game.
+    pub screen: agent::kit::ScreenFile,
     /// New versions of the app. It is there before the core, because one that is ready goes in first.
     pub updates: Arc<update::Updates>,
 }
@@ -77,7 +79,7 @@ impl App {
         let web = Arc::new(web::Web::new(store.clone(), c.addresses.web.clone()));
         let github = Arc::new(github::GitHub::new(store.clone(), c.secrets.clone(), c.addresses.github.clone(), c.folder.clone(), c.tell.clone()));
         let hub = Arc::new(Hub::new(store.clone(), c.secrets, c.addresses));
-        let agent = Arc::new(agent::Agent::new(store.clone(), c.folder.clone(), c.runner, c.tell.clone()));
+        let agent = Arc::new(agent::Agent::new(store.clone(), c.folder.clone(), c.runner, c.screen, c.tell.clone()));
         agent.pick_up();
         let answers = chat::Answers::new(store.clone(), hub.clone(), c.tell.clone(), tools::Toolbox { always: c.tools, web: web.clone(), store: store.clone(), agent: agent.clone(), github: github.clone(), updates: c.updates });
         let checked = Arc::new(backup::Checked::default());

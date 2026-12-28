@@ -6,6 +6,7 @@ import { cards } from './cards'
 import { creations } from './creations'
 import { files } from './files'
 import { links } from './links'
+import { games } from './games'
 import { github } from './github'
 import { going } from './going'
 import { inside as insideWords } from './inside'
@@ -41,6 +42,7 @@ export const en = {
   creations,
   files,
   links,
+  games,
   github,
   going,
   did: insideWords,
