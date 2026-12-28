@@ -29,6 +29,7 @@ pub(crate) struct Ask {
     web: bool,
     /// The step that shows a new skill, when this question tries it before it is saved.
     skill_draft: Option<String>,
+    desktop_draft: Option<String>,
 }
 
 /// Another try: an edited question when there is text, a new answer when there is none.
@@ -100,7 +101,7 @@ impl App {
         // a list of chats that all begin with "/grill-me" says little
         let said = Some(crate::skills::rest(text, skill.as_ref())).filter(|r| !r.is_empty()).unwrap_or(text);
         let title = first_title(said, file.as_ref().map(|f| f.info.name.as_str()));
-        let question = NewQuestion { body: text, files: &a.files, skill: skill.as_ref(), ..NewQuestion::default() };
+        let question = NewQuestion { desktop_draft: a.desktop_draft.as_deref(), body: text, files: &a.files, skill: skill.as_ref(), ..NewQuestion::default() };
         let (chat, id) = match there {
             Some(chat) => {
                 self.answers.check_free(&chat)?;

@@ -299,6 +299,8 @@ impl App {
                     _ => Err(Problem::new("bad_request")),
                 }
             }
+            "save_drafts" => answer(store.save_drafts(given(args)?)?),
+            "recover_drafts" if args["desktop"] == true => store.desktop_drafts(),
             "recover_drafts" => answer(store.setting("back")?),
             "set" => {
                 let s: Setting = given(args)?;

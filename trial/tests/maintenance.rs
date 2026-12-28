@@ -84,6 +84,7 @@ async fn exports_preserve_neighbours_and_exclude_restart_drafts() {
     let zip = part.with_extension("zip");
     std::fs::write(&part, "original").unwrap();
     t.call("set", json!({"key":"back","value":{"words":{"chat":"DraftMarker"}}})).await;
+    t.call("save_drafts", json!({"new":{"words":"DesktopDraftMarker"}})).await;
     assert!(!t.call("start", json!({})).await.to_string().contains("DraftMarker"));
     assert!(t.call("recover_drafts", json!({})).await.to_string().contains("DraftMarker"));
     t.app.export(&zip).await.unwrap();

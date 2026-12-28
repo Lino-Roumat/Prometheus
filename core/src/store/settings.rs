@@ -7,13 +7,10 @@ impl Store {
     /// The person's own choices. What the app remembers for itself is left out.
     pub fn settings(&self) -> Result<Value> {
         let db = self.db();
-        let mut q = db.prepare("SELECT key, value FROM settings")?;
+        let mut q = db.prepare("SELECT key, value FROM settings WHERE key <> 'back' AND key NOT GLOB ?1")?;
         let mut out = Map::new();
-        for row in q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+        for row in q.query_map([format!("{}*", super::PRIVATE)], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
             let (k, v) = row?;
-            if k == "back" || k.starts_with(super::PRIVATE) {
-                continue;
-            }
             out.insert(k, serde_json::from_str(&v)?);
         }
         Ok(Value::Object(out))

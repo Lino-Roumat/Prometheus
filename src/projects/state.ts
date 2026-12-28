@@ -1,7 +1,7 @@
 // The projects on screen, and what can be done with them.
 
 import { call } from '../host'
-import { drafts } from '../chat/drafts'
+import { forgetDraft } from '../chat/drafts'
 import { addFile } from '../chat/files'
 import { attempt, get, goTo, leave, notify, refreshChats, set, type State } from '../store'
 import type { Chat, Project } from '../types'
@@ -26,7 +26,7 @@ export async function deleteProject(id: string) {
   if (get().projectId === id || (get().view === 'chat' && !get().open)) goTo('projects')
   if ((await attempt(call('delete_project', { id }).then(() => true))) !== null) {
     set({ projects: get().projects.filter((p) => p.id !== id), busy: get().busy.filter((c) => !inside.includes(c)) })
-    for (const words of [id, `new:${id}`, ...inside]) drafts.delete(words)
+    for (const words of [id, `new:${id}`, ...inside]) forgetDraft(words)
   }
   await refreshChats()
 }

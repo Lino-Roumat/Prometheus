@@ -120,6 +120,7 @@ pub struct Message {
 /// A question about to be asked.
 #[derive(Default)]
 pub struct NewQuestion<'a> {
+    pub desktop_draft: Option<&'a str>,
     pub body: &'a str,
     pub files: &'a [String],
     pub written_by: Option<&'a str>,
@@ -214,6 +215,7 @@ fn set_head(db: &Connection, chat_id: &str, head: &str) -> Result<()> {
 
 fn insert_question(db: &Connection, chat_id: &str, parent: Option<&str>, q: &NewQuestion) -> Result<String> {
     let id = new_id();
+    if let Some(id) = q.desktop_draft { super::drafts::accept(db, id, chat_id)?; }
     let brings = (!q.brings.is_empty()).then(|| serde_json::to_string(q.brings)).transpose()?;
     let said = (!q.said.is_empty()).then(|| serde_json::to_string(q.said)).transpose()?;
     db.execute(
@@ -299,7 +301,7 @@ impl Store {
         let answer = insert_answer(&tx, &chat, &question, a)?;
         // A crash between saving the first turn and updating the screen must not
         // offer the same request as an unsent draft again.
-        if q.written_by.is_none() {
+        if q.desktop_draft == Some("new") {
             tx.execute("DELETE FROM settings WHERE key = ?1 AND value = ?2",
                 params![format!("{}repo_request", super::PRIVATE), serde_json::to_string(q.body)?])?;
         }

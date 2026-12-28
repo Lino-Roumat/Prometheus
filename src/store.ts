@@ -1,8 +1,8 @@
 // What the screen knows. The core owns the truth; this is the part being looked at.
 
 import { createContext, useContext, useSyncExternalStore } from 'react'
-import { putBack } from './chat/drafts'
-import { restoreSetup } from './chat/setupDraft'
+import { forgetRemoved, putBack } from './chat/drafts'
+import { recover } from './chat/recovery'
 import { asProblem, call, listen, shell } from './host'
 import { keepOwn, withOwn } from './phone/own'
 import { onPhone } from './phone/on'
@@ -65,6 +65,8 @@ let state: State = {
 const watchers = new Set<() => void>()
 
 export function set(change: Partial<State>) {
+  forgetRemoved(state.chats, change.chats)
+  forgetRemoved(state.projects, change.projects, true)
   state = { ...state, ...change }
   watchers.forEach((w) => w())
 }
@@ -126,11 +128,8 @@ async function load() {
     newer = all.newer
     // what was typed before an update must be there when the message boxes are drawn
     const settings = withOwn(all.read.settings)
-    if (!onPhone) {
-      settings.back = await call<Settings['back']>('recover_drafts')
-      await restoreSetup(settings.back?.words?.new)
-    }
-    putBack(settings.back?.words ?? {})
+    if (onPhone) putBack(settings.back?.words ?? {})
+    else await recover(settings, () => notify({ code: 'draft_save' }))
     set({ ...all.read, settings, ready: true, stuck: null, away: false })
   } catch (e) {
     return set({ stuck: asProblem(e) })
