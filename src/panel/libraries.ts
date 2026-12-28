@@ -12,6 +12,8 @@ const REACT = { load: ['react'], is: 'react' }
 const AWESOME = { load: ['fontawesome'], is: 'fontawesome' }
 /** Our own, for games. It stands on Phaser. */
 const KIT = { load: ['phaser', 'game-kit'], is: 'phaser' }
+/** Ready pixel pictures, for games with the kit and without. The kit has them inside. */
+const SPRITES = { load: ['sprites'], is: 'sprites' }
 const KNOWN: Record<string, Known> = {
   react: REACT,
   'react-dom': { load: ['react'], is: 'react-dom' },
@@ -26,6 +28,8 @@ const KNOWN: Record<string, Known> = {
   phaser: { load: ['phaser'], is: 'phaser' },
   'game-kit': KIT,
   'game-kit.js': KIT,
+  sprites: SPRITES,
+  'sprites.js': SPRITES,
   'chart.js': { load: ['chart'], is: 'chart' },
   d3: { load: ['d3'], is: 'd3' },
   mermaid: { load: ['mermaid'], is: 'mermaid' },
@@ -35,11 +39,11 @@ const KNOWN: Record<string, Known> = {
   'font-awesome': AWESOME,
   '@fortawesome/fontawesome-free': AWESOME,
 }
-const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
+const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', 'sprites', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
 
 /** The library behind an address on the internet or a name in an import. */
 export function knownAt(address: string): Known | null {
-  const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=game-kit\.js$)/, '')
+  const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=(?:game-kit|sprites)\.js$)/, '')
   if (/^[./]/.test(at) && !at.startsWith('//')) return null
   const web = /^(?:https?:)?\/\/([^/]+)\/?(.*)$/i.exec(at)
   if (!web) return byName(at)

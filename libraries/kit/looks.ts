@@ -1,6 +1,7 @@
-// How the pieces look until they have pictures: plain shapes in one colour, or a sign such as 🐸.
+// How the pieces look: a ready sprite such as "slime purple", a plain shape in one colour, or a sign such as 🐸.
 
 import type {} from 'phaser'
+import { meant, sprite } from '../sprites'
 
 /** How wide and high a square of a level is. */
 export const SQUARE = 32
@@ -58,6 +59,7 @@ const SHAPES: Record<string, Draw> = {
 }
 
 const isColour = (look: string) => CSS.supports('color', look)
+export const isSprite = (look: string) => !isColour(look) && meant(look) !== null
 
 /** Draws a piece once. Everything that looks like it uses the same drawing. `next` says for a wall whether another one is
  *  right above it and right below. */
@@ -66,7 +68,10 @@ export function drawing(scene: Phaser.Scene, name: string, like: string, look: s
   if (scene.textures.exists(key)) return key
   const made = scene.textures.createCanvas(key, SQUARE, SQUARE)!
   const c = made.getContext()
-  if (isColour(look)) (next ? box(0, 0, 32, 32, ...next) : (SHAPES[like] ?? box(1, 1, 30, 30)))(c, look)
+  if (isSprite(look)) {
+    c.imageSmoothingEnabled = false
+    c.drawImage(sprite(look), 0, 0, SQUARE, SQUARE)
+  } else if (isColour(look)) (next ? box(0, 0, 32, 32, ...next) : (SHAPES[like] ?? box(1, 1, 30, 30)))(c, look)
   else {
     c.font = '26px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif'
     c.textAlign = 'center'

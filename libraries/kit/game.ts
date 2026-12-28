@@ -4,7 +4,7 @@
 import type {} from 'phaser'
 import type { Keys } from './keys'
 import { isEmpty, type Level } from './levels'
-import { BACKS, drawing, LOOKS, SQUARE } from './looks'
+import { BACKS, drawing, isSprite, LOOKS, SQUARE } from './looks'
 import type { Given } from './numbers'
 import { READY } from './ready'
 import type { Screen } from './screen'
@@ -227,7 +227,9 @@ export class Game {
     // nobody has to draw the sky
     const sky = this.kind === 'jump' ? Math.max(0, seenHigh - high) : 0
     const camera = scene.cameras.main
-    camera.setBackgroundColor(this.told.looks?.back ?? BACKS[this.kind])
+    const back = this.told.looks?.back ?? BACKS[this.kind]
+    if (isSprite(back)) scene.add.tileSprite(0, -sky, wide, high + sky, drawing(scene, 'back', 'back', back)).setOrigin(0).setDepth(-1)
+    camera.setBackgroundColor(isSprite(back) ? '#1a1c2c' : back)
     if (this.kind !== 'puzzle') {
       this.walls = scene.physics.add.staticGroup()
       this.movers = scene.physics.add.group()
