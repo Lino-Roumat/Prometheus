@@ -9,7 +9,7 @@ export const threads = {
   unfold: (project: string) => `Show the conversations in ${project}`,
   fold: (project: string) => `Hide the conversations in ${project}`,
   newTitle: 'What should we talk about?',
-  newAbout: 'It knows the instructions and files of the project and what was made in it, but not what you said in the main chat.',
+  newAbout: 'It knows the instructions and files of the project and what was made in it. What fits your question in the other conversations comes along too.',
   newPlaceholder: 'Ask anything',
   none: 'Nothing yet. Ask in the message box to begin the main chat, or start a new conversation about something else.',
   all: (n: number) => `Show all ${n}`,
@@ -48,6 +48,7 @@ export const threads = {
   started: 'Threads that were started',
   stopAll: 'Stop all',
   goOn: 'Go on',
+  found: 'From other conversations',
   back: 'Back from the threads',
   notDone: (name: string) => `${name} did not finish`,
 
@@ -59,5 +60,9 @@ export const threads = {
     reading: (name: string) => (name ? `Reading “${name}”` : 'Reading a thread'),
     read: (name: string) => `Read “${name}”`,
     notRead: (name: string) => `Could not read “${name}”`,
+    searching: (words: string) => (words ? `Looking for “${words}” in the other conversations` : 'Looking in the other conversations'),
+    searched: (words: string) => (words ? `Looked for “${words}” in the other conversations` : 'Looked in the other conversations'),
+    in: (names: string[]) => `Found in ${names.map((n) => `“${n}”`).join(', ')}`,
+    notSearched: 'Could not look in the other conversations',
   },
 }

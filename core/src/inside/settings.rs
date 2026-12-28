@@ -27,7 +27,7 @@ pub const MODEL: &str = "model_for_new_conversations";
 /// Turning this on lets what Prometheus remembers leave the PC.
 pub const CLOUD: &str = "memory_for_cloud_models";
 
-pub const ALL: [Setting; 9] = [
+pub const ALL: [Setting; 10] = [
     choice("theme", "theme", &["light", "dark", "windows"], "windows", "look"),
     choice("text_size", "size", &["small", "medium", "large"], "medium", "look"),
     switch("animation", "animate", "on", "look"),
@@ -36,6 +36,7 @@ pub const ALL: [Setting; 9] = [
     switch("web_search_in_new_conversations", "web", "on", "web"),
     switch("memory", "memory", "on", "memory"),
     switch(CLOUD, "memoryCloud", "off", "memory"),
+    switch("look_in_other_conversations", "lookAcross", "on", "memory"),
     switch("automatic_updates", "updates", "on", "about"),
 ];
 
@@ -56,6 +57,7 @@ pub fn find(name: &str) -> Option<&'static Setting> {
             _ if wanted.contains("effort") => by("effort_for_new_conversations"),
             _ if wanted.contains("web") => by("web_search_in_new_conversations"),
             _ if wanted.contains("update") => by("automatic_updates"),
+            _ if wanted.contains("other") && wanted.contains("conversation") => by("look_in_other_conversations"),
             _ if wanted.contains("memory") => by("memory"),
             _ => None,
         }

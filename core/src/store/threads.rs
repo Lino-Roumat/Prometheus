@@ -47,11 +47,16 @@ impl Store {
         Ok(tx.commit()?)
     }
 
-    /// The other chats of a project, the first one made first. Its main chat is not one of them, and neither are
-    /// those that were put away, or that a local model wrote in when it is for a model online.
+    /// The other chats of a project, the first one made first. Its main chat is not one of them.
     pub fn threads(&self, project: &str, but: &str, online: bool) -> Result<Vec<Chat>> {
+        Ok(self.conversations(project, but, online)?.into_iter().filter(|c| !c.main).collect())
+    }
+
+    /// The same with its main chat. Those that were put away are not among them, and neither are those that a local
+    /// model wrote in when it is for a model online.
+    pub fn conversations(&self, project: &str, but: &str, online: bool) -> Result<Vec<Chat>> {
         let db = self.db();
-        let mut q = db.prepare(&format!("SELECT {} FROM chats WHERE project_id = ?1 AND main = 0 AND archived = 0 AND id <> ?2
+        let mut q = db.prepare(&format!("SELECT {} FROM chats WHERE project_id = ?1 AND archived = 0 AND id <> ?2
              AND NOT (?3 AND EXISTS (SELECT 1 FROM messages WHERE chat_id = chats.id AND place = 'local')) ORDER BY created_at, id", chats::COLUMNS))?;
         let all = q.query_map(params![project, but, online], chats::read)?.collect::<rusqlite::Result<_>>()?;
         Ok(all)
@@ -163,9 +168,9 @@ impl Store {
             // what was remembered and what was changed in the project belong to the answer that did it
             tx.execute(
                 "INSERT INTO messages (id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out,
-                   created_at, files_left, learned, facts_left, usage, copy_of, written_by, brings, said, without, allows)
+                   created_at, files_left, learned, facts_left, usage, copy_of, written_by, brings, said, without, allows, found)
                  SELECT ?1, ?2, ?3, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out,
-                   created_at, files_left, 1, facts_left, usage, coalesce(copy_of, id), written_by, brings, said, without, allows FROM messages WHERE id = ?4",
+                   created_at, files_left, 1, facts_left, usage, coalesce(copy_of, id), written_by, brings, said, without, allows, found FROM messages WHERE id = ?4",
                 params![id, chat, parent, old],
             )?;
             tx.execute("INSERT INTO message_files (message_id, file_id, position) SELECT ?1, file_id, position FROM message_files WHERE message_id = ?2", params![id, old])?;

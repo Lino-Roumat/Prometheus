@@ -227,25 +227,26 @@ async fn a_thread_that_failed_comes_later() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn threads_read_each_other_and_nothing_local_goes_online() {
+async fn conversations_read_each_other_and_nothing_local_goes_online() {
     let g = Game::new().await;
     g.t.connect_online().await;
     let old = g.with(QWEN, false, "Write this: The villain is a [1] robot.").await;
     g.t.done(&old).await;
     g.t.call("change_chat", json!({ "id": old, "title": "The villain" })).await;
-    // without a main chat, chats of a project don't know of each other
-    let other = g.with(QWEN, false, "Use: read_thread {\"name\":\"The villain\"}").await;
-    assert_eq!(g.t.done(&other).await["steps"][0]["state"], "failed");
+    // also without a main chat
+    let other = g.with(QWEN, false, "Use: search_conversations {\"name\":\"The villain\"}").await;
+    assert_eq!(g.t.done(&other).await["steps"][0]["state"], "done");
     // its name holds the same word until the model finds a better one, and then "villain" could be either
     g.t.call("delete_chat", json!({ "id": other })).await;
 
-    let main = g.main("Use: read_thread {\"name\":\"villain\"}").await;
+    let main = g.main("Use: search_conversations {\"name\":\"villain\"}").await;
     let m = g.t.done(&main).await;
-    assert_eq!(m["steps"][0]["shown"], json!({ "name": "The villain", "chat": old }));
+    assert_eq!(m["steps"][0]["shown"], json!({ "words": "", "name": "The villain", "chat": old }));
     assert!(m["body"].as_str().unwrap().contains("The villain is a [1] robot."));
 
-    g.with(FREE, true, "Use: read_thread {\"name\":\"The villain\"}").await;
-    g.t.done(&main).await;
+    g.with(FREE, true, "Use: search_conversations {\"name\":\"The villain\"}").await;
+    let m = g.t.done(&main).await;
+    assert!(!m["body"].as_str().unwrap().contains("robot"), "{m}");
     let asked = g.t.world.state.asked.lock().unwrap().iter().rfind(|(app, _)| app == "online").unwrap().1.clone();
     assert!(!asked["tools"].to_string().contains("The villain"), "{asked}");
     let threads = asked["messages"].to_string();

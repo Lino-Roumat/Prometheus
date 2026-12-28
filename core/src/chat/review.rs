@@ -39,7 +39,7 @@ fn offered(before: &[Message]) -> bool {
 }
 
 // A request to continue inherits the last task, including its read-only limit.
-pub(super) fn continuation(words: &str) -> bool {
+pub fn continuation(words: &str) -> bool {
     static AGAIN: LazyLock<Regex> = LazyLock::new(|| Regex::new(
         r"(?i)^(?:please[ ,]+)?(?:continue|go on|keep going|resume|retry|try again|pick up|poursuis|continuez|reprends|réessaie)(?: (?:the |my |this |your )?(?:last |previous |interrupted )?(?:task|work|request|la tâche|le travail))?(?: (?:from )?where (?:you|we) (?:left off|stopped))?(?:,? please)?[.!?…]*$"
     ).unwrap());
@@ -53,7 +53,7 @@ const REPORT: &str = "\n\n---\n\n**Read-only review · tool activity**\n\n";
 // No commands (even tests can write), delayed kits, delegation or skill programs.
 pub fn allowed(name: &str) -> bool {
     matches!(name, "list_files" | "find_text" | "read_file" | "show_project_file" |
-        "list_repositories" | "list_github" | "read_github" | "use_skill")
+        crate::threads::SEARCH | "list_repositories" | "list_github" | "read_github" | "use_skill")
 }
 
 pub fn read(s: &Step) -> bool {

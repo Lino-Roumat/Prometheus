@@ -33,3 +33,13 @@ export interface Wanted {
   projectId: string | null
   whole: string | null
 }
+
+/** A conversation whose words went to the model with a question, and those words. */
+export interface Elsewhere {
+  chatId: string
+  messageId: string
+  title: string
+  /** The main chat, which has the name of the project. */
+  main: boolean
+  excerpt: string
+}
