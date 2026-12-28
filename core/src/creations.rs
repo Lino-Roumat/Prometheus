@@ -31,12 +31,19 @@ struct Tried {
     trouble: Option<Vec<String>>,
 }
 
-/// The same for a page of a project's folder.
+/// The pages of an answer, as a screen put them together.
+#[derive(Deserialize)]
+struct Pages {
+    ask: String,
+    pages: Vec<crate::eyes::MadePage>,
+}
+
+/// The same for a page that was opened by itself.
 #[derive(Deserialize)]
 struct PageTried {
     ask: String,
     /// None when it only says that it will.
-    tried: Option<crate::agent::Tried>,
+    tried: Option<crate::eyes::Tried>,
 }
 
 #[derive(Deserialize)]
@@ -68,6 +75,11 @@ impl App {
             "creation_tried" => {
                 let t: Tried = given(args)?;
                 self.answers.opened.answer(&t.ask, t.trouble);
+                Ok(Value::Null)
+            }
+            "creation_pages" => {
+                let p: Pages = given(args)?;
+                self.answers.made.answer(&p.ask, p.pages);
                 Ok(Value::Null)
             }
             "page_tried" => {

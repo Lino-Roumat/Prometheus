@@ -12,6 +12,8 @@ export interface Told {
   before: Map<number, string>
   /** The answer without it. */
   answer: string
+  /** Where the words begin in it that were written after Prometheus tried what was made until then. */
+  tried: number[]
 }
 
 const read = new WeakMap<Message, Told>()
@@ -49,23 +51,26 @@ function leadsToEnd(body: string, steps: Step[], n: number) {
   return here.some((s) => s.tool === ASK) && here.at(-1) === steps.at(-1) && !body.slice(steps[n]!.bodyAt).trim()
 }
 
-/** Prometheus tried out what was made after the last word, and all was well. So those words are still the last. */
-const afterTheEnd = (body: string, s: Step, last: Step) => (s.shown as { itself?: unknown } | null)?.itself === true && s.round === last.round && !body.slice(s.bodyAt).trim()
+/** Prometheus did this by itself, when the model thought that it was done. */
+const itself = (s: Step) => (s.shown as { itself?: unknown } | null)?.itself === true
+/** It tried out what was made after the last word, and all was well. So those words are still the last. */
+const afterTheEnd = (body: string, s: Step, last: Step) => itself(s) && s.round === last.round && !body.slice(s.bodyAt).trim()
 
 function split(body: string, steps: Step[]): Told {
   const before = new Map<number, string>()
   const kept: string[] = []
+  const tried: number[] = []
   let from = 0
   steps.forEach((s, n) => {
     if (!begins(steps, n) || afterTheEnd(body, s, steps.at(-1)!)) return
     const words = body.slice(from, s.bodyAt).trim()
     from = Math.max(from, s.bodyAt)
-    if (!words) return
-    if (words.length <= SHORT && !words.includes('```') && !leadsToEnd(body, steps, n)) before.set(n, words)
-    else kept.push(words)
+    if (words && words.length <= SHORT && !words.includes('```') && !leadsToEnd(body, steps, n)) before.set(n, words)
+    else if (words) kept.push(words)
+    if (itself(s)) tried.push(kept.join('\n\n').length)
   })
   const rest = body.slice(from)
-  if (!steps.length) return { before, answer: body }
+  if (!steps.length) return { before, answer: body, tried }
   if (rest.trim()) kept.push(rest.trimStart())
-  return { before, answer: kept.join('\n\n') }
+  return { before, answer: kept.join('\n\n'), tried }
 }

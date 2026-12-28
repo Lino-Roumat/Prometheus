@@ -23,22 +23,24 @@ pub mod undo;
 mod zips;
 
 pub use look::{number, spec, word, ROUNDS};
+pub(crate) use pages::TRY;
 pub use place::is_secret;
 pub use session::Session;
 pub(crate) use text::full_difference;
 pub(crate) use to_do::ToDo;
 
 use crate::events::{Event, Tell};
+use crate::eyes::Pages;
 use crate::problem::{Problem, Result};
 use crate::store::{Chat, Project, Store};
 use crate::tools::Tools;
 use apps::Apps;
-pub use pages::{Pages, Tried};
 use place::Folder;
 use runner::Runner;
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use undo::{Edited, Outcome, Undo};
 
 pub struct Agent {
@@ -50,6 +52,7 @@ pub struct Agent {
     pub apps: Arc<Apps>,
     /// The pages that are being tried out.
     pub pages: Arc<Pages>,
+    failed: Arc<Mutex<BTreeSet<PathBuf>>>,
     pub zips: zips::Zips,
     /// Prometheus's own data, and what belongs to Windows.
     never: Vec<PathBuf>,
@@ -64,7 +67,7 @@ impl Agent {
         }
         let never = never.into_iter().filter_map(|p| p.canonicalize().ok()).collect();
         let apps = Arc::new(Apps::new(store.clone(), runner.clone(), tell.clone()));
-        Agent { store, undo: Arc::new(Undo::new(data.join("undo"))), runner, screen, apps, pages: Arc::default(), zips: zips::Zips(data.join("zips")), never, tell }
+        Agent { store, undo: Arc::new(Undo::new(data.join("undo"))), runner, screen, apps, pages: Arc::default(), failed: Arc::default(), zips: zips::Zips(data.join("zips")), never, tell }
     }
 
     /// The work of one answer in a project with a folder.
@@ -79,6 +82,7 @@ impl Agent {
             screen: self.screen.clone(),
             programs: Default::default(),
             pages: self.pages.clone(),
+            failed: self.failed.clone(),
             tell: self.tell.clone(),
             state: Default::default(),
         })))

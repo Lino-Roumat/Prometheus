@@ -1,0 +1,119 @@
+// Prometheus plays the games it makes before the answer ends, takes pictures, and has what is wrong repaired.
+import { uses } from './boat'
+import { answer, ask, expect, pickModel, test } from './run'
+import type { Page } from 'playwright/test'
+
+const steps = (page: Page) => answer(page).locator('.steps')
+async function unfold(page: Page) {
+  await expect(answer(page).locator('.under')).toBeVisible({ timeout: 60_000 })
+  const line = answer(page).locator('.step-line')
+  if ((await line.getAttribute('aria-expanded')) === 'false') await line.click()
+}
+
+/** A dungeon without our kit, the way models write one. */
+const dungeon = (hud: string, more = '') => `<!doctype html><html><head><title>Dungeon</title><style>
+body { margin: 0; background: #14101c; color: #eee; font: 16px monospace; text-align: center; }
+#hud { color: ${hud}; padding: 8px; }
+canvas { background: #2a2036; }
+</style></head><body><div id="hud">HP 10 · Gold 0 · Floor 1</div><canvas id="map" width="640" height="480"></canvas><div><button id="go">Enter the dungeon</button></div>
+<script>
+const pen = document.getElementById('map').getContext('2d')
+let hero = { x: 5, y: 5 }, began = false
+const rooms = [[2, 2, 8, 6], [12, 4, 6, 8]]
+document.getElementById('go').onclick = (e) => { began = true; e.target.remove(); draw() }
+addEventListener('keydown', (e) => {
+  if (!began) return
+  if (e.key === 'ArrowRight') hero.x++
+  if (e.key === 'ArrowDown') hero.y++
+  ${more}
+  draw()
+})
+function draw() {
+  pen.clearRect(0, 0, 640, 480)
+  pen.fillStyle = '#6b5b7b'
+  for (const [x, y, w, h] of rooms) pen.fillRect(x * 32, y * 32, w * 32, h * 32)
+  pen.fillStyle = '#ffd43b'
+  pen.fillRect(hero.x * 32, hero.y * 32, 28, 28)
+}
+</script></body></html>`
+
+const written = (html: string) => `Write this: Here is your dungeon.\n\n\`\`\`html dungeon.html\n${html}\n\`\`\``
+
+test.describe('with a mistake in it', () => {
+test.use({ broken: true })
+test('a game made in a chat is played, and what is wrong with it is repaired before the answer ends', async ({ page, open }) => {
+  test.slow()
+  await open('strata')
+  const wrong = dungeon('#1c1826', 'if (e.key === \'ArrowDown\') monsters.move()')
+  await ask(page, `${written(wrong)}\nwhen told\nThe monsters were missing, and nobody could read the line at the top.\n\n\`\`\`html dungeon.html\n<<<<<<< SEARCH\n#hud { color: #1c1826; padding: 8px; }\n=======\n#hud { color: #ffe066; padding: 8px; }\n>>>>>>> REPLACE\n\`\`\`\n\n\`\`\`html dungeon.html\n<<<<<<< SEARCH\n  if (e.key === 'ArrowDown') monsters.move()\n=======\n>>>>>>> REPLACE\n\`\`\``)
+  await unfold(page)
+  await expect(steps(page)).toContainText('Played dungeon.html and found 2 problems')
+  await expect(steps(page)).toContainText('Played dungeon.html, all fine')
+  await steps(page).getByRole('button', { name: 'found 2 problems' }).click()
+  await expect(steps(page)).toContainText('monsters is not defined')
+  await expect(steps(page)).toContainText('The words "HP 10 · Gold 0 · Floor 1" can\'t be read')
+  await expect(steps(page).getByRole('img', { name: 'The game right after its start' })).toBeVisible()
+  await expect(steps(page).getByRole('img', { name: 'The game after some seconds of playing' })).toBeVisible()
+  // the first words stay a part of the answer
+  await expect(answer(page)).toContainText('Here is your dungeon.')
+  await expect(page.locator('.try-out')).toHaveCount(0)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/repaired.png` })
+})
+})
+
+test('a model that can judge pictures looks at a game that runs well, and a plain page is left alone', async ({ page, open }) => {
+  test.slow()
+  await open('strata')
+  await pickModel(page, 'Gemma')
+  await ask(page, written(dungeon('#ffe066')))
+  await unfold(page)
+  await expect(steps(page)).toContainText('Played dungeon.html, all fine')
+  await expect(steps(page)).toContainText('Looked at the pictures, nothing looks wrong')
+  await steps(page).getByRole('button', { name: 'Played dungeon.html' }).click()
+  const start = steps(page).getByRole('img', { name: 'The game right after its start' }), later = steps(page).getByRole('img', { name: 'The game after some seconds of playing' })
+  await expect(start).toBeVisible()
+  // the hero has moved
+  expect(await start.getAttribute('src')).not.toBe(await later.getAttribute('src'))
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/looked.png` })
+
+  await ask(page, 'Write this: Here is your page.\n\n```html card.html\n<h1>Happy birthday</h1>\n<button>Open</button>\n```')
+  await expect(answer(page).locator('.under')).toBeVisible({ timeout: 60_000 })
+  await expect(answer(page)).toContainText('Here is your page.')
+  await expect(answer(page).locator('.steps')).toHaveCount(0)
+})
+
+test('a game among the files of a project is played when a part of it was changed', async ({ page, open }) => {
+  test.slow()
+  await open('strata')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Projects', exact: true }).click()
+  await page.getByRole('button', { name: 'New project' }).first().click()
+  await page.getByRole('dialog').getByLabel('Name').fill('Tiny RPG')
+  await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click()
+  const [before, code, after] = dungeon('#ffe066').split(/<script>|<\/script>/)
+  await page.locator('aside input[type=file]').setInputFiles([['dungeon.html', `${before}<script src="game.js"></script>${after}`], ['game.js', code!], ['notes.txt', 'Ask Ada.']]
+    .map(([name, words]) => ({ name: name!, mimeType: 'text/plain', buffer: Buffer.from(words!) })))
+  await expect(page.getByRole('complementary', { name: 'About this project' }).getByRole('listitem')).toHaveCount(3)
+
+  await ask(page, uses(['change_project_file', { name: 'notes.txt', text: 'Ask Bo.' }]))
+  await unfold(page)
+  await expect(steps(page)).not.toContainText('Played')
+  await ask(page, uses(['change_project_file', { name: 'game.js', old_text: '#ffd43b', new_text: '#51cf66' }]))
+  await expect(answer(page)).toContainText('Changed game.js')
+  await unfold(page)
+  await expect(steps(page)).toContainText('Played dungeon.html, all fine')
+})
+
+test('a change to a game that did not fit is written again, and the one after it goes in', async ({ page, open }) => {
+  test.slow()
+  await open('strata')
+  await ask(page, written(dungeon('#ffe066')))
+  await unfold(page)
+  const swap = (from: string, to: string) => `\`\`\`html dungeon.html\n<<<<<<< SEARCH\n${from}\n=======\n${to}\n>>>>>>> REPLACE\n\`\`\``
+  await ask(page, `Write this: The hero is green now.\n\n${swap("  pen.fillStyle = 'gold'", "  pen.fillStyle = 'green'")}\nwhen told\nNow it is in.\n\n${swap("  pen.fillStyle = '#ffd43b'", "  pen.fillStyle = '#51cf66'")}`)
+  await expect(answer(page)).toContainText('Now it is in.', { timeout: 30_000 })
+  await unfold(page)
+  await steps(page).getByRole('button', { name: 'The change to dungeon.html didn’t fit' }).click()
+  await expect(steps(page)).toContainText('Prometheus asked the model to write the change again.')
+  await expect(steps(page)).toContainText('Played dungeon.html, all fine')
+  await expect(page.getByRole('complementary', { name: 'Side panel' })).toContainText('2 of 2')
+})

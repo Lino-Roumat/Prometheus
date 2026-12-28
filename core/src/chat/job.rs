@@ -10,7 +10,7 @@ use crate::store::{Finish, NewAnswer, NewQuestion, State, ANSWERS, QUESTIONS};
 use crate::tools::more::{waiting, Kit};
 use crate::tools::{Deed, Next, Tools};
 use crate::wire::begun;
-use crate::{cards, files, github, inside, skills, threads};
+use crate::{cards, eyes, files, github, inside, skills, threads};
 use serde_json::Value;
 use std::sync::atomic::Ordering;
 use std::sync::Mutex;
@@ -208,7 +208,7 @@ impl Job {
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort, &history)?;
         let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
         // told to make the enemies of a game faster, a small model changed things in Prometheus instead
-        let game = skills::makes_a_game(&history);
+        let game = skills::makes_a_game(&history) || eyes::has_game(&history);
         let folder = tools.iter().any(|t| t.writes_files());
         // Max takes its time anyway, and has to know all of its tools
         if self.is_max() || !(game || folder) {

@@ -11,7 +11,7 @@ async function unfold(page: Page) {
   if ((await line.getAttribute('aria-expanded')) === 'false') await line.click()
 }
 
-const GAME = `<!doctype html><title>Row</title><link rel="stylesheet" href="css/look.css"><canvas id="sea" width="90" height="30"></canvas><p id="score">Score: 0</p><button id="start">Start</button><script src="js/row.js"></script>`
+const GAME = `<!doctype html><title>Row</title><link rel="stylesheet" href="css/look.css"><canvas id="sea" width="90" height="30" style="width:600px"></canvas><p id="score">Score: 0</p><button id="start">Start</button><script src="js/row.js"></script>`
 /** Without a plus between spaces, which the pretend model takes for two tools at once. */
 const ROW = `let score = 0
 const pen = document.getElementById('sea').getContext('2d')
@@ -34,7 +34,7 @@ test('a game is tried out with the files beside it, and played with a script', a
   await unfold(page)
   await expect(steps(page)).toContainText('Tried out index.html, nothing broke')
   await expect(steps(page)).toContainText('Played index.html, nothing broke')
-  await expect(answer(page)).toContainText('Its buttons and keys were pressed twice.')
+  await expect(answer(page)).toContainText('It was begun and played for a few seconds.')
   await expect(answer(page)).toContainText('Your script returned: rgb(0, 128, 128) {"score":2}')
   await expect(answer(page)).toContainText('Its drawing moves.')
   await expect(page.locator('.try-out')).toHaveCount(0)
@@ -52,7 +52,8 @@ test('what was made is tried out before the answer ends, also when the window is
   await unfold(page)
   await expect(steps(page)).toContainText('Tried out index.html, nothing broke')
   await steps(page).getByRole('button', { name: 'Tried out index.html' }).click()
-  await expect(steps(page)).toContainText('Score: 2')
+  // its keys reached it, while it was played or afterwards
+  await expect(steps(page)).toContainText(/Score: [1-9]/)
   // the last words are still the answer
   await expect(answer(page)).toContainText('I found: Made row.js')
   await expect(steps(page)).not.toContainText('I found')
@@ -96,7 +97,7 @@ test('a game whose second round does not start is found, also when the model doe
   await open('strata')
   await folder(page)
   /** Moves until it is over, and the space key begins again. `ends` is what it does with its clock then. */
-  const boat = (ends: string) => `<canvas id="sea" width="90" height="30"></canvas><script>
+  const boat = (ends: string) => `<canvas id="sea" width="90" height="30" style="width:600px"></canvas><script>
 const pen = document.getElementById('sea').getContext('2d')
 let x = 0, clock
 const draw = () => { pen.clearRect(0, 0, 90, 30); pen.fillRect(x, 5, 10, 10) }

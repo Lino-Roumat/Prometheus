@@ -8,6 +8,7 @@ use super::fit::{cost, described, fit, make_room, Hold};
 use super::job::{Desk, Job};
 use super::prompt;
 use crate::events::{Event, Phase};
+use crate::eyes::Eyes;
 use crate::models::Place;
 use crate::problem::Result;
 use crate::store::{new_id, StepState};
@@ -32,7 +33,7 @@ const FAILS: &str = "These calls keep failing. Stop here. Say what is done, what
 const CUTS: usize = 3;
 const REFUSALS: usize = 4;
 /// Said before what went wrong when Prometheus tried what the model made.
-const LOOKED: &str = "Not done yet.";
+pub(crate) const LOOKED: &str = "Not done yet.";
 /// How often Prometheus looks after a model that thinks it is done, in one answer.
 const CHECKS: usize = 4;
 /// This many rounds in a row in which nothing worked, and it won't get any further.
@@ -101,6 +102,8 @@ pub struct Written {
 /// What an answer is written with, from its first round to its last.
 pub struct Bench {
     reminded: bool,
+    /// None when the games of this answer are not played, see `core/src/eyes`.
+    pub eyes: Option<Eyes>,
     pub desk: Desk,
     pub hold: Hold,
     pub count: Count,
@@ -142,6 +145,7 @@ type Read<'a> = &'a (dyn Fn(&Hold, &Tools) -> Result<Vec<Turn>> + Send + Sync);
 impl Job {
     pub async fn write(&self, draft: &Mutex<Draft>, mut tools: Tools) -> Result<Written> {
         let mut bench = self.bench(&mut tools).await?;
+        bench.eyes = (!self.review).then(Eyes::default);
         let said = self.rounds(draft, &mut bench, tools, 1, &|hold, tools| self.read(hold, tools)).await?;
         Ok(Written { but: said.but(), next: said.next, desk: bench.desk })
     }
@@ -156,7 +160,7 @@ impl Job {
         let desk = self.sit_down().await?;
         make_room(tools, desk.route.memory);
         let hold = Hold::new(desk.route.memory, tools);
-        Ok(Bench { reminded: false, desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
+        Ok(Bench { reminded: false, eyes: None, desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
     }
 
     /// Goes on until the model asks for nothing more. `patience` is how many times more rounds than usual it may take.
@@ -198,7 +202,7 @@ impl Job {
                 Err(p) if p.code == "too_long" && refusals < REFUSALS => {
                     refusals += 1;
                     bench.hold.refused(&turns);
-                    if round == 0 {
+                    if round == 0 && checks == 0 {
                         turns = read(&bench.hold, &tools).map_err(|_| p)?;
                     } else {
                         fit(&mut turns, bench.hold.memory()).map_err(|_| p)?;
@@ -223,8 +227,9 @@ impl Job {
                     before.push_str(text);
                 }
             };
-            // it thinks it is done
-            if wrote.calls.is_empty() && !last && !end.cut_short && !wrote.text.is_empty() && checks < CHECKS {
+            // it thinks it is done. A model without tools has no rounds, but it repairs a game in its words
+            let over = last && (ended.is_some() || !tools.is_empty());
+            if wrote.calls.is_empty() && !over && !end.cut_short && !wrote.text.is_empty() && checks < CHECKS {
                 if let Some((words, check)) = self.missing(&tools, &wrote.text, bench, &turns, draft).await? {
                     checks += usize::from(check);
                     keep(&wrote.text);
@@ -311,7 +316,7 @@ impl Job {
                 }
             }
         }
-        Ok(None)
+        Ok(self.watch(bench, draft).await?.map(|words| (words, true)))
     }
 
     /// Adds the tools that waited until now.

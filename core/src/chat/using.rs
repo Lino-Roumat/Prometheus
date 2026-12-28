@@ -2,6 +2,7 @@
 
 use super::draft::{held, js_len, Draft};
 use super::job::{Desk, Job};
+use super::rounds::Bench;
 use crate::events::Event;
 use crate::problem::Result;
 use crate::store::{NewStep, Step, StepState};
@@ -37,7 +38,33 @@ pub struct Results {
     pub failed: bool,
 }
 
+/// A step Prometheus takes by itself, without a call of the model, and when it began.
+pub type Own = (Step, Instant);
+
 impl Job {
+    pub fn begin(&self, bench: &mut Bench, draft: &Mutex<Draft>, name: &str, shown: Value) -> Result<Own> {
+        bench.steps += 1;
+        self.save(draft)?;
+        let (body_at, thinking_at) = { let d = held(draft); (js_len(&d.body) as i64, js_len(&d.thinking) as i64) };
+        let new = NewStep { tool: name.into(), inputs: "{}".into(), shown };
+        let mut step = self.all.store.add_steps(&self.answer, bench.steps, body_at, thinking_at, vec![new])?.remove(0);
+        step.state = StepState::Running;
+        self.keep(&step)?;
+        Ok((step, Instant::now()))
+    }
+
+    pub fn end(&self, (mut step, since): Own, state: StepState) -> Result<()> {
+        step.state = state;
+        step.total_ms = Some(since.elapsed().as_millis() as i64);
+        self.keep(&step)
+    }
+
+    fn keep(&self, step: &Step) -> Result<()> {
+        self.all.store.save_step(step, None)?;
+        self.tell_step(step);
+        Ok(())
+    }
+
     pub async fn use_tools(&self, tools: &Tools, calls: &[ToolCall], round: i64, before: &[Turn], draft: &Mutex<Draft>, desk: &mut Desk) -> Result<Results> {
         // a crash while a tool runs must not lose what came before it
         self.save(draft)?;

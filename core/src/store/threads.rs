@@ -210,6 +210,7 @@ impl Store {
                  SELECT lower(hex(randomblob(16))), ?1, position, round, tool, inputs, state, shown, result, body_at, thinking_at, total_ms FROM steps WHERE message_id = ?2",
                 params![id, old],
             )?;
+            tx.execute("INSERT INTO shots (id, message_id, data) SELECT id, ?1, data FROM shots WHERE message_id = ?2", params![id, old])?;
             search::index_message(&tx, &id)?;
             parent = Some(id);
         }

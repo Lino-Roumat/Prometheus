@@ -26,6 +26,8 @@ test('nothing is guessed', () => {
   expect(after('a\nb\n  a', one('  a', '  c'))).toBe('a\nb\n  c')
   expect(after(PAGE, one('', 'x'))).toBeNull()
   expect(after(PAGE, one('  <p>One</p>', '  <p>1</p>\n  <!-- ... rest of the page stays the same -->'))).toBeNull()
+  // a mark is missing between two of them
+  expect(after(PAGE, one('  <p>One</p>', '  <p>1</p>\n=======\n  <p>2</p>'))).toBeNull()
   // one of two fits, and half a change could break it
   expect(after(PAGE, `${one('  <p>One</p>', '  <p>1</p>')}\n${one('  <p>Three</p>', '  <p>3</p>')}`)).toBeNull()
 })

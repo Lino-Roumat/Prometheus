@@ -18,7 +18,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 
 /// How to change something without writing all of it again. `src/panel/edits.ts` puts such changes in.
 /// Only for a chat with something to change in it: a small model that knew of this answered "hi" with such a change.
-const CHANGES: &str = "To change an earlier file, don't write all of it again. Write only the lines that change, like this:\n\n```html\n<<<<<<< SEARCH\nthe lines to change, copied exactly\n=======\nthe new lines\n>>>>>>> REPLACE\n```\n\nUse one such part for each place that changes. Everything else stays as it is.";
+pub(crate) const CHANGES: &str = "To change an earlier file, don't write all of it again. Write only the lines that change, like this:\n\n```html\n<<<<<<< SEARCH\nthe lines to change, copied exactly\n=======\nthe new lines\n>>>>>>> REPLACE\n```\n\nUse one such part for each place that changes. Everything else stays as it is.";
 
 /// In a chat without anything to change yet. "hi" gets a title and a speech more often when this is left out.
 const WHOLE: &str = "To change an earlier file, write all of it again under the same name.";

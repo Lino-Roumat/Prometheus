@@ -85,6 +85,27 @@ test('a change makes a new version of all of it, and the id stays the same', () 
   expect(findItems([one, answer(change('', ['<title>Waves</title>', '<title>Sea</title>']))], null).items).toMatchObject([{ name: 'Sea' }])
 })
 
+test('a repair after Prometheus tried it goes in on top, and takes nothing away when it has no place', () => {
+  const tried = (first: string, then: string) => {
+    const m = answer(`${first}\n\n${then}`)
+    const step = (tool: string, round: number) => ({ tool, round, bodyAt: first.length, shown: { itself: true } })
+    return { ...m, state: 'done', steps: [step('play_game', 1), step('look_at_game', 2)] } as unknown as Message
+  }
+  const faster = change('', ['const speed = 1', 'const speed = 2'])
+  const good = findItems([page('Waves', 1), tried(faster, `It was too slow.\n\n${change('', ['const speed = 2', 'const speed = 3'])}`)], null)
+  expect(good.items[0]!.versions.map((v) => /speed = (.)/.exec(v.content)![1])).toEqual(['1', '2', '3'])
+  const lost = tried(faster, change('', ['const colour = 1', 'const colour = 2']))
+  const { items: [item], places } = findItems([page('Waves', 1), lost], null)
+  expect(item).toMatchObject({ versions: [{}, { messageId: lost.id }], missed: true })
+  expect([...places.values()].map((p) => [p.version, p.change, p.lost])).toEqual([[0, undefined, undefined], [1, undefined, undefined], [1, 'missed', 'const colour = 1']])
+  // written whole again, also without a name
+  const whole = (speed: number) => page('Waves', speed).body
+  expect(findItems([tried(whole(1), whole(2))], null).items).toMatchObject([{ versions: [{}, {}] }])
+  // it is still writing the repair
+  const live = tried(faster, change('', ['const speed = 2', 'const speed = 3']))
+  expect(findItems([page('Waves', 1), live], live.id).items[0]).toMatchObject({ versions: [{}, {}], changing: true })
+})
+
 test('a change goes to what its words are in, whatever it is called', () => {
   const clock = answer('```html\n<!doctype html><title>Clock</title>\n<p>12:00, the time now</p>\n```')
   for (const name of ['', ' index.html', ' Clock']) expect(items(page('Waves', 1), clock, answer(change(name, ['const speed = 1', 'const speed = 3']))).map((i) => i.versions.length)).toEqual([2, 1])

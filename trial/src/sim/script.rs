@@ -7,12 +7,13 @@
 //! or nothing at all if the question holds "silent". A tool after "cut" is asked for with too many words.
 //! One after "slow" is written in many bits.
 //! What stands after "when told" is asked for only once Prometheus said that something is missing.
+//! After "Write this:", what follows a line with only "when told" is written once Prometheus said so.
 //! Anything else is repeated back.
 //! "Tries: a | b | c" gives another answer each time it is asked with Max, see max.rs. What it asks for after
 //! "Review:" is asked for when it looks over its work.
 //! Asked what to remember, it answers with what follows "Learn this:", with a new line for each "|".
 
-use super::{max, Shared, State};
+use super::{eyes, max, Shared, State};
 use axum::body::Body;
 use axum::http::{header::AUTHORIZATION, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -76,7 +77,9 @@ fn is_aside(m: &Value) -> bool {
 
 /// More than a model with this memory can hold, counted less kindly than Prometheus does.
 pub fn too_long(b: &Value, memory: usize) -> Option<Response> {
-    let letters = b["messages"].to_string().chars().count() + b["tools"].to_string().chars().count();
+    // a picture takes as much room as some words, however large its file is
+    let pictures: usize = b["messages"].as_array().into_iter().flatten().flat_map(|m| m["content"].as_array().into_iter().flatten()).filter_map(|p| p["image_url"]["url"].as_str()).map(|p| p.len().saturating_sub(1000)).sum();
+    let letters = b["messages"].to_string().chars().count() + b["tools"].to_string().chars().count() - pictures;
     let said = format!("the request exceeds the available context size ({} tokens)", letters / 3);
     (letters / 3 > memory).then(|| (StatusCode::BAD_REQUEST, Json(json!({ "error": { "message": said } }))).into_response())
 }
@@ -131,6 +134,11 @@ fn found(b: &Value) -> Vec<String> {
     out
 }
 
+/// Prometheus said that something is missing.
+fn was_told(b: &Value) -> bool {
+    b["messages"].as_array().unwrap().iter().any(|m| m["role"] == "user" && MISSING.iter().any(|a| m["content"].as_str().unwrap_or("").starts_with(a)))
+}
+
 /// The tools to ask for next, or None when there is nothing more to ask.
 fn uses(b: &Value, q: &str) -> Option<Vec<Line>> {
     let may = b["tools"].is_array() && b["tool_choice"] != "none";
@@ -140,7 +148,7 @@ fn uses(b: &Value, q: &str) -> Option<Vec<Line>> {
     let q = q.split("\n\n```part ").next()?;
     let q = max::part(b, q).split_once("Use:")?.1;
     let (first, more) = q.split_once(" when told ").unwrap_or((q, ""));
-    let told = !more.is_empty() && b["messages"].as_array().unwrap().iter().any(|m| m["role"] == "user" && MISSING.iter().any(|a| m["content"].as_str().unwrap_or("").starts_with(a)));
+    let told = !more.is_empty() && was_told(b);
     let next = first.split(" then ").chain(more.split(" then ").filter(|_| told)).nth(found(b).len()).filter(|_| may)?;
     let mut out: Vec<Line> = words("Let me look. ").collect();
     for (n, c) in next.split(" + ").enumerate() {
@@ -161,6 +169,9 @@ fn answer(b: &Value, thinks: bool, state: &Shared) -> (Vec<Line>, u64) {
     let q = last_question(b);
     if let Some(said) = max::said(b, &q, state) {
         return (vec![Line::Think("I look closely.".into()), Line::Text(said), Line::End("stop")], if q.contains("slowly") { 400 } else { 1 });
+    }
+    if let Some(said) = eyes::said(b, state) {
+        return (vec![Line::Text(said), Line::End("stop")], 1);
     }
     if q.contains("Name this conversation") {
         return (vec![Line::Text("\"Softer water waves\"".into()), Line::End("stop")], 1);
@@ -187,7 +198,11 @@ fn answer(b: &Value, thinks: bool, state: &Shared) -> (Vec<Line>, u64) {
             let all = format!("I found: {}", found(b).concat());
             if all.len() > 2000 { out.push(Line::Text(all)) } else { out.extend(words(&all)) }
         }
-        _ if q.contains("Write this:") => out.extend(words(q.split_once("Write this:").unwrap().1.trim_start())),
+        _ if q.contains("Write this:") => {
+            let all = q.split_once("Write this:").unwrap().1.trim_start();
+            let (first, then) = all.split_once("\nwhen told\n").unwrap_or((all, all));
+            out.extend(words(if was_told(b) { then } else { first }));
+        }
         _ if q.starts_with("nothing") => {}
         _ if q.contains("code") => out.extend(words(CODE)),
         _ if q.contains("break") => {

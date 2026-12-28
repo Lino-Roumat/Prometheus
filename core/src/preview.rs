@@ -14,7 +14,7 @@
 //!
 //! A phone has another third layer, see phone/src/seal.rs.
 //!
-//! A page of a project's folder that is tried out (core/src/agent/pages.rs) also gets the files beside it, from the
+//! A page of a project's folder that is tried out (core/src/eyes/screen.rs) also gets the files beside it, from the
 //! same place and only while it is tried. That place hands out nothing else, so there is still no way out.
 //!
 //! screens/seal.spec.ts tries to get out, and screens/installed-seal.ts does so in the installed app.
@@ -53,7 +53,7 @@ pub const NO_CALLS: &str = include_str!("no_calls.js");
 /// Runs before the page. What a sealed page cannot have would stop many of them at their first line,
 /// so it gets stand-ins. What it keeps and what goes wrong in it is told to the screen, which believes only
 /// the few shapes it knows.
-const FIRST: &str = concat!(include_str!("preview.js"), ";\n", include_str!("tryout.js"), ";\n", include_str!("point.js"));
+const FIRST: &str = concat!(include_str!("preview.js"), ";\n", include_str!("tryout.js"), ";\n", include_str!("eyes/camera.js"), ";\n", include_str!("eyes/measure.js"), ";\n", include_str!("point.js"));
 
 /// How many pages stay ready to be shown.
 const KEPT: usize = 12;
@@ -86,11 +86,12 @@ impl Previews {
         self.keep(page.into(), None)
     }
 
-    /// The same for a page of a folder. Its scripts say what goes wrong in them only when they are asked for this way.
+    /// The same for a page of a folder. Its scripts say what goes wrong in them only when they are asked for this way, and
+    /// a drawing with its pictures can be photographed.
     pub fn add_beside(&self, page: &str, beside: &Arc<Beside>) -> String {
-        static SCRIPT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<script\b").unwrap());
+        static OWN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<(?:script|img)\b").unwrap());
         let (marks, theirs) = page.split_at(page.find(PAGE).map_or(0, |at| at + PAGE.len()));
-        let id = self.keep(format!("{marks}{}", SCRIPT.replace_all(theirs, "$0 crossorigin")), Some(Arc::downgrade(beside)));
+        let id = self.keep(format!("{marks}{}", OWN.replace_all(theirs, "$0 crossorigin")), Some(Arc::downgrade(beside)));
         format!("{id}/{}", beside.page.split('/').map(|p| url::form_urlencoded::byte_serialize(p.as_bytes()).collect::<String>().replace('+', "%20")).collect::<Vec<_>>().join("/"))
     }
 

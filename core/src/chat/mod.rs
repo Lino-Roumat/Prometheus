@@ -18,30 +18,31 @@ mod project;
 mod prompt;
 mod recall;
 pub(crate) mod review;
-mod rounds;
+pub(crate) mod rounds;
 mod title;
 mod using;
 mod wishes;
 
-pub(crate) use draft::from_js;
+pub(crate) use draft::{from_js, held, Draft};
 pub(crate) use fit::cut;
 pub use fit::tokens;
+pub(crate) use job::Job;
 pub(crate) use lessons::{bare, looks_secret};
 pub use max::MAX;
 pub use parts::closest;
+pub(crate) use prompt::CHANGES;
 pub use title::from_question as first_title;
 pub(crate) use wishes::{wish, Wish};
 
 use crate::events::{Calling, Phase, Tell};
+use crate::eyes::MadePage;
 use crate::inside::creations::Creation;
 use crate::models::{Hub, Model, Source};
 use crate::problem::{Problem, Result};
 use crate::screens::Screens;
 use crate::store::{Message, Store};
 use crate::tools::{Reply, Toolbox};
-use draft::{held, Draft};
 use gate::Gate;
-use job::Job;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -64,6 +65,8 @@ pub struct Answers {
     pub(crate) making: Arc<tokio::sync::Mutex<()>>,
     /// The same for opening the pages of an answer with Max. What went wrong in each, or None without a page.
     pub(crate) opened: Arc<Screens<Option<Vec<String>>>>,
+    /// And for the pages of an answer themselves, to play the games among them.
+    pub(crate) made: Arc<Screens<Vec<MadePage>>>,
     /// Steps that wait for the person.
     asking: Arc<asking::Asking>,
     /// Models that turned out not to accept tools, by key.
@@ -103,7 +106,7 @@ pub struct Progress {
 
 impl Answers {
     pub fn new(store: Arc<Store>, hub: Arc<Hub>, tell: Tell, toolbox: Toolbox) -> Answers {
-        Answers { store, hub, tell, one: Arc::default(), gate: Gate::default(), toolbox: Arc::new(toolbox), creations: Arc::default(), making: Arc::default(), opened: Arc::default(), asking: Arc::default(), no_tools: Arc::default(), running: Arc::default(), leaving: Arc::default(), extras: Arc::default(), closing: Arc::default() }
+        Answers { store, hub, tell, one: Arc::default(), gate: Gate::default(), toolbox: Arc::new(toolbox), creations: Arc::default(), making: Arc::default(), opened: Arc::default(), made: Arc::default(), asking: Arc::default(), no_tools: Arc::default(), running: Arc::default(), leaving: Arc::default(), extras: Arc::default(), closing: Arc::default() }
     }
 
     /// Models that turned out not to accept tools say so from then on.

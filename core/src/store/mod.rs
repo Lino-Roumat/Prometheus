@@ -17,6 +17,7 @@ mod ready;
 mod search;
 mod services;
 mod settings;
+mod shots;
 mod skills;
 mod steps;
 mod threads;
@@ -47,7 +48,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Each entry upgrades the data by one version. Only ever add to the end.
-const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.sql"), include_str!("memory.sql"), include_str!("steps.sql"), include_str!("web.sql"), include_str!("agent.sql"), include_str!("github.sql"), include_str!("usage.sql"), include_str!("creations.sql"), include_str!("threads.sql"), include_str!("archive.sql"), include_str!("files.sql"), include_str!("links.sql"), include_str!("skills.sql"), include_str!("allows.sql"), include_str!("found.sql"), include_str!("notes.sql")];
+const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.sql"), include_str!("memory.sql"), include_str!("steps.sql"), include_str!("web.sql"), include_str!("agent.sql"), include_str!("github.sql"), include_str!("usage.sql"), include_str!("creations.sql"), include_str!("threads.sql"), include_str!("archive.sql"), include_str!("files.sql"), include_str!("links.sql"), include_str!("skills.sql"), include_str!("allows.sql"), include_str!("found.sql"), include_str!("notes.sql"), include_str!("shots.sql")];
 
 /// Settings the app keeps for itself, such as the models last seen in a closed app.
 pub const PRIVATE: &str = "seen:";
@@ -169,6 +170,7 @@ fn validate(db: &Connection) -> Result<()> {
         "SELECT allows FROM messages",
         "SELECT found FROM messages",
         "SELECT chat_id, message_id, words, urgent, heard FROM notes",
+        "SELECT id, message_id, data FROM shots",
     ];
     for sql in required.iter().take(have as usize) {
         if let Err(e) = db.prepare(sql) {

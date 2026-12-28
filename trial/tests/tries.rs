@@ -58,7 +58,7 @@ impl Work {
     async fn screen(&self, answers: &[Value]) -> Vec<(String, Option<String>)> {
         let asked = || -> Vec<(String, String, Option<String>)> {
             let all = self.t.events.lock().unwrap();
-            all.iter().filter_map(|e| if let Event::TryPage { ask, html, script } = e { Some((ask.clone(), html.clone(), script.clone())) } else { None }).collect()
+            all.iter().filter_map(|e| if let Event::TryPage { ask, html, script, .. } = e { Some((ask.clone(), html.clone(), script.clone())) } else { None }).collect()
         };
         let from = self.opened.fetch_add(answers.len(), SeqCst);
         for (n, tried) in answers.iter().enumerate().map(|(n, tried)| (from + n, tried)) {
