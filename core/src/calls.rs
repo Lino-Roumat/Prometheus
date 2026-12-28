@@ -325,7 +325,7 @@ impl App {
             "seen_update" => answer(self.updates().seen()),
             "link_creation" | "link_chat" => self.link_call(name, args),
             _ if name.contains("skill") => self.skill_call(name, args).await,
-            _ if name.starts_with("creation") || name == "page_tried" => self.creation_call(name, args),
+            _ if name.starts_with("creation") || matches!(name, "page_tried" | "game_tried") => self.creation_call(name, args),
             _ => self.github_call(name, args).await,
         }
     }

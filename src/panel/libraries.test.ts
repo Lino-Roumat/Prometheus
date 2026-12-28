@@ -66,3 +66,11 @@ test('nothing is brought in for a page that needs nothing', () => {
   const page = '<!doctype html><p>1</p><script>let a = 1</script>'
   expect(withLibraries(page)).toEqual({ marks: '', html: page })
 })
+
+test('our kit for games, beside the page or by the name of its engine', () => {
+  for (const address of ['game-kit.js', './game-kit.js', 'https://unpkg.com/kaplay@3001/dist/kaplay.js', 'https://unpkg.com/kaboom/dist/kaboom.js']) expect(knownAt(address)?.load).toEqual(['game-pictures', 'game-kit'])
+  expect(knownAt('js/game-kit.js')).toBeNull()
+  const { marks, html } = withLibraries('<body>\n<script src="game-kit.js"></script>\n<script>startGame()</script>')
+  expect(marks).toBe('<script library="game-pictures"></script><script library="game-kit"></script>')
+  expect(html).toBe('<body>\n\n<script>startGame()</script>')
+})

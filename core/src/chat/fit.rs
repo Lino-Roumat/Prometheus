@@ -111,6 +111,7 @@ impl Pile<'_> {
                     // what the person said is worth more than what can be looked up again, and so is what to do
                     let worth = t.of.as_ref().map_or(1, |c| if c.name == crate::cards::ASK { 5 } else if c.name == crate::skills::USE { 8 } else { 1 });
                     t.text = cut(&t.text, SHORT * worth);
+                    t.pictures.clear();
                 } else if t.sealed.is_empty() {
                     // sealed thinking belongs to its calls as they were written
                     t.thinking.clear();

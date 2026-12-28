@@ -10,7 +10,7 @@ use crate::store::{Finish, NewAnswer, NewQuestion, State, ANSWERS};
 use crate::tools::more::{waiting, Kit};
 use crate::tools::{Next, Tools};
 use crate::wire::begun;
-use crate::{cards, files, github, inside, skills, threads};
+use crate::{cards, files, games, github, inside, skills, threads};
 use serde_json::Value;
 use std::sync::atomic::Ordering;
 use std::sync::Mutex;
@@ -183,7 +183,8 @@ impl Job {
         if !self.model.tools || self.all.no_tools.lock().unwrap().contains(&self.model.key) {
             return Ok(vec![]);
         }
-        let (mut tools, github) = self.all.toolbox.offered(&chat, &self.model)?;
+        let play = games::about(&self.all.store, &history)?;
+        let (mut tools, github) = self.all.toolbox.offered(&chat, &self.model, play)?;
         let files = files::offered(&self.all, &chat, &self.model, self.review).await?;
         if self.review {
             tools.extend(github.into_iter().chain(files));
@@ -191,6 +192,9 @@ impl Job {
             tools.extend(self.skills(&tools)?);
             tools.retain(|t| super::review::allowed(t.spec().name));
             return Ok(tools);
+        }
+        if !tools.iter().any(|t| t.writes_files()) {
+            tools.extend(games::in_chat(&self.all.store, &self.all.games, &self.all.tell, play));
         }
         let cards = cards::offered(&self.all, &self.answer)?;
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort)?;

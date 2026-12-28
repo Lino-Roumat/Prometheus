@@ -304,6 +304,7 @@ fn main() {
                 tools: vec![],
                 runner: Some(fenced),
                 updates: updates.clone(),
+                parts: { let handle = app.handle().clone(); Arc::new(move |file| phone::screen_file(&handle, file)) },
             };
             let core: Core = tauri::async_runtime::block_on(async { App::open(config) });
             let opened = core.is_ok();

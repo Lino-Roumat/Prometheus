@@ -1,7 +1,9 @@
-use super::{http, lines, text, think::Splitter, tools::Calls, Clock, Dialect, Ended, Piece, Request, Turn};
+use super::{http, lines, Picture, text, think::Splitter, tools::Calls, Clock, Dialect, Ended, Piece, Request, Turn};
 use crate::problem::{Problem, Result};
 use serde_json::{json, Value};
 use std::time::Instant;
+
+const SHOWN: &str = "This is how it looks now.";
 
 fn message(t: &Turn, dialect: Dialect) -> Value {
     if let Some(call) = &t.of {
@@ -27,8 +29,32 @@ fn message(t: &Turn, dialect: Dialect) -> Value {
     json!({ "role": t.role, "content": parts })
 }
 
+/// The result of a tool can only be words here, so its picture comes right after all results, as if the person sent it.
+fn messages(r: &Request) -> Vec<Value> {
+    let mut out = vec![];
+    let mut held: Vec<Picture> = vec![];
+    for t in &r.turns {
+        if t.of.is_some() {
+            held.extend(t.pictures.iter().cloned());
+        } else if !held.is_empty() {
+            let pictures = std::mem::take(&mut held);
+            // two questions in a row are refused by some models
+            if t.role == "user" {
+                out.push(message(&Turn { pictures: [pictures, t.pictures.clone()].concat(), ..t.clone() }, r.dialect));
+                continue;
+            }
+            out.push(message(&Turn { pictures, ..Turn::new("user", SHOWN) }, r.dialect));
+        }
+        out.push(message(t, r.dialect));
+    }
+    if !held.is_empty() {
+        out.push(message(&Turn { pictures: held, ..Turn::new("user", SHOWN) }, r.dialect));
+    }
+    out
+}
+
 fn body(r: &Request) -> Value {
-    let mut b = json!({ "model": r.model, "messages": r.turns.iter().map(|t| message(t, r.dialect)).collect::<Vec<_>>(), "stream": true });
+    let mut b = json!({ "model": r.model, "messages": messages(r), "stream": true });
     if let Some(n) = r.max_tokens {
         b["max_tokens"] = json!(n);
     }

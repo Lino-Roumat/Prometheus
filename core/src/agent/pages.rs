@@ -7,13 +7,14 @@ use super::look::{spec, walk, word};
 use super::place::Place;
 use super::session::Session;
 use super::show::is_page;
+use super::tried::{cut, told, Tried, RETURNED, SEEN};
 use crate::events::Event;
 use crate::preview::Beside;
 use crate::screens::Screens;
 use crate::tools::{At, Deed, Missing, Outcome, Tool, ToolSpec};
+use crate::wire::Picture;
 use async_trait::async_trait;
 use regex::Regex;
-use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -31,26 +32,6 @@ const MOST: usize = 3;
 /// How many files are looked through for the pages that use a script.
 const LOOKED: usize = 3000;
 const BIGGEST: u64 = 1 << 20;
-/// How much of what the page says goes to the model, in letters.
-const SEEN: usize = 1200;
-const RETURNED: usize = 3000;
-
-/// What a screen found out about a page.
-#[derive(Deserialize, Clone, Debug, Default)]
-#[serde(default)]
-pub struct Tried {
-    trouble: Vec<String>,
-    /// What it wanted from the internet, which is closed there.
-    blocked: Vec<String>,
-    /// The words on it at the end.
-    seen: String,
-    /// Whether its drawings changed at the end. None when it has none that can be compared.
-    moves: Option<bool>,
-    /// What the model's script gave back, or why it broke off.
-    returned: Option<String>,
-    broke: Option<String>,
-}
-
 #[derive(Default)]
 pub struct Pages {
     screens: Screens<Tried>,
@@ -186,50 +167,6 @@ fn pages_of(root: &Path, changed: &BTreeSet<String>) -> Vec<String> {
     out.into_iter().collect()
 }
 
-fn cut(text: &str, letters: usize) -> String {
-    let text = text.trim();
-    if text.chars().count() <= letters { text.into() } else { format!("{} …", text.chars().take(letters).collect::<String>()) }
-}
-
-/// A blocked request cannot explain away an independent error.
-fn told(page: &str, scripted: bool, t: &Tried) -> (String, bool) {
-    let mut out = vec![];
-    let trouble: String = t.trouble.iter().map(|w| format!("\n- {w}")).collect();
-    let outside = t.blocked.join(", ");
-    let well = t.trouble.is_empty() && t.broke.is_none();
-    if well && t.blocked.is_empty() {
-        let did = if scripted { "" } else { " Its buttons and keys were pressed twice." };
-        out.push(format!("{page} was opened, and nothing broke.{did}"));
-    } else if !t.trouble.is_empty() {
-        out.push(format!("{page} was opened, and this went wrong:{trouble}"));
-    } else {
-        out.push(format!("{page} was opened, but the check was incomplete."));
-    }
-    if !outside.is_empty() {
-        out.push(format!("The offline test blocked {outside}. Report that limitation separately."));
-    }
-    if let Some(r) = &t.returned {
-        out.push(format!("Your script returned: {}", cut(r, RETURNED)));
-    }
-    if let Some(b) = &t.broke {
-        out.push(format!("Your script broke off: {}. The mistake can be in the script or in the page.", cut(b, RETURNED)));
-    }
-    if !t.seen.trim().is_empty() {
-        out.push(format!("It shows: {}", cut(&t.seen, SEEN)));
-    }
-    match t.moves {
-        Some(true) => out.push("Its drawing moves.".into()),
-        Some(false) => out.push("Its drawing stood still at the end.".into()),
-        None => {}
-    }
-    if !well {
-        out.push("Repair it, then try it again.".into());
-    } else if !scripted && t.blocked.is_empty() {
-        out.push("This doesn't show whether it does what it should. Play it with script to see that.".into());
-    }
-    (out.join("\n"), well)
-}
-
 impl Session {
     /// Discover dependencies once per batch of writes. Trying one page never clears another.
     async fn refresh_pages(&self) {
@@ -258,7 +195,7 @@ impl Session {
         }
     }
 
-    pub async fn try_page(&self, page: &str, script: Option<String>) -> Result<(String, Value, Check), String> {
+    pub async fn try_page(&self, page: &str, script: Option<String>) -> Result<(String, Value, Check, Option<Picture>), String> {
         self.refresh_pages().await;
         let place = self.folder.find(page)?;
         let html = read(&place)?;
@@ -267,7 +204,7 @@ impl Session {
         let Some(tried) = self.pages.open(self, &place.name, html, script).await else {
             shown["unopened"] = json!(true);
             self.state().checks.insert(place.name.clone(), Check::Unopened);
-            return Ok((format!("{} could not be opened just now, so it is not known whether it works. Say so at the end.", place.name), shown, Check::Unopened));
+            return Ok((format!("{} could not be opened just now, so it is not known whether it works. Say so at the end.", place.name), shown, Check::Unopened, None));
         };
         let (said, well) = told(&place.name, scripted, &tried);
         let result = if !well { Check::Failed } else if tried.blocked.is_empty() { Check::Passed } else { Check::Offline };
@@ -283,7 +220,7 @@ impl Session {
         if let Some(r) = &tried.returned {
             shown["returned"] = json!(cut(r, RETURNED));
         }
-        Ok((said, shown, result))
+        Ok((said, shown, result, tried.picture()))
     }
 }
 
@@ -311,13 +248,13 @@ impl Tool for TryPage {
     async fn run(&self, i: Value, _: &At<'_>) -> Outcome {
         let (mut begun, script) = (self.starting(&i), word(&i, "script"));
         let page = word(&i, "page");
-        let (mut said, result) = match self.0.try_page(page, Some(script.to_string()).filter(|s| !s.is_empty())).await {
-            Err(e) => (e, Check::Failed),
-            Ok((said, shown, result)) => {
+        let (mut said, result, picture) = match self.0.try_page(page, Some(script.to_string()).filter(|s| !s.is_empty())).await {
+            Err(e) => (e, Check::Failed, None),
+            Ok((said, shown, result, picture)) => {
                 if let (Some(b), Value::Object(more)) = (begun.as_object_mut(), shown) {
                     b.extend(more);
                 }
-                (said, result)
+                (said, result, picture)
             }
         };
         let report = self.0.state().skipped.take_if(|(last, _)| last == page);
@@ -330,7 +267,8 @@ impl Tool for TryPage {
             said.push_str(&format!("\nSkipped {count} of {} pages in the automatic check, including {list}. Use try_page to check the rest or say which were skipped.", count + MOST));
         }
         if result != Check::Passed || !begun["skipped"].is_null() { begun["incomplete"] = json!(true); }
-        if result == Check::Failed { Outcome::failed(said, begun) } else { Outcome::done(said, begun) }
+        let end = if result == Check::Failed { Outcome::failed(said, begun) } else { Outcome::done(said, begun) };
+        end.with_picture(picture)
     }
     async fn missing(&self, _: &str) -> Option<Missing> {
         self.0.refresh_pages().await;
@@ -375,23 +313,5 @@ mod tests {
         assert!(uses("nested/index.html", r#"<script src="../js/game.js?v=1"></script>"#, &BTreeSet::from(["js/game.js".to_string()])));
         assert!(!uses("nested/index.html", r#"<script src="game.js"></script>"#, &BTreeSet::from(["js/game.js".to_string()])));
         assert!(matters("a/b.JS") && matters("x.htm") && !matters("main.py") && !matters("README.md"));
-    }
-
-    #[test]
-    fn the_model_hears_what_went_wrong_and_what_is_not_known() {
-        let fine = Tried { seen: "Score: 0".into(), moves: Some(false), ..Tried::default() };
-        let (said, well) = told("game.html", false, &fine);
-        assert!(well && said.contains("nothing broke. Its buttons") && said.contains("It shows: Score: 0") && said.contains("stood still") && said.contains("with script"), "{said}");
-        let bad = Tried { trouble: vec!["x is not defined (game.js, line 3)".into()], ..Tried::default() };
-        let (said, well) = told("game.html", false, &bad);
-        assert!(!well && said.contains("\n- x is not defined (game.js, line 3)") && said.ends_with("Repair it, then try it again."), "{said}");
-        // without the internet it can't be judged
-        let (said, well) = told("map.html", false, &Tried { blocked: vec!["https://maps.example.com/a.js".into()], ..bad });
-        assert!(!well && said.contains("offline test blocked") && !said.contains("nothing broke"), "{said}");
-        let (said, _) = told("map.html", false, &Tried { blocked: vec!["a.png".into()], ..Tried::default() });
-        assert!(said.contains("incomplete") && !said.contains("nothing broke"));
-        let (said, well) = told("game.html", true, &Tried { returned: Some("{\"score\":3}".into()), ..Tried::default() });
-        assert!(well && said.contains("returned: {\"score\":3}") && !said.contains("pressed"), "{said}");
-        assert!(!told("game.html", true, &Tried { broke: Some("Nothing fits #go".into()), ..Tried::default() }).1);
     }
 }

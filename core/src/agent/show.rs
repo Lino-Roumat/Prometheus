@@ -113,11 +113,11 @@ impl Tool for ShowApp {
             if matches!(result, Some(Check::Due | Check::Skipped)) {
                 match self.0.try_page(page, None).await {
                     Err(e) => return Outcome::failed(e, now),
-                    Ok((said, shown, Check::Failed)) => {
+                    Ok((said, shown, Check::Failed, picture)) => {
                         now["trouble"] = shown["trouble"].clone();
-                        return Outcome::failed(format!("There is no Play button yet. {said}"), now);
+                        return Outcome::failed(format!("There is no Play button yet. {said}"), now).with_picture(picture);
                     }
-                    Ok((_, _, check)) => result = Some(check),
+                    Ok((_, _, check, _)) => result = Some(check),
                 }
             }
             if result == Some(Check::Failed) || self.0.page_failed(page) {

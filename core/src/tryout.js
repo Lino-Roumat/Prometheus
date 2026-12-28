@@ -60,9 +60,40 @@
     for (const [name] of KEYS) for (const kind of ['keydown', 'keyup']) key(name, kind)
   }
 
+  /** Called for a page that is only tried. A drawing made by the graphics card is gone right after it was shown, unless
+      the page asks to keep it. */
+  __prometheus.tried = () => {
+    const usual = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind, how) {
+      if (!/webgl/.test(kind)) return usual.call(this, kind, how)
+      kept.add(this)
+      return usual.call(this, kind, { ...how, preserveDrawingBuffer: true })
+    }
+  }
+  const kept = new WeakSet()
+
   const drawings = () => all('canvas').filter((c) => c.width && c.height)
+  /** The same drawing, no wider than that. */
+  function copy(c, wide) {
+    const by = Math.min(1, wide / c.width)
+    const small = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(c.width * by)), height: Math.max(1, Math.round(c.height * by)) })
+    const on = small.getContext('2d')
+    on.fillStyle = '#fff'
+    on.fillRect(0, 0, small.width, small.height)
+    on.drawImage(c, 0, 0, small.width, small.height)
+    return small
+  }
   /** None for one that draws in another way, which can't be looked at from here. */
-  const pictures = () => drawings().map((c) => (c.getContext('2d') ? c.toDataURL() : null))
+  const pictures = () => drawings().map((c) => (c.getContext('2d') ? c.toDataURL() : kept.has(c) ? copy(c, 480).toDataURL() : null))
+  /** The biggest one, for a model that can see. */
+  function shot() {
+    const biggest = drawings().filter((c) => kept.has(c) || c.getContext('2d')).sort((a, b) => b.width * b.height - a.width * a.height)[0]
+    return biggest && biggest.width * biggest.height > 10_000 ? copy(biggest, 768).toDataURL('image/jpeg', 0.8) : undefined
+  }
+  /** What a game of the kit says about itself, see libraries/game/things.js. */
+  function inGame() {
+    try { return window.GAME_PICTURES && typeof window.look === 'function' ? JSON.stringify(window.look()) : '' } catch { return '' }
+  }
   const changed = (before) => pictures().some((p, n) => p !== before[n])
 
   /** The drawings before the script pressed its first key, and whether they moved after it. */
@@ -153,7 +184,8 @@
     if (said.look === true) {
       let found = {}
       try {
-        found = { empty: empty(), moves: await moves(), seen: [document.title, document.body?.innerText.trim()].filter(Boolean).join('\n').slice(0, SEEN) }
+        found = { empty: empty(), moves: await moves(), seen: [document.title, document.body?.innerText.trim(), inGame()].filter(Boolean).join('\n').slice(0, SEEN) }
+        found.picture = shot()
         if (moved && found.moves === false) found.stands = await stands()
       } finally {
         answer(found)

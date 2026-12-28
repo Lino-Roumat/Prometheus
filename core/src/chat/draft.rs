@@ -75,6 +75,13 @@ impl Draft {
         }
     }
 
+    /// Something a tool wrote for the answer, apart from the model's own words.
+    pub fn put(&mut self, words: &str) {
+        add_words(&mut self.body, &mut self.round.0, words);
+        // so that the next words begin apart from it too
+        self.round.0 = self.body.len();
+    }
+
     /// It writes the same again and again and will not stop by itself. Small models do that now and then, and with Max
     /// nobody may be there to see it.
     pub fn in_circles(&self) -> bool {
@@ -177,6 +184,10 @@ mod tests {
         assert_eq!(d.body, "I look. \n\nFound it.");
         assert_eq!(d.end_round().text, "Found it.");
         assert!(d.end_round().text.is_empty());
+        d.put("```html\n<p>\n```");
+        d.add(Piece::Text("There.".into()));
+        assert_eq!(d.body, "I look. \n\nFound it.\n\n```html\n<p>\n```\n\nThere.");
+        assert_eq!(d.end_round().text, "There.");
     }
 
     #[test]

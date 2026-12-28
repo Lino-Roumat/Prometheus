@@ -28,7 +28,7 @@ async fn apply(session: &Arc<Session>, place: Place, shown: &Value, at: &At<'_>,
 }
 
 /// Saves new words and says what is different.
-fn save(place: &Place, old: Option<&Text>, new: String, state: &mut State, known: bool) -> Did {
+pub(super) fn save(place: &Place, old: Option<&Text>, new: String, state: &mut State, known: bool) -> Did {
     let before = old.map_or("", |t| t.words.as_str());
     let (diff, added, removed) = difference(before, &new);
     let file = old.map_or_else(|| Text::new(&new), |t| t.with(new.clone()));

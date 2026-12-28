@@ -133,6 +133,7 @@ async fn main() {
         tools: if apps.contains("tool") { vec![Arc::new(LookUp::default())] } else { vec![] },
         runner: Some(fence.clone()),
         updates: Arc::new(updates),
+        parts: { let dist = std::path::PathBuf::from(&dist); Arc::new(move |file| std::fs::read(dist.join(file)).ok()) },
     };
     let boat = tempfile::tempdir().unwrap().keep().join("Boat");
     make_boat(&boat);

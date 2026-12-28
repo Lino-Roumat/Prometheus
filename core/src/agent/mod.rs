@@ -3,6 +3,7 @@
 
 pub mod apps;
 mod change;
+mod game;
 pub(crate) mod look;
 mod open;
 pub mod page;
@@ -17,6 +18,7 @@ mod session;
 mod show;
 pub(crate) mod text;
 mod to_do;
+pub(crate) mod tried;
 mod unpack;
 pub mod undo;
 mod zips;
@@ -31,7 +33,8 @@ use crate::problem::{Problem, Result};
 use crate::store::{Chat, Project, Store};
 use crate::tools::Tools;
 use apps::Apps;
-pub use pages::{Pages, Tried};
+pub use pages::Pages;
+pub use tried::Tried;
 use place::Folder;
 use runner::Runner;
 use serde_json::{json, Value};

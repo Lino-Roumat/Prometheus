@@ -39,6 +39,14 @@ struct PageTried {
     tried: Option<crate::agent::Tried>,
 }
 
+/// And for the game of a chat.
+#[derive(Deserialize)]
+struct GameTried {
+    ask: String,
+    #[serde(flatten)]
+    played: crate::games::Played,
+}
+
 #[derive(Deserialize)]
 struct Keep {
     id: String,
@@ -76,6 +84,11 @@ impl App {
                     Some(tried) => self.agent.pages.tried(&t.ask, tried),
                     None => self.agent.pages.heard(&t.ask),
                 }
+                Ok(Value::Null)
+            }
+            "game_tried" => {
+                let t: GameTried = given(args)?;
+                self.answers.games.answer(&t.ask, t.played);
                 Ok(Value::Null)
             }
             "creation_mark" => {

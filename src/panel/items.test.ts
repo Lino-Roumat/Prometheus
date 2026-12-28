@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import type { Held } from '../links/types'
 import type { Message } from '../types'
 import { findItems } from './items'
@@ -196,4 +196,31 @@ test('opening the same thing again is not a new version', () => {
   const { items, places } = findItems([a, b], null, all)
   expect(items[0]!.versions).toHaveLength(1)
   expect(places.get('file/g')).toEqual({ item: items[0], version: 0 })
+})
+
+describe('a game that the model tried out before its answer ended', () => {
+  const game = '```html\n<!doctype html>\n<title>Runner</title>\n<script src="game-kit.js"></script>\n<script>\nconst speed = 1\nconst lives = 3\nconst jump = 5\n</script>\n```'
+  const swap = (find: string, put: string) => `\`\`\`html\n<<<<<<< SEARCH\n${find}\n=======\n${put}\n>>>>>>> REPLACE\n\`\`\``
+  const tried = (bodyAt: number, state = 'done') => ({ tool: 'try_game', state, bodyAt, round: 1, shown: {} })
+  const first = `${game}\n\n${swap('const speed = 1', 'const speed = 2')}\n\n${swap('const life = 3', 'const life = 4')}`
+  const answer = (body: string, steps: object[]) => findItems([{ id: 'a1', role: 'assistant', state: 'done', body, steps } as unknown as Message], null).items[0]!
+
+  test('what had no place was written again, and the rest stays', () => {
+    const body = `${first}\n\n${swap('const lives = 3', 'const lives = 4')}`
+    const item = answer(body, [tried(first.length, 'failed')])
+    expect(item.versions.map((v) => /speed = \d\nconst lives = \d/.exec(v.content)![0])).toEqual(['speed = 1\nconst lives = 3', 'speed = 2\nconst lives = 4'])
+    expect(item.missed).toBe(false)
+  })
+  test('without trying, one that has no place stops all of them', () => {
+    const item = answer(first, [])
+    expect(item.versions).toHaveLength(1)
+    expect(item.missed).toBe(true)
+    expect(item.lost).toMatchObject({ messageId: 'a1', swaps: [{ find: 'const life = 3' }] })
+  })
+  test('what was tried stays when the last change has no place', () => {
+    const body = `${game}\n\n${swap('const speed = 1', 'const speed = 2')}`
+    const item = answer(`${body}\n\n${swap('nothing', 'like this')}`, [tried(body.length)])
+    expect(item.versions.at(-1)!.content).toContain('speed = 2')
+    expect(item.missed).toBe(true)
+  })
 })

@@ -6,9 +6,10 @@ pub(crate) mod more;
 
 pub use crate::store::StepState;
 pub use calculate::{Calculate, CALCULATE};
-pub use crate::wire::ToolSpec;
+pub use crate::wire::{Picture, ToolSpec};
 
 use crate::agent::Agent;
+use crate::games;
 use crate::github::GitHub;
 use crate::chat::MAX;
 use crate::models::{Model, Place};
@@ -174,11 +175,15 @@ pub struct Outcome {
     /// What later questions tell the model instead of `said`, for results that are long and soon useless.
     pub later: Option<String>,
     pub next: Next,
+    /// For a model that can see. It comes with the result, and is not kept.
+    pub picture: Option<Picture>,
+    /// What stands in the answer from now on, as if the model had written it.
+    pub adds: Option<String>,
 }
 
 impl Outcome {
     pub fn done(said: impl Into<String>, shown: Value) -> Outcome {
-        Outcome { state: StepState::Done, said: said.into(), shown, later: None, next: Next::GoOn }
+        Outcome { state: StepState::Done, said: said.into(), shown, later: None, next: Next::GoOn, picture: None, adds: None }
     }
     /// The model is told and goes on.
     pub fn failed(said: impl Into<String>, shown: Value) -> Outcome {
@@ -201,6 +206,14 @@ impl Outcome {
         self.later = Some(said.into());
         self
     }
+    pub fn with_picture(mut self, picture: Option<Picture>) -> Outcome {
+        self.picture = picture;
+        self
+    }
+    pub fn adds(mut self, words: String) -> Outcome {
+        self.adds = Some(words);
+        self
+    }
     pub fn next(mut self, next: Next) -> Outcome {
         self.next = next;
         self
@@ -218,11 +231,12 @@ pub struct Toolbox {
     pub agent: Arc<Agent>,
     pub github: Arc<GitHub>,
     pub updates: Arc<Updates>,
+    pub parts: games::Parts,
 }
 
 impl Toolbox {
     /// Those for GitHub come apart.
-    pub fn offered(&self, chat: &Chat, model: &Model) -> Result<(Tools, Tools)> {
+    pub fn offered(&self, chat: &Chat, model: &Model, play: games::About) -> Result<(Tools, Tools)> {
         if !model.tools {
             return Ok((vec![], vec![]));
         }
@@ -235,6 +249,7 @@ impl Toolbox {
         let place = project.as_ref().zip(session.as_ref());
         if let Some((_, session)) = place {
             tools.extend(self.agent.tools(session, chat));
+            tools.extend(games::in_folder(session, &self.parts, play)?);
         }
         let mut github = place.map_or(vec![], |(project, session)| self.github.tools(project, session));
         github.extend(self.github.keeping(place));

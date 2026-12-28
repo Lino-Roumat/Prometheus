@@ -4,6 +4,7 @@
 import { agentKinds } from '../agent/steps'
 import { cardKinds } from '../cards/steps'
 import { fileKinds } from '../files/steps'
+import { gameKinds } from '../games/steps'
 import { githubKinds } from '../github/steps'
 import { insideKinds } from '../inside/steps'
 import { playKinds } from '../play/steps'
@@ -26,6 +27,6 @@ const plain: Kind = {
 }
 
 /** By the name of the tool. */
-const kinds: Record<string, Kind> = { ...agentKinds, ...githubKinds, ...threadKinds, ...insideKinds, ...playKinds, ...cardKinds, ...fileKinds, ...skillKinds, ...maxKinds, web_search: webSearch, read_page: readPage }
+const kinds: Record<string, Kind> = { ...agentKinds, ...githubKinds, ...threadKinds, ...insideKinds, ...playKinds, ...cardKinds, ...fileKinds, ...skillKinds, ...gameKinds, ...maxKinds, web_search: webSearch, read_page: readPage }
 
 export const kindOf = (s: Step): Kind => kinds[s.tool] ?? plain

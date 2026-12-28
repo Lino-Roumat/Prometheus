@@ -29,6 +29,7 @@ pub use max::MAX;
 pub use parts::closest;
 pub use title::from_question as first_title;
 
+use crate::games::Played;
 use crate::events::{Calling, Phase, Tell};
 use crate::inside::creations::Creation;
 use crate::models::{Hub, Model, Source};
@@ -61,6 +62,8 @@ pub struct Answers {
     pub(crate) making: Arc<tokio::sync::Mutex<()>>,
     /// The same for opening the pages of an answer with Max. What went wrong in each, or None without a page.
     pub(crate) opened: Arc<Screens<Option<Vec<String>>>>,
+    /// The same for a game that a model plays.
+    pub(crate) games: Arc<Screens<Played>>,
     /// Steps that wait for the person.
     asking: Arc<asking::Asking>,
     /// Models that turned out not to accept tools, by key.
@@ -100,7 +103,7 @@ pub struct Progress {
 
 impl Answers {
     pub fn new(store: Arc<Store>, hub: Arc<Hub>, tell: Tell, toolbox: Toolbox) -> Answers {
-        Answers { store, hub, tell, one: Arc::default(), gate: Gate::default(), toolbox: Arc::new(toolbox), creations: Arc::default(), making: Arc::default(), opened: Arc::default(), asking: Arc::default(), no_tools: Arc::default(), running: Arc::default(), leaving: Arc::default(), extras: Arc::default(), closing: Arc::default() }
+        Answers { store, hub, tell, one: Arc::default(), gate: Gate::default(), toolbox: Arc::new(toolbox), creations: Arc::default(), making: Arc::default(), opened: Arc::default(), games: Arc::default(), asking: Arc::default(), no_tools: Arc::default(), running: Arc::default(), leaving: Arc::default(), extras: Arc::default(), closing: Arc::default() }
     }
 
     /// Models that turned out not to accept tools say so from then on.

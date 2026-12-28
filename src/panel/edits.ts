@@ -89,7 +89,18 @@ function swap(content: string, { find, put }: Swap): string | null {
 
 /** All of it with the changes in it, or null when one of them has no clear place. A half of them could break it. */
 export function changed(content: string, swaps: Swap[]): string | null {
-  let now: string | null = content
-  for (const s of swaps) if ((now = swap(now, s)) === null) return null
-  return swaps.length ? now : null
+  const { now, lost } = fitted(content, swaps)
+  return swaps.length && !lost.length ? now : null
+}
+
+/** With those of the changes that have a place in it, and the others. */
+export function fitted(content: string, swaps: Swap[]): { now: string; lost: Swap[] } {
+  const lost: Swap[] = []
+  let now = content
+  for (const s of swaps) {
+    const next = swap(now, s)
+    if (next === null) lost.push(s)
+    else now = next
+  }
+  return { now, lost }
 }

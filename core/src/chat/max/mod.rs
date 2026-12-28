@@ -76,6 +76,10 @@ impl Job {
     }
 
     pub async fn write_max(&self, draft: &Mutex<Draft>, mut tools: Tools) -> Result<Written> {
+        // a game is made step by step and played after each, which eight answers beside each other can't do
+        if tools.iter().any(|t| t.spec().name == crate::games::TRY) {
+            return self.write(draft, tools).await;
+        }
         let mut bench = self.bench(&mut tools).await?;
         if self.is_talk(&bench).await? {
             let said = self.rounds(draft, &mut bench, tools, 1, &|hold, tools| self.read(hold, tools)).await?;

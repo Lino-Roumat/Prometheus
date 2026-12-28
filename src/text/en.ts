@@ -13,6 +13,7 @@ import { max } from './max'
 import { memory } from './memory'
 import { panel } from './panel'
 import { phone } from './phone'
+import { games } from './games'
 import { play } from './play'
 import { projects } from './projects'
 import { skills } from './skills'
@@ -50,6 +51,7 @@ export const en = {
   panel,
   phone,
   play,
+  games,
   projects,
   skills,
   split,

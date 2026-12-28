@@ -89,6 +89,7 @@
       /** Called right before the page itself, with what it kept last time. */
       begin: (last, how) => {
         beside = how?.beside === true
+        if (how && 'nothing' in how) window.__prometheus.tried()
         if (how?.nothing) window.__prometheus.clock()
         else if (how?.game) window.__prometheus.game()
         for (const [k, v] of Object.entries(last)) kept.set(k, v)

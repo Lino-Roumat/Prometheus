@@ -3,7 +3,7 @@
 import { told } from '../steps/say'
 import type { Held } from '../links/types'
 import type { Message } from '../types'
-import { changed, type Swap } from './edits'
+import { changed, fitted, type Swap } from './edits'
 import { findPieces, ownTitle, type Kind, type Part, type Piece } from './find'
 
 export interface Version {
@@ -32,6 +32,8 @@ export interface Item {
   changing: boolean
   /** The last change had no clear place in it, so nothing was changed. */
   missed: boolean
+  /** The changes that had none, and the answer they are in. */
+  lost?: { messageId: string; swaps: Swap[] }
 }
 /** The id of a version that no answer holds. */
 export const refOf = (file: string) => `file/${file}`
@@ -89,14 +91,25 @@ function changedBy(items: Item[], p: Piece, before: Map<Item, Changing>, ended: 
   if (!p.content.trim()) return named[0]
   const others = items.filter((i) => !named.includes(i)).reverse()
   const near = [...named, ...others.filter((i) => i.kind === p.kind), ...others.filter((i) => i.kind !== p.kind)]
-  const fits = (i: Item) => changed(i.versions.at(-1)!.content, [...(before.get(i)?.swaps ?? []), ...p.swaps!]) !== null
+  const fits = (i: Item) => {
+    const { tried = [], swaps = [] } = before.get(i) ?? {}
+    return changed(fitted(i.versions.at(-1)!.content, tried).now, [...swaps, ...p.swaps!]) !== null
+  }
   return ((p.closed || ended) && near.find(fits)) || near[0]
 }
 
 interface Changing {
   refs: string[]
+  /** Those that the model tried out. It heard which of them had no place, and wrote those again. */
+  tried: Swap[]
   swaps: Swap[]
   cut: boolean
+}
+
+/** How many of the changes in an answer were tried out before its end, see core/src/games/play.rs. */
+function triedIn({ body, steps }: Message): number {
+  const last = steps.findLast((s) => s.tool === 'try_game' && /^(?:done|failed)$/.test(s.state) && !(s.shown as { unopened?: unknown } | null)?.unopened)
+  return last ? findPieces(body.slice(0, last.bodyAt)).filter((p) => p.type === 'piece' && p.swaps?.length).length : 0
 }
 
 /** Puts the creations of a chat together. `held` is what it holds besides its own words. */
@@ -128,13 +141,16 @@ export function findItems(messages: Message[], running: string | null, held: Hel
     const changes = new Map<Item, Changing>()
     // small models sometimes leave out the last marks, but this one had no more to say
     const ended = m.state === 'done' && !m.problem
+    let tried = triedIn(m)
     answers.set(m.id, partsOf(m).flatMap((p): Shown | Shown[] => {
       if (p.type === 'text') return p
       const ref = `${m.id}/${p.at}`
       const about = p.swaps && changedBy(items, p, changes, ended)
       if (about) {
-        const { refs, swaps, cut } = changes.get(about) ?? { refs: [], swaps: [], cut: false }
-        changes.set(about, { refs: [...refs, ref], swaps: [...swaps, ...p.swaps!], cut: cut || !(p.closed || ended) })
+        const c = changes.get(about) ?? { refs: [], tried: [], swaps: [], cut: false }
+        const { refs } = c
+        const into = tried-- > 0 ? 'tried' : 'swaps'
+        changes.set(about, { ...c, refs: [...refs, ref], [into]: [...c[into], ...p.swaps!], cut: c.cut || !(p.closed || ended) })
         // models write a block for each place that changes, and one card stands for all of them
         return refs.length ? [] : { type: 'card', ref }
       }
@@ -157,12 +173,16 @@ export function findItems(messages: Message[], running: string | null, held: Hel
       return { type: 'card', ref }
     }))
     // all changes of an answer go in together, once it is done, because a half of them could break it
-    for (const [item, { refs, swaps, cut }] of changes) {
+    for (const [item, { refs, tried, swaps, cut }] of changes) {
       const last = item.versions.at(-1)!
-      const content = m.id === running || cut ? null : changed(last.content, swaps)
+      const before = fitted(last.content, tried).now
+      const { now, lost } = fitted(before, swaps)
+      // what was tried works, also when the last change after it has no place
+      const content = m.id === running || cut ? null : !lost.length ? now : before !== last.content ? before : null
       const change = m.id === running ? 'live' : cut ? 'cut' : content === null ? 'missed' : undefined
       item.changing = change === 'live'
-      item.missed = change === 'missed'
+      item.missed = change !== 'live' && !cut && lost.length > 0
+      item.lost = { messageId: m.id, swaps: lost }
       if (content !== null && content !== last.content) {
         isOwn(item, refs[0]!)
         item.versions.push({ ref: refs[0]!, messageId: m.id, content, live: false, cut: false, at: at++ })

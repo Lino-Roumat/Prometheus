@@ -66,6 +66,9 @@ pub enum Event {
     /// The coding agent wants to know whether a page of the project works. A screen opens it, with `script` to play
     /// it, and answers with `page_tried`.
     TryPage { ask: String, html: String, script: Option<String> },
+    /// A model wants to know whether the game of this chat works, with what it wrote until now. A screen plays it and
+    /// answers with `game_tried`.
+    TryGame { ask: String, chat_id: String, message_id: String, body: String, script: Option<String> },
     /// Something about the phones that may come in changed. Only the PC hears this.
     Phones,
     /// A new version of Prometheus is on its way, or ready, or going in.

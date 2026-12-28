@@ -208,7 +208,7 @@ function onEvent(e: CoreEvent) {
   if (e.type === 'update') return heard++, set({ update: e.update })
   if (e.type === 'creations') return makers.forEach((w) => w(e))
   if (e.type === 'versions') return e.chats.forEach((id) => void refreshOpen(id))
-  if (e.type === 'tryout' || e.type === 'trypage') return openers.forEach((w) => w(e))
+  if (e.type === 'tryout' || e.type === 'trypage' || e.type === 'trygame') return openers.forEach((w) => w(e))
   if (e.type === 'phones') return phoneWatchers.forEach((w) => w())
   if (e.type === 'away') return set({ away: true })
   if (e.type === 'removed') return set({ ready: false, stuck: { code: 'phone_unknown' } })

@@ -209,11 +209,11 @@ impl Job {
             };
             // it thinks it is done
             if wrote.calls.is_empty() && !last && !end.cut_short && !wrote.text.is_empty() && checks < CHECKS {
-                if let Some(words) = self.missing(&tools, &wrote.text, bench, &turns, draft).await? {
+                if let Some(told) = self.missing(&tools, &wrote.text, bench, &turns, draft).await? {
                     checks += 1;
                     keep(&wrote.text);
                     turns.push(Turn::new("assistant", wrote.text));
-                    turns.push(aside(words));
+                    turns.push(told);
                     fit(&mut turns, bench.hold.memory())?;
                     continue;
                 }
@@ -250,6 +250,10 @@ impl Job {
                 return Ok(Said { text: if part { String::new() } else { wrote.text }, before, cut_short: false, next: results.next, turns });
             }
             self.more(&mut tools, bench);
+            // the newest picture is enough, and each takes as much room as a page of words
+            if results.turns.iter().any(|t| !t.pictures.is_empty()) {
+                turns.iter_mut().filter(|t| t.of.is_some()).for_each(|t| t.pictures.clear());
+            }
             turns.push(Turn { calls: wrote.calls, thinking: wrote.thinking, sealed: wrote.sealed, ..Turn::new("assistant", wrote.text) });
             turns.extend(results.turns);
             if lost {
@@ -262,25 +266,26 @@ impl Job {
     }
 
     /// What the model is told when it wants to end its answer and something is still missing.
-    async fn missing(&self, tools: &Tools, said: &str, bench: &mut Bench, turns: &[Turn], draft: &Mutex<Draft>) -> Result<Option<String>> {
+    async fn missing(&self, tools: &Tools, said: &str, bench: &mut Bench, turns: &[Turn], draft: &Mutex<Draft>) -> Result<Option<Turn>> {
         // One reminder after a listing, never after a refusal or a request for clarification.
         if self.review && tools.iter().any(|t| t.spec().name == "read_file") && !bench.reminded && !said.trim_end().ends_with('?') && self.listed_only()?
             && !self.all.store.message(&self.answer)?.steps.iter().any(|s| s.state == StepState::Refused)
         {
             bench.reminded = true;
-            return Ok(Some(format!("{LOOKED} No files were read. For this audit use read_file on relevant source and tests, then cite paths. If blocked, explain the limits. Do not edit or send anything.")));
+            return Ok(Some(aside(format!("{LOOKED} No files were read. For this audit use read_file on relevant source and tests, then cite paths. If blocked, explain the limits. Do not edit or send anything."))));
         }
         for t in tools {
             match t.missing(said).await {
                 None => {}
-                Some(Missing::Say(words)) => return Ok(Some(words)),
+                Some(Missing::Say(words)) => return Ok(Some(aside(words))),
                 Some(Missing::Use(all)) => {
                     let calls: Vec<ToolCall> = all.into_iter().map(|inputs| ToolCall { id: new_id(), name: t.spec().name.into(), inputs: inputs.to_string() }).collect();
                     bench.steps += 1;
                     let results = self.use_tools(tools, &calls, bench.steps, turns, draft, &mut bench.desk).await?;
                     if !results.well {
                         let found: Vec<&str> = results.turns.iter().map(|t| t.text.as_str()).collect();
-                        return Ok(Some(format!("{LOOKED} {}", found.join("\n\n"))));
+                        let words = format!("{LOOKED} {}", found.join("\n\n"));
+                        return Ok(Some(Turn { pictures: results.turns.into_iter().flat_map(|t| t.pictures).take(1).collect(), ..aside(words) }));
                     }
                 }
             }

@@ -9,6 +9,7 @@ mod creations;
 pub mod events;
 mod export;
 mod files;
+pub mod games;
 mod inside;
 mod links;
 pub mod github;
@@ -47,6 +48,8 @@ pub struct Config {
     pub runner: Option<Arc<dyn agent::runner::Runner>>,
     /// New versions of the app. It is there before the core, because one that is ready goes in first.
     pub updates: Arc<update::Updates>,
+    /// Finds the files that come with the interface, such as the kit for games.
+    pub parts: games::Parts,
 }
 
 pub struct App {
@@ -79,7 +82,7 @@ impl App {
         let hub = Arc::new(Hub::new(store.clone(), c.secrets, c.addresses));
         let agent = Arc::new(agent::Agent::new(store.clone(), c.folder.clone(), c.runner, c.tell.clone()));
         agent.pick_up();
-        let answers = chat::Answers::new(store.clone(), hub.clone(), c.tell.clone(), tools::Toolbox { always: c.tools, web: web.clone(), store: store.clone(), agent: agent.clone(), github: github.clone(), updates: c.updates });
+        let answers = chat::Answers::new(store.clone(), hub.clone(), c.tell.clone(), tools::Toolbox { always: c.tools, web: web.clone(), store: store.clone(), agent: agent.clone(), github: github.clone(), updates: c.updates, parts: c.parts.clone() });
         let checked = Arc::new(backup::Checked::default());
         keep_copies(store.clone(), copies_dir.clone(), c.tell, checked.clone());
         Ok(App { store, hub, web, answers, agent, github, copies_dir, checked, notice, deleted_facts: Mutex::default(), skills })

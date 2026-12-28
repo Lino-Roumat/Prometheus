@@ -30,6 +30,11 @@ export const iconOf = (k: Kind, s: Step): IconName => (typeof k.icon === 'string
 /** What a step says before it changes the project: that it waits for another chat, or saves a copy first. */
 export const beforeChange = (s: Step): string | null => (value(s, 'waits') ? text.agent.steps.waits : value(s, 'copying') ? text.agent.steps.copying : null)
 
+export const lines = (s: Step, name: string): string[] => {
+  const all = value(s, name)
+  return Array.isArray(all) ? all.filter((w) => typeof w === 'string') : []
+}
+
 export function field(s: Step, name: string): string | null {
   const v = value(s, name)
   return typeof v === 'string' && v ? v : null

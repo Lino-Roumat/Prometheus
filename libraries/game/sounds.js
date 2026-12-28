@@ -6,7 +6,7 @@ import { trouble } from './trouble.js'
 
 /** Words that people and models use for a sound that has another name. */
 const ALSO = {
-  collect: 'coin', bonus: 'powerup', item: 'pickup-item', points: 'coin', die: 'lose', death: 'lose', dead: 'lose', gameover: 'game-over', win: 'victory', won: 'victory', lost: 'lose', goal: 'level-complete',
+  'double-jump': 'jump-double', bomb: 'explosion-big', collect: 'coin', bonus: 'powerup', item: 'pickup-item', points: 'coin', die: 'lose', death: 'lose', dead: 'lose', gameover: 'game-over', win: 'victory', won: 'victory', lost: 'lose', goal: 'level-complete',
   bounce: 'spring', boing: 'spring', shoot: 'laser', shot: 'laser', boom: 'explosion', bang: 'explosion', walk: 'step-grass', step: 'step-grass', door: 'door-open', push: 'slide', enemy: 'enemy-die', wrong: 'error',
   right: 'ding-correct', correct: 'ding-correct', start: 'round-start', life: 'extra-life', damage: 'hurt', bump: 'thud', throw: 'whoosh', chest: 'chest-open', magic: 'spell-cast', rain: 'rain-loop', engine: 'engine-idle',
 }

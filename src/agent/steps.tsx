@@ -1,7 +1,7 @@
 // How the steps of the coding agent look.
 
 import type { ReactNode } from 'react'
-import { beforeChange, field, value, type Kind } from '../steps/field'
+import { beforeChange, field, lines, value, type Kind } from '../steps/field'
 import { text } from '../text'
 import type { Step } from '../types'
 import { Diff } from './Diff'
@@ -68,10 +68,6 @@ const why = (s: Step, or: string) => {
   return w ? w[0]!.toUpperCase() + w.slice(1) : or
 }
 /** What went wrong in a page that was tried out. */
-const lines = (s: Step, key: string) => {
-  const all = value(s, key)
-  return Array.isArray(all) ? all.filter((w) => typeof w === 'string') : []
-}
 function pageResult(s: Step) {
   const name = path(s)
   if (lines(s, 'trouble').length) return t.foundTrouble(name)

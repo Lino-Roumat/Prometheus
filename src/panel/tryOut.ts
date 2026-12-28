@@ -7,8 +7,9 @@ import { openers } from '../ears'
 import { call, shell } from '../host'
 import { onPhone } from '../phone/on'
 import { text } from '../text'
-import type { Message, OpenChat, TryOut, TryPage } from '../types'
+import type { Message, OpenChat, Step, TryGame, TryOut, TryPage } from '../types'
 import { wait } from '../ui/wait'
+import { isGame } from './game'
 import { findItems } from './items'
 import { withLibraries } from './libraries'
 import { wholePage, withKept, type Tried } from './page'
@@ -34,6 +35,8 @@ interface Found {
   moves: boolean | null
   returned?: string
   broke?: string
+  /** How its biggest drawing looks, for a model that can see. */
+  picture?: string
 }
 type Said = Record<string, unknown>
 const words = (v: unknown, most: number) => (typeof v === 'string' ? v.slice(0, most) : undefined)
@@ -81,7 +84,7 @@ async function openPage(address: string, lines: string, script: string | null = 
     if (!script) await wait(PAUSE)
     const seen = await tell({ look: true })
     if (!seen) return found(played, t.stuck)
-    const more = { ...played, seen: words(seen.seen, 2000) ?? '', moves: typeof seen.moves === 'boolean' ? seen.moves : null }
+    const more = { ...played, seen: words(seen.seen, 2000) ?? '', moves: typeof seen.moves === 'boolean' ? seen.moves : null, ...(typeof seen.picture === 'string' && { picture: seen.picture }) }
     return found(more, ...(seen.empty === true ? [t.empty] : seen.stands === true ? [t.stands] : []))
   } finally {
     frame.remove()
@@ -90,9 +93,9 @@ async function openPage(address: string, lines: string, script: string | null = 
 }
 
 /** A window that is minimized or covered may draw nothing, also when it says that it is in view. */
-async function now(beside: boolean): Promise<Tried> {
-  const drawn = new Promise<boolean>((go) => requestAnimationFrame(() => go(true)))
-  return { beside, nothing: !(await Promise.race([drawn, wait(500).then(() => false)])) }
+async function drawn(beside: boolean): Promise<Tried> {
+  const picture = new Promise<boolean>((go) => requestAnimationFrame(() => go(true)))
+  return { beside, nothing: !(await Promise.race([picture, wait(500).then(() => false)])) }
 }
 
 /** Null when there is nothing to open in it. */
@@ -106,17 +109,33 @@ async function tryOut({ chatId, messageId, body }: TryOut): Promise<string[] | n
   const trouble: string[] = missed ? [t.missed] : []
   for (const item of made) {
     const page = wholePage(items, item, item.versions.length - 1)
-    trouble.push(...(await openPage(await shell<string>('preview', { page: withKept(page, {}, await now(false)) }), page.lines)).trouble)
+    trouble.push(...(await openPage(await shell<string>('preview', { page: withKept(page, {}, await drawn(false)) }), page.lines)).trouble)
   }
   return trouble
 }
 
-async function tryPage({ ask, html, script }: TryPage): Promise<Found> {
-  const page = withLibraries(html)
-  return openPage(await shell<string>('preview', { page: withKept(page, {}, await now(true)), ask }), page.html, script)
+/** The newest game of the chat with what this answer changes in it, and the changes that have no place in it. */
+async function tryGame({ chatId, messageId, body, script }: TryGame): Promise<{ tried?: Found; missed?: string[] }> {
+  const { messages, versions } = await call<OpenChat>('chat', { id: chatId })
+  const until = (steps: (s: Step[]) => Step[]) =>
+    findItems(messages.map((m): Message => (m.id === messageId ? { ...m, body, steps: steps(m.steps.filter((s) => s.state !== 'running')), state: 'done', problem: null } : m)), null, versions).items
+  const now = { tool: 'try_game', state: 'done', bodyAt: body.length, round: Infinity, shown: null } as unknown as Step
+  const all = until((steps) => [...steps, now])
+  const plays = all.map((item) => ({ item, page: item.kind === 'web' ? wholePage(all, item, item.versions.length - 1) : null })).filter(({ page }) => page && isGame(page))
+  const game = plays.findLast(({ item }) => item.versions.at(-1)!.messageId === messageId) ?? plays.at(-1)
+  const missed = until((steps) => steps).flatMap(({ lost }) => (lost?.messageId === messageId ? lost.swaps : [])).map(({ find }) => find.trim().split('\n')[0]!.trim() || '(empty)').slice(0, PAGES * 2)
+  if (!game?.page) return { missed }
+  const address = await shell<string>('preview', { page: withKept(game.page, {}, await drawn(false)) })
+  return { tried: await openPage(address, game.page.lines, script), missed }
 }
 
-const answer = async (what: TryOut | TryPage) => {
+async function tryPage({ ask, html, script }: TryPage): Promise<Found> {
+  const page = withLibraries(html)
+  return openPage(await shell<string>('preview', { page: withKept(page, {}, await drawn(true)), ask }), page.html, script)
+}
+
+const answer = async (what: TryOut | TryPage | TryGame) => {
+  if ('body' in what && 'script' in what) return call('game_tried', { ask: what.ask, ...(await tryGame(what)) })
   if ('html' in what) return call('page_tried', { ask: what.ask, tried: await tryPage(what) })
   return call('creation_tried', { ask: what.ask, trouble: await tryOut(what).catch(() => null) })
 }
@@ -127,7 +146,7 @@ let before: Promise<unknown> = Promise.resolve()
 export function useTryingOut() {
   useEffect(() => {
     if (onPhone) return
-    const open = (what: TryOut | TryPage) => {
+    const open = (what: TryOut | TryPage | TryGame) => {
       if ('html' in what) void call('page_tried', { ask: what.ask }).catch(() => null)
       before = before.then(() => answer(what)).catch(() => null)
     }

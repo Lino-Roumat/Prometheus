@@ -22,6 +22,13 @@ test('what things are called', () => {
   expect(nameOf({ ...pointed('canvas', ''), at: [120, 80, 800, 600] })).toBe('A place in the picture, 120 from the left and 80 from the top (it is 800 wide and 600 high)')
 })
 
+test('a thing in a game goes to the model with what it is', () => {
+  const bee = { ...pointed('canvas', '<canvas>'), at: [120, 80, 960, 540], thing: { name: 'bee', words: 'sprite "bee", tags enemy, bee, one of 3 like it.' } }
+  expect(asPointed([bee])).toEqual([bee])
+  expect(partOf(PAGE, bee, false)).toEqual({ name: 'The bee', code: bee.thing.words })
+  expect(asPointed([{ ...bee, thing: { name: 'bee' } }])).toBeNull()
+})
+
 test('only the right shape is believed', () => {
   for (const wrong of [undefined, 1, 'x', {}, [1], [{}], [{ tag: 'p', words: 'a', html: 5, at: null }], [{ tag: 'p', words: 'a', html: '', at: [1, 2] }], Array(9).fill(pointed('p', ''))]) expect(asPointed(wrong)).toBeNull()
   expect(asPointed([])).toEqual([])

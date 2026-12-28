@@ -7,6 +7,7 @@
 //! or nothing at all if the question holds "silent". A tool after "cut" is asked for with too many words.
 //! One after "slow" is written in many bits.
 //! What stands after "when told" is asked for only once Prometheus said that something is missing.
+//! "Then say:" is what it says after its tools, and what stands after each "||" once it was told that something is wrong.
 //! Anything else is repeated back.
 //! "Tries: a | b | c" gives another answer each time it is asked with Max, see max.rs. What it asks for after
 //! "Review:" is asked for when it looks over its work.
@@ -133,7 +134,7 @@ fn uses(b: &Value, q: &str) -> Option<Vec<Line>> {
     // the name of another thread may hold these words too, until the model found a better one
     let q = bare(q).split("\n\n[What you already did").next()?;
     // what was pointed at is for the model, not for the tool
-    let q = q.split("\n\n```part ").next()?;
+    let q = q.split("\n\n```part ").next()?.split("Then say:").next()?;
     let q = max::part(b, q).split_once("Use:")?.1;
     let (first, more) = q.split_once(" when told ").unwrap_or((q, ""));
     let told = !more.is_empty() && b["messages"].as_array().unwrap().iter().any(|m| m["role"] == "user" && MISSING.iter().any(|a| m["content"].as_str().unwrap_or("").starts_with(a)));
@@ -179,6 +180,11 @@ fn answer(b: &Value, thinks: bool, state: &Shared) -> (Vec<Line>, u64) {
     match () {
         _ if q.contains("Where do I live today?") && b.to_string().contains("Sampletown867") => out.extend(words("You live in Sampletown867.")),
         _ if !found(b).is_empty() && q.contains("silent") && !b["messages"].as_array().unwrap().iter().any(is_aside) => {}
+        _ if !found(b).is_empty() && q.contains("Then say:") => {
+            let told = b["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "user" && is_aside(m)).count();
+            let all = q.split_once("Then say:").unwrap().1;
+            out.push(Line::Text(all.split("||").nth(told).or(all.split("||").last()).unwrap().trim().into()));
+        }
         _ if !found(b).is_empty() => {
             let all = format!("I found: {}", found(b).concat());
             if all.len() > 2000 { out.push(Line::Text(all)) } else { out.extend(words(&all)) }

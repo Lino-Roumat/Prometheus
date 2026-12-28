@@ -49,7 +49,7 @@ async fn setup(model: &str, repo: bool) -> Trial {
     let updates = Arc::new(Updates::new(folder.path().join("updates"), world.shop.clone(), tell.clone()));
     let app = App::open(Config {
         updates, folder: folder.path().into(), secrets: Arc::new(InMemory::default()), addresses: world.addresses.clone(),
-        tell, tools: vec![], runner: None,
+        tell, tools: vec![], runner: None, parts: Arc::new(|file| std::fs::read(std::path::Path::new("../dist").join(file)).ok()),
     }).unwrap();
     let t = Trial { app, world, folder, events: Arc::default() };
     let sources = t.call("sources", json!({})).await;

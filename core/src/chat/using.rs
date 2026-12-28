@@ -104,8 +104,11 @@ impl Job {
                 ended
             }
         };
+        ended.iter().filter_map(|o| o.adds.as_deref()).for_each(|words| held(draft).put(words));
         let (next, well) = (after(&ended), ended.iter().all(|o| o.state == StepState::Done && o.shown["incomplete"] != true));
-        Ok(Results { turns: calls.iter().zip(ended).map(|(c, o)| Turn { of: Some(c.clone()), ..Turn::new("tool", o.said) }).collect(), next, well })
+        Ok(Results { turns: calls.iter().zip(ended).map(|(c, o)| {
+            Turn { of: Some(c.clone()), pictures: o.picture.into_iter().filter(|_| self.model.vision).collect(), ..Turn::new("tool", o.said) }
+        }).collect(), next, well })
     }
 
     fn tell_step(&self, step: &Step) {
@@ -135,7 +138,7 @@ impl Job {
                 }
                 // Every call still gets its own result and id, without repeating a whole file in context.
                 let said = format!("Same request as call {} in this group. Use its result above, including any error.", index + 1);
-                Outcome { state: first.state, shown, said, later: None, next: first.next }
+                Outcome { state: first.state, next: first.next, ..Outcome::done(said, shown) }
             }
             Ready::Wrong(why) => Outcome::failed(why, Value::Null),
             Ready::Use(tool, inputs) => {
