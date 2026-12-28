@@ -1,0 +1,104 @@
+//! Which of the pages an answer made are games. Playing every page would only make people wait.
+
+use crate::store::{Message, Step};
+use regex::Regex;
+use serde::Deserialize;
+use std::sync::LazyLock;
+
+/// A page of an answer, as a screen put it together.
+#[derive(Deserialize, Clone, Debug)]
+pub struct MadePage {
+    pub name: String,
+    /// All of it, with the scripts and styles that stand in files of their own.
+    pub html: String,
+    /// It is a file of the project, and not a part of a conversation.
+    #[serde(default)]
+    pub file: bool,
+    /// The last change to it could not be put in, because these lines are not in it.
+    #[serde(default)]
+    pub lost: Option<String>,
+}
+
+const PAGES: [&str; 4] = ["html", "jsx", "tsx", "xml"];
+
+/// It holds a page, or a change to something.
+pub fn has_page(answer: &str) -> bool {
+    answer.contains("<<<<<<< SEARCH") || answer.lines().filter_map(|l| l.trim_start().strip_prefix("```")).any(|l| PAGES.iter().any(|p| l.to_lowercase().starts_with(p)))
+}
+
+/// A chat with a game in its words, however it was made.
+pub fn has_game(history: &[Message]) -> bool {
+    history.iter().any(|m| m.role == "assistant" && has_page(&m.body) && is_game(&m.body))
+}
+
+/// The project's file a step changed or made.
+fn file(s: &Step) -> Option<&str> {
+    match s.shown["did"].as_str()? {
+        "change" if s.shown["same"] != true => s.shown["file"].as_str(),
+        "add" => s.shown["go"]["file"].as_str(),
+        _ => None,
+    }
+}
+
+/// It changed something with a tool for files, whether that is a file of the project or a creation.
+pub fn has_change(steps: &[Step]) -> bool {
+    steps.iter().any(|s| file(s).is_some() || (s.shown["version"].is_string() && s.shown["did"] == "change" && s.shown["same"] != true))
+}
+
+/// The project's files this answer changed, by id.
+pub fn changed(steps: &[Step]) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for id in steps.iter().filter_map(file) {
+        if !out.iter().any(|o| o == id) {
+            out.push(id.into());
+        }
+    }
+    out
+}
+
+/// It is made with a library for games. Or it draws and listens to keys, or listens to keys and speaks like a game.
+pub fn is_game(html: &str) -> bool {
+    static MADE_WITH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bmakeGame\s*\(|\bPhaser\s*\.\s*Game\b|\bkaboom\s*\(|\bkaplay\s*\(").unwrap());
+    static KEYS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bon?key(?:down|up|press)\b|\bkey(?:down|up|press)\b").unwrap());
+    static TOUCH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:on)?(?:pointer|mouse|touch)(?:down|start|move)\b|\b(?:on)?click\b").unwrap());
+    static DRAWS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<canvas\b|createElement\(\s*.canvas|\bTHREE\.").unwrap());
+    static SPEAKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:game ?over|high ?score|your score|score|enem(?:y|ies)|player|dungeon|lives|level up|you (?:win|won|lose|lost|died))\b").unwrap());
+    if MADE_WITH.is_match(html) {
+        return true;
+    }
+    let speaks = SPEAKS.is_match(html);
+    (KEYS.is_match(html) && (DRAWS.is_match(html) || speaks)) || (speaks && DRAWS.is_match(html) && TOUCH.is_match(html))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn games_are_told_from_other_pages() {
+        for game in [
+            "<script src=\"game-kit.js\"></script><script>makeGame({ kind: 'jump' })</script>",
+            "<script>new Phaser.Game({})</script>",
+            "<canvas id=c></canvas><script>addEventListener('keydown', go)</script>",
+            // a dungeon made of plain boxes
+            "<div id=map></div><script>document.onkeydown = move; let player = { hp: 10 }</script>",
+            "<canvas></canvas><p>Score: 0</p><script>c.onclick = shoot</script>",
+        ] {
+            assert!(is_game(game), "{game}");
+        }
+        for other in [
+            "<h1>Our level of service</h1>",
+            "<input onkeydown=\"add(event)\"><ul></ul>",
+            "<canvas></canvas><script>c.addEventListener('mousemove', show)</script>",
+            "<table><tr><th>Player<th>Score</table><script>th.onclick = sort</script>",
+        ] {
+            assert!(!is_game(other), "{other}");
+        }
+    }
+
+    #[test]
+    fn an_answer_without_a_page_asks_nobody() {
+        assert!(has_page("Here:\n```html game.html\n<p>") && has_page("```html\n<<<<<<< SEARCH\na\n=======\nb"));
+        assert!(!has_page("Use ```html in your text.\n```python\nprint(1)\n```"));
+    }
+}

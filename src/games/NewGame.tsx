@@ -27,15 +27,15 @@ async function begin(kind: Starter): Promise<boolean> {
 /** Which side stays when there is less room than the picture needs: the one with the hero. */
 const STAYS: Record<Starter, string> = { jump: 'xMinYMax slice', above: 'xMinYMin slice', puzzle: 'xMidYMid slice' }
 
-/** The beginning of its first level. */
-export function Picture({ kind }: { kind: Starter }) {
+/** The beginning of its first level, with the hero some steps further on. */
+export function Picture({ kind, steps = 0 }: { kind: Starter; steps?: number }) {
   const { back, squares, wide, high } = useMemo(() => pictureOf(kind), [kind])
   return (
     <svg viewBox={`0 0 ${wide} ${high}`} preserveAspectRatio={STAYS[kind]} aria-hidden style={{ background: back }}>
       {squares.map(({ x, y, name, colour }) => (name === 'coin' || name === 'goal'
         ? <circle key={`${x} ${y}`} cx={x + 0.5} cy={y + 0.5} r={0.32} fill={colour} />
         // a little larger, so there is no line between two
-        : <rect key={`${x} ${y}`} x={x} y={y} width={1.02} height={1.02} fill={colour} />))}
+        : <rect key={`${x} ${y}`} x={name === 'hero' ? x + steps : x} y={y} width={1.02} height={1.02} fill={colour} />))}
     </svg>
   )
 }

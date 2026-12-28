@@ -1,0 +1,7 @@
+/* Pictures of a game that Prometheus played. */
+.shots { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.shot { flex: 1 1 170px; max-width: 300px; min-width: 0; aspect-ratio: 10 / 7; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: zoom-in; }
+.shot[data-large='true'] { flex-basis: 100%; max-width: none; cursor: zoom-out; }
+.shot:hover { border-color: var(--mu); }
+.shot img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.shots > svg { flex: 1 1 170px; max-width: 300px; aspect-ratio: 10 / 7; border-radius: 8px; }

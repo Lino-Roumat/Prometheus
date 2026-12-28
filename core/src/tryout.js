@@ -60,6 +60,51 @@
     for (const [name] of KEYS) for (const kind of ['keydown', 'keyup']) key(name, kind)
   }
 
+  const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  const BEGINS = /\b(?:start|play|begin|new (?:game|run)|continue|enter|embark)\b/i
+  const NOT_NOW = /\b(?:sound|music|mute|settings?|options|help|how to|credits|load|scores?|pause|sliders?)\b/i
+  /** Whether the page is a game, as far as that can be said from the outside. A chart is none, and neither is a form. */
+  function isGame() {
+    const words = document.body?.innerText ?? ''
+    const [draws, speaks] = [drawings().some(seen), /\b(?:score|high ?score|game ?over|enem(?:y|ies)|dungeon|player|lives|hp)\b/i.test(words)]
+    const keys = __prometheus.keys?.() || [window, document, document.body].some((e) => e?.onkeydown || e?.onkeyup || e?.onkeypress)
+    return window.makeGame !== undefined || __prometheus.games.length > 0 || [draws, speaks, keys].filter(Boolean).length > 1
+  }
+
+  /** Begins a game as somebody would: the buttons that lead into it, a click on it, and the usual keys. */
+  async function start() {
+    for (const f of all('input:not([type]), input[type=text]')) if (!f.value) f.value = 'Hero'
+    const pressed = new Set()
+    for (let n = 0; n < 3; n++) {
+      const left = all('button, input[type=button], [role=button], [onclick]').filter((b) => !b.disabled && !pressed.has(b) && seen(b) && !NOT_NOW.test(b.innerText || b.value || ''))
+      const next = left.find((b) => BEGINS.test(b.innerText || b.value || '')) ?? (n === 0 || pressed.size ? left[0] : undefined)
+      if (!next) break
+      pressed.add(next)
+      next.click?.()
+      await wait(250)
+    }
+    if (pressed.size) return
+    for (const c of drawings().filter(seen)) {
+      const at = c.getBoundingClientRect()
+      touch(c, at.x + at.width / 2, at.y + at.height / 2)
+    }
+    for (const name of ['Enter', ' ']) {
+      key(name, 'keydown')
+      await wait(60)
+      key(name, 'keyup')
+    }
+  }
+
+  /** Plays for a moment, with keys held as a person holds them. */
+  async function hold() {
+    for (const [names, ms] of [[['ArrowRight', 'd'], 700], [[' '], 120], [['ArrowRight', 'd', 'ArrowUp', 'w'], 400], [['ArrowDown', 's'], 400], [['ArrowLeft', 'a'], 300]]) {
+      for (const name of names) key(name, 'keydown')
+      await wait(ms)
+      for (const name of names) key(name, 'keyup')
+      await wait(60)
+    }
+  }
+
   const drawings = () => all('canvas').filter((c) => c.width && c.height)
   /** None for one that draws in another way, which can't be looked at from here. */
   const pictures = () => drawings().map((c) => (c.getContext('2d') ? c.toDataURL() : null))
@@ -145,11 +190,19 @@
     const said = e.source === app && e.data?.prometheus
     if (!said) return
     const answer = (what) => app.postMessage({ creation: { pressed: true, ...what } }, '*')
-    if (!frames && (said.press || said.play)) count()
+    if (!frames && (said.press || said.play || said.start)) count()
+    if (said.start === true) {
+      const game = isGame()
+      try { if (game) await start() } finally { answer({ game }) }
+    }
+    if (said.hold === true) {
+      try { await hold() } finally { answer({}) }
+    }
+    if (said.shoot === true) answer({ shot: await __prometheus.shoot() })
     if (said.press === true) {
       try { press() } finally { answer({}) }
     }
-    if (typeof said.play === 'string') answer(await play(said.play))
+    if (typeof said.play === 'string') answer({ ...await play(said.play), game: isGame() })
     if (said.look === true) {
       let found = {}
       try {

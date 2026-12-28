@@ -7,6 +7,7 @@ mod cards;
 mod chat;
 mod creations;
 pub mod events;
+mod eyes;
 mod export;
 mod files;
 mod inside;

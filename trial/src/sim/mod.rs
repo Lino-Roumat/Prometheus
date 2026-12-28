@@ -1,5 +1,6 @@
 //! One small server per app. What a "model" answers depends on words in the question, see `script.rs`.
 
+pub mod eyes;
 mod github;
 mod harbour;
 mod llamacpp;
@@ -40,6 +41,8 @@ pub struct State {
     pub writing: Mutex<(usize, usize)>,
     /// How many questions held more than the model could.
     pub too_long: AtomicUsize,
+    /// What they see in the pictures of a game.
+    pub sees: Mutex<eyes::Sees>,
 }
 
 pub type Shared = Arc<State>;

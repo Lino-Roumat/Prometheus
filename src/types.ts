@@ -323,7 +323,9 @@ export interface WebStatus {
 
 /** An answer whose pages should be opened, to see whether they work. */
 export type TryOut = { ask: string; chatId: string; messageId: string; body: string }
-export type TryPage = { ask: string; html: string; script: string | null }
+export type TryPage = { ask: string; html: string; script: string | null; beside: boolean }
+/** An answer whose games Prometheus wants to play: those in its words, and the project's files it changed. */
+export type Made = { ask: string; chatId: string; messageId: string; body: string; files: string[] }
 
 /** What became of the apps the person opened with Play, by the step that offered them. The trouble is what one
  *  wrote last when it ended and was not meant to. */
@@ -386,6 +388,7 @@ export type CoreEvent =
   | { type: 'versions'; chats: string[] }
   | ({ type: 'tryout' } & TryOut)
   | ({ type: 'trypage' } & TryPage)
+  | ({ type: 'made' } & Made)
   | { type: 'phones' }
   | { type: 'update'; update: Update }
   | { type: 'problem'; problem: Problem }

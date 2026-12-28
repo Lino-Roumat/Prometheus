@@ -3,17 +3,17 @@
 
 use serde_json::Value;
 
-const ALLOWED: [&str; 87] = [
+const ALLOWED: [&str; 89] = [
     // conversations and answers
     "start", "chats", "chat", "search", "change_chat", "delete_chat", "ask", "ready", "again", "branch", "stop", "stop_threads", "resume_threads", "allow_changes",
     "reply", "answer_card", "undo_step", "bring_back", "delete_message", "undo_changes", "see_change", "link_chat", "link_creation",
     // projects and files
     "save_project", "delete_project", "end_main", "forget_folder", "add_project_file", "remove_project_file", "add_file", "add_zip_piece", "zip_files",
-    "file_words", "picture", "apps", "close_app",
+    "file_words", "picture", "shot", "apps", "close_app",
     // memory
     "memories", "write_fact", "delete_facts", "undo_delete", "unlearn",
     // creations
-    "creations", "creations_found", "creation_forget", "creation_keep", "creation_kept", "creation_mark", "creation_tried", "page_tried",
+    "creations", "creations_found", "creation_pages", "creation_forget", "creation_keep", "creation_kept", "creation_mark", "creation_tried", "page_tried",
     // skills
     "skill", "skill_shelf", "look_for_skills", "found_skill", "get_skills", "newer_skill", "write_skill", "change_skill", "delete_skill", "drop_skill_draft",
     // models, services and settings

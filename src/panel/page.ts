@@ -34,14 +34,18 @@ export interface Page {
 export function wholePage(items: Item[], item: Item, version: number): Page {
   const { content } = item.versions[version]!
   if (item.kind === 'diagram') return { ...diagramPage(content), lines: '' }
-  if (isComponent(item)) return { ...withLibraries(componentPage(content)), lines: content }
-  if (isSvg(item, content)) return { marks: '', html: DRAWING + content, lines: '' }
-  const page = withLibraries(oneFile(items, item, version))
-  return { ...page, lines: page.html }
+  if (isSvg(item, content) && !isComponent(item)) return { marks: '', html: DRAWING + content, lines: '' }
+  const page = withLibraries(writtenPage(items, item, version))
+  return { ...page, lines: isComponent(item) ? content : page.html }
 }
 
-/** How a page is tried out: with the files `beside` it in a folder, and whether the window draws `nothing` now. */
-export interface Tried { beside: boolean; nothing: boolean }
+/** All of a page in one piece, before it gets its libraries. */
+export const writtenPage = (items: Item[], item: Item, version: number) =>
+  isComponent(item) ? componentPage(item.versions[version]!.content) : oneFile(items, item, version)
+
+/** How a page is tried out: with the files `beside` it in a folder, whether the window draws `nothing` now, and whether
+ *  `pictures` of it are wanted. */
+export interface Tried { beside: boolean; nothing: boolean; pictures: boolean }
 
 /** With what was done in it last time. */
 export const withKept = ({ marks, html }: Omit<Page, 'lines'>, kept: Record<string, string>, how?: Tried) =>

@@ -1,6 +1,7 @@
 // How the steps of the coding agent look.
 
 import type { ReactNode } from 'react'
+import { Shots, shotsOf } from '../eyes/Shots'
 import { beforeChange, field, value, type Kind } from '../steps/field'
 import { text } from '../text'
 import type { Step } from '../types'
@@ -143,9 +144,11 @@ export const agentKinds: Record<string, Kind> = {
     more: more((s) => {
       const [returned, seen] = [field(s, 'returned'), field(s, 'seen')]
       const [trouble, blocked, skipped] = [lines(s, 'trouble'), lines(s, 'blocked'), lines(s, 'skipped')]
-      return (trouble.length > 0 || blocked.length > 0 || skipped.length > 0 || returned || seen) && (
+      const shots = shotsOf(s)
+      return (trouble.length > 0 || blocked.length > 0 || skipped.length > 0 || shots.length > 0 || returned || seen) && (
         <>
           {trouble.map((w) => <div key={w}>{w}</div>)}
+          {shots.length > 0 && <Shots ids={shots} />}
           {blocked.length > 0 && <div>{t.blocked(blocked)}</div>}
           {skipped.length > 0 && <div>{t.skipped(skipped, number(s, 'skippedCount'))}</div>}
           {returned && <>{t.itReturned}<pre className="output">{returned}</pre></>}

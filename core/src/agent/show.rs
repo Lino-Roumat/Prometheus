@@ -102,7 +102,7 @@ impl Tool for ShowApp {
     fn starting(&self, i: &Value) -> Value {
         json!({ "name": word(i, "name") })
     }
-    async fn run(&self, i: Value, _: &At<'_>) -> Outcome {
+    async fn run(&self, i: Value, at: &At<'_>) -> Outcome {
         let mut app = match self.check(&i) {
             Ok(app) => app,
             Err(e) => return Outcome::failed(e, self.starting(&i)),
@@ -111,7 +111,7 @@ impl Tool for ShowApp {
             let mut now = self.starting(&i);
             let mut result = self.0.check_for_play(page).await;
             if matches!(result, Some(Check::Due | Check::Skipped)) {
-                match self.0.try_page(page, None).await {
+                match self.0.try_page(page, None, at.message_id).await {
                     Err(e) => return Outcome::failed(e, now),
                     Ok((said, shown, Check::Failed)) => {
                         now["trouble"] = shown["trouble"].clone();

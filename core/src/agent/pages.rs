@@ -1,31 +1,22 @@
-//! Trying out a page of the project. Whether a page or a game works can't be seen from reading it, so a screen opens it
-//! where nobody sees it, presses its buttons and keys or plays it as the model says, and tells what went wrong. It runs
-//! in the seal of `core/src/preview.rs`, see `src/panel/tryOut.ts`. A model that forgets is reminded: whatever it
+//! Trying out a page of the project, see `core/src/eyes/screen.rs`. A model that forgets is reminded: whatever it
 //! changed is tried before its answer ends.
 
 use super::look::{spec, walk, word};
 use super::place::Place;
 use super::session::Session;
 use super::show::is_page;
-use crate::events::Event;
+use crate::eyes::{Page, Tried};
 use crate::preview::Beside;
-use crate::screens::Screens;
 use crate::tools::{At, Deed, Missing, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use regex::Regex;
-use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::{BTreeSet, HashMap};
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
-use std::time::Duration;
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::sync::{Arc, LazyLock};
 
 pub const TRY: &str = "try_page";
 
-/// It takes some seconds, or longer while the window is not in view.
-const PATIENCE: Duration = Duration::from_secs(90);
-/// A screen that is there says at once that it will.
-const HEARD: Duration = Duration::from_secs(5);
 /// Pages that are tried at the end of an answer.
 const MOST: usize = 3;
 /// How many files are looked through for the pages that use a script.
@@ -34,87 +25,6 @@ const BIGGEST: u64 = 1 << 20;
 /// How much of what the page says goes to the model, in letters.
 const SEEN: usize = 1200;
 const RETURNED: usize = 3000;
-
-/// What a screen found out about a page.
-#[derive(Deserialize, Clone, Debug, Default)]
-#[serde(default)]
-pub struct Tried {
-    trouble: Vec<String>,
-    /// What it wanted from the internet, which is closed there.
-    blocked: Vec<String>,
-    /// The words on it at the end.
-    seen: String,
-    /// Whether its drawings changed at the end. None when it has none that can be compared.
-    moves: Option<bool>,
-    /// What the model's script gave back, or why it broke off.
-    returned: Option<String>,
-    broke: Option<String>,
-}
-
-#[derive(Default)]
-pub struct Pages {
-    screens: Screens<Tried>,
-    /// Require a fresh check when another answer offers a page that previously failed.
-    failed: Mutex<BTreeSet<PathBuf>>,
-    now: Mutex<HashMap<String, Trying>>,
-}
-
-/// A page that is being tried, and its folder.
-struct Trying {
-    beside: Arc<Beside>,
-    heard: bool,
-}
-
-impl Pages {
-    fn now(&self) -> MutexGuard<'_, HashMap<String, Trying>> {
-        self.now.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    pub fn beside(&self, ask: &str) -> Option<Arc<Beside>> {
-        self.now().get(ask).map(|t| t.beside.clone())
-    }
-
-    /// A screen has heard it, and opens the page as soon as it can.
-    pub fn heard(&self, ask: &str) {
-        if let Some(t) = self.now().get_mut(ask) {
-            t.heard = true;
-        }
-    }
-
-    /// Ends when no screen is there.
-    async fn nobody(&self, beside: &Arc<Beside>) {
-        tokio::time::sleep(HEARD).await;
-        if self.now().values().any(|t| t.heard && Arc::ptr_eq(&t.beside, beside)) {
-            std::future::pending::<()>().await;
-        }
-    }
-
-    pub fn tried(&self, ask: &str, tried: Tried) {
-        self.screens.answer(ask, tried);
-    }
-
-    /// None when no screen could open it.
-    async fn open(&self, session: &Session, page: &str, html: String, script: Option<String>) -> Option<Tried> {
-        /// Closes the folder again, also when the person presses Stop meanwhile.
-        struct Open<'a>(&'a Pages, String);
-        impl Drop for Open<'_> {
-            fn drop(&mut self) {
-                self.0.now().remove(&self.1);
-            }
-        }
-        let beside = Arc::new(Beside { root: session.folder.root.clone(), page: page.into() });
-        let mut open = None;
-        let event = |ask: String| {
-            self.now().insert(ask.clone(), Trying { beside: beside.clone(), heard: false });
-            open = Some(Open(self, ask.clone()));
-            Event::TryPage { ask, html, script }
-        };
-        tokio::select! {
-            tried = self.screens.ask(&session.tell, PATIENCE, event) => tried,
-            _ = self.nobody(&beside) => None,
-        }
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Check {
@@ -194,13 +104,13 @@ fn cut(text: &str, letters: usize) -> String {
 /// A blocked request cannot explain away an independent error.
 fn told(page: &str, scripted: bool, t: &Tried) -> (String, bool) {
     let mut out = vec![];
-    let trouble: String = t.trouble.iter().map(|w| format!("\n- {w}")).collect();
+    let trouble: String = t.trouble.iter().chain(&t.wrong).map(|w| format!("\n- {w}")).collect();
     let outside = t.blocked.join(", ");
-    let well = t.trouble.is_empty() && t.broke.is_none();
+    let well = t.well();
     if well && t.blocked.is_empty() {
-        let did = if scripted { "" } else { " Its buttons and keys were pressed twice." };
+        let did = if scripted { "" } else if t.shots.is_empty() { " Its buttons and keys were pressed twice." } else { " It was begun and played for a few seconds." };
         out.push(format!("{page} was opened, and nothing broke.{did}"));
-    } else if !t.trouble.is_empty() {
+    } else if !trouble.is_empty() {
         out.push(format!("{page} was opened, and this went wrong:{trouble}"));
     } else {
         out.push(format!("{page} was opened, but the check was incomplete."));
@@ -244,7 +154,7 @@ impl Session {
     }
 
     pub fn page_failed(&self, page: &str) -> bool {
-        self.pages.failed.lock().unwrap().contains(&self.folder.root.join(page))
+        self.failed.lock().unwrap().contains(&self.folder.root.join(page))
     }
 
     pub async fn check_for_play(&self, page: &str) -> Option<Check> {
@@ -258,13 +168,15 @@ impl Session {
         }
     }
 
-    pub async fn try_page(&self, page: &str, script: Option<String>) -> Result<(String, Value, Check), String> {
+    /// `answer` is the message that keeps its pictures.
+    pub async fn try_page(&self, page: &str, script: Option<String>, answer: &str) -> Result<(String, Value, Check), String> {
         self.refresh_pages().await;
         let place = self.folder.find(page)?;
         let html = read(&place)?;
         let scripted = script.is_some();
         let mut shown = json!({ "path": place.name });
-        let Some(tried) = self.pages.open(self, &place.name, html, script).await else {
+        let beside = Beside { root: self.folder.root.clone(), page: place.name.clone() };
+        let Some(tried) = self.pages.open(&self.tell, Page { html, beside: Some(beside), script }).await else {
             shown["unopened"] = json!(true);
             self.state().checks.insert(place.name.clone(), Check::Unopened);
             return Ok((format!("{} could not be opened just now, so it is not known whether it works. Say so at the end.", place.name), shown, Check::Unopened));
@@ -272,12 +184,15 @@ impl Session {
         let (said, well) = told(&place.name, scripted, &tried);
         let result = if !well { Check::Failed } else if tried.blocked.is_empty() { Check::Passed } else { Check::Offline };
         match result {
-            Check::Failed => { self.pages.failed.lock().unwrap().insert(place.path.clone()); }
-            Check::Passed => { self.pages.failed.lock().unwrap().remove(&place.path); }
+            Check::Failed => { self.failed.lock().unwrap().insert(place.path.clone()); }
+            Check::Passed => { self.failed.lock().unwrap().remove(&place.path); }
             _ => {}
         }
         self.state().checks.insert(place.name, result);
-        (shown["trouble"], shown["seen"]) = (json!(tried.trouble.iter().chain(&tried.broke).collect::<Vec<_>>()), json!(cut(&tried.seen, SEEN)));
+        (shown["trouble"], shown["seen"]) = (json!(tried.problems()), json!(cut(&tried.seen, SEEN)));
+        // without its pictures it is still tried
+        let shots = self.store.add_shots(answer, &tried.pictures()).unwrap_or_default();
+        if !shots.is_empty() { shown["shots"] = json!(shots); }
         shown["played"] = json!(scripted);
         if !tried.blocked.is_empty() { shown["blocked"] = json!(tried.blocked); }
         if let Some(r) = &tried.returned {
@@ -308,10 +223,10 @@ impl Tool for TryPage {
     fn repeats(&self) -> bool {
         true
     }
-    async fn run(&self, i: Value, _: &At<'_>) -> Outcome {
+    async fn run(&self, i: Value, at: &At<'_>) -> Outcome {
         let (mut begun, script) = (self.starting(&i), word(&i, "script"));
         let page = word(&i, "page");
-        let (mut said, result) = match self.0.try_page(page, Some(script.to_string()).filter(|s| !s.is_empty())).await {
+        let (mut said, result) = match self.0.try_page(page, Some(script.to_string()).filter(|s| !s.is_empty()), at.message_id).await {
             Err(e) => (e, Check::Failed),
             Ok((said, shown, result)) => {
                 if let (Some(b), Value::Object(more)) = (begun.as_object_mut(), shown) {

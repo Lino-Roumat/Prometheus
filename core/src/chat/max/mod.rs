@@ -20,21 +20,21 @@ mod ran;
 mod words;
 mod work;
 
-use super::draft::{held, js_len, Draft};
+use super::draft::{held, Draft};
 use super::fit::{cut, fit, Hold};
 use super::job::Job;
 use super::prompt;
 use super::rounds::{aside, Bench, Said, Written};
-use crate::events::Event;
+use super::using::Own;
 use crate::models::Place;
 use crate::problem::{Problem, Result};
-use crate::store::{NewStep, Step, StepState};
+use crate::store::StepState;
 use crate::tools::{Calculate, Deed, Next, Tools, CALCULATE};
 use crate::wire::{self, Piece, Request, Turn};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The effort, and the name its steps have among those of tools.
 pub const MAX: &str = "max";
@@ -242,30 +242,13 @@ impl Max<'_> {
         }
     }
 
-    fn begin(&mut self, shown: Value) -> Result<(Step, Instant)> {
-        let job = self.job;
-        self.bench.steps += 1;
-        job.save(self.draft)?;
-        let (body_at, thinking_at) = { let d = held(self.draft); (js_len(&d.body) as i64, js_len(&d.thinking) as i64) };
-        let new = NewStep { tool: MAX.into(), inputs: "{}".into(), shown };
-        let mut step = job.all.store.add_steps(&job.answer, self.bench.steps, body_at, thinking_at, vec![new])?.remove(0);
-        step.state = StepState::Running;
-        self.tell(&step)?;
-        Ok((step, Instant::now()))
+    fn begin(&mut self, shown: Value) -> Result<Own> {
+        self.job.begin(&mut self.bench, self.draft, MAX, shown)
     }
 
     /// None when it gave nothing.
-    fn end(&self, (mut step, since): (Step, Instant), said: Option<&str>) -> Result<()> {
-        step.state = if said.is_some() { StepState::Done } else { StepState::Failed };
-        step.total_ms = Some(since.elapsed().as_millis() as i64);
-        self.tell(&step)
-    }
-
-    fn tell(&self, step: &Step) -> Result<()> {
-        let job = self.job;
-        job.all.store.save_step(step, None)?;
-        (job.all.tell)(Event::Step { chat_id: job.chat.clone(), message_id: job.answer.clone(), step: step.clone() });
-        Ok(())
+    fn end(&self, step: Own, said: Option<&str>) -> Result<()> {
+        self.job.end(step, if said.is_some() { StepState::Done } else { StepState::Failed })
     }
 }
 

@@ -250,6 +250,7 @@ impl App {
             "delete_message" => self.delete_message(&given::<Id>(args)?.id).await,
             "add_file" => answer(store.add_file(given::<NewFile>(args)?)?),
             "picture" => answer(store.picture(&given::<Id>(args)?.id)?),
+            "shot" => answer(store.shot_shown(&given::<Id>(args)?.id)?),
             "file_words" => {
                 let f: FileWords = given(args)?;
                 match f.version {

@@ -65,7 +65,11 @@ pub enum Event {
     TryOut { ask: String, chat_id: String, message_id: String, body: String },
     /// The coding agent wants to know whether a page of the project works. A screen opens it, with `script` to play
     /// it, and answers with `page_tried`.
-    TryPage { ask: String, html: String, script: Option<String> },
+    /// `beside` when it is a page of a folder, which also gets the files there.
+    TryPage { ask: String, html: String, script: Option<String>, beside: bool },
+    /// Prometheus wants to play the games of an answer: those in its words so far, and the project's `files` it
+    /// changed. A screen puts the pages together and answers with `creation_pages`.
+    Made { ask: String, chat_id: String, message_id: String, body: String, files: Vec<String> },
     /// Something about the phones that may come in changed. Only the PC hears this.
     Phones,
     /// A new version of Prometheus is on its way, or ready, or going in.

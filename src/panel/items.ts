@@ -3,7 +3,7 @@
 import { told } from '../steps/say'
 import type { Held } from '../links/types'
 import type { Message } from '../types'
-import { changed, type Swap } from './edits'
+import { changed, misfit, type Swap } from './edits'
 import { findPieces, ownTitle, type Kind, type Part, type Piece } from './find'
 
 export interface Version {
@@ -42,6 +42,8 @@ export interface Place {
   version: number
   /** For a change that is not in this version: it is being written, stopped before its end, or had no clear place. */
   change?: 'live' | 'cut' | 'missed'
+  /** The lines a missed change was meant for, which are not in it like that. */
+  lost?: string
 }
 
 export interface Found {
@@ -128,7 +130,33 @@ export function findItems(messages: Message[], running: string | null, held: Hel
     const changes = new Map<Item, Changing>()
     // small models sometimes leave out the last marks, but this one had no more to say
     const ended = m.state === 'done' && !m.problem
+    /** All of these changes go in together, because a half of them could break it. */
+    const putIn = (live: boolean) => {
+      for (const [item, { refs, swaps, cut }] of changes) {
+        const last = item.versions.at(-1)!
+        const content = live || cut ? null : changed(last.content, swaps)
+        const change = live ? 'live' : cut ? 'cut' : content === null ? 'missed' : undefined
+        item.changing = change === 'live'
+        item.missed = change === 'missed'
+        if (content !== null && content !== last.content) {
+          isOwn(item, refs[0]!)
+          item.versions.push({ ref: refs[0]!, messageId: m.id, content, live: false, cut: false, at: at++ })
+          if (!item.named) item.name = ownTitle(item.kind, content) ?? item.name
+        }
+        const lost = item.missed ? misfit(last.content, swaps) : undefined
+        for (const ref of refs) places.set(ref, { item, version: item.versions.length - 1, change, lost })
+      }
+      changes.clear()
+    }
+    const tried = [...told(m).tried]
+    let repairs = false
     answers.set(m.id, partsOf(m).flatMap((p): Shown | Shown[] => {
+      // what Prometheus tried is in it already, and a repair that doesn't fit must not take that away again
+      while (p.type === 'piece' && tried[0] !== undefined && tried[0] <= p.at) {
+        tried.shift()
+        putIn(false)
+        repairs = true
+      }
       if (p.type === 'text') return p
       const ref = `${m.id}/${p.at}`
       const about = p.swaps && changedBy(items, p, changes, ended)
@@ -141,7 +169,8 @@ export function findItems(messages: Message[], running: string | null, held: Hel
       // about something that isn't here
       if (p.swaps?.length) return { type: 'text', text: `\`\`\`${p.language}\n${p.content}\n\`\`\`` }
       const version: Version = { ref, messageId: m.id, content: p.content, live: !p.closed && m.id === running, cut: !p.closed && m.id !== running, at: at++ }
-      let item = sameThing(items, p, m.id)
+      // two pages of one answer are two things, unless the second one came after the first was tried
+      let item = sameThing(items, p, repairs ? '' : m.id)
       if (!item) {
         item = { id: ref, kind: p.kind, name: p.name, named: p.named, language: p.language, versions: [version], changing: false, missed: false }
         items.push(item)
@@ -156,20 +185,7 @@ export function findItems(messages: Message[], running: string | null, held: Hel
       places.set(ref, { item, version: item.versions.length - 1 })
       return { type: 'card', ref }
     }))
-    // all changes of an answer go in together, once it is done, because a half of them could break it
-    for (const [item, { refs, swaps, cut }] of changes) {
-      const last = item.versions.at(-1)!
-      const content = m.id === running || cut ? null : changed(last.content, swaps)
-      const change = m.id === running ? 'live' : cut ? 'cut' : content === null ? 'missed' : undefined
-      item.changing = change === 'live'
-      item.missed = change === 'missed'
-      if (content !== null && content !== last.content) {
-        isOwn(item, refs[0]!)
-        item.versions.push({ ref: refs[0]!, messageId: m.id, content, live: false, cut: false, at: at++ })
-        if (!item.named) item.name = ownTitle(item.kind, content) ?? item.name
-      }
-      for (const ref of refs) places.set(ref, { item, version: item.versions.length - 1, change })
-    }
+    putIn(m.id === running)
   }
   elsewhere.forEach(bring)
   return { items, answers, places }

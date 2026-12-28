@@ -1,16 +1,18 @@
 // Opens pages where nobody sees them, presses their buttons and keys, and says what went wrong, because a model can't
-// see from reading whether a page works. Max asks for it with the pages of an answer (core/src/chat/max/open.rs), and the
-// coding agent with a page of its folder (core/src/agent/pages.rs), which it can also play with a script of its own.
+// see from reading whether a page works. Max asks for it with the pages of an answer (core/src/chat/max/open.rs), the
+// coding agent with a page of its folder (core/src/agent/pages.rs), which it can also play with a script of its own, and
+// Prometheus with every game that an answer made (core/src/eyes). Of a game it also takes pictures.
 
 import { useEffect } from 'react'
 import { openers } from '../ears'
 import { call, shell } from '../host'
 import { onPhone } from '../phone/on'
 import { text } from '../text'
-import type { Message, OpenChat, TryOut, TryPage } from '../types'
+import type { Made, Message, OpenChat, TryOut, TryPage } from '../types'
 import { wait } from '../ui/wait'
 import { findItems } from './items'
 import { withLibraries } from './libraries'
+import { madePages } from './made'
 import { wholePage, withKept, type Tried } from './page'
 
 const t = text.tryOut
@@ -19,6 +21,8 @@ const PAGES = 3
 const TROUBLES = 4
 /** Long enough for its first pictures, and for what a button begins. */
 const PAUSE = 1200
+/** After its beginning a game first shows what it is. */
+const BEGUN = 900
 /** A page that says nothing for this long is caught in a loop. */
 const STUCK = 12_000
 /** A script of a model may wait for something to happen in a game. */
@@ -34,12 +38,29 @@ interface Found {
   moves: boolean | null
   returned?: string
   broke?: string
+  /** What was measured in the pictures of a game, and the pictures. */
+  wrong: string[]
+  shots: string[]
 }
 type Said = Record<string, unknown>
+interface Shot { picture: string; wrong: string[] }
+/** The page is written by a model, so it could send anything. */
+function shotIn(said: Said | null): Shot | null {
+  const { picture, wrong } = (said?.shot ?? {}) as Partial<Shot>
+  if (typeof picture !== 'string' || !picture.startsWith('data:image/jpeg;base64,')) return null
+  return { picture, wrong: Array.isArray(wrong) ? wrong.filter((w) => typeof w === 'string').map((w) => w.slice(0, 400)) : [] }
+}
 const words = (v: unknown, most: number) => (typeof v === 'string' ? v.slice(0, most) : undefined)
 
+interface How {
+  /** A model's own way to play it. */
+  script?: string | null
+  /** Of a game. */
+  pictures?: boolean
+}
+
 /** `lines` is what the numbers of lines in its messages are about. */
-async function openPage(address: string, lines: string, script: string | null = null): Promise<Found> {
+async function openPage(address: string, lines: string, { script, pictures }: How = {}): Promise<Found> {
   const frame = document.createElement('iframe')
   const [trouble, blocked] = [new Set<string>(), new Set<string>()]
   let hear: (said: Said) => void = () => {}
@@ -59,7 +80,24 @@ async function openPage(address: string, lines: string, script: string | null = 
     frame.contentWindow?.postMessage({ prometheus: what }, '*')
     return Promise.race([answer, wait(patience).then(() => null)])
   }
-  const found = (more: Partial<Found> = {}, ...first: string[]): Found => ({ seen: '', moves: null, blocked: [...blocked], ...more, trouble: [...first, ...trouble] })
+  const shots: Shot[] = []
+  const shoot = async () => {
+    const shot = pictures ? shotIn(await tell({ shoot: true })) : null
+    if (shot) shots.push(shot)
+  }
+  /** What is only wrong at one moment can be a part of the game, such as a dark beginning. */
+  const wrong = () => (shots[0]?.wrong ?? []).filter((w) => shots.every((s) => s.wrong.includes(w)))
+  const found = (more: Partial<Found> = {}, ...first: string[]): Found => ({ seen: '', moves: null, blocked: [...blocked], wrong: wrong(), shots: shots.map((s) => s.picture), ...more, trouble: [...first, ...trouble] })
+  /** True when it is a game, which then was begun and played for a moment. */
+  const playGame = async () => {
+    await wait(PAUSE)
+    if ((await tell({ start: true }))?.game !== true) return false
+    await wait(BEGUN)
+    await shoot()
+    await tell({ hold: true })
+    await shoot()
+    return true
+  }
   window.addEventListener('message', listen)
   try {
     const loaded = new Promise((go) => frame.addEventListener('load', () => go(true), { once: true }))
@@ -72,11 +110,13 @@ async function openPage(address: string, lines: string, script: string | null = 
     document.body.append(frame)
     if (!(await Promise.race([loaded, wait(STUCK).then(() => false)]))) return found({}, t.stuck)
     let played: Partial<Found> = {}
-    for (const what of script ? [{ play: script }] : [{ press: true }, { press: true }]) {
+    const isGame = !script && pictures === true && await playGame()
+    for (const what of script ? [{ play: script }] : isGame ? [{ press: true }] : [{ press: true }, { press: true }]) {
       await wait(PAUSE)
       const said = await tell(what, script ? PLAYED : STUCK)
       if (!said) return found({}, t.stuck)
       played = { returned: words(said.returned, 4000), broke: words(said.broke, 400) }
+      if (script && said.game === true) await shoot()
     }
     if (!script) await wait(PAUSE)
     const seen = await tell({ look: true })
@@ -90,9 +130,9 @@ async function openPage(address: string, lines: string, script: string | null = 
 }
 
 /** A window that is minimized or covered may draw nothing, also when it says that it is in view. */
-async function now(beside: boolean): Promise<Tried> {
+async function now(beside: boolean, pictures: boolean): Promise<Tried> {
   const drawn = new Promise<boolean>((go) => requestAnimationFrame(() => go(true)))
-  return { beside, nothing: !(await Promise.race([drawn, wait(500).then(() => false)])) }
+  return { beside, pictures, nothing: !(await Promise.race([drawn, wait(500).then(() => false)])) }
 }
 
 /** Null when there is nothing to open in it. */
@@ -106,17 +146,18 @@ async function tryOut({ chatId, messageId, body }: TryOut): Promise<string[] | n
   const trouble: string[] = missed ? [t.missed] : []
   for (const item of made) {
     const page = wholePage(items, item, item.versions.length - 1)
-    trouble.push(...(await openPage(await shell<string>('preview', { page: withKept(page, {}, await now(false)) }), page.lines)).trouble)
+    trouble.push(...(await openPage(await shell<string>('preview', { page: withKept(page, {}, await now(false, false)) }), page.lines)).trouble)
   }
   return trouble
 }
 
-async function tryPage({ ask, html, script }: TryPage): Promise<Found> {
+async function tryPage({ ask, html, script, beside }: TryPage): Promise<Found> {
   const page = withLibraries(html)
-  return openPage(await shell<string>('preview', { page: withKept(page, {}, await now(true)), ask }), page.html, script)
+  return openPage(await shell<string>('preview', { page: withKept(page, {}, await now(beside, true)), ask }), page.html, { script, pictures: true })
 }
 
-const answer = async (what: TryOut | TryPage) => {
+const answer = async (what: TryOut | TryPage | Made) => {
+  if ('files' in what) return call('creation_pages', { ask: what.ask, pages: await madePages(what).catch(() => []) })
   if ('html' in what) return call('page_tried', { ask: what.ask, tried: await tryPage(what) })
   return call('creation_tried', { ask: what.ask, trouble: await tryOut(what).catch(() => null) })
 }
@@ -127,7 +168,9 @@ let before: Promise<unknown> = Promise.resolve()
 export function useTryingOut() {
   useEffect(() => {
     if (onPhone) return
-    const open = (what: TryOut | TryPage) => {
+    const open = (what: TryOut | TryPage | Made) => {
+      // this opens nothing, so it needs no turn
+      if ('files' in what) return void answer(what).catch(() => null)
       if ('html' in what) void call('page_tried', { ask: what.ask }).catch(() => null)
       before = before.then(() => answer(what)).catch(() => null)
     }

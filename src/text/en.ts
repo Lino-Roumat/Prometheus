@@ -4,6 +4,7 @@ import { agent } from './agent'
 import { archive } from './archive'
 import { cards } from './cards'
 import { creations } from './creations'
+import { eyes } from './eyes'
 import { files } from './files'
 import { links } from './links'
 import { games } from './games'
@@ -40,6 +41,7 @@ export const en = {
   archive,
   cards,
   creations,
+  eyes,
   files,
   links,
   games,

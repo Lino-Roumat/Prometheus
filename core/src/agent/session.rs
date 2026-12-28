@@ -1,18 +1,19 @@
 //! What one answer does in a project's folder. The copy for undo is made before its first change, and
 //! what changed is worked out when it is over, whoever changed it.
 
-use super::pages::{Check, Pages};
+use super::pages::Check;
 use super::place::{is_secret, plain, Folder, Place};
 use super::programs::Programs;
 use super::text::Text;
 use super::{runner::Runner, undo::Undo};
 use crate::events::{Event, Tell};
+use crate::eyes::Pages;
 use crate::problem::Problem;
 use crate::store::Store;
 use crate::tools::{At, Outcome};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -30,6 +31,8 @@ pub struct Session {
     pub screen: super::kit::ScreenFile,
     pub programs: Programs,
     pub pages: Arc<Pages>,
+    /// Pages that failed their last check. Another answer that offers one has to check it again.
+    pub failed: Arc<Mutex<BTreeSet<PathBuf>>>,
     pub tell: Tell,
     pub state: Mutex<State>,
 }

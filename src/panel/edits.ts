@@ -34,6 +34,8 @@ export function swapsOf(content: string, closed: boolean): Swap[] | null {
       out.push({ find: [], put: null })
       into = out.at(-1)!.find
     } else if (TO.test(line) && into && into === out.at(-1)!.find) into = out.at(-1)!.put = []
+    // two changes without a mark between them: nobody knows what goes where
+    else if (TO.test(line) && into && into === out.at(-1)!.put) out.at(-1)!.find = []
     else if (END.test(line)) into = null
     else into?.push(line)
   }
@@ -85,6 +87,16 @@ function swap(content: string, { find, put }: Swap): string | null {
   if (at >= 0 && content.indexOf(find.trim(), at + 1) < 0) return content.slice(0, at) + put.trim() + content.slice(at + find.trim().length)
   // models sometimes repeat a change they made before
   return places(all, filled(put)).length === 1 ? content : null
+}
+
+/** The lines of the first change that has no clear place. */
+export function misfit(content: string, swaps: Swap[]): string {
+  for (const s of swaps) {
+    const next = swap(content, s)
+    if (next === null) return s.find
+    content = next
+  }
+  return ''
 }
 
 /** All of it with the changes in it, or null when one of them has no clear place. A half of them could break it. */
