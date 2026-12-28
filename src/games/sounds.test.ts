@@ -1,18 +1,11 @@
-import { beforeAll, expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import * as lib from '../../libraries/sounds'
 import { played, type Tune } from '../../libraries/sounds/notes'
 import { GROUPS, isTune, SOUNDS } from '../../libraries/sounds/set'
 import { TUNES } from '../../libraries/sounds/tunes'
 import { RATE, wave } from '../../libraries/sounds/zzfx'
+import * as shape from './shape'
 
-// it listens for the first click, and there is no window here
-let lib: typeof import('../../libraries/sounds')
-let shape: typeof import('./shape')
-beforeAll(async () => {
-  vi.stubGlobal('addEventListener', () => {})
-  vi.stubGlobal('document', { addEventListener: () => {} })
-  lib = await import('../../libraries/sounds')
-  shape = await import('./shape')
-})
 const loudest = (w: Float32Array) => w.reduce((most, n) => Math.max(most, Math.abs(n)), 0)
 
 test('every ready sound can be heard, is short and ends in silence', () => {

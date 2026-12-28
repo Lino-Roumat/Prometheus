@@ -37,6 +37,8 @@ function open(): typeof way {
     return made
   }
   way = { context, sounds: gain(0.7), music: gain(MUSIC) }
+  // nobody wants music from a window that can't be seen
+  document.addEventListener('visibilitychange', () => void (document.hidden ? context.suspend() : context.resume()))
   return way
 }
 
@@ -60,8 +62,11 @@ export function play(key: string, wave: () => Float32Array) {
   one.start()
 }
 
+let waits = false
 /** Goes round until another one comes, or null. */
 export function goRound(key: string, wave: (() => Float32Array) | null) {
+  if (!waits) for (const what of ['pointerup', 'keydown', 'touchend'] as const) addEventListener(what, begin, { capture: true, passive: true })
+  waits = true
   if (tune?.key === key && wave) return
   tune?.source?.stop()
   tune = wave && { key, wave }
@@ -98,7 +103,3 @@ export function louder(much: number) {
   to.sounds.gain.value = 0.7 * much
   to.music.gain.value = MUSIC * much
 }
-
-for (const what of ['pointerup', 'keydown', 'touchend'] as const) addEventListener(what, begin, { capture: true, passive: true })
-// nobody wants music from a window that can't be seen
-document.addEventListener('visibilitychange', () => void (document.hidden ? way?.context.suspend() : way?.context.resume()))
