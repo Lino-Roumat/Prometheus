@@ -2,7 +2,7 @@
 
 use crate::cards;
 use crate::problem::{Problem, Result};
-use crate::store::{Kind, Memory, Message, Origin, Project, Store, JOB};
+use crate::store::{Kind, Memory, Message, Origin, Project, Store, JOB, QUESTIONS, REPLY};
 use crate::web;
 use serde_json::json;
 use std::collections::HashSet;
@@ -47,7 +47,12 @@ fn page(title: &str, giver: &str, messages: &[Message]) -> String {
         };
         out.push_str(&format!("\n## {who}\n\n"));
         for b in m.brings.iter().filter(|b| b.answer.is_some()) {
-            out.push_str(&format!("*Result of the thread: {}*\n\n", b.name));
+            let what = match m.written_by.as_deref() {
+                Some(QUESTIONS) => "Question of the thread",
+                Some(REPLY) => "Decided by",
+                _ => "Result of the thread",
+            };
+            out.push_str(&format!("*{what}: {}*\n\n", b.name));
         }
         // what an answer opened is not from the person
         for f in m.files.iter().filter(|_| m.role == "user") {

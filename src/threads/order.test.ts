@@ -3,7 +3,7 @@ import type { Chat } from '../types'
 import { standOf, treeOf } from './order'
 
 const chat = (id: string, more: Partial<Chat> = {}): Chat => ({
-  id, title: id, named: false, pinned: false, model: null, effort: 'off', createdAt: 0, updatedAt: 0, projectId: 'p', web: false, main: false, branchOf: null, parent: null, waits: false, archived: false, last: 'done', ...more,
+  id, title: id, named: false, pinned: false, model: null, effort: 'off', createdAt: 0, updatedAt: 0, projectId: 'p', web: false, main: false, branchOf: null, parent: null, waits: false, asks: false, archived: false, last: 'done', ...more,
 })
 const quiet = { asking: [], busy: [], waiting: [], chats: [] }
 const given = { parent: 'main' }
@@ -13,6 +13,9 @@ test('a thread says what it needs, and one of your own only while it works', () 
   expect(['a', 'b', 'c'].map((id) => standOf(now, chat(id, given)))).toEqual(['asks', 'working', 'waiting'])
   expect(standOf(quiet, chat('d', { ...given, last: 'interrupted' }))).toBe('stopped')
   expect(standOf(quiet, chat('d', { last: 'failed' }))).toBe(null)
+  // it asked the chat above, which decides, or was stopped before it did
+  expect(standOf({ ...quiet, busy: ['main'] }, chat('d', { ...given, asks: true }))).toBe('wonders')
+  expect(standOf(quiet, chat('d', { ...given, asks: true }))).toBe('stopped')
 })
 
 test('threads that were started together stay in their order', () => {

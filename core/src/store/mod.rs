@@ -11,6 +11,7 @@ mod gone;
 mod links;
 mod memory;
 mod messages;
+mod notes;
 mod projects;
 mod ready;
 mod search;
@@ -31,12 +32,13 @@ pub use links::{Act, Copy, Link};
 pub use memory::{Fact, Kind, Lesson, Memory, MemoryStep};
 pub use messages::{FilesLeft, Finish, Message, NewAnswer, NewQuestion, State, Usage};
 pub use ready::Goes;
+pub use notes::Note;
 pub use projects::{Project, ProjectChange, Pull, Repo};
 pub use services::Service;
 pub use skills::{Needs, NewSkill, Origin, Skill, SkillChange, SkillUse};
 pub use steps::{NewStep, Step, StepState, Used, ALONE};
 pub use zipped::ZIP;
-pub use threads::{Brought, ANSWERS, ASKED, JOB, RESULTS};
+pub use threads::{Brought, ANSWERS, ASKED, JOB, QUESTIONS, REPLY, RESULTS};
 
 use crate::problem::{Problem, Result};
 use rusqlite::{Connection, OpenFlags};
@@ -45,7 +47,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Each entry upgrades the data by one version. Only ever add to the end.
-const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.sql"), include_str!("memory.sql"), include_str!("steps.sql"), include_str!("web.sql"), include_str!("agent.sql"), include_str!("github.sql"), include_str!("usage.sql"), include_str!("creations.sql"), include_str!("threads.sql"), include_str!("archive.sql"), include_str!("files.sql"), include_str!("links.sql"), include_str!("skills.sql"), include_str!("allows.sql"), include_str!("found.sql")];
+const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.sql"), include_str!("memory.sql"), include_str!("steps.sql"), include_str!("web.sql"), include_str!("agent.sql"), include_str!("github.sql"), include_str!("usage.sql"), include_str!("creations.sql"), include_str!("threads.sql"), include_str!("archive.sql"), include_str!("files.sql"), include_str!("links.sql"), include_str!("skills.sql"), include_str!("allows.sql"), include_str!("found.sql"), include_str!("notes.sql")];
 
 /// Settings the app keeps for itself, such as the models last seen in a closed app.
 pub const PRIVATE: &str = "seen:";
@@ -166,6 +168,7 @@ fn validate(db: &Connection) -> Result<()> {
         "SELECT skills.words, skill_files.data, skill_uses.words, messages.without FROM skills, skill_files, skill_uses, messages",
         "SELECT allows FROM messages",
         "SELECT found FROM messages",
+        "SELECT chat_id, message_id, words, urgent, heard FROM notes",
     ];
     for sql in required.iter().take(have as usize) {
         if let Err(e) = db.prepare(sql) {

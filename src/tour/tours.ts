@@ -3,7 +3,7 @@
 import type { ComponentType } from 'react'
 import type { View } from '../store'
 import { text } from '../text'
-import { Finish } from './finish'
+import { Decide, Pass } from './decide'
 import { Found } from './found'
 import { Coach, Sliders } from './games'
 
@@ -26,7 +26,7 @@ export interface Tour {
 }
 
 export const tours: Tour[] = [
-  { version: '1.30.0', stops: [{ words: t.game, at: 'game', go: 'creations' }, { words: t.sliders, picture: Sliders }, { words: t.coach, picture: Coach }] },
+  { version: '1.32.0', stops: [{ words: t.game, at: 'game', go: 'creations' }, { words: t.sliders, picture: Sliders }, { words: t.coach, picture: Coach }] },
+  { version: '1.31.0', stops: [{ words: t.decide, picture: Decide }, { words: t.pass, picture: Pass }] },
   { version: '1.29.0', stops: [{ words: t.found, picture: Found }] },
-  { version: '1.28.6', stops: [{ words: t.finish, picture: Finish }] },
 ]

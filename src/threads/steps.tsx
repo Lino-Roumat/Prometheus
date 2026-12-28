@@ -11,7 +11,7 @@ function names(s: Step): string[] {
   return Array.isArray(all) ? all.map(String) : []
 }
 
-/** How sharing out work and looking in another conversation look, by the name of the tool. */
+/** How sharing out work and what chats of a project say to each other look, by the name of the tool. */
 export const threadKinds: Record<string, Kind> = {
   start_threads: {
     mood: 'threads',
@@ -26,6 +26,20 @@ export const threadKinds: Record<string, Kind> = {
     now: (s) => (field(s, 'name') ? t.reading(field(s, 'name') ?? '') : t.searching(field(s, 'words') ?? '')),
     line: (s) => (field(s, 'name') ? (s.state === 'failed' ? t.notRead : t.read)(field(s, 'name') ?? '') : s.state === 'failed' ? t.notSearched : t.searched(field(s, 'words') ?? '')),
     more: (s) => (names(s).length ? t.in(names(s)) : null),
+  },
+  ask_coordinator: {
+    mood: 'threads',
+    icon: 'speech',
+    now: () => t.asking,
+    line: (s) => (s.state === 'done' ? t.asked : t.notAsked),
+    more: (s) => field(s, 'question'),
+  },
+  tell_conversations: {
+    mood: 'threads',
+    icon: 'speech',
+    now: () => t.telling,
+    line: (s) => (s.state === 'done' ? t.told(names(s), Number(value(s, 'count') ?? 0)) : t.notTold),
+    more: (s) => field(s, 'message'),
   },
   // how it was called before 1.29.0
   read_thread: {

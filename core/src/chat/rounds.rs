@@ -8,8 +8,10 @@ use super::fit::{cost, described, fit, make_room, Hold};
 use super::job::{Desk, Job};
 use super::prompt;
 use crate::events::{Event, Phase};
+use crate::models::Place;
 use crate::problem::Result;
 use crate::store::{new_id, StepState};
+use crate::threads;
 use crate::tools::{Missing, Next, Tools, CALCULATE};
 use crate::wire::{self, Ended, Request, ToolCall, Turn};
 use std::sync::Mutex;
@@ -273,6 +275,8 @@ impl Job {
             } else if round >= limit {
                 ended = Some("step_limit");
                 turns.push(aside(NO_MORE));
+            } else if let Some(words) = threads::meanwhile(&self.all, &self.answer, &self.model, false)? {
+                turns.push(aside(words));
             }
             fit(&mut turns, bench.hold.memory())?;
         }
@@ -287,6 +291,9 @@ impl Job {
         {
             bench.reminded = true;
             return Ok(Some((format!("{LOOKED} No files were read. For this audit use read_file on relevant source and tests, then cite paths. If blocked, explain the limits. Do not edit or send anything."), true)));
+        }
+        if let Some(words) = threads::meanwhile(&self.all, &self.answer, &self.model, true)? {
+            return Ok(Some((words, false)));
         }
         for t in tools {
             match t.missing(said).await {
@@ -321,6 +328,7 @@ impl Job {
     /// Everything the model has to read for this question.
     pub fn read(&self, hold: &Hold, tools: &Tools) -> Result<Vec<Turn>> {
         let store = &self.all.store;
+        store.hear(&self.answer, self.model.place == Place::Cloud, false)?;
         let (mut turns, left) = prompt::turns(store, &store.message(&self.answer)?, &self.model, hold.memory(), tools, self.review)?;
         let left_out = fit(&mut turns, hold.memory())?;
         store.set_running(&self.answer, left_out, left.files, left.facts)?;

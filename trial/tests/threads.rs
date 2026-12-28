@@ -303,3 +303,21 @@ async fn only_one_thread_at_a_time_changes_the_folder() {
     assert_eq!(m["steps"][0]["state"], "done", "{m}");
     assert!(folder.path().join("one.txt").exists() && folder.path().join("two.txt").exists());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_job_is_shared_out_again_only_when_it_says_so() {
+    let g = Game::new().await;
+    let main = g.share(&[("Act one", "Write this: She leaves."), ("Act two", "Use agents for the two halves. Write this: She comes home.")], json!({ "yes": true })).await;
+    g.answered(&main, 2).await;
+    let offers = |words: &str| {
+        let all = g.t.world.state.questions("strata");
+        let q = all.iter().rfind(|q| q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().is_some_and(|c| c.ends_with(words))).unwrap();
+        q["tools"].to_string().contains("start_threads")
+    };
+    assert_eq!((offers("Write this: She leaves."), offers("Write this: She comes home.")), (false, true));
+    // the person can always ask for it
+    let one = g.id("Act one").await;
+    g.t.ask(Some(&one), QWEN, "And now in threads").await;
+    g.t.done(&one).await;
+    assert!(offers("And now in threads"));
+}

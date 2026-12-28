@@ -53,6 +53,18 @@
 .back-from [data-done='false'] { color: var(--mu); }
 .written-by { margin-bottom: 6px; }
 
+/* what one chat says to another: who, and the words beside it */
+.between { display: flex; flex-direction: column; gap: 10px; font-size: .9375rem; line-height: 1.5; }
+.between > .muted { font-size: .875rem; }
+.between p { margin: 0; display: flex; align-items: baseline; gap: 12px; }
+.between p > span:last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.between .chip { flex: none; max-width: 45%; height: 2.125rem; font-size: .875rem; }
+.between button.chip:hover { background: var(--soft2); }
+.question:not(.by-itself) > .between { align-self: stretch; margin-bottom: 10px; }
+.asked-above { padding: 14px 20px; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); font-size: .9375rem; line-height: 1.5; }
+.asked-above p { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.asked-above .muted { font-size: .875rem; }
+
 .branched { margin: 8px 0; display: flex; align-items: center; gap: 12px; font-size: .875rem; line-height: 1.5; color: var(--mu); }
 .branched::after { content: ''; flex: 1; min-width: 12px; border-top: 1px solid var(--line); }
 .branched p { max-width: 36rem; overflow-wrap: anywhere; }

@@ -1,5 +1,5 @@
 import { send } from './send'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { call } from '../host'
 import { chosenEffort, chosenModel, webOn } from '../chosen'
 import { answered, attempt, get, goTo, notify, useApp } from '../store'
@@ -21,6 +21,7 @@ import { Used } from '../skills/Used'
 import { AnswerBody } from '../panel/Card'
 import { readParts } from '../panel/pointed'
 import { onPhone } from '../phone/on'
+import { Asked, Decided, Told, Wondering } from '../threads/Between'
 import { Found } from '../threads/Found'
 import { Back, Started } from '../threads/Started'
 import { branch } from '../threads/state'
@@ -65,9 +66,12 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
   }, [m.body, editing])
 
   // Prometheus asked by itself, when the threads were done
-  if (m.writtenBy === 'results') return <div className="question by-itself" data-message={m.id}><Back brings={m.brings} /></div>
+  const itself = (what: ReactNode) => <div className="question by-itself" data-message={m.id}><Told m={m} />{what}</div>
+  if (m.writtenBy === 'results') return itself(<Back brings={m.brings} />)
+  if (m.writtenBy === 'questions') return itself(<Wondering m={m} />)
+  if (m.writtenBy === 'reply') return itself(<Decided m={m} />)
   // what the person clicked stands at the end of the answer above
-  if (m.writtenBy === 'answers') return null
+  if (m.writtenBy === 'answers') return m.told.length ? itself(null) : null
   const mine = m.writtenBy !== 'job'
   const said = readParts(m.body)
   const files = m.files.length + said.parts.length > 0 && (
@@ -113,6 +117,7 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
       {going.dialog}
       {m.writtenBy === 'job' && <small className="muted written-by">{text.threads.given(giver)}</small>}
       {m.writtenBy === 'asked' && <small className="muted written-by">{text.did.asked}</small>}
+      <Told m={m} />
       <Back brings={m.brings} />
       {files}
       {said.words && (
@@ -235,6 +240,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       )}
       {last && !busy && !live && ['interrupted', 'failed', 'stopped'].includes(m.state) && <Resume m={m} />}
       {going.dialog}
+      <Asked m={m} last={last} />
       <Started m={m} />
       {!live && <Played m={m} />}
       {!live && <Did m={m} />}

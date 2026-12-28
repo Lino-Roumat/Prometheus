@@ -26,7 +26,7 @@ use crate::chat::Answers;
 use crate::events::Event;
 use crate::models::{Model, Place, Source};
 use crate::problem::{Problem, Result};
-use crate::store::{Chat, Project, Store, ANSWERS, ASKED, JOB};
+use crate::store::{Chat, Project, Store, ANSWERS, ASKED, JOB, QUESTIONS, REPLY};
 use crate::tools::{At, Outcome, Tools};
 use names::{one_of, plain};
 use serde_json::{json, Value};
@@ -61,7 +61,7 @@ struct Inside {
 pub(crate) fn offered(all: &Answers, chat: &Chat, model: &Model, effort: &str, answer: &str) -> Result<Tools> {
     // a click on an answer says no more than the question it belongs to
     let asked = all.store.history(answer, model.place == Place::Cloud)?.into_iter().rfind(|m| m.role == "user" && m.written_by.as_deref() != Some(ANSWERS));
-    if !model.tools || asked.is_none_or(|q| [Some(JOB), Some(ASKED)].contains(&q.written_by.as_deref())) {
+    if !model.tools || asked.is_none_or(|q| [Some(JOB), Some(ASKED), Some(QUESTIONS), Some(REPLY)].contains(&q.written_by.as_deref())) {
         return Ok(vec![]);
     }
     let me = Arc::new(Inside { all: all.clone(), chat: chat.id.clone(), project: chat.project_id.clone(), model: model.clone(), effort: effort.into(), begun: AtomicUsize::default() });

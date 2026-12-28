@@ -6,9 +6,9 @@ use super::{gate, Answers};
 use crate::events::{Calling, Event, Phase};
 use crate::models::{Model, Place, Route};
 use crate::problem::{Problem, Result};
-use crate::store::{Finish, NewAnswer, NewQuestion, State, ANSWERS};
+use crate::store::{Finish, NewAnswer, NewQuestion, State, ANSWERS, QUESTIONS};
 use crate::tools::more::{waiting, Kit};
-use crate::tools::{Next, Tools};
+use crate::tools::{Deed, Next, Tools};
 use crate::wire::begun;
 use crate::{cards, files, github, inside, skills, threads};
 use serde_json::Value;
@@ -189,6 +189,7 @@ impl Job {
         let (mut tools, github) = self.all.toolbox.offered(&chat, &self.model)?;
         let files = files::offered(&self.all, &chat, &self.model, self.review).await?;
         tools.extend(threads::searching(&self.all, &chat, &self.model)?);
+        tools.extend(threads::ask::offered(&self.all, &chat, &self.model, &history)?);
         if self.review {
             tools.extend(github.into_iter().chain(files));
             tools.retain(|t| super::review::allowed(t.spec().name));
@@ -197,7 +198,14 @@ impl Job {
             return Ok(tools);
         }
         let cards = cards::offered(&self.all, &self.answer)?;
-        let threads = threads::offered(&self.all, &chat, &self.model, &self.effort)?;
+        if self.all.store.task_of(&self.answer)?.is_some_and(|q| q.written_by.as_deref() == Some(QUESTIONS)) {
+            // it only decides something for its threads
+            tools.extend(cards.into_iter().chain(files));
+            tools.retain(|t| t.deed() == Deed::Looked);
+            return Ok(tools);
+        }
+        tools.extend(threads::telling(&self.all, &chat, &self.model)?);
+        let threads = threads::offered(&self.all, &chat, &self.model, &self.effort, &history)?;
         let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
         // told to make the enemies of a game faster, a small model changed things in Prometheus instead
         let game = skills::makes_a_game(&history);

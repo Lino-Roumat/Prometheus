@@ -39,7 +39,7 @@ export function Started({ m }: { m: Message }) {
   return (
     <section className="started" aria-label={t.started}>
       {all.map((x) => <Line key={x.chat} thread={x} />)}
-      {some('asks', 'working', 'waiting')
+      {some('asks', 'working', 'wonders', 'waiting')
         ? <div className="started-all"><Button onClick={() => void attempt(call('stop_threads', { id: m.chatId }))}>{t.stopAll}</Button></div>
         : some('stopped', 'failed') && <div className="started-all"><Button onClick={() => void attempt(call('resume_threads', { id: m.chatId }))}>{t.goOn}</Button></div>}
     </section>

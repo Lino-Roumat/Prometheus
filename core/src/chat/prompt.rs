@@ -10,7 +10,7 @@ use crate::files::news;
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
 use crate::skills::Taught;
-use crate::store::{Chat, FilesLeft, Message, Spot, State, Store, Used, ALONE, ANSWERS, JOB, RESULTS};
+use crate::store::{Chat, FilesLeft, Message, Spot, State, Store, Used, ALONE, ANSWERS, JOB, QUESTIONS, REPLY, RESULTS};
 use crate::threads::{find, told};
 use crate::tools::Tools;
 use crate::wire::{call_id, Picture, ToolCall, Turn};
@@ -83,7 +83,11 @@ fn turn(store: &Store, m: &Message, model: &Model, is_question: bool, added: &Ad
     if m.written_by.as_deref() == Some(JOB) {
         text.push_str(&told::job(&store.chat(&m.chat_id)?.title, &m.said));
     }
-    text.push_str(taught.question(&m.id).as_deref().unwrap_or(&m.body));
+    if [Some(QUESTIONS), Some(REPLY)].contains(&m.written_by.as_deref()) {
+        text.push_str(&told::between(store, m, model.place == Place::Cloud));
+    } else {
+        text.push_str(taught.question(&m.id).as_deref().unwrap_or(&m.body));
+    }
     Ok(Turn { pictures, ..Turn::new(if m.role == "user" { "user" } else { "assistant" }, text) })
 }
 
@@ -185,6 +189,7 @@ fn conversation(store: &Store, history: &[Message], model: &Model, tools: &Tools
         if let Some(project) = project.filter(|_| m.role == "user" && !spots.is_empty()) {
             t.text.insert_str(0, &told::found(&find::again(store, spots, project, model.place == Place::Cloud)?));
         }
+        t.text.insert_str(0, &told::heard(&m.told, model.place == Place::Cloud));
         if n == question && m.written_by.is_none() && super::review::continuation(&m.body)
             && history[..n].last().is_some_and(unfinished) {
             // Pin a short checkpoint to the newest turn, even when earlier turns are cut.
@@ -202,11 +207,11 @@ fn conversation(store: &Store, history: &[Message], model: &Model, tools: &Tools
         if m.written_by.as_deref() == Some(ANSWERS) {
             t.text.push_str(&clicked(&std::mem::take(&mut said)));
         }
-        if !m.brings.is_empty() {
+        if !m.brings.is_empty() && ![Some(QUESTIONS), Some(REPLY)].contains(&m.written_by.as_deref()) {
             // the newest results in full as far as they fit, the older ones only so that they are not forgotten
             let room = if n == question { results } else { told::OLDER * m.brings.len() };
             // what it shared out was asked by the last question that somebody wrote
-            let job = history[..n].iter().rfind(|q| q.role == "user" && q.written_by.as_deref() != Some(RESULTS)).is_some_and(|q| q.written_by.as_deref() == Some(JOB));
+            let job = history[..n].iter().rfind(|q| q.role == "user" && ![Some(RESULTS), Some(QUESTIONS), Some(REPLY)].contains(&q.written_by.as_deref())).is_some_and(|q| q.written_by.as_deref() == Some(JOB));
             t.text.insert_str(0, &told::brought(store, m, model.place == Place::Cloud, room, job)?);
         }
         if m.role == "user" {
@@ -278,7 +283,7 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
     }
     if chat.project_id.is_some() && !tools.is_empty() {
         let last = out.len() - 1;
-        out[last].text.insert_str(0, &told::list(store, &chat, model.place == Place::Cloud)?);
+        out[last].text.insert_str(0, &told::list(store, &chat, model.place == Place::Cloud, history.iter().rfind(|m| m.role == "assistant").map(|m| m.created_at))?);
     }
     if chat.project_id.is_some() {
         let can = tools.iter().any(|t| t.spec().name == "change_project_file");
