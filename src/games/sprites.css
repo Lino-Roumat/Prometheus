@@ -54,8 +54,3 @@ input.swatch::-webkit-color-swatch { opacity: 0; }
 [data-on='phone'] .sprite-tools .pick { flex: 1 1 100%; }
 [data-on='phone'] .sprite-tools .check { min-height: 44px; }
 
-.tour-figures { display: grid; grid-template-columns: repeat(6, 4rem); justify-content: center; gap: 20px; }
-.tour-figures span { height: 4rem; }
-.tour-draws { display: flex; align-items: center; justify-content: center; gap: 48px; }
-.tour-draws .pixels { width: 17rem; }
-.tour-draws > span { width: 8rem; height: 8rem; }

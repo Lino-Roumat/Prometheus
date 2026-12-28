@@ -70,12 +70,24 @@ async function step(name: string, how: () => Promise<unknown>) {
   }
 }
 
-/** Taps on words that are not part of a page. */
+/** Taps on words that are not part of a page, and that open or close a window. Android ignores a tap on a window that is
+ *  still on its way, such as its question about the camera, so it taps again when nothing came of it. */
 async function tap(words: string) {
-  let at: RegExpExecArray | null = null
-  await until(`"${words}" is there`, () => (at = new RegExp(`text="${words}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`).exec(written())))
-  const [left, top, right, bottom] = at!.slice(1).map(Number)
-  adb('shell', 'input', 'tap', String((left! + right!) / 2), String((top! + bottom!) / 2))
+  const button = new RegExp(`text="${words}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`)
+  let from = ''
+  let tapped = 0
+  await until(`"${words}" is there, and a tap on it leads on`, () => {
+    if (tapped && ![from, ''].includes(inFront())) return true
+    // a slow phone gets time to do what it was told
+    if (Date.now() - tapped < 10_000) return false
+    const at = button.exec(written())
+    from = at ? inFront() : ''
+    if (!at || !from) return false
+    const [left, top, right, bottom] = at.slice(1).map(Number)
+    adb('shell', 'input', 'tap', String((left! + right!) / 2), String((top! + bottom!) / 2))
+    tapped = Date.now()
+    return false
+  })
 }
 
 /** The PC, and how to tell it something. */

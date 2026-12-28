@@ -92,6 +92,8 @@
         if (how?.nothing) window.__prometheus.clock()
         // nobody should hear a game that Prometheus plays by itself, see libraries/sounds/player.ts
         window.__prometheus.tried = !!how
+        // a pointer that Prometheus only pretends can't be held, which would look like a mistake of the page
+        if (how) for (const name of ['setPointerCapture', 'releasePointerCapture']) Element.prototype[name] = () => {}
         if (how?.pictures) window.__prometheus.camera()
         for (const [k, v] of Object.entries(last)) kept.set(k, v)
         firstLine = Number(/:(\d+):\d+\)?\s*$/.exec(new Error().stack.trim())?.[1] ?? 0) - 1

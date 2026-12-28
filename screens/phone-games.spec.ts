@@ -1,4 +1,4 @@
-import { menu, test } from './phones'
+import { menu, say, test, wishes } from './phones'
 import { expect } from './run'
 
 test('a phone begins a game, plays it by touch, and keeps its numbers', async ({ add }) => {
@@ -50,7 +50,7 @@ test('a phone draws a sprite with a finger', async ({ add }) => {
   await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
 })
 
-test('a phone chooses a sound with a finger', async ({ add }) => {
+test('a phone chooses a sound with a finger, and shares the game', async ({ add }) => {
   const { phone } = await add('strata')
   await menu(phone, 'Creations')
   await phone.getByRole('button', { name: 'Make a game' }).tap()
@@ -69,4 +69,55 @@ test('a phone chooses a sound with a finger', async ({ add }) => {
   await maker.getByRole('button', { name: 'Keep it in the game' }).tap()
   await expect(maker).toHaveCount(0)
   await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
+
+  // what is saved on the phone is the whole game
+  const row = (name: string) => phone.getByRole('button', { name, exact: true }).last().boundingBox().then((b) => Math.round(b!.y))
+  expect(await row('Share your game')).toBe(await row('Close the panel'))
+  await phone.getByRole('button', { name: 'Share your game' }).tap()
+  const share = phone.getByRole('dialog', { name: 'Share your game' })
+  await expect(share).toContainText(' MB')
+  if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/share-phone.png` })
+  await share.getByRole('button', { name: 'Save the game' }).tap()
+  await expect(share.getByRole('button', { name: 'Saved' })).toBeVisible()
+  const [, save] = await wishes(phone)
+  expect(save).toMatchObject({ do: 'save', name: 'Lost Key.html' })
+  expect(save!.text).toContain('Frank Force')
+})
+
+/** The way models write one: only for a keyboard, and wider than a phone. */
+const CAVE = `Write this:
+\`\`\`html
+<!doctype html><title>Cave</title><p id="at"></p><canvas id="map" width="640" height="480"></canvas>
+<script>
+const hero = { x: 5, y: 5, held: 0 }
+const show = () => { at.textContent = hero.x + ' ' + hero.y + ' ' + hero.held }
+addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') hero.x++
+  if (e.key === 'ArrowUp') hero.y--
+  if (e.code === 'Space') hero.held++
+  show()
+})
+show()
+</script>
+\`\`\``
+
+test('a game for a keyboard gets touch buttons, and can be played on a phone', async ({ add }) => {
+  const { phone } = await add('strata')
+  await say(phone, CAVE)
+  await phone.getByRole('button', { name: /^Cave/ }).tap()
+  const game = phone.getByRole('complementary', { name: 'Side panel' }).frameLocator('iframe')
+  await expect(game.locator('#at')).toHaveText('5 5 0')
+  await phone.getByRole('button', { name: 'Add touch buttons' }).tap()
+  await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
+  await expect(phone.getByRole('button', { name: 'Add touch buttons' })).toHaveCount(0)
+  await game.getByRole('button', { name: 'right' }).tap()
+  await game.getByRole('button', { name: 'up', exact: true }).tap()
+  await expect(game.locator('#at')).toHaveText('6 4 0')
+  // held like a key, it goes on
+  const space = game.getByRole('button', { name: 'Space' })
+  await space.dispatchEvent('pointerdown', { pointerId: 1 })
+  await expect.poll(async () => Number((await game.locator('#at').innerText()).split(' ')[2])).toBeGreaterThan(3)
+  await space.dispatchEvent('pointerup', { pointerId: 1 })
+  expect(await game.locator('#map').evaluate((c) => c.getBoundingClientRect().width)).toBeLessThanOrEqual(412)
+  if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/touch-keys.png` })
 })

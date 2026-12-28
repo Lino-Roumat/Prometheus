@@ -53,6 +53,8 @@ pub fn file(home: &dyn Home, path: &str) -> Option<File> {
             };
             answer(kind, "max-age=31536000, immutable", home.screen(p)?)
         }
+        // a game that is saved takes them along. Their names stay the same in the next version
+        p if p.strip_prefix("libraries/").and_then(|p| p.strip_suffix(".js")).is_some_and(|name| name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')) => answer("text/javascript", "no-cache", home.screen(p)?),
         _ => None,
     }
 }
