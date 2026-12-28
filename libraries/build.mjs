@@ -50,7 +50,7 @@ const all = {
   // also handed out as a file of a project, where nothing of Prometheus is around it, see core/src/agent/kit.rs
   phaser: () => read('phaser/dist/phaser.min.js') + part('phaser'),
 }
-for (const name of ['react', 'jsx', 'recharts', 'lucide-react', 'lucide', 'three', 'chart', 'd3', 'marked', 'sprites', 'game-kit']) all[name] = () => together(name)
+for (const name of ['react', 'jsx', 'recharts', 'lucide-react', 'lucide', 'three', 'chart', 'd3', 'marked', 'ready-sprites', 'game-kit']) all[name] = () => together(name)
 
 rmSync(OUT, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })

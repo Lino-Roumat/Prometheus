@@ -15,7 +15,7 @@ mod games;
 mod look;
 mod screen;
 
-pub use games::{has_game, MadePage};
+pub use games::{has_game, is_game, MadePage};
 pub use screen::{Page, Pages, Tried};
 
 use crate::chat::rounds::{Bench, LOOKED};

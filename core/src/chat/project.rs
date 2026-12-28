@@ -35,6 +35,11 @@ impl Files {
         Ok(out)
     }
 
+    /// The words of each of them.
+    pub fn words(&self) -> impl Iterator<Item = &str> {
+        self.texts.iter().filter_map(|f| f.text.as_deref())
+    }
+
     /// The room they take. They never get more than half, so that the conversation keeps some too.
     pub fn cost(&self, room: u64) -> u64 {
         let words = if self.whole.is_empty() { 0 } else { tokens(&self.whole) };

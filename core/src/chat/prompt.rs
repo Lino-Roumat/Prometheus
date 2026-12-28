@@ -9,7 +9,7 @@ use crate::cards;
 use crate::files::news;
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
-use crate::skills::Taught;
+use crate::skills::{self, Taught};
 use crate::store::{Chat, FilesLeft, Message, Spot, State, Store, Used, ALONE, ANSWERS, JOB, QUESTIONS, REPLY, RESULTS};
 use crate::threads::{find, told};
 use crate::tools::Tools;
@@ -293,6 +293,13 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
     if let Some(q) = history.last().filter(|q| q.role == "user" && q.written_by.is_none()) {
         let last = out.len() - 1;
         tools.iter().filter_map(|t| t.about(&q.body)).for_each(|words| out[last].text.push_str(&format!("\n\n{words}")));
+        // a game from before there was a kit, or one that lies in the project
+        if !review && !skills::makes_a_game(&history) {
+            let pages = out[1..].iter().map(|t| t.text.as_str()).chain(files.words());
+            if let Some(words) = skills::pictures::hint(&q.body, pages, model.place == Place::Cloud) {
+                out[last].text.push_str(&format!("\n\n{words}"));
+            }
+        }
     }
     if let Some(p) = &project {
         left.files = project::add(&mut out, p, files, memory, &asked);

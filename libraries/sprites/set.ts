@@ -40,6 +40,16 @@ const SAME: Record<string, string> = {
   brick: 'wall', bricks: 'wall', tile: 'floor', stone: 'rock', boulder: 'rock', bush: 'tree', gate: 'door', ladder: 'stairs', exit: 'stairs', spike: 'spikes', trap: 'spikes', box: 'crate',
 }
 
+/** The signs that show the same thing. */
+const SIGNS: Record<string, string> = {
+  '🧙': 'mage', '🥷': 'rogue', '🏹': 'bow', '🤴': 'king', '👑': 'king', '👸': 'princess', '🧝': 'archer', '🛡': 'shield', '⚔': 'sword', '🗡': 'sword', '🪓': 'axe',
+  '💀': 'skeleton', '☠': 'skeleton', '🦇': 'bat', '👻': 'ghost', '👺': 'goblin', '👹': 'goblin', '🕷': 'spider', '🧟': 'zombie', '👁': 'eye', '👿': 'devil', '😈': 'devil', '🗿': 'golem',
+  '🐀': 'rat', '🐁': 'rat', '🐍': 'snake', '🐉': 'dragon', '🐲': 'dragon', '🧪': 'potion', '💰': 'coin', '🪙': 'coin', '❤': 'heart', '💎': 'gem', '💍': 'ring', '💣': 'bomb',
+  '🔑': 'key', '🗝': 'key', '🪄': 'staff', '📜': 'scroll', '🍖': 'meat', '🍗': 'meat', '🔥': 'torch', '🧱': 'wall', '🌊': 'water', '🌲': 'tree', '🌳': 'tree', '🪨': 'rock', '🚪': 'door', '📦': 'crate', '🛢': 'barrel',
+}
+/** The name of the sprite that shows the same as this sign. */
+export const signOf = (sign: string): string | undefined => SIGNS[sign.trim().replace(/\ufe0f/g, '')]
+
 /** The one with this name, however it is written. */
 export function spriteOf(word: string): Sprite | undefined {
   const said = word.toLowerCase()

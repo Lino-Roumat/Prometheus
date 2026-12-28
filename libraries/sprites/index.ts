@@ -3,10 +3,12 @@
 
 import { COLOURS, colourOf, letters } from './colours'
 import { GROUPS, mirrored, SIZE, spriteOf, SPRITES, type Sprite } from './set'
+import { walk } from './walk'
 
-const drawn = new Map<string, HTMLCanvasElement>()
+/** Each with its four pictures of walking. The first one stands. */
+const drawn = new Map<string, HTMLCanvasElement[]>()
 
-function draw({ rows, colour, own }: Sprite, chosen: string | null): HTMLCanvasElement {
+function draw({ colour, own }: Sprite, rows: string[], chosen: string | null): HTMLCanvasElement {
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(...rows.map((r) => r.length)), height: rows.length })
   const pen = canvas.getContext('2d')!
   const colours = { ...letters(chosen ?? colourOf(colour) ?? COLOURS.grey!), ...own }
@@ -26,17 +28,23 @@ export function meant(words: string): { sprite: Sprite; colour: string | null } 
   return sprite ? { sprite, colour: all.map(colourOf).find((c) => c) ?? null } : null
 }
 
-export function sprite(name: string, colour = ''): HTMLCanvasElement {
+function all(name: string, colour: string): HTMLCanvasElement[] {
   const key = `${name} ${colour}`.trim()
   const there = drawn.get(key)
   if (there) return there
   const what = meant(key)
   if (!what) throw new Error(`There is no sprite "${name}". There are: ${[...SPRITES.keys()].join(', ')}.`)
-  const made = draw(what.sprite, what.colour)
+  const made = walk(what.sprite.rows).map((rows) => draw(what.sprite, rows, what.colour))
   drawn.set(key, made)
   return made
 }
 
+export function sprite(name: string, colour = ''): HTMLCanvasElement {
+  return all(name, colour)[0]!
+}
+
+/** Four of them, to be shown one after the other while it walks. */
+sprite.walk = (name: string, colour = '') => all(name, colour)
 /** For `<img>`, for styles, and for Phaser. */
 sprite.url = (name: string, colour = '') => sprite(name, colour).toDataURL()
 /** The names, in groups. */
