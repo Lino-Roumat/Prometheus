@@ -43,7 +43,7 @@ impl Tool for Show {
     }
 
     async fn run(&self, inputs: Value, at: &At<'_>) -> Outcome {
-        let file = match self.0.find(&inputs) {
+        let file = match self.0.find(&inputs, at) {
             Ok(Found::File(f)) => f,
             Ok(Found::Made(c)) => return self.0.show_made(&c, &inputs, at).await.unwrap_or_else(|said| Outcome::failed(said, self.starting(&inputs))),
             Err(said) => return Outcome::failed(said, self.starting(&inputs)),

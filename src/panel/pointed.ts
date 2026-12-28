@@ -85,14 +85,18 @@ export function selected(content: string, words: string, isDocument: boolean): P
   return { name, code }
 }
 
-/** The question as it goes to the model. A file of the project is always named, because nothing in the chat says which. */
+/** A question about one thing that is open. The core looks for nothing in other chats when it reads this. */
+export const onlyAbout = (words: string, title: string) => `${words}\n\n\`\`\`part ${t.itself(oneLine(title))}\n\`\`\``
+
+/** The question as it goes to the model. It always says what it is about, because another chat may have one like it. */
 export function withParts(words: string, parts: Part[], title: string, file = false): string {
   if (file && !parts.length) return `${words.trim()}\n\n\`\`\`part ${t.file(oneLine(title))}\n\`\`\``
+  if (!parts.length) return onlyAbout(words.trim(), title)
   const blocks = parts.map(({ name, code }) => {
     const fence = '`'.repeat(Math.max(3, ...[...code.matchAll(/`{3,}/g)].map((m) => m[0].length + 1)))
     return `${fence}part ${t.within(name, oneLine(title))}\n${code ? `${code}\n` : ''}${fence}`
   })
-  return [words.trim(), ...blocks, ...(blocks.length ? [t.only] : [])].join('\n\n')
+  return [words.trim(), ...blocks, t.only].join('\n\n')
 }
 
 /** The words the person wrote, what they pointed at, and the end of the question that says so. */

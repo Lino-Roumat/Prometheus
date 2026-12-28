@@ -1,7 +1,7 @@
 //! What was said in the other conversations of a project and fits a question. A model gets a few lines of it, never
 //! a whole conversation: before each answer by itself, and more when it asks with the tool in `search.rs`.
 
-use super::telling::{gist, query, terms, weights, Part, Reading, Term};
+use super::telling::{gist, holds, query, terms, weights, Part, Reading, Term};
 use crate::chat::{looks_secret, review, tokens};
 use crate::models::{Model, Place};
 use crate::problem::Result;
@@ -107,11 +107,17 @@ fn search(store: &Store, scope: &Scope, terms: &[Term], way: &Way, but: impl Fn(
     Ok(out)
 }
 
+/// A repair or a change of something that is open beside the chat. `withParts` in `src/panel/pointed.ts` says which one
+/// it is, so there is nothing to look for, and an error has the same words in every chat.
+fn pointed(question: &str) -> bool {
+    question.lines().any(|l| l.starts_with("```") && l.trim_start_matches('`').starts_with("part "))
+}
+
 /// Looks for what fits the question of this answer, before the model reads it, and keeps where that is.
 pub(crate) fn before(store: &Store, chat: &Chat, answer: &str, history: &[Message], model: &Model) -> Result<()> {
     let Some(project) = chat.project_id.as_deref() else { return Ok(()) };
     let Some(question) = history.last().filter(|q| q.is_from_person() || [Some(JOB), Some(QUESTIONS)].contains(&q.written_by.as_deref())) else { return Ok(()) };
-    if !store.looks_across()? || review::continuation(&question.body) {
+    if !store.looks_across()? || review::continuation(&question.body) || pointed(&question.body) {
         return Ok(());
     }
     let online = model.place == Place::Cloud;
@@ -129,7 +135,18 @@ pub(crate) fn before(store: &Store, chat: &Chat, answer: &str, history: &[Messag
         taken < room
     });
     let given: Vec<&Spot> = still.flat_map(|m| &m.spots).collect();
-    let known = |p: &Passage| given.iter().any(|s| s.message == p.said.message && s.from < p.at.end && p.at.start < s.to);
+    let told = |p: &Passage| given.iter().any(|s| s.message == p.said.message && s.from < p.at.end && p.at.start < s.to);
+    // When this chat spoke of the same itself, that counts. Two chats that do the same kind of work use the same words,
+    // and the facts of one are wrong in the other. Only what the person said elsewhere since then may change it.
+    let mut own: Vec<Option<i64>> = vec![None; about.len()];
+    for m in &history[..history.len() - 1] {
+        holds(&about, &m.body).into_iter().zip(&mut own).filter(|(has, _)| *has).for_each(|(_, at)| *at = Some(m.created_at));
+    }
+    let here = |p: &Passage| {
+        let has = holds(&about, &p.said.body[p.at.clone()]);
+        has.contains(&true) && has.iter().zip(&own).filter(|(has, _)| **has).all(|(_, at)| at.is_some_and(|at| !p.said.by_person || at > p.said.at))
+    };
+    let known = |p: &Passage| told(p) || here(p);
     // a job comes with what the person said to the chat that gave it
     let said = |s: &Said| question.said.iter().any(|t| t.trim() == s.body.trim());
     let found = search(store, &Scope { project, but: &chat.id, online }, &about, &Way { passages: PASSAGES, letters: LETTERS, sure: true }, said, known)?;

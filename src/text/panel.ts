@@ -65,6 +65,8 @@ export const panel = {
   startOver: 'Start over',
   trouble: 'Something in it doesn’t work.',
   repair: 'Ask to repair it',
+  /** Something that was made in another chat, for the model. Its tools call it the same, see `core/src/files/made.rs`. */
+  of: (title: string, chat: string) => `${title} (${chat})`,
   /** Goes to the model as a question. */
   repairAsk: (title: string, words: string, line: string) =>
     `“${title}” doesn’t work. It says: ${words}${line ? `\n\nIt happens in this line:\n\n\`${line.replace(/`/g, '')}\`` : ''}\n\nFind the cause and repair it.`,
@@ -86,6 +88,8 @@ export const panel = {
     these: (words: string) => `The words “${words}”`,
     within: (name: string, title: string) => `${name} in “${title}”`,
     file: (name: string) => `The project’s file “${name}”`,
+    /** With a question that is about one thing that is open, and about nothing else. */
+    itself: (title: string) => `Only “${title}”`,
     /** Goes to the model after what was pointed at. Without it, small models change all buttons that look alike. */
     only: 'Change nothing else.',
     asked: 'You asked for a change. It comes in as soon as it is ready.',

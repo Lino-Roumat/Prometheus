@@ -15,6 +15,8 @@ export const files = {
   kinds: { picture: 'Picture', zip: 'Zip', pdf: 'PDF', text: 'Text', web: 'Page', diagram: 'Diagram', code: 'Code', document: 'Document' },
   lines: (added: number, removed: number) => `Changed and saved: ${[added && `${lines(added)} added`, removed && `${lines(removed)} removed`].filter(Boolean).join(', ')}`,
   undone: 'The change was taken back',
+  /** Before what happened to it, when it is from another chat. */
+  madeIn: (chat: string, what: string) => `From “${chat}”. ${what}`,
   gone: 'No longer in the project',
   goneMade: 'No longer there',
   undo: 'Undo',

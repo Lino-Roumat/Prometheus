@@ -34,7 +34,7 @@ impl Dock {
                 let id = format!("{}/0", a["id"].as_str().unwrap());
                 let last = versions.iter().rfind(|v| v["creation"] == id);
                 let content = last.map_or(rest.split("```").next().unwrap(), |v| v["content"].as_str().unwrap());
-                out.push(json!({ "id": id, "name": name, "kind": "Page", "is": "web", "language": "html", "chatId": c["chatId"], "at": a["createdAt"], "shared": last.is_some(), "content": (*whole == id).then_some(content) }));
+                out.push(json!({ "id": id, "name": name, "named": name != "Flowchart", "kind": "Page", "is": "web", "language": "html", "chatId": c["chatId"], "at": a["createdAt"], "shared": last.is_some(), "content": (*whole == id).then_some(content) }));
             }
             // the chat it was made in is gone
             for v in versions.iter().filter(|v| v["gone"] == true && v["changed"] == true) {
@@ -147,6 +147,41 @@ async fn a_thread_opens_and_changes_what_the_main_chat_made() {
 
     // something else came after it, so it can't be taken back
     assert_eq!(d.t.code("undo_step", json!({ "id": m["steps"][0]["id"] })).await, "undo_late");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chat_changes_its_own_and_not_one_with_the_same_name() {
+    let d = Dock::new().await;
+    let mut chats = vec![];
+    for (title, ability) in [("Knight ability tree", "Shield Bash"), ("rogue abilities", "Backstab")] {
+        let (id, _) = d.thread(&format!("Write this:\n```html Flowchart\n<p>Tier 1</p>\n<p>{ability}</p>\n```")).await;
+        d.t.call("change_chat", json!({ "id": id, "title": title })).await;
+        chats.push(id);
+    }
+    let [knight, rogue] = &chats[..] else { unreachable!() };
+    let change = |name: &str, ability: &str| format!("change_project_file {{\"name\":\"{name}\",\"old_text\":\"<p>Tier 1</p>\",\"new_text\":\"<p>Tier one: {ability}</p>\"}}");
+    d.on(rogue, &format!("Use: {}", change("Flowchart", "free"))).await;
+    assert_eq!(d.may(), ["Flowchart", "Flowchart (Knight ability tree)"]);
+    let own = d.versions(rogue).await;
+    assert!(own.len() == 1 && own[0]["content"].as_str().unwrap().contains("Backstab") && own[0]["home"].is_null(), "{own:?}");
+    assert_eq!(d.versions(knight).await, Vec::<Value>::new());
+
+    // the person said nothing about a knight, so it is their own again. "Ability" is what this chat is about too.
+    let other = "Flowchart (\\u004bnight ability \\u0074ree)";
+    let m = d.on(rogue, &format!("Change that ability. Use: {}", change(other, "no"))).await;
+    // the first change is in there already
+    assert_eq!((&m["steps"][0]["state"], d.versions(knight).await.len()), (&json!("failed"), 0), "{m}");
+    let m = d.on(rogue, &format!("Use: show_project_file {{\"name\":\"{other}\"}}")).await;
+    assert!(m["body"].as_str().unwrap().contains("Backstab"), "{m}");
+    // when the person speaks of the knight, it is the knight's
+    d.on(rogue, &format!("Use: {}", change("Flowchart (Knight ability tree)", "yes"))).await;
+    let there = d.versions(knight).await;
+    assert!(there[0]["content"].as_str().unwrap().contains("Tier one: yes</p>\n<p>Shield Bash"), "{there:?}");
+    assert_eq!(d.versions(rogue).await.last().unwrap()["home"], **knight);
+
+    // alone there is nothing to mix up, but the name says nothing, so it still says where it is from
+    d.thread("hello").await;
+    assert_eq!(d.may(), ["Flowchart (rogue abilities)", "Flowchart (Knight ability tree)"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

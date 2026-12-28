@@ -193,3 +193,36 @@ async fn threads_get_it_and_branches_do_not_find_themselves() {
     assert_eq!(g.t.done(&thread).await["found"].as_array().unwrap().len(), 1, "{}", question(&sent(&g.t, "strata")));
     assert_eq!(g.t.chat(&thread).await["messages"][1]["found"][0]["chatId"], *a);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_conversation_trusts_its_own_words_first() {
+    let g = Game::new().await;
+    let look = |on: bool| g.t.call("set", json!({ "key": "lookAcross", "value": on }));
+    let knight = g.with(QWEN, false, "The knight learns Shield Bash in tier 20, for 300 coins.").await;
+    g.t.done(&knight).await;
+    look(false).await;
+    let rogue = g.with(QWEN, false, "The rogue learns Backstab in tier 20, for 300 coins.").await;
+    g.t.done(&rogue).await;
+    look(true).await;
+    let found = async |chat: Option<&str>, words: &str| {
+        let id = match chat {
+            Some(id) => {
+                g.t.ask(Some(id), QWEN, words).await;
+                id.to_string()
+            }
+            None => g.with(QWEN, false, words).await,
+        };
+        g.t.done(&id).await["found"].as_array().unwrap().iter().map(|f| f["excerpt"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+    };
+    // both speak of tiers and coins, and the knight has nothing to do with this one
+    assert_eq!(found(Some(&rogue), "Make tier 20 cost 400 coins.").await, Vec::<String>::new());
+    assert_eq!(found(Some(&rogue), "And what does the knight learn in tier 20?").await, ["The knight learns Shield Bash in tier 20, for 300 coins."]);
+    // but what the person decided elsewhere since then counts
+    g.t.ask(Some(&knight), QWEN, "From now on tier 20 is 500 coins in the whole game.").await;
+    g.t.done(&knight).await;
+    assert_eq!(found(Some(&rogue), "How many coins is tier 20?").await, ["From now on tier 20 is 500 coins in the whole game."]);
+    // a repair says what it is about, and an error has the same words everywhere
+    let broken = "“Flowchart” doesn’t work. It says: Unexpected coins in tier 20.";
+    assert!(!found(None, broken).await.is_empty());
+    assert_eq!(found(None, &format!("{broken}\n\n```part Only “Flowchart”\n```")).await, Vec::<String>::new());
+}

@@ -185,7 +185,7 @@ test('ambiguous and remote references do not run a local script', () => {
 
 const at = (m: Message, createdAt: number) => ({ ...m, createdAt })
 const held = (creation: string, file: string, content: string, when: number, more: Partial<Held> = {}): Held =>
-  ({ file, creation, name: 'Waves', kind: 'web', language: 'html', content, at: when, message: null, chat: 'other', changed: true, gone: false, ...more })
+  ({ file, creation, name: 'Waves', kind: 'web', language: 'html', content, at: when, message: null, chat: 'other', home: null, changed: true, gone: false, ...more })
 const swapped = (from: string, to: string) => answer('```html Waves\n<<<<<<< SEARCH\n' + from + '\n=======\n' + to + '\n>>>>>>> REPLACE\n```')
 
 test('a change made in another chat is a version between those of the answers', () => {

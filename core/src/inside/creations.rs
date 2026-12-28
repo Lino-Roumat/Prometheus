@@ -8,11 +8,18 @@ pub const PATIENCE: Duration = Duration::from_secs(20);
 /// Before an answer begins, for the names of what was made in its project. Without a screen it goes on without them.
 pub const SHORT: Duration = Duration::from_secs(5);
 
+fn yes() -> bool {
+    true
+}
+
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Creation {
     pub id: String,
     pub name: String,
+    /// Somebody gave it that name. Without one the screen calls it by its kind, such as "Flowchart".
+    #[serde(default = "yes")]
+    pub named: bool,
     /// "App or page", "Diagram" or "Document", as the screen calls it.
     pub kind: String,
     pub chat_id: String,

@@ -48,6 +48,8 @@ pub struct Version {
     pub message: Option<String>,
     /// The chat it was brought or changed in, while that exists.
     pub chat: Option<String>,
+    /// The other chat it was made in, while that exists.
+    pub home: Option<String>,
     pub changed: bool,
     /// The answer it was first made in is not there any more.
     pub gone: bool,
@@ -93,12 +95,14 @@ fn insert(db: &Connection, name: &str, words: &str, link: &Link, act: Act) -> Re
     Ok(id)
 }
 
-const VERSION: &str = "f.id, l.creation_id, l.answer_id, f.name, l.kind, l.language, f.text, l.created_at, l.act = 'changed', NOT EXISTS (SELECT 1 FROM messages WHERE id = l.answer_id)";
+const VERSION: &str = "f.id, l.creation_id, l.answer_id, f.name, l.kind, l.language, f.text, l.created_at, l.act = 'changed', NOT EXISTS (SELECT 1 FROM messages WHERE id = l.answer_id),
+    (SELECT chat_id FROM messages WHERE id = l.answer_id AND chat_id <> ?1)";
 
 fn version(r: &Row, message: Option<String>, chat: Option<String>, copy: Option<String>) -> rusqlite::Result<Version> {
     let (creation, answer): (String, String) = (r.get(1)?, r.get(2)?);
+    let home = if copy.is_some() { None } else { r.get(10)? };
     let creation = copy.map(|c| format!("{c}{}", &creation[answer.len()..])).unwrap_or(creation);
-    Ok(Version { file: r.get(0)?, creation, name: r.get(3)?, kind: r.get(4)?, language: r.get(5)?, content: r.get(6)?, at: r.get(7)?, message, chat, changed: r.get(8)?, gone: r.get(9)? })
+    Ok(Version { file: r.get(0)?, creation, name: r.get(3)?, kind: r.get(4)?, language: r.get(5)?, content: r.get(6)?, at: r.get(7)?, message, chat, home, changed: r.get(8)?, gone: r.get(9)? })
 }
 
 /// Everything this chat needs to know besides its own words: what its messages brought, and how the creations that
@@ -113,13 +117,13 @@ pub(super) fn versions(db: &Connection, chat: &str) -> Result<Vec<Version>> {
          FROM line JOIN message_files x ON x.message_id = line.id JOIN links l ON l.file_id = x.file_id JOIN files f ON f.id = l.file_id
          WHERE l.creation_id IS NOT NULL AND l.act <> 'undone' ORDER BY depth DESC, x.position",
     ))?;
-    let mut out = own.query_map([chat], |r| version(r, r.get(10)?, Some(chat.into()), r.get(11)?))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut out = own.query_map([chat], |r| version(r, r.get(11)?, Some(chat.into()), r.get(12)?))?.collect::<rusqlite::Result<Vec<_>>>()?;
     let known: HashSet<String> = out.iter().map(|v| v.file.clone()).collect();
     let mut others = db.prepare_cached(&format!(
         "SELECT {VERSION}, (SELECT m.chat_id FROM message_files x JOIN messages m ON m.id = x.message_id WHERE x.file_id = f.id ORDER BY m.rowid LIMIT 1)
          FROM links l JOIN files f ON f.id = l.file_id JOIN messages home ON home.id = l.answer_id WHERE home.chat_id = ?1 AND l.act = 'changed' ORDER BY l.created_at",
     ))?;
-    let others = others.query_map([chat], |r| version(r, None, r.get(10)?, None))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    let others = others.query_map([chat], |r| version(r, None, r.get(11)?, None))?.collect::<rusqlite::Result<Vec<_>>>()?;
     out.extend(others.into_iter().filter(|v| !known.contains(&v.file)));
     out.sort_by_key(|v| v.at);
     Ok(out)

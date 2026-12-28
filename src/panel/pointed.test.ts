@@ -47,7 +47,8 @@ test('a file of the project is named, also when nothing in it was pointed at', (
   expect(body).toContain('Add an act 3\n\n```part The project’s file')
   expect(body).toContain('map')
   expect(readParts(body)).toMatchObject({ words: 'Add an act 3', parts: [{ code: '' }] })
-  expect(withParts('Add an act 3', [], 'Lights')).toBe('Add an act 3')
+  // and so is what a model made, because another chat may have one with the same name
+  expect(withParts('Add an act 3', [], 'Lights')).toBe('Add an act 3\n\n```part Only “Lights”\n```')
 })
 
 test('selected words bring the whole lines they are in, as they are written there', () => {
