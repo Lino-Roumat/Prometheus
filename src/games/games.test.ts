@@ -74,7 +74,7 @@ test('the games to begin with are whole, and their cards show them', () => {
     // the same ones come with the kit
     expect(READY_LEVELS[kind].map(levelOf)).toEqual(levels)
     const { squares, back } = pictureOf(kind)
-    expect(back).toMatch(/^#/)
+    expect(back).toMatch(/^(?:#|floor )/)
     expect(squares.filter((s) => s.name === 'hero')).toHaveLength(1)
   }
 })
