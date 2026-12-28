@@ -224,6 +224,9 @@ async fn shell(State(b): Shared, Path(name): Path<String>, Json(args): Json<Valu
         return reply(b.app.export(&to.path().join("all.zip")).await.map(|n| json!(n)));
     }
     match name.as_str() {
+        "second_status" => reply(b.app.second_status()),
+        "second_folder" => reply(b.app.second_folder((args["remove"] != true).then(|| b.boat.parent().unwrap().into())).await),
+        "test_second" => reply(b.app.test_second().await),
         "saved_copies" => reply(Ok(b.app.saved_copies())),
         "check_copy" => reply(b.app.check_copy(args["selected"].as_str().map(String::from)).await),
         "choose_folder" => reply(b.app.set_folder(args["id"].as_str().unwrap(), &b.boat)),

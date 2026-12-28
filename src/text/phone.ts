@@ -40,7 +40,7 @@ export const phone = {
     themeAbout: 'Light, dark, or whatever your phone uses.',
     themes: { light: 'Light', dark: 'Dark', windows: 'Same as phone' },
     showWorkAbout: 'Show its thoughts and steps as the model works. Tap its status to show or hide them anytime.',
-    dataAbout: 'Saved in one folder on your PC, not on this phone.',
+    dataAbout: 'Your PC stores the workspace and manages backups.',
     copies: 'You open the folder on the PC',
     app: 'The Prometheus app',
     appNow: (version: string) => `Version ${version}.`,

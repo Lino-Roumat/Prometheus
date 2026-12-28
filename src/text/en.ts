@@ -241,7 +241,7 @@ export const en = {
     effort: 'Reasoning effort for new chats',
     effortAbout: 'Higher takes longer and suits harder problems.',
     data: 'Your data',
-    dataAbout: 'Saved in one folder on this PC.',
+    dataAbout: 'Your workspace stays on this PC. You can keep a second backup elsewhere.',
     copies: 'Local copies',
     copiesAbout: (latest: string | null, checked: string | null) => [
       latest ? `Newest file dated ${latest}.` : 'No backup files found.',
