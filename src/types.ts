@@ -1,6 +1,6 @@
 // The shapes the core sends. They mirror the Rust ones in core/src.
 
-import type { Held, Link, Wanted } from './links/types'
+import type { Elsewhere, Held, Link, Wanted } from './links/types'
 import type { Skill } from './skills/types'
 
 export type Place = 'local' | 'cloud'
@@ -192,6 +192,8 @@ export interface Message {
   skill: { name: string } | null
   /** The skills this answer had to do without. */
   without: string[]
+  /** Other conversations of the project that were told of with the question. */
+  found: Elsewhere[]
 }
 
 export type Phase = 'waiting' | 'opening' | 'loading' | 'reading'
@@ -255,7 +257,7 @@ export interface Found {
   chatId: string
   title: string
   excerpt: string
-  updatedAt: number
+  updatedAt?: number
 }
 
 export interface Settings {
@@ -270,6 +272,8 @@ export interface Settings {
   memory?: boolean
   /** Cloud models may read it. Off unless turned on. */
   memoryCloud?: boolean
+  /** Before an answer in a project, look in its other chats. On unless turned off. */
+  lookAcross?: boolean
   /** Web search in new chats. On unless turned off. */
   web?: boolean
   /** New versions come by themselves. They do unless turned off. */

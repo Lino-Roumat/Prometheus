@@ -2,14 +2,21 @@
 //! of its own, and what they find comes back to it. Most of this happens in the main chat, but a thread can do
 //! the same. The person sees the list before anything starts.
 //! - `give.rs`: the tool that shares work out.
-//! - `read.rs`: the tool that reads another thread.
+//! - `search.rs`: the tool that looks in the other conversations.
+//! - `find.rs`: what was said there and fits a question, also without the tool. `telling.rs`: the words it goes by.
 //! - `bring.rs`: results on their way back, and stopping or going on.
 //! - `told.rs`: what models are told of all this.
 
 mod bring;
+pub(crate) mod find;
 mod give;
-mod read;
+#[cfg(test)]
+mod sample;
+mod search;
+mod telling;
 pub(crate) mod told;
+
+pub(crate) use search::SEARCH;
 
 use crate::chat::Answers;
 use crate::models::{Model, Place};
@@ -20,27 +27,33 @@ use std::sync::Arc;
 
 /// When a model that works in a folder needs them. There, only one chat at a time can change files, so sharing work
 /// out is nothing it should think of by itself.
-pub(crate) const ABOUT: &str = "threads or agents that do parts of the work in conversations of their own, or reading one of them";
+pub(crate) const ABOUT: &str = "threads or agents that do parts of the work in conversations of their own";
 
 /// A thread this far below the first chat does its work itself.
 const DEEPEST: usize = 3;
 
-/// What a model may use of the other chats in the project.
+/// Giving work to other chats of the project.
 pub(crate) fn offered(all: &Answers, chat: &Chat, model: &Model, effort: &str) -> Result<Tools> {
+    if chat.project_id.is_none() || !model.tools || !chat.main && all.store.depth(&chat.id)? >= DEEPEST {
+        return Ok(vec![]);
+    }
+    Ok(vec![Arc::new(give::Give { all: all.clone(), chat: chat.clone(), model: model.clone(), effort: effort.into() })])
+}
+
+/// Looking in the other chats of the project, as soon as there is one. Every chat in it gets this at once, also one
+/// that works in a folder: a model that has to ask for the tool first says that it knows nothing instead.
+pub(crate) fn searching(all: &Answers, chat: &Chat, model: &Model) -> Result<Tools> {
     let Some(project) = chat.project_id.as_ref().filter(|_| model.tools) else { return Ok(vec![]) };
     let cloud = model.place == Place::Cloud;
-    let mut out: Tools = vec![];
-    if chat.main || all.store.depth(&chat.id)? < DEEPEST {
-        out.push(Arc::new(give::Give { all: all.clone(), chat: chat.clone(), model: model.clone(), effort: effort.into() }));
+    if all.store.conversations(project, &chat.id, cloud)?.is_empty() {
+        return Ok(vec![]);
     }
-    if !chat.main && all.store.main_chat(project)?.is_none() {
-        return Ok(out);
-    }
-    let others = all.store.threads(project, &chat.id, cloud)?;
-    if !others.is_empty() {
-        out.push(Arc::new(read::Read { all: all.clone(), project: project.clone(), chat: chat.id.clone(), cloud, names: others.into_iter().map(|c| c.title).collect() }));
-    }
-    Ok(out)
+    Ok(vec![Arc::new(search::Search { all: all.clone(), project: project.clone(), chat: chat.id.clone(), cloud })])
+}
+
+/// The words of a model as a search that finds anything near them.
+pub(crate) fn near(words: &str) -> String {
+    telling::query(&telling::terms(words))
 }
 
 /// What a local model wrote goes to a cloud model only when the person takes it there.

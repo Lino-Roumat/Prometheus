@@ -54,10 +54,11 @@ impl Drop for Writing {
     }
 }
 
-/// Without what stands in front of a question in a project: what changed in another chat, and the list of threads.
+/// Without what stands in front of a question in a project: what changed in another chat, the list of threads, and
+/// what other chats said about it, which stands behind the files of the project.
 fn bare(q: &str) -> &str {
-    let q = q.strip_prefix("[Changed in another conversation").and_then(|q| q.split_once("]\n\n")).map_or(q, |(_, q)| q);
-    q.strip_prefix("[The threads of this project now:").and_then(|q| q.split_once("]\n\n")).map_or(q, |(_, q)| q)
+    let q = q.split_once("[Found in other conversations of this project").and_then(|(_, q)| q.split_once("]\n\n")).map_or(q, |(_, q)| q);
+    ["[Changed in another conversation", "[The threads of this project now:"].iter().fold(q, |q, a| q.strip_prefix(a).and_then(|q| q.split_once("]\n\n")).map_or(q, |(_, q)| q))
 }
 
 /// How it begins when a model wants to end and something is missing.

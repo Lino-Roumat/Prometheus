@@ -180,11 +180,13 @@ impl Job {
         let history = self.all.store.messages_before(&self.answer)?;
         let chat = self.all.store.chat(&self.chat)?;
         self.review = super::review::requested(&history, chat.project_id.is_some());
+        threads::find::before(&self.all.store, &chat, &self.answer, &history, &self.model)?;
         if !self.model.tools || self.all.no_tools.lock().unwrap().contains(&self.model.key) {
             return Ok(vec![]);
         }
         let (mut tools, github) = self.all.toolbox.offered(&chat, &self.model)?;
         let files = files::offered(&self.all, &chat, &self.model, self.review).await?;
+        tools.extend(threads::searching(&self.all, &chat, &self.model)?);
         if self.review {
             tools.extend(github.into_iter().chain(files));
             tools.retain(|t| super::review::allowed(t.spec().name));

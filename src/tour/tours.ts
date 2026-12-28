@@ -5,6 +5,7 @@ import type { View } from '../store'
 import { text } from '../text'
 import { Allow } from './allow'
 import { Asks } from './asks'
+import { Found } from './found'
 
 const t = text.tour
 
@@ -25,7 +26,7 @@ export interface Tour {
 }
 
 export const tours: Tour[] = [
+  { version: '1.29.0', stops: [{ words: t.found, picture: Found }] },
   { version: '1.28.5', stops: [{ words: t.drafts, at: 'plus', go: 'home' }] },
   { version: '1.28.4', stops: [{ words: t.allow, picture: Allow }, { words: t.asks, picture: Asks }] },
-  { version: '1.28.3', stops: [{ words: t.protect, at: 'plus', go: 'home' }] },
 ]
