@@ -14,7 +14,7 @@ export function asNumbers(v: unknown): Numbers | null {
 }
 
 /** From the bracket at this place to the one that closes it. */
-function inside(code: string, from: number): [number, number] | null {
+export function inside(code: string, from: number): [number, number] | null {
   let deep = 0
   for (let i = from; i < code.length; i++) {
     if (code[i] === '{') deep++
@@ -49,14 +49,25 @@ export function withNumbers(code: string, numbers: Numbers): string | null {
 
 /** The lines that became different, as a change to them. As many lines come along as it takes to find the place. */
 export function swapOf(before: string, after: string): Swap | null {
+  if (before === after) return null
   const [old, now] = [before.split('\n'), after.split('\n')]
-  if (old.length !== now.length) return null
-  let from = old.findIndex((l, n) => l !== now[n])
-  if (from < 0) return null
-  const to = old.findLastIndex((l, n) => l !== now[n]) + 1
-  const same = (at: number) => old.slice(from, to).every((l, k) => old[at + k]?.trim() === l.trim())
-  while (from > 0 && old.filter((_, at) => same(at)).length > 1) from--
-  return { find: old.slice(from, to).join('\n'), put: now.slice(from, to).join('\n') }
+  const least = Math.min(old.length, now.length)
+  let from = 0
+  while (from < least && old[from] === now[from]) from++
+  let end = 0
+  while (end < least - from && old.at(-1 - end) === now.at(-1 - end)) end++
+  const find = () => old.slice(from, old.length - end)
+  const once = () => {
+    const lines = find().map((l) => l.trim())
+    return lines.some(Boolean) && old.filter((_, at) => lines.every((l, k) => old[at + k]?.trim() === l)).length === 1
+  }
+  // new lines alone have no place without the one before them
+  while (!once()) {
+    if (from) from--
+    else if (end) end--
+    else break
+  }
+  return { find: find().join('\n'), put: now.slice(from, now.length - end).join('\n') }
 }
 
 export const written = ({ find, put }: Swap) => `<<<<<<< SEARCH\n${find}\n=======\n${put}\n>>>>>>> REPLACE`

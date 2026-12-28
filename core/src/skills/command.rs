@@ -6,6 +6,8 @@ use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
 use crate::store::{Needs, Origin, Project, Skill, SkillUse};
 use crate::App;
+use regex::Regex;
+use std::sync::LazyLock;
 
 /// The most of a model's memory that one skill may fill.
 const MOST: u64 = 2;
@@ -20,6 +22,19 @@ pub fn split(text: &str) -> Option<(String, &str)> {
     // "/etc/hosts" and "/s" are no commands
     let is_name = !own.is_empty() && own.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') && name.chars().all(|c| c != '/');
     is_name.then(|| (command(own), words.trim()))
+}
+
+/// It asks in plain words for a new game, of a kind that the skill for games can make. A model on this PC that had to
+/// find the skill by itself looked at three other things first, and then wrote a game without the kit that never ended.
+fn new_game(text: &str) -> bool {
+    static ASKS: LazyLock<Regex> = LazyLock::new(|| {
+        let make = "make|create|build|code|program|write|develop|design|begin|start|fais|faire|crée|créer|creer|construis|erstell\\w*|bau\\w*|mach\\w*|programmier\\w*|crea\\w*|haz";
+        let one = "a|an|my|another|une?|mon|ein(?:e|en)?|mein(?:e|en)?|una?|mi|il mio";
+        Regex::new(&format!(r"(?i)\b(?:{make})[\s-]+(?:(?:me|us|moi|nous|mir|uns)\s+)?(?:{one})\s+[^.?!\n]{{0,60}}?\b(?:game|jeu|juego|gioco|\w*spiel|platformer|dungeon crawler|rogue-?\s?lite|rogue-?\s?like)\b")).unwrap()
+    });
+    /// Kinds the kit doesn't fit, and things that only belong to a game.
+    static OTHER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:3d|cards?|quiz|trivia|chess|checkers|tic|memory|words?|hangman|sudoku|board|racing|race|snake|tetris|pong|typing|text|math|review|list|summary|essay|article|rules|logo|website|poster|python|unity|godot|unreal|game (?:plan|over|night|pad|show|idea|design|name|title|engine|store|site)s?|about games?)\b").unwrap());
+    ASKS.is_match(text) && !OTHER.is_match(text)
 }
 
 /// The words of a skill that this model gets. Those on this PC read slowly and forget quickly.
@@ -52,7 +67,10 @@ impl App {
     /// The skill a question names, if there is one and it can be used here. Refused before anything is saved, so the
     /// person's text stays in the message box. `draft` is a skill that is only being tried.
     pub(crate) fn skill_for(&self, text: &str, model: &Model, project: Option<&Project>, draft: Option<&str>) -> Result<Option<SkillUse>> {
-        let Some((name, _)) = split(text) else { return Ok(None) };
+        let Some((name, _)) = split(text) else {
+            let game = model.place == Place::Local && new_game(text);
+            return Ok(if game { self.skill_for("/make-a-game", model, project, None).ok().flatten() } else { None });
+        };
         if let Some(used) = draft.map(|step| self.draft_use(step)).transpose()?.filter(|d| d.name == name) {
             return if used.stays && model.place == Place::Cloud { Err(Problem::new("skill_try_here").app(&name)) } else { Ok(Some(used)) };
         }
@@ -90,6 +108,16 @@ mod tests {
         assert_eq!(split(" /Superpowers:Brainstorming "), Some(("brainstorming".into(), "")));
         for no in ["grill-me", "/etc/hosts is a file", "/ hello", "/", "a /b", "/what?", "//x"] {
             assert_eq!(split(no), None, "{no}");
+        }
+    }
+
+    #[test]
+    fn plain_words_for_a_new_game_begin_one() {
+        for yes in ["Make me a dungeon game with skeletons.", "can you create a small game where a frog eats flies?", "Build a platformer", "I want to make a rogue lite dungeon crawler rpg game", "Fais-moi un jeu avec un chevalier", "Crée un petit jeu", "Mach mir ein Spiel", "Erstelle ein Jump-and-Run-Spiel"] {
+            assert!(new_game(yes), "{yes}");
+        }
+        for no in ["Make the game faster", "Make the hero a wizard", "Make a game plan for May", "Make a card game", "make me a quiz game", "Write a review of my favourite game", "What is a good game?", "Create a snake game in Python", "Make a logo", "hi"] {
+            assert!(!new_game(no), "{no}");
         }
     }
 }

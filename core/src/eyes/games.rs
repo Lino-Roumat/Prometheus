@@ -58,7 +58,7 @@ pub fn changed(steps: &[Step]) -> Vec<String> {
 
 /// It is made with a library for games. Or it draws and listens to keys, or listens to keys and speaks like a game.
 pub fn is_game(html: &str) -> bool {
-    static MADE_WITH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bmakeGame\s*\(|\bPhaser\s*\.\s*Game\b|\bkaboom\s*\(|\bkaplay\s*\(").unwrap());
+    static MADE_WITH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bmakeGame\s*\(|\bPhaser\s*\.\s*Game\b|\bkaboom\s*\(|\bkaplay\s*\(|\bgame-kit\.js\b").unwrap());
     static KEYS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bon?key(?:down|up|press)\b|\bkey(?:down|up|press)\b").unwrap());
     static TOUCH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:on)?(?:pointer|mouse|touch)(?:down|start|move)\b|\b(?:on)?click\b").unwrap());
     static DRAWS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<canvas\b|createElement\(\s*.canvas|\bTHREE\.").unwrap());

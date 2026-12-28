@@ -231,3 +231,20 @@ async fn export_preserves_file_history_without_the_editing_chat() {
     assert_eq!(read(history["versions"][0]["path"].as_str().unwrap()), "<p>before</p>");
     assert_eq!(read("Projects/Ship/Files/game.html"), "<p>after</p>");
 }
+
+/// Such as the picture of a hero that somebody drew in the sprite maker.
+#[tokio::test]
+async fn the_person_changes_a_file_without_a_model() {
+    let t = Trial::new(&[]).await;
+    let project = t.call("save_project", json!({ "name": "Game" })).await["id"].clone();
+    let file = t.call("add_file", json!({ "name": "game.html", "mime": "text/plain", "size": 9, "text": "one\r\ntwo" })).await["id"].clone();
+    t.call("add_project_file", json!({ "id": project, "file": file })).await;
+    let before = t.events.lock().unwrap().len();
+    t.call("change_file", json!({ "id": file, "before": "one\ntwo", "words": "one\nthree" })).await;
+    assert_eq!(t.call("file_words", json!({ "id": file })).await, "one\r\nthree");
+    assert_eq!(t.call("file_words", json!({ "id": file, "version": 0 })).await, "one\r\ntwo");
+    assert!(t.events.lock().unwrap()[before..].iter().any(|e| matches!(e, prometheus_core::events::Event::Project { .. })));
+    // somebody else was quicker
+    assert_eq!(t.code("change_file", json!({ "id": file, "before": "one\ntwo", "words": "four" })).await, "file_changed");
+    assert_eq!(t.call("projects", json!({})).await[0]["files"][0]["versions"], 1);
+}

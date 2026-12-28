@@ -1,14 +1,15 @@
-// A game made of levels and pieces. `makeGame` in game-kit.ts starts it, and what a piece or a rule of the game's own
-// may use is what is public here. The guide for models is core/skills/make-a-game/KIT.md.
+// A game made of levels and pieces. `makeGame` in index.ts starts it, and what a piece or a rule of the game's own may
+// use is what is public here. The guide for models is core/skills/make-a-game/SKILL.md.
 
 import type {} from 'phaser'
 import type { Keys } from './keys'
 import { isEmpty, type Level } from './levels'
-import { BACKS, drawing, LOOKS, SQUARE } from './looks'
+import { BACKS, drawing, inStyle, isSprite, LOOKS, SQUARE, walks } from './looks'
 import type { Given } from './numbers'
 import { READY } from './ready'
 import type { Screen } from './screen'
 import type { Words } from './words'
+import { Steps } from './steps'
 import { Pusher } from './push'
 import { Walker } from './walk'
 
@@ -81,6 +82,7 @@ export class Game {
   private movers!: Phaser.Physics.Arcade.Group
   private safeUntil = 0
   private mover!: Walker | Pusher
+  private walking = new Steps()
   private from = { x: 0, y: 0 }
   /** What the level had at its start, so a door knows whether it waits for something. */
   private had: Record<string, number> = {}
@@ -110,13 +112,14 @@ export class Game {
     const piece = this.pieces[name]
     if (!piece) throw new Error(`There is no piece "${name}". There are: ${Object.keys(this.pieces).join(', ')}.`)
     const like = piece.is ?? name
-    const look = piece.look ?? this.told.looks?.[name] ?? this.told.looks?.[like] ?? LOOKS[like] ?? '#868e96'
+    const look = inStyle(piece.look ?? this.told.looks?.[name] ?? this.told.looks?.[like] ?? LOOKS[like] ?? '#868e96', this.told.looks)
     const at = (n: number) => (n + 0.5) * SQUARE
     const key = drawing(this.scene, name, like, look, piece.solid ? [this.solidAt(column, row - 1), this.solidAt(column, row + 1)] : undefined)
     const made = this.scene.add.image(at(column), at(row), key) as unknown as PieceOnMap
     made.setName(name).setDepth(name === 'hero' ? 3 : piece.solid ? 1 : like === 'goal' ? 0 : 2)
     made.piece = piece
     this.on.push(made)
+    if (walks(name, like, look)) this.walking.add(made, name, like, look)
     if (this.kind === 'puzzle') return made
     if (piece.solid) this.walls.add(made)
     else {
@@ -218,6 +221,7 @@ export class Game {
   create(scene: Phaser.Scene) {
     this.scene = scene
     this.on = []
+    this.walking = new Steps()
     this.solid.clear()
     this.steps = 0
     this.safeUntil = 0
@@ -227,7 +231,9 @@ export class Game {
     // nobody has to draw the sky
     const sky = this.kind === 'jump' ? Math.max(0, seenHigh - high) : 0
     const camera = scene.cameras.main
-    camera.setBackgroundColor(this.told.looks?.back ?? BACKS[this.kind])
+    const back = inStyle(this.told.looks?.back ?? BACKS[this.kind], this.told.looks)
+    if (isSprite(back)) scene.add.tileSprite(0, -sky, wide, high + sky, drawing(scene, 'back', 'back', back)).setOrigin(0).setDepth(-1)
+    camera.setBackgroundColor(isSprite(back) ? '#1a1c2c' : back)
     if (this.kind !== 'puzzle') {
       this.walls = scene.physics.add.staticGroup()
       this.movers = scene.physics.add.group()
@@ -272,6 +278,7 @@ export class Game {
       if (this.kind !== 'puzzle') this.meet()
       if (this.finished()) this.next()
     }
+    this.walking.update(seconds)
     for (const door of this.all('door')) door.setAlpha(this.whyClosed() ? 0.45 : 1)
     this.count()
     this.keys.seen()

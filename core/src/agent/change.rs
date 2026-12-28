@@ -54,11 +54,11 @@ fn save(s: &Session, place: &Place, old: Option<&Text>, new: String, state: &mut
     let shown = json!({ "path": place.name, "kind": kind, "added": added, "removed": removed, "diff": diff });
     let mut said = format!("{} {}: {added} lines added, {removed} removed.", if old.is_none() { "Made" } else { "Changed" }, place.name);
     match kit::beside(&s.folder, &s.screen, place, &file.words) {
-        Ok(None) => {}
-        Ok(Some(kit)) => {
-            said.push_str(&format!(" {} was put beside it: the kit and Phaser 4, ready to use. Leave that file as it is.", kit.name));
-            state.made.insert(kit.name);
-        }
+        Ok(all) => for file in all {
+            let what = if file.name.ends_with("game-kit.js") { "the kit and Phaser 4" } else { "the ready pictures" };
+            said.push_str(&format!(" {} was put beside it: {what}, ready to use. Leave that file as it is.", file.name));
+            state.made.insert(file.name);
+        },
         Err(why) => said.push_str(&format!(" {why}")),
     }
     Ok((said, shown))

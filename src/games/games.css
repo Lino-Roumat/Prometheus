@@ -4,6 +4,8 @@ dialog.new-game { width: min(56rem, calc(100vw - 32px)); max-width: none; }
 .starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
 .starters button { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .starters button:hover { background: var(--act); border-color: var(--line2); }
+/* small pictures of 16 pixels, much larger */
+.starters image, .tour-picture image { image-rendering: pixelated; }
 .starters svg { width: 100%; aspect-ratio: 5 / 3; }
 .starters span { display: grid; gap: 4px; padding: 14px 16px 16px; }
 .starters b { font: 500 1.0625rem/1.25 var(--head); }

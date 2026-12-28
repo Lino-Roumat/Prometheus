@@ -12,6 +12,9 @@ const REACT = { load: ['react'], is: 'react' }
 const AWESOME = { load: ['fontawesome'], is: 'fontawesome' }
 /** Our own, for games. It stands on Phaser. */
 const KIT = { load: ['phaser', 'game-kit'], is: 'phaser' }
+/** Ready pixel pictures, for games without the kit. The kit has them inside. Not only "sprites.js", because many games
+ *  call a file of their own so. */
+const SPRITES = { load: ['ready-sprites'], is: 'ready-sprites' }
 const KNOWN: Record<string, Known> = {
   react: REACT,
   'react-dom': { load: ['react'], is: 'react-dom' },
@@ -26,6 +29,8 @@ const KNOWN: Record<string, Known> = {
   phaser: { load: ['phaser'], is: 'phaser' },
   'game-kit': KIT,
   'game-kit.js': KIT,
+  'ready-sprites': SPRITES,
+  'ready-sprites.js': SPRITES,
   'chart.js': { load: ['chart'], is: 'chart' },
   d3: { load: ['d3'], is: 'd3' },
   mermaid: { load: ['mermaid'], is: 'mermaid' },
@@ -35,11 +40,11 @@ const KNOWN: Record<string, Known> = {
   'font-awesome': AWESOME,
   '@fortawesome/fontawesome-free': AWESOME,
 }
-const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
+const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', 'ready-sprites', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
 
 /** The library behind an address on the internet or a name in an import. */
 export function knownAt(address: string): Known | null {
-  const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=game-kit\.js$)/, '')
+  const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=(?:game-kit|ready-sprites)\.js$)/, '')
   if (/^[./]/.test(at) && !at.startsWith('//')) return null
   const web = /^(?:https?:)?\/\/([^/]+)\/?(.*)$/i.exec(at)
   if (!web) return byName(at)
@@ -88,6 +93,11 @@ const RUNS = /^(?:module|text\/(?:babel|jsx|component))$/i
 /** Light was counted in another way before this version of Three.js. */
 const NEW_LIGHT = 155
 
+/** It draws ready pictures. They are brought also without the line that asks for them, because a small model that was told
+ *  to add this line wrote it over the beginning of its script. */
+export const drawsSprites = (page: string) =>
+  /(?<![.\w$])sprite(?:\.(?:url|walk|make|instead))?\(\s*["'`{]/.test(page) && !/\b(?:function|const|let|var|class)\s+sprite\b/.test(page)
+
 /** The page without the addresses of libraries, and the marks in front of it that bring them in. */
 export function withLibraries(html: string): { marks: string; html: string } {
   const load = new Set<string>()
@@ -132,6 +142,7 @@ export function withLibraries(html: string): { marks: string; html: string } {
   })
   html = html.replace(/@import\s+(?:url\(\s*)?["']?(?:https?:)?\/\/fonts\.[^;"']+["']?\s*\)?\s*;/gi, gone)
   if (jsx) ['react', 'jsx'].forEach((l) => load.add(l))
+  if (!load.has('game-kit') && drawsSprites(html)) load.add('ready-sprites')
 
   const files = ORDER.filter((l) => load.has(l)).map((l) => `<script library="${l}"></script>`)
   if (three < NEW_LIGHT) files.push('<script>__prometheus.oldThree()</script>')

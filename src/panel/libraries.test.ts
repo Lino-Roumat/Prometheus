@@ -70,3 +70,11 @@ test('nothing is brought in for a page that needs nothing', () => {
   const page = '<!doctype html><p>1</p><script>let a = 1</script>'
   expect(withLibraries(page)).toEqual({ marks: '', html: page })
 })
+
+test('the ready sprites come without the line that asks for them', () => {
+  const marks = (code: string) => withLibraries(`<canvas></canvas><script>${code}</script>`).marks
+  for (const code of ["pen.drawImage(sprite('knight'), 0, 0)", 'img.src = sprite.url("bat")', "sprite.instead({ '👺': 'goblin' })"]) expect(marks(code)).toBe('<script library="ready-sprites"></script>')
+  // others mean something of their own by it
+  for (const code of ["this.add.sprite(1, 2, 'hero')", "const sprite = (n) => n; sprite('a')", "function sprite(n) {} sprite('a')", "drawSprite('a')", 'sprite(x)']) expect(marks(code)).toBe('')
+  expect(withLibraries(`<script src="game-kit.js"></script><script>sprite('bat')</script>`).marks).not.toContain('ready-sprites')
+})
