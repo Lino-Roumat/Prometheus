@@ -1,7 +1,7 @@
 // What can be heard in a game, read from its code, and written into it. In a game of the kit things have names. In any
 // other game we look for lines where something usually sounds: the gold goes up, or the life of somebody goes down.
 
-import { NOISES } from '../../libraries/kit/noises'
+import { NOISES } from '../../libraries/kit/usual'
 import type { Tune } from '../../libraries/sounds/notes'
 import type { Sound } from '../../libraries/sounds/set'
 import { inside } from './numbers'

@@ -2,12 +2,8 @@
 
 import { isSilent, music, sound } from '../sounds'
 import type { Piece } from './game'
+import { NOISES } from './usual'
 
-/** The pieces, and what else can happen. */
-export const NOISES: Record<string, string> = {
-  start: 'start', jump: 'jump', coin: 'coin', heart: 'heal', key: 'key', enemy: 'squash', hurt: 'hurt', spring: 'spring',
-  door: 'level', closed: 'no', step: 'step', box: 'push', goal: 'place', win: 'win', lose: 'lose',
-}
 /** How long the hero has to be away from a closed door before it says no again, in seconds. */
 const PATIENT = 0.5
 
