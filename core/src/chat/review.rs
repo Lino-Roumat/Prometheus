@@ -4,14 +4,14 @@ use crate::store::{Message, Step, StepState, ANSWERS};
 use regex::Regex;
 use std::sync::LazyLock;
 
-/// Reconstruct the active mode from the saved branch, including after a restart.
-/// Questions and "continue" inherit the review. Only the person can end it.
+/// Read from the saved branch, so it is the same after a restart. A review goes on for "continue" and for questions
+/// about it. Anything else ends it: changes in a folder can be undone, and sending to GitHub always asks first.
 pub fn requested(history: &[Message], project: bool) -> bool {
     for m in history.iter().rev().filter(|m| m.role == "user" && m.written_by.as_deref() != Some(ANSWERS)) {
         if m.skill.as_ref().is_some_and(|s| review(&s.name)) || starts(&m.body, project) {
             return true;
         }
-        if m.written_by.is_none() && edits(&m.body) {
+        if m.written_by.is_none() && !goes_on(&m.body) {
             return false;
         }
     }
@@ -26,23 +26,21 @@ fn starts(words: &str, project: bool) -> bool {
     !words.trim().eq_ignore_ascii_case("exit review mode") && review(words) && (project || SUBJECT.is_match(words))
 }
 
-fn edits(words: &str) -> bool {
-    // Match a direct instruction, never a verb in a quote, tool argument or question about a fix.
-    static CHANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(
-        r"(?ix)^\s*(?:(?:please|now|ok(?:ay)?|yes|go\s+ahead\s+and|can\s+you|could\s+you|maintenant|oui)[,\s]+)*(?:
-            (?:fix|implement|apply|edit|modify|update|patch|rename|delete|remove|refactor|commit|push|merge|corrige[rz]?|modifie[rz]?|applique[rz]?|répare[rz]?|implémente[rz]?)\s+\S+
-            |(?:add|create|write|change|build|make)\s+(?:(?:a|an|the|this|these|those|new|my|your|proposed)\s+)*(?:files?|changes?|fix(?:es)?|tests?|code|patch|branch|pr|pull\s+request|version|v?\d+\.\d+)\b
-            |(?:open|send)\s+(?:a\s+)(?:new\s+)?(?:pr|pull\s+request)\b
-            |(?:make|let|slow|speed|raise|lower|move|turn|put|give|add|build|create|change|improve|rewrite|replace|repair|rends|mets|ajoute[rz]?|crée[rz]?|remplace[rz]?|supprime[rz]?|améliore[rz]?|change[rz]?)\s+(?:it|this|that|them|the|my|its|every|all|each|a|an|another|more|less|le|la|les|l['’]\S+|un|une|des|plus|down|up)\b
-            |go\s+ahead\s+with\s+(?:the\s+)?(?:fix(?:es)?|changes?|edits?|patch)\b
-            |(?:start\s+editing|exit\s+review\s+mode\s*$|passe\s+en\s+mode\s+édition)\b
-        )"
+fn goes_on(words: &str) -> bool {
+    static ON: LazyLock<Regex> = LazyLock::new(|| Regex::new(
+        r"(?i)^\W*(?:(?:please|ok(?:ay)?|yes|now|and|then|oui|et)[ ,]+)*(?:continue[rz]?|go on|keep going|carry on|resume|retry|try again|pick up|poursui[st]|poursuivez|repren(?:ds|ez)|réessaie)\b"
     ).unwrap());
-    // "Make a list of the mistakes" and "Improve your answer" are still about the review
-    static TELL: LazyLock<Regex> = LazyLock::new(|| Regex::new(
-        r"(?i)^(?:[\w']+[, ]+){0,3}(?:make|create|build|write|add|give|put|turn|improve|rewrite|change|crée|ajoute|améliore|change)[rz]?\b[^.!?\n]{0,20}\b(?:your (?:\w+ )?|(?:a|an|the|une?|la|le) (?:[\w-]+ )?)(?:answer|list|table|summary|report|review|overview|plan|réponse|liste|tableau|résumé|rapport)\b"
+    // what can only be a question, whatever it is about
+    static ASKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(
+        r"(?i)^\W*(?:(?:please|ok(?:ay)?|and|so|et)[ ,]+)*(?:what|why|how|which|where|who|when|is|are|was|were|does|did|explain|show me|tell me|list|summari[sz]e|describe|quel(?:le)?s?|pourquoi|comment|où|explique[rz]?|montre|résume)\b"
     ).unwrap());
-    CHANGE.is_match(words) && !TELL.is_match(words)
+    static TELLS: LazyLock<Regex> = LazyLock::new(|| Regex::new(
+        r"(?i)\?|^\W*(?:please[ ,]+)?(?:open|read|check|compare|give me|(?:make|write|create) (?:me )?(?:a|the) (?:\w+ )?(?:list|table|summary|report|overview)|ouvre|lis|vérifie|compare|donne-moi|fais (?:une?|la|le) (?:liste|résumé|tableau))\b"
+    ).unwrap());
+    static ABOUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(
+        r"(?i)\b(?:you (?:find|found|check\w*|read|look\w*|miss\w*|see|saw)|(?:tu|vous) (?:as|avez) (?:trouvé|lu|vu|vérifié)|find(?:ings?)?|review|audit|mistakes?|bugs?|issues?|problems?|errors?|fix(?:es)?|lines?|files?|code|erreurs?|problèmes?|fichiers?|lignes?|corrections?)\b"
+    ).unwrap());
+    ON.is_match(words) || (ABOUT.is_match(words) && (ASKS.is_match(words) || (TELLS.is_match(words) && !wish(words))))
 }
 
 // A request to continue inherits the last task, including its read-only limit.
@@ -51,6 +49,14 @@ pub(super) fn continuation(words: &str) -> bool {
         r"(?i)^(?:please[ ,]+)?(?:continue|go on|keep going|resume|retry|try again|pick up|poursuis|continuez|reprends|réessaie)(?: (?:the |my |this |your )?(?:last |previous |interrupted )?(?:task|work|request|la tâche|le travail))?(?: (?:from )?where (?:you|we) (?:left off|stopped))?(?:,? please)?[.!?…]*$"
     ).unwrap());
     AGAIN.is_match(words.trim())
+}
+
+/// Something should be made or changed.
+fn wish(words: &str) -> bool {
+    static WISH: LazyLock<Regex> = LazyLock::new(|| Regex::new(
+        r"(?i)(?:^|[.!?;:,\n(]|\b(?:and|then|but|or|also|please|you|to|now|just|et|puis|mais|ou|tu|de|à))\s*(?:make (?:(?:it|this|that|them|my|the|its|every|all|each) )|add|build|create|fix|repair|correct|change|modify|remove|delete|rename|replace|turn|improve|update|rewrite|refactor|implement|apply|slow|speed|raise|lower|move|edit|ajoute|crée|corrige|répare|remplace|supprime|mets|rends|améliore|change|modifie)(?:[rz]|er|ez)?\b"
+    ).unwrap());
+    WISH.is_match(words)
 }
 
 /// Review only when that is all the person asks for. A limit inside a wish, such as "make the jump
@@ -68,10 +74,7 @@ fn review(question: &str) -> bool {
         limited |= c.get(1).is_none_or(|next| matches!(next.as_str().trim().to_lowercase().as_str(), "and" | "but" | "just" | "only" | "yet" | "please" | "now" | "then" | "et" | "mais"));
         " "
     });
-    static WISH: LazyLock<Regex> = LazyLock::new(|| Regex::new(
-        r"(?i)(?:^|[.!?;:,\n(]|\b(?:and|then|but|or|also|please|you|to|now|just|et|puis|mais|ou|tu|de|à))\s*(?:make (?:(?:it|this|that|them|my|the|its|every|all|each) )|add|build|create|fix|repair|correct|change|modify|remove|delete|rename|replace|turn|improve|update|rewrite|refactor|implement|apply|slow|speed|raise|lower|move|edit|ajoute|crée|corrige|répare|remplace|supprime|mets|rends|améliore|change|modifie)(?:[rz]|er|ez)?\b"
-    ).unwrap());
-    if WISH.is_match(&words) {
+    if wish(&words) {
         return false;
     }
     static LOOK: LazyLock<Regex> = LazyLock::new(|| Regex::new(
@@ -172,7 +175,7 @@ pub fn report(steps: &[Step]) -> String {
     let gap = if reads == 0 { "No file contents read with file tools." }
         else if reads == readmes { "Only README text read with file tools. Source files remain unchecked." }
         else { "Files and sections outside these reads remain unverified." };
-    let mut out = format!("\n\n---\n\n**Read-only review · tool activity**\n\n{gap} No project tests run.\n");
+    let mut out = format!("\n\n---\n\n**Read-only review · tool activity**\n\n{gap} No project tests run. Nothing was changed. Ask for a change, and this review is over.\n");
     for line in lines { out += &format!("\n- {line}"); }
     out
 }
@@ -198,15 +201,21 @@ mod tests {
         for q in ["Audit this repository", "Review PR #3", "Do not edit anything", "Analyse ce projet"] {
             assert!(starts(q, false), "{q}");
         }
-        for q in ["What fixes would you apply?", "Continue in French", "Please explain how to fix it", "Write a summary", "Open file src/main.ts", "Open PR #42", "Send the code for review", "Do not edit anything",
-            "Make a list of the mistakes", "Create a short summary", "Improve your answer", "Make sure you read all files", "Give me more details"] {
-            assert!(!edits(q), "{q}");
+        for q in ["What fixes would you apply?", "Continue in French", "Continue with the rest of the files", "What else did you find?", "Please explain how to fix it", "Open file src/main.ts",
+            "Make a list of the mistakes", "Which files did you read?", "Did you check the tests for bugs?", "Give me a table of the problems", "Pourquoi est-ce une erreur ?"] {
+            assert!(goes_on(q), "{q}");
         }
-        for q in ["Now make the change.", "Open a new PR", "Exit review mode", "Go ahead with the fixes", "Please apply the patch", "Fix the issues from your review", "Corrige le problème",
-            "Make the jump higher", "Now make this one slower", "Let the hero jump twice", "Add a snail to level 1", "Rends le héros plus rapide"] {
-            assert!(edits(q), "{q}");
+        for q in OVER {
+            assert!(!goes_on(q) && !starts(q, true), "{q}");
         }
     }
+
+    /// Everyday words after a review, from the audit of 1.28.3.
+    const OVER: &[&str] = &["Make the jump higher", "Add a second enemy", "Add a dark mode button", "Create a snake game", "Write a login page", "Build the settings page",
+        "Change the title to Boat", "Improve the design", "Replace the logo", "Yes, do it", "Go ahead", "Yes please", "Do all of that", "Start with number 1",
+        "Fix everything you found in your review", "I want you to fix the first bug", "Let's fix the bugs", "Great. Fix the bugs", "Thanks! Now fix the first problem.",
+        "Can you make the text bigger?", "Ajoute un bouton", "Now make the change.", "Exit review mode", "Go ahead with the fixes", "Please apply the patch", "Corrige le problème",
+        "Can you fix the bugs?", "Make the jump higher, but don't change the level.", "Build a page with customer reviews.", "What is the weather in Paris today?", "Tell me a joke"];
 
     #[test]
     fn reviews_and_commands() {

@@ -138,3 +138,17 @@ async fn review_survives_follow_up_questions_and_restart_until_an_edit_is_reques
     b.t.done(id).await;
     assert_eq!(b.read("new.js"), "requested");
 }
+
+#[tokio::test]
+async fn everyday_wishes_after_a_review_can_change_the_folder_again() {
+    let b = Boat::new().await;
+    for (n, wish) in ["Make the jump higher", "Yes, do it", "Fix everything you found in your review", "Can you make the text bigger?"].into_iter().enumerate() {
+        let v = b.t.call("ask", json!({"projectId":b.project, "model":QWEN, "effort":"off", "text":"Review this project"})).await;
+        let id = v["chat"]["id"].as_str().unwrap();
+        b.t.done(id).await;
+        let file = format!("new{n}.js");
+        b.t.ask(Some(id), QWEN, &format!(r#"{wish}. Use: write_file {{"path":"{file}","text":"done"}}"#)).await;
+        assert_eq!(states(&b.t.done(id).await), ["done"], "{wish}");
+        assert_eq!(b.read(&file), "done");
+    }
+}
