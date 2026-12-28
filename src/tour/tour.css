@@ -24,4 +24,3 @@ dialog.tour.lit::backdrop { background: none; }
 .tour-picture :is(button, .under) { opacity: 1; }
 .tour-picture > .commands { position: static; box-shadow: none; }
 .tour-picture > .composer { margin: 0; }
-.tour-typed { padding: 14px 18px; }

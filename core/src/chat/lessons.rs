@@ -12,7 +12,8 @@ const MOST: usize = 4;
 const COMMON: &str = " a an and are as at be do for from has have i in is it my of on or that the their this to use uses was who with you your \
     au aux avec avez dans de des du elle en es est et etes il j je l la le les mon pour que qui sur tu un une vos votre vous ";
 
-fn bare(c: char) -> char {
+/// Without its accent.
+pub fn bare(c: char) -> char {
     match c {
         'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a',
         'ç' => 'c',
@@ -84,7 +85,7 @@ fn means_every_answer(wrote: &str) -> bool {
 }
 
 /// Keys and account numbers must not be kept, whatever the model says.
-fn looks_secret(text: &str) -> bool {
+pub fn looks_secret(text: &str) -> bool {
     let mixed = |w: &str| w.chars().count() >= 16 && w.chars().any(|c| c.is_ascii_digit()) && w.chars().any(char::is_alphabetic);
     let digits = text.split(|c: char| c.is_alphabetic()).any(|run| run.chars().filter(char::is_ascii_digit).count() >= 12);
     digits || text.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_')).any(mixed)

@@ -4,7 +4,7 @@ use super::names::{holds, listed, plain};
 use super::{broke, kind, settings, Did, Inside};
 use crate::models::{Model, Place, Status};
 use crate::store::{Chat, Kind, State};
-use crate::threads::told;
+use crate::threads::{self, told::{self, day}};
 use crate::tools::{At, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -25,12 +25,6 @@ pub fn shown_as(aliases: &Value, m: &Model) -> String {
 
 pub fn hidden(n: usize) -> String {
     format!("({n} conversations were answered by models on the person's PC. You run online, so you are not told about them. A local model can work with them.)")
-}
-
-fn day(ms: i64) -> String {
-    let at = time::OffsetDateTime::from_unix_timestamp(ms / 1000).unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
-    let here = time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC);
-    at.to_offset(here).date().to_string()
 }
 
 fn line(name: &str, notes: Vec<String>) -> String {
@@ -61,7 +55,10 @@ impl Look {
             return self.one(&all[n], &names[n], room);
         }
         let projects = me.store().projects().map_err(broke)?;
-        let found = if words.is_empty() { vec![] } else { me.store().search(words).map_err(broke)? };
+        let mut found = if words.is_empty() { vec![] } else { me.store().search(words).map_err(broke)? };
+        if found.is_empty() {
+            found = me.store().search_near(&threads::near(words)).map_err(broke)?;
+        }
         let shown: Vec<(usize, &str)> = match words {
             "" => (0..all.len()).map(|n| (n, "")).collect(),
             // the request itself holds the words, so this one would always be found

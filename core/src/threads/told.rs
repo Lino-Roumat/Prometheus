@@ -1,7 +1,8 @@
 //! What models are told about threads. Try any change to these words on a real small model as well.
 
+use super::find::Passage;
 use super::stays_here;
-use crate::chat::cut;
+use crate::chat::{cut, looks_secret};
 use crate::problem::Result;
 use crate::store::{Chat, Message, State, Store};
 use crate::web;
@@ -15,6 +16,9 @@ const TOGETHER: &str = "Now answer what I asked for before, with these results b
 
 /// The same for a thread that shared out the job it was given itself.
 const ON: &str = "Now finish the job this thread was given, with these results brought together. Only this answer goes back to the chat that gave you the job, and nobody there reads your threads, so it must hold everything that matters from them, in about one page unless the job needs more. Where the parts don't fit each other, choose what fits best and say so in one line.";
+
+/// What the main chat of a project is called.
+pub const MAIN: &str = "Main chat";
 
 /// How much of a result stays in the conversation once it was dealt with, in letters.
 pub const OLDER: usize = 1000;
@@ -53,6 +57,45 @@ pub fn job(name: &str, said: &[String]) -> String {
     let said: String = said.iter().map(|s| format!("<said>\n{s}\n</said>\n")).collect();
     let said = if said.is_empty() { said } else { format!("[What the person said before, so that you know what your job is a part of:]\n{said}\n") };
     format!("[{JOB}]\n\n{said}Your part of it is \"{name}\", and only this one:\n")
+}
+
+/// The day something was said, where the person is.
+pub fn day(ms: i64) -> String {
+    let at = time::OffsetDateTime::from_unix_timestamp(ms / 1000).unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
+    let here = time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC);
+    at.to_offset(here).date().to_string()
+}
+
+/// The name models know a chat by. The main chat has the name of the project, which says nothing.
+pub fn name(title: &str, main: bool) -> &str {
+    if main { MAIN } else { title }
+}
+
+/// What was said elsewhere, a line for each.
+pub fn passages(all: &[Passage]) -> String {
+    let line = |p: &Passage| {
+        let who = match &p.said.asked {
+            None if p.said.by_person => "the person".into(),
+            Some(asked) if !asked.trim().is_empty() && !looks_secret(asked) => format!("an answer to \"{}\"", cut_short(asked)),
+            _ => "an answer".to_string(),
+        };
+        format!("- \"{}\", {}, {who}: \"{}\"", name(&p.said.title, p.said.main), day(p.said.at), p.words())
+    };
+    all.iter().map(line).collect::<Vec<_>>().join("\n")
+}
+
+/// The first words of a question, to know it by.
+fn cut_short(question: &str) -> String {
+    let line = question.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.chars().count() <= 100 { line } else { line.chars().take(99).collect::<String>() + "…" }
+}
+
+/// What comes before a question by itself, see find.rs. `trial/src/sim/script.rs` knows how this begins.
+pub fn found(all: &[Passage]) -> String {
+    if all.is_empty() {
+        return String::new();
+    }
+    format!("[Found in other conversations of this project, for the question below. Newest first. Use what fits, and say nothing about it when it does not fit.\n{}]\n\n", passages(all))
 }
 
 /// How far each thread is, for the main chat. Another chat only hears of its own.

@@ -10,8 +10,8 @@ use crate::files::news;
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
 use crate::skills::Taught;
-use crate::store::{Chat, FilesLeft, Message, State, Store, Used, ALONE, ANSWERS, JOB, RESULTS};
-use crate::threads::told;
+use crate::store::{Chat, FilesLeft, Message, Spot, State, Store, Used, ALONE, ANSWERS, JOB, RESULTS};
+use crate::threads::{find, told};
 use crate::tools::Tools;
 use crate::wire::{call_id, Picture, ToolCall, Turn};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -59,7 +59,7 @@ fn shared(store: &Store, history: &[Message], chat: &Chat, tools: &Tools) -> Res
 
 /// `apart` when the files come with the last question instead.
 fn turn(store: &Store, m: &Message, model: &Model, is_question: bool, added: &Added) -> Result<Turn> {
-    let Added { all: added, shared, folder, apart, taught } = *added;
+    let Added { all: added, shared, folder, apart, taught, .. } = *added;
     let mut text = String::new();
     let mut pictures = vec![];
     for f in m.files.iter().filter(|_| m.role == "user") {
@@ -143,11 +143,13 @@ struct Added<'a> {
     apart: bool,
     /// The skills the questions were asked with.
     taught: &'a Taught,
+    /// What goes along with the last question from other conversations. An answer that is there knows its own.
+    found: &'a [Spot],
 }
 
 /// The conversation after the instructions, up to the question. `results` is the room for what threads bring, in
-/// letters.
-fn conversation(store: &Store, history: &[Message], model: &Model, tools: &Tools, added: &Added, results: usize) -> Result<Vec<Turn>> {
+/// letters, and `project` is the one whose other conversations may be told of.
+fn conversation(store: &Store, history: &[Message], model: &Model, tools: &Tools, added: &Added, results: usize, project: Option<&str>) -> Result<Vec<Turn>> {
     let mut out: Vec<Turn> = vec![];
     let question = history.len().saturating_sub(1);
     let mut aside = String::new();
@@ -178,6 +180,11 @@ fn conversation(store: &Store, history: &[Message], model: &Model, tools: &Tools
             continue;
         }
         let mut t = turn(store, m, model, n == question, added)?;
+        // the same words each time, so that a local model doesn't read everything after them again
+        let spots = if n == question { added.found } else { history[n + 1..].first().filter(|a| a.role == "assistant").map_or(&[][..], |a| &a.spots) };
+        if let Some(project) = project.filter(|_| m.role == "user" && !spots.is_empty()) {
+            t.text.insert_str(0, &told::found(&find::again(store, spots, project, model.place == Place::Cloud)?));
+        }
         if n == question && m.written_by.is_none() && super::review::continuation(&m.body)
             && history[..n].last().is_some_and(unfinished) {
             // Pin a short checkpoint to the newest turn, even when earlier turns are cut.
@@ -251,20 +258,21 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
     // half of the memory, at a careful three letters for each token
     let results = memory.map_or(100_000, |m| fit::room(m) as usize / 2 * 3);
     let mut taught = Taught::read(store, &history, answer, model, tools)?;
+    let across = if store.looks_across()? { chat.project_id.as_deref() } else { None };
     let mut out = vec![system];
-    out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: false, taught: &taught }, results)?);
+    out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: false, taught: &taught, found: &answer.spots }, results, across)?);
     // old questions go first when there is no room, and a skill has to stay
     if !taught.is_empty() && memory.is_some_and(|m| out.iter().map(fit::cost).sum::<u64>() > fit::room(m)) {
         out.truncate(1);
         out[0].text.push_str(&taught.move_apart());
-        out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: false, taught: &taught }, results)?);
+        out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: false, taught: &taught, found: &answer.spots }, results, across)?);
     }
     let mut attached = 0;
     if let Some(m) = memory {
         let taken = files.cost(fit::room(m));
         if !added.stay(&out, m, taken) {
             out.truncate(1);
-            out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: true, taught: &taught }, results)?);
+            out.extend(conversation(store, &history, model, tools, &Added { all: &added, shared: &shared, folder, apart: true, taught: &taught, found: &answer.spots }, results, across)?);
             attached = added.with_last(&mut out, m, taken, &asked);
         }
     }

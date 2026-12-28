@@ -26,6 +26,7 @@ mod wishes;
 pub(crate) use draft::from_js;
 pub(crate) use fit::cut;
 pub use fit::tokens;
+pub(crate) use lessons::{bare, looks_secret};
 pub use max::MAX;
 pub use parts::closest;
 pub use title::from_question as first_title;

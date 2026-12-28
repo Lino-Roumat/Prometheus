@@ -1,4 +1,4 @@
-use super::{changes, files, gone, memory, new_id, now, search, skills, steps, threads, Brought, FileInfo, MemoryStep, NewChat, SkillUse, Step, Store, ASKED};
+use super::{changes, files, found, gone, memory, new_id, now, search, skills, steps, threads, Brought, FileInfo, MemoryStep, NewChat, SkillUse, Source, Spot, Step, Store, ASKED};
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
 use rusqlite::{params, Connection, Row};
@@ -115,6 +115,10 @@ pub struct Message {
     /// The person allowed changes with the button, from this question on.
     #[serde(skip)]
     pub allows: bool,
+    /// The words of other conversations that went to the model with the question, and those conversations.
+    #[serde(skip)]
+    pub spots: Vec<Spot>,
+    pub found: Vec<Source>,
 }
 
 /// A question about to be asked.
@@ -155,7 +159,7 @@ impl Message {
     }
 }
 
-const COLUMNS: &str = "id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out, created_at, files_left, facts_left, usage, copy_of IS NOT NULL, written_by, brings, said, without, allows";
+const COLUMNS: &str = "id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out, created_at, files_left, facts_left, usage, copy_of IS NOT NULL, written_by, brings, said, without, allows, found";
 
 fn read(r: &Row) -> rusqlite::Result<Message> {
     Ok(Message {
@@ -183,6 +187,8 @@ fn read(r: &Row) -> rusqlite::Result<Message> {
         said: r.get::<_, Option<String>>(21)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
         without: r.get::<_, Option<String>>(22)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
         allows: r.get(23)?,
+        spots: found::parse(r.get(24)?),
+        found: vec![],
         skill: None,
         memory: None,
         steps: vec![],
@@ -199,6 +205,7 @@ pub(super) fn load(db: &Connection, id: &str) -> Result<Message> {
         m.memory = memory::step_of(db, id)?;
         m.steps = steps::of_message(db, id)?;
         m.changes = changes::of_message(db, id)?;
+        m.found = found::sources(db, &m.spots)?;
         if !matches!(m.state, State::Waiting | State::Running) && (m.state != State::Done || m.problem.is_some()) {
             m.earlier = gone::earlier(db, id)?;
         }
