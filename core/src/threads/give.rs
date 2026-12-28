@@ -6,7 +6,7 @@ use crate::chat::{cut, Answers};
 use crate::events::Event;
 use crate::models::{Model, Place};
 use crate::problem::Result;
-use crate::store::{Chat, Message, NewAnswer, NewChat, NewQuestion, ANSWERS, JOB, RESULTS};
+use crate::store::{Chat, Message, NewAnswer, NewChat, NewQuestion, ANSWERS, JOB, QUESTIONS, REPLY, RESULTS};
 use crate::tools::{At, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -26,7 +26,7 @@ const HINT: &str = "This is the main chat of the project: here the person says w
 const OWN: &str = "The work of this chat you do yourself, right here, also when it has a few parts, such as a plan, an outline or a scene. But when the person wants several long texts, such as the chapters of a guide or a book, don't write those here: call start_threads right away with one thread for each text, all in one call. The same when the person asks for threads or agents. They see that list and decide, and if they say no, you do all of it here.";
 
 /// For a thread that was given a job. That was already cut to size, and while it waits for a yes, everyone waits.
-const GIVEN: &str = "Do all of the job of this chat yourself, right here, also when it has several parts. Call start_threads only when the job or the person says in so many words to use threads or agents: then one thread for each part, all in one call. The person sees that list and decides, and if they say no, you do all of it here.";
+const GIVEN: &str = "Do all of the job of this chat yourself, right here, also when it has several parts. The threads the person asked for before are at work already, and this chat is one of them. Call start_threads only when the job itself says in so many words to use threads or agents, or the person does so after it: then one thread for each part, all in one call. The person sees that list and decides, and if they say no, you do all of it here.";
 
 /// Small models would rather guess than ask, and a guess costs the work of every thread.
 const UNKNOWN: &str = " This project is new and says nothing yet about what it is. When the person wants work on something of theirs and doesn't say what it is about, start nothing and write no draft: ask them first, with ask_person.";
@@ -126,7 +126,7 @@ impl Give {
     fn said(&self, answer: &str) -> Result<Said> {
         let mut out = Said::default();
         let before = self.all.store.history(answer, self.model.place == Place::Cloud)?;
-        let own: Vec<_> = before.iter().filter(|m| m.role == "user" && ![Some(RESULTS), Some(ANSWERS)].contains(&m.written_by.as_deref())).collect();
+        let own: Vec<_> = before.iter().filter(|m| m.role == "user" && ![Some(RESULTS), Some(ANSWERS), Some(QUESTIONS), Some(REPLY)].contains(&m.written_by.as_deref())).collect();
         for m in &own[own.len().saturating_sub(SAID)..] {
             if m.written_by.as_deref() == Some(JOB) {
                 out.words.extend(m.said.iter().cloned());

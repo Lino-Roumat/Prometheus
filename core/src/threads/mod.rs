@@ -2,17 +2,21 @@
 //! of its own, and what they find comes back to it. Most of this happens in the main chat, but a thread can do
 //! the same. The person sees the list before anything starts.
 //! - `give.rs`: the tool that shares work out.
+//! - `ask.rs`: a thread asks the chat that gave it its job, and what is decided there comes back to it.
+//! - `tell.rs`: the tool with which the main chat tells others of a change.
 //! - `search.rs`: the tool that looks in the other conversations.
 //! - `find.rs`: what was said there and fits a question, also without the tool. `telling.rs`: the words it goes by.
 //! - `bring.rs`: results on their way back, and stopping or going on.
 //! - `told.rs`: what models are told of all this.
 
+pub(crate) mod ask;
 mod bring;
 pub(crate) mod find;
 mod give;
 #[cfg(test)]
 mod sample;
 mod search;
+mod tell;
 mod telling;
 pub(crate) mod told;
 
@@ -21,7 +25,7 @@ pub(crate) use search::SEARCH;
 use crate::chat::Answers;
 use crate::models::{Model, Place};
 use crate::problem::Result;
-use crate::store::{Chat, Message};
+use crate::store::{Chat, Message, JOB};
 use crate::tools::Tools;
 use std::sync::Arc;
 
@@ -32,9 +36,17 @@ pub(crate) const ABOUT: &str = "threads or agents that do parts of the work in c
 /// A thread this far below the first chat does its work itself.
 const DEEPEST: usize = 3;
 
-/// Giving work to other chats of the project.
-pub(crate) fn offered(all: &Answers, chat: &Chat, model: &Model, effort: &str) -> Result<Tools> {
+/// A job that is to be shared out again says so with one of these. They are the same in most languages.
+const AGAIN: [&str; 2] = ["thread", "agent"];
+
+/// Giving work to other chats of the project. A job was cut to size already, so it is done right there, unless it says
+/// otherwise: small models read "use threads" in what the person asked for, and would start them in every thread.
+pub(crate) fn offered(all: &Answers, chat: &Chat, model: &Model, effort: &str, history: &[Message]) -> Result<Tools> {
     if chat.project_id.is_none() || !model.tools || !chat.main && all.store.depth(&chat.id)? >= DEEPEST {
+        return Ok(vec![]);
+    }
+    let asked = history.iter().rfind(|m| m.is_from_person() || m.written_by.as_deref() == Some(JOB));
+    if asked.is_some_and(|m| !m.is_from_person() && !AGAIN.iter().any(|w| m.body.to_lowercase().contains(w))) {
         return Ok(vec![]);
     }
     Ok(vec![Arc::new(give::Give { all: all.clone(), chat: chat.clone(), model: model.clone(), effort: effort.into() })])
@@ -49,6 +61,23 @@ pub(crate) fn searching(all: &Answers, chat: &Chat, model: &Model) -> Result<Too
         return Ok(vec![]);
     }
     Ok(vec![Arc::new(search::Search { all: all.clone(), project: project.clone(), chat: chat.id.clone(), cloud })])
+}
+
+/// Telling the other chats of the project something, for its main chat. Between any two of them it would be hard to
+/// follow, and they could keep each other going.
+pub(crate) fn telling(all: &Answers, chat: &Chat, model: &Model) -> Result<Tools> {
+    let Some(project) = chat.project_id.as_ref().filter(|_| model.tools && chat.main) else { return Ok(vec![]) };
+    let cloud = model.place == Place::Cloud;
+    if all.store.threads(project, &chat.id, cloud)?.is_empty() {
+        return Ok(vec![]);
+    }
+    Ok(vec![Arc::new(tell::Tell { all: all.clone(), project: project.clone(), chat: chat.id.clone(), cloud })])
+}
+
+/// What this chat was told while it writes this answer, for the model. `end` when it thinks it is done.
+pub(crate) fn meanwhile(all: &Answers, answer: &str, model: &Model, end: bool) -> Result<Option<String>> {
+    let cloud = model.place == Place::Cloud;
+    Ok(told::meanwhile(&all.store.hear(answer, cloud, end)?, cloud, end))
 }
 
 /// The words of a model as a search that finds anything near them.

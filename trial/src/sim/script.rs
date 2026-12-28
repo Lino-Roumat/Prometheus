@@ -58,17 +58,20 @@ impl Drop for Writing {
 /// what other chats said about it, which stands behind the files of the project.
 fn bare(q: &str) -> &str {
     let q = q.split_once("[Found in other conversations of this project").and_then(|(_, q)| q.split_once("]\n\n")).map_or(q, |(_, q)| q);
-    ["[Changed in another conversation", "[The threads of this project now:"].iter().fold(q, |q, a| q.strip_prefix(a).and_then(|q| q.split_once("]\n\n")).map_or(q, |(_, q)| q))
+    ["[Changed in another conversation", "[The threads of this project now:", "[Another conversation of this project told this one"].iter().fold(q, |q, a| q.strip_prefix(a).and_then(|q| q.split_once("]\n\n")).map_or(q, |(_, q)| q))
 }
 
 /// How it begins when a model wants to end and something is missing.
 const MISSING: [&str; 2] = ["Not done yet.", "These steps of your list"];
 
+/// How a decision begins that a thread asked for. It still has its own job to do.
+const DECIDED: &str = "[The answer from the chat that gave you this job:]";
+
 /// What Prometheus says itself to keep a model going, see core/src/chat/rounds.rs, and what the person clicked, see
 /// core/src/chat/prompt.rs. The question before it is still the one to answer.
 fn is_aside(m: &Value) -> bool {
     let said = bare(m["content"].as_str().unwrap_or(""));
-    ["Now answer my question", "Your call of ", "You were cut off", "That was the last step", "These calls keep repeating", "My answers:", "I have answered your questions"].iter().chain(&MISSING).chain(&max::ASIDES).any(|a| said.starts_with(a))
+    ["Now answer my question", "Your call of ", "You were cut off", "That was the last step", "These calls keep repeating", "My answers:", "I have answered your questions", "While you worked, another conversation", DECIDED, "Nobody could answer your question"].iter().chain(&MISSING).chain(&max::ASIDES).any(|a| said.starts_with(a))
 }
 
 /// More than a model with this memory can hold, counted less kindly than Prometheus does.
@@ -112,6 +115,7 @@ fn found(b: &Value) -> Vec<String> {
             // a call that was cut off is not tried again
             // each look over the work has steps of its own
             Some("user") if max::is_review(m) => out.clear(),
+            Some("user") if bare(m["content"].as_str().unwrap_or("")).starts_with(DECIDED) => out.last_mut().unwrap().push_str(m["content"].as_str().unwrap().split("\n\nNow do your job").next().unwrap()),
             Some("user") if is_aside(m) => out.extend(m["content"].as_str().unwrap().starts_with("Your call").then(String::new)),
             Some("user") => {
                 // rounds there was no more room for are a line each with the question

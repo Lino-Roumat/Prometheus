@@ -14,7 +14,7 @@ export const threads = {
   none: 'Nothing yet. Ask in the message box to begin the main chat, or start a new conversation about something else.',
   all: (n: number) => `Show all ${n}`,
   main: 'Main chat',
-  mainAbout: 'This is the main chat of the project. When something has several parts, Prometheus can share the work out to threads. You see the list first, and nothing starts without your yes.',
+  mainAbout: 'This is the main chat of the project. When something has several parts, Prometheus can share the work out to threads. You see the list first, and nothing starts without your yes. A thread that misses a decision asks here, and what you change here can be passed on to the others.',
   mainPlaceholder: 'What do you want to make?',
   mainAsk: 'Ask in the main chat',
   mainNeeds: 'The main chat needs you',
@@ -25,7 +25,7 @@ export const threads = {
   freshYes: 'Begin',
   /** What the old one is called then. */
   until: (now: Date) => `Main chat until ${now.toLocaleDateString('en', { day: 'numeric', month: 'long' })}`,
-  stands: { asks: 'Needs you', failed: 'Didn’t work', working: 'Working', waiting: 'Waiting its turn', stopped: 'Stopped', done: 'Done' },
+  stands: { asks: 'Needs you', failed: 'Didn’t work', working: 'Working', wonders: 'Waits for an answer', waiting: 'Waiting its turn', stopped: 'Stopped', done: 'Done' },
 
   branch: 'Branch',
   branchHere: 'Branch from here',
@@ -50,6 +50,14 @@ export const threads = {
   goOn: 'Go on',
   found: 'From other conversations',
   back: 'Back from the threads',
+  /** Between a thread and the chat that gave it its job. */
+  wonders: 'Threads that need a decision',
+  asked: (by: string) => `Asked “${by}”`,
+  askedMain: 'Asked the main chat',
+  comes: 'The answer comes here by itself.',
+  decided: 'The answer to the question of this thread',
+  open: 'Nobody could answer, so the thread chooses by itself.',
+  told: (by: string | null) => (by ? `Told by “${by}”` : 'Told by the main chat'),
   notDone: (name: string) => `${name} did not finish`,
 
   steps: {
@@ -64,5 +72,11 @@ export const threads = {
     searched: (words: string) => (words ? `Looked for “${words}” in the other conversations` : 'Looked in the other conversations'),
     in: (names: string[]) => `Found in ${names.map((n) => `“${n}”`).join(', ')}`,
     notSearched: 'Could not look in the other conversations',
+    asking: 'Asking for a decision',
+    asked: 'Asked for a decision',
+    notAsked: 'Could not ask for a decision',
+    telling: 'Telling the other conversations',
+    told: (names: string[], n: number) => (names.length && names.length <= 3 ? `Told ${names.map((x) => `“${x}”`).join(', ')}` : `Told ${count(n, 'conversation')}`),
+    notTold: 'Told nobody',
   },
 }

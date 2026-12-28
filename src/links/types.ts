@@ -43,3 +43,13 @@ export interface Elsewhere {
   main: boolean
   excerpt: string
 }
+
+/** What a chat told another one of its project, such as a decision that changed. */
+export interface Told {
+  chatId: string
+  messageId: string
+  title: string
+  main: boolean
+  words: string
+  createdAt: number
+}

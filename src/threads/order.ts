@@ -3,9 +3,9 @@
 import type { State } from '../store'
 import type { Chat } from '../types'
 
-export type Stand = 'asks' | 'failed' | 'working' | 'waiting' | 'stopped' | 'done'
+export type Stand = 'asks' | 'failed' | 'working' | 'wonders' | 'waiting' | 'stopped' | 'done'
 /** The ones the person can do something about come first. */
-const ORDER: (Stand | null)[] = ['asks', 'failed', 'working', 'waiting', 'stopped', 'done', null]
+const ORDER: (Stand | null)[] = ['asks', 'failed', 'working', 'wonders', 'waiting', 'stopped', 'done', null]
 
 type Now = Pick<State, 'asking' | 'busy' | 'waiting' | 'chats'>
 
@@ -19,6 +19,8 @@ export function standOf(s: Now, c: Chat): Stand | null {
   if (s.asking.some((q) => q.chat === c.id)) return 'asks'
   if (s.busy.includes(c.id)) return s.waiting.includes(c.id) ? 'waiting' : 'working'
   if (!c.parent) return null
+  // the chat it asked decides it by itself, unless that was stopped or went wrong
+  if (c.asks) return s.busy.includes(c.parent) ? 'wonders' : 'stopped'
   if (c.waits) {
     // it is done when its own threads are, and what they need is what it needs
     const all = below(s, c.id).filter((t) => s.busy.includes(t.id))
