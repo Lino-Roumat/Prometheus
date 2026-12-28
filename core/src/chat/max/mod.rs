@@ -79,7 +79,7 @@ impl Job {
         let mut bench = self.bench(&mut tools).await?;
         if self.is_talk(&bench).await? {
             let said = self.rounds(draft, &mut bench, tools, 1, &|hold, tools| self.read(hold, tools)).await?;
-            return Ok(Written { but: said.cut_short.then_some("cut_short"), next: said.next, desk: bench.desk });
+            return Ok(Written { but: said.but(), next: said.next, desk: bench.desk });
         }
         // a small model can lose itself in its thoughts, and nobody is watching
         bench.most = bench.desk.route.memory.map(|m| m as u32);

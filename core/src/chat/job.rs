@@ -24,7 +24,7 @@ pub struct Job {
     pub answer: String,
     pub model: Model,
     pub effort: String,
-    /// How long it waited for the person, which is not work.
+    /// How long it waited for the person, or for its turn at the model app. Neither is work.
     pub waited: Mutex<Duration>,
 }
 
@@ -169,7 +169,9 @@ impl Job {
             }
             self.phase(Phase::Waiting);
         });
+        let since = Instant::now();
         let turn = turn.await;
+        *self.waited.lock().unwrap() += since.elapsed();
         self.all.let_threads_go(&self.chat);
         self.phase(if self.model.place == Place::Local && !self.model.loaded { Phase::Loading } else { Phase::Reading });
         let (route, key) = hub.prepare(&self.model, || self.phase(Phase::Opening)).await?;

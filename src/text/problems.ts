@@ -49,6 +49,8 @@ const said: Record<string, Say> = {
   // answers
   too_long: () => 'This question is too long for the model. Shorten it, or choose a model with more memory.',
   cut_short: () => 'The answer reached the model’s length limit. Ask it to go on.',
+  step_limit: () => 'The model reached the most steps for one answer, so it may not be finished.',
+  in_circles: () => 'The model was getting nowhere, so Prometheus stopped it. Say what it should do differently, or let it go on.',
   max_early: () => 'Something went wrong while Max was still working. This is its best answer until then.',
   empty_answer: () => 'The model gave no answer. Try again, or choose another model.',
   still_answering: () => 'This chat is still being answered.',
@@ -178,6 +180,9 @@ export function explain(p: Problem): { text: string; detail: string | null } {
   const say = said[p.code]
   return { text: say ? say(p.app ?? 'The model app') : 'Something unexpected happened.', detail: p.detail ?? null }
 }
+
+/** Prometheus ended the answer before the model was done, see core/src/chat/rounds.rs. The model can go on. */
+export const canGoOn = (p: Problem) => ['step_limit', 'in_circles'].includes(p.code)
 
 /** Problems that are solved in Settings. */
 export const inSettings = (p: Problem) => ['key_refused', 'service_gone', 'no_credit', 'fence', 'github_not_connected', 'github_signed_out'].includes(p.code)

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { call } from '../host'
 import { chosenEffort, chosenModel, webOn } from '../chosen'
 import { answered, attempt, get, goTo, notify, useApp } from '../store'
-import { explain, inSettings, text } from '../text'
+import { canGoOn, explain, inSettings, text } from '../text'
 import { AskCard } from '../agent/AskCard'
 import { Changed } from '../agent/Changed'
 import { ToDo } from '../agent/ToDo'
@@ -131,7 +131,10 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
   )
 }
 
-function Resume({ m }: { m: Message }) {
+const RESUME = { label: text.github.start.resume, request: text.github.start.request }
+const GO_ON = { label: text.going.goOn, request: text.going.goOn }
+
+function Resume({ m, words = RESUME }: { m: Message; words?: typeof RESUME }) {
   const model = useApp(chosenModel)
   const [pending, setPending] = useState(false)
   const [confirm, setConfirm] = useState(false)
@@ -139,18 +142,18 @@ function Resume({ m }: { m: Message }) {
     setConfirm(false)
     if (!model || pending) return
     setPending(true)
-    try { await send({ chatId: m.chatId, text: text.github.start.request, model }) }
+    try { await send({ chatId: m.chatId, text: words.request, model }) }
     catch (e) { notify(e) } finally { setPending(false) }
   }
   const disabled = !model || pending || (m.place === 'local' && model.place === 'cloud')
   return <>
-    <Button disabled={disabled} onClick={() => m.earlier ? setConfirm(true) : void resume()}>{text.github.start.resume}</Button>
+    <Button disabled={disabled} onClick={() => m.earlier ? setConfirm(true) : void resume()}>{words.label}</Button>
     {confirm && <Dialog title={text.going.resumeTitle} onClose={() => setConfirm(false)}>
       <h2>{text.going.resumeTitle}</h2>
       <p>{text.going.resumeAbout}</p>
       <div className="actions">
         <Button autoFocus onClick={() => setConfirm(false)}>{text.cancel}</Button>
-        <Button kind="danger" disabled={disabled} onClick={() => void resume()}>{text.github.start.resume}</Button>
+        <Button kind="danger" disabled={disabled} onClick={() => void resume()}>{words.label}</Button>
       </div>
     </Dialog>}
   </>
@@ -217,6 +220,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
           {problem.detail && <small>{problem.detail}</small>}
           <div className="actions">
             {inSettings(m.problem!) && <Button onClick={() => goTo('settings')}>{text.models.openSettings}</Button>}
+            {canGoOn(m.problem!) && last && !busy && !live && <Resume m={m} words={GO_ON} />}
             {m.state === 'failed' && last && <Button disabled={busy} onClick={redo}>{t.again}</Button>}
           </div>
         </div>
