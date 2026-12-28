@@ -74,7 +74,7 @@ async fn a_game_without_the_kit_hears_of_the_ready_sounds() {
     t.ask(Some(chat), QWEN, "I want to hear something when I find gold").await;
     t.done(chat).await;
     let asked = t.world.state.questions("strata").pop().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
-    assert!(asked.contains("\ngold += 5\nand it becomes\nsound('coin'); gold += 5\n") && asked.ends_with("I want to hear something when I find gold"), "{asked}");
+    assert!(asked.contains("\ngold += 5\nbecomes\nsound('coin'); gold += 5\n") && asked.ends_with("I want to hear something when I find gold"), "{asked}");
 }
 
 /// Without its command, a small model wrote a game of its own that never ended.

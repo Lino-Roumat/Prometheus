@@ -20,7 +20,8 @@ import { Button, Dialog, IconButton } from '../ui/parts'
 import { heardIn, madeSounds, withSound, type Heard } from './heard'
 import { keepIn } from './keep'
 import { nameFrom } from './pixels'
-import { another, outline, shaped } from './shape'
+import { another, shaped } from './shape'
+import { Wave } from './Wave'
 import './sprites.css'
 import './sounds.css'
 
@@ -30,18 +31,9 @@ const ENDS = { higher: 3, longer: 3, louder: 3 }
 type Slider = keyof typeof ENDS
 const MIDDLE: Record<Slider, number> = { higher: 0, longer: 0, louder: 0 }
 /** What has no sound yet begins with one that fits. */
-const FIRST = { up: 'coin', down: 'hit', jump: 'jump' } as Record<string, string>
+const fits = ({ at, name }: Heard) => (at === 'jump' ? 'jump' : at === 'down' ? (/^(?:hero|player|hp|health|li[fv]es?)/i.test(name) ? 'hurt' : 'hit') : /(?:hp|health|lives|hearts?)$/i.test(name) ? 'heal' : /(?:level|stage|floor|depth|wave)$/i.test(name) ? 'level' : 'coin')
 
 const wordsFor = ({ at, name }: Heard) => (at === 'music' ? t.music : at === 'up' ? t.up(name) : at === 'down' ? t.down(name) : at === 'jump' ? t.jump(name) : at === 'played' ? name : (t.kit[name] ?? name))
-
-function Wave({ sound }: { sound: Sound }) {
-  const parts = useMemo(() => outline(waveOf(sound), 90), [sound])
-  return (
-    <svg className="sound-wave" viewBox="0 0 270 80" role="img" aria-label={t.wave}>
-      {parts.map((p, i) => <rect key={i} x={i * 3} y={40 - Math.max(0.6, p * 38)} width="2" height={Math.max(1.2, p * 76)} rx="1" />)}
-    </svg>
-  )
-}
 
 export function SoundMaker({ item, code, title, onClose }: { item: Item; code: string; title: string; onClose: () => void }) {
   const { all, made } = useMemo(() => ({ all: heardIn(code), made: madeSounds(code) }), [code])
@@ -54,7 +46,7 @@ export function SoundMaker({ item, code, title, onClose }: { item: Item; code: s
     const way = own ? undefined : meant(name)!.way
     return { name: known, sound: way && Object.values(way).some((n) => n !== 1) ? shaped(ready, way) : ready }
   }
-  const forUse = (u: Heard | undefined) => soundOf(u?.sound && !isSilent(u.sound) ? u.sound : ((u && FIRST[u.at]) ?? 'coin'))!
+  const forUse = (u: Heard | undefined) => soundOf(u?.sound && !isSilent(u.sound) ? u.sound : u ? fits(u) : 'coin')!
   const [use, setUse] = useState<Heard | undefined>(all.find((u) => u.at !== 'music'))
   const [{ name, sound }, setNow] = useState(() => forUse(use))
   const [silent, setSilent] = useState(false)

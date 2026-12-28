@@ -20,3 +20,8 @@
 [data-on='phone'] .sound-chips button { min-height: 44px; padding: 5px 16px; }
 [data-on='phone'] .sound-slider { min-height: 44px; }
 [data-on='phone'] .sound-slider input { height: 44px; }
+.tour-sounds { justify-content: center; }
+.tour-sounds button { background: var(--card); }
+.tour-sounds svg { margin-right: 6px; }
+.tour-wave { display: flex; align-items: center; justify-content: center; gap: 28px; }
+.tour-wave .sound-play { width: 22rem; }
