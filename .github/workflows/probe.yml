@@ -1,6 +1,6 @@
 name: Probe
 
-# For a moment only: how long the check of an installer's publisher takes on a Windows that did nothing yet.
+# For a moment only: an update at a start, again and again, with a note of what is there when it doesn't go in.
 on:
   push:
     branches: [claude/project-thread-6gdofq]
@@ -9,38 +9,49 @@ permissions:
   contents: read
 
 jobs:
-  publisher:
+  start:
     runs-on: windows-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        busy: [4, 8, 16, 32]
-        n: [1, 2]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $all = Get-Content scripts/try-installer.ps1 -Raw
+          Invoke-Expression $all.Substring(0, $all.IndexOf('$setup = Get-ChildItem'))
           gh release download v1.32.1 --repo $env:GITHUB_REPOSITORY --pattern '*-setup.exe' --dir old
           $setup = (Get-ChildItem old\*-setup.exe)[0]
-          Start-Process $setup.FullName '/S' -Wait
-          $env:PROMETHEUS_INSTALLER = $setup.FullName
-          $env:PROMETHEUS_CURRENT_APP = "$env:LOCALAPPDATA\Prometheus\prometheus.exe"
-          $shell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0"
-          $env:PSModulePath = "$shell\Modules"
-          $words = Get-Content core/src/update/publisher.ps1 -Raw
-          # a PC that is busy with other things
-          1..${{ matrix.busy }} | ForEach-Object { Start-Process pwsh '-NoProfile', '-Command', 'while ($true) { [IO.File]::ReadAllBytes("$PSHOME\System.Management.Automation.dll") | Out-Null; 1..200000 | Out-Null }' -WindowStyle Hidden }
-          Start-Sleep 15
-          foreach ($i in 1..3) {
-            $info = [System.Diagnostics.ProcessStartInfo]::new("$shell\powershell.exe")
-            '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $words | ForEach-Object { $info.ArgumentList.Add($_) }
-            $info.WorkingDirectory = $shell
-            $info.CreateNoWindow = $true
-            $watch = [System.Diagnostics.Stopwatch]::StartNew()
-            $p = [System.Diagnostics.Process]::Start($info)
-            $p.WaitForExit()
-            Write-Host "TIME busy ${{ matrix.busy }} try $i $([math]::Round($watch.Elapsed.TotalSeconds, 1)) s, code $($p.ExitCode)"
+          Install $setup
+          $run = Open-App
+          $env:PROMETHEUS_CHECK_UPDATE = '1'
+          $shelf = "$env:LOCALAPPDATA\app.prometheus.desktop\updates"
+          $at = "$shelf\ready"
+          foreach ($i in 1..8) {
+            Close-App $run
+            New-Item $at -ItemType Directory -Force | Out-Null
+            Copy-Item $setup.FullName "$at\Prometheus-setup.exe"
+            $digest = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            @{ version = '1.32.1'; size = $setup.Length; commit = 'a' * 40; digest = $digest } | ConvertTo-Json | Set-Content "$at\release.json" -Encoding ascii
+            Remove-Item $ready -ErrorAction SilentlyContinue
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            $run = Start-Process $app -PassThru
+            $first = $null; $last = $null
+            while (-not $run.HasExited -and $watch.Elapsed.TotalSeconds -lt 45 -and -not (Test-Path $ready)) {
+              if (Get-Process powershell -ErrorAction SilentlyContinue) { $last = $watch.Elapsed.TotalSeconds; if (-not $first) { $first = $last } }
+              Start-Sleep -Milliseconds 100
+            }
+            $gone = $run.HasExited
+            Write-Host ("PROBE {0} left={1} after {2:n1}s, check seen {3:n1}s to {4:n1}s" -f $i, $gone, $watch.Elapsed.TotalSeconds, $first, $last)
+            if (-not $gone) {
+              $copies = @(Get-ChildItem "$env:APPDATA\app.prometheus.desktop\copies\*T*.db").Count
+              Write-Host "PROBE stayed: setup=$(Test-Path "$at\Prometheus-setup.exe") note=$(Test-Path "$at\release.json") tried=$(Test-Path "$shelf\tried.json") copies=$copies ready=$(Test-Path $ready)"
+              Wait-Screen $run
+              continue
+            }
+            $run = Wait-Again 'The update at a start'
           }
