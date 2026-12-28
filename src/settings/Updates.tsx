@@ -38,7 +38,7 @@ export function Updates() {
           : <Button disabled={under} onClick={look}>{t.check}</Button>}
       </Row>
       <Row name={t.publisher} about={t.unsigned} />
-      <Row name={t.itself} about={t.itselfAbout}><Switch label={t.itself} on={itself} onChange={turn} /></Row>
+      <Row name={t.itself} about={t.itselfAbout} tour="updates"><Switch label={t.itself} on={itself} onChange={turn} /></Row>
     </>
   )
 }
