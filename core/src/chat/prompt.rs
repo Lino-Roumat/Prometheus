@@ -293,10 +293,14 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
     if let Some(q) = history.last().filter(|q| q.role == "user" && q.written_by.is_none()) {
         let last = out.len() - 1;
         tools.iter().filter_map(|t| t.about(&q.body)).for_each(|words| out[last].text.push_str(&format!("\n\n{words}")));
-        // a game from before there was a kit, or one that lies in the project
-        if !review && !skills::makes_a_game(&history) {
-            let pages = files.words().chain(out[1..].iter().map(|t| t.text.as_str()));
-            if let Some(words) = skills::pictures::hint(&q.body, pages, model.place == Place::Cloud, folder) {
+        if !review {
+            // a game from before there was a kit, or one that lies in the project
+            let (alone, cloud) = (!skills::makes_a_game(&history), model.place == Place::Cloud);
+            let pages = || files.words().chain(out[1..].iter().map(|t| t.text.as_str()));
+            let looks = alone.then(|| skills::pictures::hint(&q.body, pages(), cloud, folder)).flatten();
+            // the short form of the skill has no room for them
+            let noises = (alone || !cloud).then(|| skills::sounds::hint(&q.body, pages(), folder)).flatten();
+            for words in [looks, noises].into_iter().flatten() {
                 out[last].text.insert_str(0, &format!("{words}\n\n"));
             }
         }

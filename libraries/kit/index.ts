@@ -2,6 +2,7 @@
 // How a game is written for it: core/skills/make-a-game/SKILL.md.
 
 import type PhaserHere from 'phaser'
+import { music, sound } from '../sounds'
 import { sprite } from '../sprites'
 import { Game, piecesOf, type Kind, type Told } from './game'
 import { Keys } from './keys'
@@ -20,6 +21,8 @@ declare global {
     Phaser: typeof PhaserHere
     makeGame: (told: Told) => Game
     sprite: typeof sprite
+    sound: typeof sound
+    music: typeof music
     tune: (numbers: Record<string, Given>) => Record<string, number>
     game?: Game
   }
@@ -93,5 +96,7 @@ function makeGame(told: Told): Game {
 window.makeGame = makeGame
 /** The ready sprites, for pieces that draw something by themselves. */
 window.sprite = sprite
+/** The ready sounds and the music, for whatever else can happen in a game. */
+Object.assign(window, { sound, music, readySound: sound, readyMusic: music })
 /** For a game that is written without `makeGame`: its numbers, with sliders. */
 window.tune = (numbers) => tune(numbers, own)

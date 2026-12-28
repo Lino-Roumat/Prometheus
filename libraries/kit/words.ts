@@ -13,6 +13,7 @@ export const words = {
   undo: 'Undo',
   restart: 'Restart',
   jump: 'Jump',
+  sound: 'Sound',
   closed: 'The door is closed.',
   needsKey: 'The door is closed. Find the key.',
   needsCoins: 'The door is closed. Take every coin.',

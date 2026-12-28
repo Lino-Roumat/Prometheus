@@ -1,17 +1,26 @@
-//! The kit that games are made with (`libraries/kit`), as a file of the project, and the ready pictures for games
-//! without the kit (`libraries/sprites`). A page of a project may only use what lies beside it, and a model can't write
+//! The kit that games are made with (`libraries/kit`), as a file of the project, and the ready pictures and
+//! sounds for games without the kit (`libraries/sprites`, `libraries/sounds`). A page of a project may only use what lies beside it, and a model can't write
 //! files of this size. So when it writes a page that counts on one of them, that one comes along by itself. The kit
 //! holds Phaser too, so the game runs anywhere, also without Prometheus and without internet.
 
 use super::place::{Folder, Place};
-use crate::skills::pictures;
+use crate::skills::{pictures, sounds};
 use regex::Regex;
 use std::sync::{Arc, LazyLock};
 
-/// The files, and what each is put together from.
-const FILES: [(&str, &[&str]); 2] = [("game-kit.js", &["phaser", "game-kit"]), ("ready-sprites.js", &["ready-sprites"])];
+/// The files, what each is put together from, and what it is.
+const FILES: [(&str, &[&str], &str); 3] = [
+    ("game-kit.js", &["phaser", "game-kit"], "the kit and Phaser 4"),
+    ("ready-sprites.js", &["ready-sprites"], "the ready pictures"),
+    ("ready-sounds.js", &["ready-sounds"], "the ready sounds"),
+];
 /// Finds a file of the interface, where the libraries are.
 pub type ScreenFile = Arc<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
+
+/// What was put there, in words for the model.
+pub fn is(file: &str) -> &'static str {
+    FILES.iter().find(|f| file.ends_with(f.0)).map_or("", |f| f.2)
+}
 
 /// Its guide goes on top, for whoever goes on with the game in another program.
 static GUIDE: LazyLock<String> = LazyLock::new(|| {
@@ -20,16 +29,21 @@ static GUIDE: LazyLock<String> = LazyLock::new(|| {
     format!("/*!\nThe game kit of Prometheus, with Phaser 4 inside. Don't change this file. How to use it:\n\n{guide}\n\n\nPhaser:\n{}*/\n", include_str!("../../skills/make-a-game/PHASER-LICENSE").replace("\r\n", "\n"))
 });
 
+fn used(what: &str, guide: &str) -> String {
+    format!("/*!\n{what} of Prometheus. Don't change this file. How to use it:\n\n{}\n*/\n", guide.replace("*/", "* /"))
+}
+
 fn guide(name: &str) -> String {
     match name {
         "game-kit.js" => GUIDE.clone(),
-        _ => format!("/*!\nReady pixel pictures of Prometheus. Don't change this file. How to use it:\n\n{}\n*/\n", pictures::GUIDE.replace("*/", "* /")),
+        "ready-sounds.js" => used("Ready sounds and music", &sounds::GUIDE),
+        _ => used("Ready pixel pictures", &pictures::GUIDE),
     }
 }
 
 /// Where the page expects each of them, as the page writes it.
 fn wanted(page: &str) -> impl Iterator<Item = (&str, &str)> {
-    static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)<script\b[^>]*\bsrc\s*=\s*["']?(?:\./)*((?:[\w-]+/)*(game-kit\.js|ready-sprites\.js))\b"#).unwrap());
+    static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)<script\b[^>]*\bsrc\s*=\s*["']?(?:\./)*((?:[\w-]+/)*((?:game-kit|ready-sprites|ready-sounds)\.js))\b"#).unwrap());
     TAG.captures_iter(page).filter_map(|c| Some((c.get(1)?.as_str(), c.get(2)?.as_str())))
 }
 
@@ -42,7 +56,7 @@ pub fn beside(folder: &Folder, screen: &ScreenFile, page: &Place, words: &str) -
     let home = page.name.rsplit_once('/').map_or(String::new(), |(f, _)| format!("{f}/"));
     for (asked, name) in wanted(words) {
         let place = folder.find(&format!("{home}{asked}"))?;
-        let Some((name, parts)) = FILES.iter().find(|f| f.0.eq_ignore_ascii_case(name)) else { continue };
+        let Some((name, parts, _)) = FILES.iter().find(|f| f.0.eq_ignore_ascii_case(name)) else { continue };
         if !place.inside || super::session::exists(&place.path) {
             continue;
         }

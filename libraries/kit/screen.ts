@@ -88,14 +88,18 @@ export class Screen {
     return part('div', 'kit-pad', part('div', '', left, right), part('div', '', key('▲', 'arrowup', 'up'), key('▼', 'arrowdown', 'down')))
   }
 
-  /** The line above the game: names with what they stand at, and buttons. */
-  show(counts: [string, string | number][], buttons: [string, () => void][] = []) {
+  /** The line above the game: names with what they stand at, and buttons. One that is only a sign has a name too. */
+  show(counts: [string, string | number][], buttons: [sign: string, act: () => void, name?: string][] = []) {
     const words = JSON.stringify([counts, buttons.map((b) => b[0])])
     if (this.bar.dataset.words === words) return
     this.bar.dataset.words = words
     this.bar.replaceChildren(
       ...counts.map(([name, n]) => part('span', '', `${name} `, part('b', '', String(n)))), part('span', 'kit-space'),
-      ...buttons.map(([name, act]) => button(name, () => { act(); (document.activeElement as HTMLElement | null)?.blur() })),
+      ...buttons.map(([sign, act, name]) => {
+        const made = button(sign, () => { act(); (document.activeElement as HTMLElement | null)?.blur() })
+        if (name) Object.assign(made, { title: name, ariaLabel: name })
+        return made
+      }),
     )
   }
 

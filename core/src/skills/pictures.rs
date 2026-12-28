@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 static SKILL: LazyLock<String> = LazyLock::new(|| include_str!("../../skills/make-a-game/SKILL.md").replace("\r\n", "\n"));
 
 /// The paragraph of the skill that begins so.
-fn line(begins: &str) -> &'static str {
+pub(super) fn paragraph(begins: &str) -> &'static str {
     SKILL.lines().find(|l| l.starts_with(begins)).unwrap_or("")
 }
 
@@ -21,12 +21,12 @@ const WALK: &str = "sprite.walk('skeleton') gives four pictures to show one afte
 /// How a page uses them by itself. Stands on top of the file that comes beside it in a project too.
 pub static GUIDE: LazyLock<String> = LazyLock::new(|| format!(
     "sprite('skeleton') gives a small canvas of 16 by 16 pixels, and sprite('slime', 'purple') one in another colour. On a canvas:\n\n{CANVAS}\n\nWithout a canvas: {IMAGE}.\nWith Phaser: {PHASER}.\n{WALK}\n\n{}\n\n{}\n\n{}",
-    line("Ready pictures:"), line("Colours:"), own(),
+    paragraph("Ready pictures:"), paragraph("Colours:"), own(),
 ));
 
 /// The names of the ready pictures.
 fn names() -> impl Iterator<Item = &'static str> {
-    line("Ready pictures:").trim_start_matches("Ready pictures:").trim_end_matches('.').split(',').map(str::trim).filter(|n| !n.is_empty())
+    paragraph("Ready pictures:").trim_start_matches("Ready pictures:").trim_end_matches('.').split(',').map(str::trim).filter(|n| !n.is_empty())
 }
 
 /// The line that draws somebody in this game, and what it becomes with the picture that was asked for. The four numbers
@@ -38,6 +38,17 @@ fn line_of<'a>(game: &'a str, name: &str) -> Option<(&'a str, String)> {
     Some((found.get(0)?.as_str(), format!("{pen}.imageSmoothingEnabled = false; {pen}.drawImage(sprite('{name}'), {place})")))
 }
 
+/// The beginning of the game's own script, as it is written there.
+pub(super) fn script_of(game: &str) -> &str {
+    static SCRIPT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<script(?:\s[^>]*)?>").unwrap());
+    SCRIPT.find_iter(game).map(|s| s.as_str()).find(|s| !s.contains("src")).unwrap_or("<script>")
+}
+
+/// The last page that is a game is how the game is now.
+pub(super) fn game_in<'a>(mut pages: impl DoubleEndedIterator<Item = &'a str>) -> Option<&'a str> {
+    pages.rfind(|p| is_game(p))
+}
+
 /// The two changes a game needs, in its own words. A small model that got a general guide drew skeletons from rectangles.
 fn steps(game: &str, question: &str, folder: bool) -> String {
     static PEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"([A-Za-z_$][\w$]*)\s*=\s*[^=;\n]*\.getContext\(\s*["'`]2d"#).unwrap());
@@ -45,8 +56,7 @@ fn steps(game: &str, question: &str, folder: bool) -> String {
     let mut all = vec![];
     // in a chat Prometheus brings them by itself, see src/panel/libraries.ts
     if folder && !game.contains("ready-sprites.js") {
-        static SCRIPT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<script(?:\s[^>]*)?>").unwrap());
-        let own = SCRIPT.find_iter(game).map(|s| s.as_str()).find(|s| !s.contains("src")).unwrap_or("<script>");
+        let own = script_of(game);
         // told that the line comes in front of the other, a small model put it in its place, and the game was gone
         all.push(format!("This line of the game\n{own}\nbecomes these two lines\n<script src=\"ready-sprites.js\"></script>\n{own}"));
     }
@@ -65,7 +75,7 @@ fn steps(game: &str, question: &str, folder: bool) -> String {
 
 fn own() -> &'static str {
     let from = SKILL.find("**A picture of your own:**").unwrap_or(0);
-    let to = SKILL[from..].find("\n\n**words:**").map_or(from, |n| from + n);
+    let to = SKILL[from..].find("\n\n**sounds:**").map_or(from, |n| from + n);
     &SKILL[from..to]
 }
 
@@ -85,15 +95,14 @@ pub fn hint<'a>(question: &str, pages: impl DoubleEndedIterator<Item = &'a str>,
     if !about_looks(question) {
         return None;
     }
-    // the last one is how the game is now
-    let game = pages.rev().find(|p| is_game(p))?;
+    let game = game_in(pages)?;
     let how = if game.contains("makeGame(") {
         "[In looks of makeGame each piece can be a ready pixel picture, with a colour if you like, such as hero: 'knight', enemy: 'slime purple' or back: 'floor black'.".into()
     } else {
         steps(game, question, folder)
     };
     let own = if able { format!("\n\n{}", own()) } else { String::new() };
-    Some(format!("{how}\n{}\n{}{own}]", line("Ready pictures:"), line("Colours:")))
+    Some(format!("{how}\n{}\n{}{own}]", paragraph("Ready pictures:"), paragraph("Colours:")))
 }
 
 #[cfg(test)]
@@ -104,7 +113,7 @@ mod tests {
 
     #[test]
     fn the_guide_comes_from_the_skill() {
-        assert!(line("Ready pictures:").contains("knight, mage") && line("Colours:").contains("purple"));
+        assert!(paragraph("Ready pictures:").contains("knight, mage") && paragraph("Colours:").contains("purple"));
         assert!(own().contains("sprite.make('mushroom'") && own().ends_with("then a sign is better."), "{}", own());
         assert!(GUIDE.contains("drawImage") && GUIDE.contains("barrel."));
     }
