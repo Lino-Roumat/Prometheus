@@ -160,7 +160,7 @@ impl Store {
         let mut db = self.db();
         let tx = db.transaction()?;
         let m = messages::load(&tx, question)?;
-        if !m.from_person() {
+        if !m.is_from_person() {
             return Err(Problem::new("bad_request"));
         }
         let Some(before) = m.parent_id else { return Ok(None) };

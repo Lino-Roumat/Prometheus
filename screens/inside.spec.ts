@@ -54,6 +54,23 @@ test('it starts a chat and makes a project, with the way there', async ({ page, 
   await expect(page.locator('.topbar-title')).toHaveText(/Garden.*Tulips/)
 })
 
+test('new instructions for a project wait for a yes', async ({ page, open }) => {
+  await open('strata')
+  await ask(page, use('add_to', { what: 'project', name: 'Garden', text: 'Short lists.' }))
+  await expect(did(page)).toContainText('Made a project')
+  const change = (field: string, to: string) => ask(page, use('change_in', { what: 'project', name: 'Garden', field, to }))
+  const card = page.getByRole('region', { name: 'Needs your approval' })
+  await change('add_to_instructions', 'Use metres.')
+  await expect(card).toContainText('Add to the instructions of Garden?')
+  await expect(card).toContainText('Use metres.')
+  await card.getByRole('button', { name: 'Leave it as it is' }).click()
+  await expect(card).toHaveCount(0)
+  await change('instructions', 'Long texts.')
+  await expect(card).toContainText('Change the instructions of Garden?')
+  await card.getByRole('button', { name: 'Change', exact: true }).click()
+  await expect(did(page).last()).toContainText('Changed the instructions')
+})
+
 test('it shows the list before anything is deleted', async ({ page, open }) => {
   await open('strata')
   for (const name of ['Old one', 'Old two', 'Old three']) await talk(page, name, name)

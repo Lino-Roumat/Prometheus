@@ -116,6 +116,7 @@ export const en = {
     model: 'Choose a model',
     noModel: 'Choose a model',
     drop: 'Drop files to add them',
+    readOnly: { name: 'Read-only', about: 'after a review. Ask for a change, or allow it here.', allow: 'Allow changes' },
   },
 
   efforts: {

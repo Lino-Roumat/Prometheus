@@ -29,12 +29,35 @@ export function useDraft(id: string) {
 }
 
 let revision = 0
+/** The words that are being sent from a box, for as long as what is typed there only comes behind them. */
+const sending = new Map<string, string>()
+
 export function changeDraft(id: string, update: (d: Draft) => Draft) {
   const previous = drafts.get(id) ?? EMPTY
   const next = update(previous)
+  const sent = sending.get(id)
+  if (sent !== undefined && !next.words.startsWith(sent)) sending.delete(id)
   if (next.words || next.files.length || next.skill) drafts.set(id, { ...next, revision: next.words === previous.words ? previous.revision : ++revision })
   else drafts.delete(id)
   listeners.forEach(watch => watch())
+}
+
+/** Sends the words of a box. Until that is done they are still in it, and the person may write on behind them. */
+export async function whileSending<T>(id: string, sent: Draft, work: () => Promise<T>): Promise<T> {
+  sending.set(id, sent.words)
+  try {
+    return await work()
+  } finally {
+    sending.delete(id)
+  }
+}
+
+/** What is left in the box once these words are sent: only what the person wrote since. */
+export function wordsLeft(id: string, sent: Draft): string {
+  const current = drafts.get(id) ?? EMPTY
+  if (current.words === sent.words && current.revision === sent.revision) return ''
+  // words that were typed anew stay, even when they begin like the ones before
+  return sent.words && sending.get(id) === sent.words ? current.words.slice(sent.words.length).trimStart() : current.words
 }
 
 /** A send owns only the words and attachments in its snapshot. A first turn
@@ -43,8 +66,7 @@ export function accepted(id: string, sent: Draft, chat: string) {
   const current = drafts.get(id)
   if (!current) return
   const files = current.files.filter(file => !sent.files.some(old => old.id === file.id))
-  const next = { words: current.revision === sent.revision && current.words === sent.words ? '' : current.words, files,
-    skill: current.skill === sent.skill ? undefined : current.skill }
+  const next = { words: wordsLeft(id, sent), files, skill: current.skill === sent.skill ? undefined : current.skill }
   if (chat !== id && !drafts.has(chat)) {
     changeDraft(id, () => EMPTY)
     changeDraft(chat, () => next)

@@ -14,11 +14,12 @@ import { StaysAsk } from '../skills/StaysAsk'
 import { IconButton } from '../ui/parts'
 import { EffortMenu } from './EffortMenu'
 import { FileChip } from './FileChip'
-import { accepted, changeDraft, drafts, useDraft, type Draft } from './drafts'
+import { accepted, changeDraft, drafts, useDraft, whileSending, wordsLeft, type Draft } from './drafts'
 import { discardSetup, saveSetup } from './setupDraft'
 import { useDrop } from './drop'
 import { addFile } from './files'
 import { ModelMenu } from './ModelMenu'
+import { ReadOnly } from './ReadOnly'
 import { send as ask } from './send'
 import { Start } from '../github/Start'
 import { repositoryRequest } from '../github/request'
@@ -94,8 +95,10 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
   const instead = async (step: string) => {
     if (sending || !draft.words.trim()) return
     setSending(true)
-    const said = asks ? await answerCard(asks, { words: draft.words }) : await attempt(call('reply', { id: step, yes: false, words: draft.words }).then(() => true))
-    if (said) change(d => d.revision === draft.revision && d.words === draft.words ? { ...d, words: '' } : d)
+    await whileSending(id, draft, async () => {
+      const said = asks ? await answerCard(asks, { words: draft.words }) : await attempt(call('reply', { id: step, yes: false, words: draft.words }).then(() => true))
+      if (said) change((d) => ({ ...d, words: wordsLeft(id, draft) }))
+    })
     setSending(false)
   }
 
@@ -112,11 +115,11 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
         if (drafts.get(id)?.words === draft.words) setSetup(true)
         return
       }
-      await ask({ chatId, projectId: destination ?? projectId, main, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model }, chat => {
+      await whileSending(id, draft, () => ask({ chatId, projectId: destination ?? projectId, main, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model }, chat => {
         accepted(id, draft, chat)
         destinationId.current = chat
         if (id === 'new') void discardSetup(draft.words.trim()).catch(notify)
-      })
+      }))
       setSetup(false)
     } catch (e) {
       // nothing was sent, so the words stay in the box
@@ -142,6 +145,7 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
 
   return (
     <div className="composer" data-over={over} inert={opening} aria-busy={opening}>
+      <ReadOnly chatId={chatId} busy={busy} onAllowed={() => area.current?.focus()} />
       {(draft.files.length > 0 || reading > 0) && (
         <div className="chips">
           {draft.files.map((f) => <FileChip key={f.id} file={f} onRemove={() => change((d) => ({ ...d, files: d.files.filter((x) => x.id !== f.id) }))} />)}

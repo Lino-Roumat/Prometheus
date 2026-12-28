@@ -181,9 +181,11 @@ impl Tool for Run {
             }
         }
         shown["internet"] = json!(internet);
-        let program = Program { line, folder: folder.path, project: self.session.folder.root.clone(), internet, seen: Seen::No };
+        let asked = word(&inputs, "folder").to_string();
+        let program = Program { line, folder: folder.path.clone(), project: self.session.folder.root.clone(), internet, seen: Seen::No };
         // the copy comes first: a program can change anything in the project
         let place = move |s: &Session, state: &mut State| {
+            s.folder.still(&asked, &folder)?;
             if !skills.is_empty() {
                 let task = state.task.as_deref().ok_or("Missing project copy.")?;
                 let bundles = programs::bundles(&s.store, &skills).map_err(|_| "The skills changed. Ask again.")?;

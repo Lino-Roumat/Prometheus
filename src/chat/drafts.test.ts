@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 import type { FileInfo } from '../types'
-import { accepted, changeDraft, drafts, unsentWords } from './drafts'
+import { accepted, changeDraft, drafts, unsentWords, whileSending } from './drafts'
 
 beforeEach(() => drafts.clear())
 
@@ -30,4 +30,28 @@ test('adding a file alone does not keep the words that were sent', () => {
   accepted('chat', sent, 'chat')
   expect(drafts.get('chat')?.words).toBe('')
   expect(drafts.get('chat')?.files).toHaveLength(1)
+})
+
+test('what is typed behind words that are being sent stays without them', async () => {
+  const type = (words: string) => changeDraft('chat', d => ({ ...d, words }))
+  type('second message')
+  const sent = drafts.get('chat')!
+  await whileSending('chat', sent, async () => {
+    type('second message and my next ideaa')
+    type('second message and my next idea')
+    accepted('chat', sent, 'chat')
+  })
+  expect(unsentWords()).toEqual({ chat: 'and my next idea' })
+})
+
+test('words typed anew while others are sent stay whole', async () => {
+  const type = (words: string) => changeDraft('chat', d => ({ ...d, words }))
+  type('more')
+  const sent = drafts.get('chat')!
+  await whileSending('chat', sent, async () => {
+    type('')
+    type('more about the first one')
+    accepted('chat', sent, 'chat')
+  })
+  expect(unsentWords()).toEqual({ chat: 'more about the first one' })
 })

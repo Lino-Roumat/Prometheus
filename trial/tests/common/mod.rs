@@ -2,7 +2,9 @@
 
 pub mod boat;
 pub mod game;
+pub mod inside;
 pub mod skill_cases;
+pub mod work;
 
 use prometheus_core::events::{Event, Tell};
 use prometheus_core::secrets::InMemory;

@@ -111,12 +111,34 @@ impl Add {
         Ok((format!("\"{name}\" is one of the files of the project \"{}\" now. Every conversation there can use it from its next question on.", project.name), Back::NewFile { project: project.id, file: file.id }.into(shown)))
     }
 
-    fn memory(&self, inputs: &Value, shown: &Value, at: &At<'_>) -> Did {
+    async fn memory(&self, inputs: &Value, shown: &Value, at: &At<'_>) -> Result<Did, Outcome> {
         // `chat/learn.rs` finds what is worth remembering, and checks it. The model itself would also save that the
         // printer is broken today.
         if self.0.knows_facts() {
-            return Ok(("Nothing to do: what the person says about themselves is remembered by itself after your answer. Go on with your answer.".into(), with(shown, json!({ "same": true }))));
+            return Ok(Ok(("Nothing to do: what the person says about themselves is remembered by itself after your answer. Go on with your answer.".into(), with(shown, json!({ "same": true })))));
         }
+        let (fact, place, known) = match self.fact(inputs) {
+            Ok(read) => read,
+            Err(said) => return Ok(Err(said)),
+        };
+        let shown = with(shown, json!({ "names": [fact.text], "place": place }));
+        if !known {
+            self.0.asks(json!({ "what": "remember" }), &shown, at).await?;
+        }
+        let save = || {
+            self.0.remembered(at.message_id)?;
+            if known {
+                // word for word what is said below, because a model online may not learn what is known here
+                return Ok((REMEMBERED.into(), with(&shown, json!({ "same": true }))));
+            }
+            self.0.store().put_back(std::slice::from_ref(&fact)).map_err(broke)?;
+            Ok((REMEMBERED.into(), Back::Facts { before: vec![], now: Some(fact) }.into(with(&shown, json!({ "go": { "view": "memory" } })))))
+        };
+        Ok(save())
+    }
+
+    /// The fact to save, the project it is about, and whether it is known already.
+    fn fact(&self, inputs: &Value) -> Result<(Memory, Option<String>, bool), String> {
         let (me, store) = (&self.0, self.0.store());
         let text = word(inputs, "text").split_whitespace().collect::<Vec<_>>().join(" ");
         if text.is_empty() || text.chars().count() > 1000 {
@@ -130,17 +152,9 @@ impl Add {
             "" | "none" => (Kind::You, None),
             name => (Kind::Project, Some(me.project(name)?)),
         };
-        let place = project.as_ref().map(|p| p.name.clone());
-        me.remembered(at.message_id)?;
-        let known = store.facts_for(project.as_ref().map(|p| p.id.as_str())).map_err(broke)?;
-        if known.iter().any(|m| m.text.to_lowercase() == text.to_lowercase()) {
-            // word for word what is said below, because a model online may not learn what is known here
-            return Ok((REMEMBERED.into(), with(shown, json!({ "names": [text], "same": true }))));
-        }
-        let fact = Memory { id: new_id(), kind, project_id: project.map(|p| p.id), text: text.clone(), chat_id: Some(me.chat.clone()), by_person: false, learned_at: now() };
-        store.put_back(std::slice::from_ref(&fact)).map_err(broke)?;
-        let shown = with(shown, json!({ "names": [text], "place": place, "go": { "view": "memory" } }));
-        Ok((REMEMBERED.into(), Back::Facts { before: vec![], now: Some(fact) }.into(shown)))
+        let (project_id, place) = project.map_or((None, None), |p| (Some(p.id), Some(p.name)));
+        let known = store.facts_for(project_id.as_deref()).map_err(broke)?.iter().any(|m| m.text.to_lowercase() == text.to_lowercase());
+        Ok((Memory { id: new_id(), kind, project_id, text, chat_id: Some(me.chat.clone()), by_person: false, learned_at: now() }, place, known))
     }
 }
 
@@ -183,10 +197,13 @@ impl Tool for Add {
     async fn run(&self, inputs: Value, at: &At<'_>) -> Outcome {
         let shown = self.starting(&inputs);
         let did = match kind(&inputs, &KINDS) {
-            Some("conversation") => match self.conversation(&inputs, &shown, at).await {
-                Ok(did) => did,
-                Err(refused) => return refused,
-            },
+            Some(what @ ("conversation" | "memory")) => {
+                let did = if what == "memory" { self.memory(&inputs, &shown, at).await } else { self.conversation(&inputs, &shown, at).await };
+                match did {
+                    Ok(did) => did,
+                    Err(refused) => return refused,
+                }
+            }
             Some("project") => self.project(&inputs, &shown),
             Some("file") => self.file(&inputs, &shown, at),
             Some("skill") => {
@@ -195,7 +212,6 @@ impl Tool for Add {
                 let next = if did.is_ok() { Next::Over } else { Next::GoOn };
                 return finish(did, shown).next(next);
             }
-            Some("memory") => self.memory(&inputs, &shown, at),
             _ => Err(format!("Say what to add: {}.", KINDS.join(", "))),
         };
         self.0.tell();

@@ -252,6 +252,7 @@ impl Folder {
 
     /// Saves the bundle in git, sends it to a branch on GitHub, and leaves the folder on that branch.
     /// Until GitHub has it, nothing about the folder changes.
+    #[allow(clippy::too_many_arguments)]
     pub fn send(&self, b: &Bundle, repo: &Repo, branch: &str, message: &str, who: &Person, door: &Door, remember: impl FnOnce(Oid) -> Result<()>) -> Result<Oid> {
         let git = &self.git;
         if branch == repo.main {

@@ -112,6 +112,9 @@ pub struct Message {
     pub skill: Option<SkillUse>,
     /// The skills the person did not want for this answer, nor for those after it.
     pub without: Vec<String>,
+    /// The person allowed changes with the button, from this question on.
+    #[serde(skip)]
+    pub allows: bool,
 }
 
 /// A question about to be asked.
@@ -146,12 +149,12 @@ pub struct Finish<'a> {
 
 impl Message {
     /// The person asked it, also when a model wrote it down for them to begin a chat with.
-    pub fn from_person(&self) -> bool {
+    pub fn is_from_person(&self) -> bool {
         self.role == "user" && matches!(self.written_by.as_deref(), None | Some(ASKED))
     }
 }
 
-const COLUMNS: &str = "id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out, created_at, files_left, facts_left, usage, copy_of IS NOT NULL, written_by, brings, said, without";
+const COLUMNS: &str = "id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out, created_at, files_left, facts_left, usage, copy_of IS NOT NULL, written_by, brings, said, without, allows";
 
 fn read(r: &Row) -> rusqlite::Result<Message> {
     Ok(Message {
@@ -178,6 +181,7 @@ fn read(r: &Row) -> rusqlite::Result<Message> {
         brings: r.get::<_, Option<String>>(20)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
         said: r.get::<_, Option<String>>(21)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
         without: r.get::<_, Option<String>>(22)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
+        allows: r.get(23)?,
         skill: None,
         memory: None,
         steps: vec![],
@@ -312,6 +316,12 @@ impl Store {
         let answer = insert_answer(&tx, chat_id, &question, a)?;
         tx.commit()?;
         Ok(answer)
+    }
+
+    /// Changes are allowed from this question on, whatever was asked for before.
+    pub fn allow_changes(&self, question: &str) -> Result<()> {
+        self.db().execute("UPDATE messages SET allows = 1 WHERE id = ?1 AND role = 'user'", [question])?;
+        Ok(())
     }
 
     /// The question in other words. Its files come along. Returns the answer's id. The question as it was, and all that

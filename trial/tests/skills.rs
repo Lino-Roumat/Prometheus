@@ -200,7 +200,7 @@ async fn what_a_model_here_wrote_goes_to_no_service_without_a_yes() {
     let (_, _) = s.asked("hi").await;
     assert!(offered(&s.last("strata")).unwrap().to_string().contains("harbour-report"));
     s.0.ask(None, FREE, "hi").await;
-    s.0.done(&s.0.call("chats", json!({})).await[0]["id"].as_str().unwrap().to_string()).await;
+    s.0.done(s.0.call("chats", json!({})).await[0]["id"].as_str().unwrap()).await;
     assert!(!s.last("online").to_string().contains("harbour-report"), "not even its name");
     s.change("harbour-report", json!({ "stays": false })).await;
     let id = s.0.call("ask", online).await["chat"]["id"].as_str().unwrap().to_string();
@@ -314,7 +314,7 @@ async fn an_own_skill_is_written_and_changed_and_goes_into_a_file() {
     let to = s.0.folder.path().join("all.zip");
     s.0.app.export(&to).await.unwrap();
     let mut zip = zip::ZipArchive::new(std::fs::File::open(&to).unwrap()).unwrap();
-    let mine: Vec<String> = zip.file_names().filter(|n| n.starts_with("Skills/")).map(String::from).collect();
+    let mine: Vec<String> = zip.file_names().map(|n| n.unwrap().to_string()).filter(|n| n.starts_with("Skills/")).collect();
     assert_eq!(mine, ["Skills/report/SKILL.md"], "those in the list can be got again");
     assert_eq!(std::io::read_to_string(zip.by_name(&mine[0]).unwrap()).unwrap(), whole["file"].as_str().unwrap());
     assert_eq!(s.0.code("write_skill", json!({ "name": "humanizer", "when": "", "words": "x" })).await, "skill_name_taken");

@@ -53,9 +53,12 @@ struct Lookup {
     most: usize,
 }
 
+/// What this answer looked up, what earlier ones did, the person's words, and the highest number a source has.
+type Before = (Vec<Looked>, Vec<Looked>, Vec<String>, usize);
+
 impl Lookup {
     /// What was looked up in this chat before, and everything the person wrote in it.
-    fn before(&self, message: &str) -> Result<(Vec<Looked>, Vec<Looked>, Vec<String>, usize)> {
+    fn before(&self, message: &str) -> Result<Before> {
         let (mut earlier, mut person) = (vec![], vec![]);
         // Keep citation numbers unique across a switch without allowing the model to open local sources.
         let history = self.store.messages_before(message)?;

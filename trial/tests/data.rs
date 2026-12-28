@@ -91,7 +91,7 @@ async fn everything_can_be_exported() {
     let to = t.folder.path().join("all.zip");
     assert_eq!(t.app.export(&to).await.unwrap(), 1);
     let mut zip = zip::ZipArchive::new(fs::File::open(&to).unwrap()).unwrap();
-    let mut names: Vec<String> = zip.file_names().map(String::from).collect();
+    let mut names: Vec<String> = zip.file_names().map(|n| n.unwrap().into()).collect();
     names.sort();
     assert_eq!(names, ["Chats/Tides why.md", "Files/n.md", "Memory.md", "everything.json"]);
     let mut page = String::new();

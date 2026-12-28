@@ -1,6 +1,6 @@
 use super::{new_id, now, Store};
 use crate::problem::{Problem, Result};
-use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -27,8 +27,8 @@ impl Kind {
 }
 
 impl ToSql for Kind {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(self.text().into())
+    fn to_sql(&self, to: Assign) -> rusqlite::Result<()> {
+        self.text().to_sql(to)
     }
 }
 

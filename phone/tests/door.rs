@@ -19,7 +19,7 @@ struct Pc(PathBuf);
 #[async_trait]
 impl Home for Pc {
     async fn call(&self, name: &str, args: Value) -> Result<Value> {
-        if name == "fails" { Err(Problem::new("not_found")) } else { Ok(json!({ "asked": name, "with": args })) }
+        if name == "search" { Err(Problem::new("not_found")) } else { Ok(json!({ "asked": name, "with": args })) }
     }
     async fn export(&self, to: &Path) -> Result<usize> {
         std::fs::write(to, "everything")?;
@@ -154,7 +154,8 @@ async fn a_phone_that_was_added_comes_in() {
     let phone = t.added().await;
     let answer: Value = phone.post("/api/call/chats", json!({ "a": 1 })).send().await.unwrap().json().await.unwrap();
     assert_eq!(answer, json!({ "asked": "chats", "with": { "a": 1 } }));
-    assert_eq!(code(phone.post("/api/call/fails", json!({}))).await, "not_found");
+    assert_eq!(code(phone.post("/api/call/search", json!({}))).await, "not_found");
+    assert_eq!(code(phone.post("/api/call/something_new", json!({}))).await, "bad_request");
     assert_eq!(phone.post("/api/programs", json!({})).send().await.unwrap().text().await.unwrap(), "true");
     let state = t.state().await;
     assert_eq!(state["phones"][0]["name"], "Pixel 8");

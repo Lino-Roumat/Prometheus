@@ -211,6 +211,8 @@ export interface OpenChat {
   running: Progress | null
   /** What it holds of creations besides its own words, oldest first. */
   versions: Held[]
+  /** After a review nothing may be changed, until the person asks for it. */
+  readOnly?: boolean
 }
 
 export interface Model {

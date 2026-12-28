@@ -231,7 +231,7 @@ async fn an_offline_preview_does_not_clear_a_failure_across_answers() {
     let show = ("show_app", json!({ "name": "Boat", "page": "boat.html" }));
     let offline = json!({"blocked":["https://example.invalid/a.png"]});
     let id = w.say(None, &format!("Use: {}", uses(&[page("boat.html", "<p>Boat"), show.clone()]))).await;
-    w.screen(&[offline.clone()]).await;
+    w.screen(std::slice::from_ref(&offline)).await;
     let first = w.t.done(&id).await;
     assert_eq!(first["steps"][1]["shown"]["incomplete"], true);
     let id = w.say(Some(&id), "Use: try_page {\"page\":\"boat.html\"}").await;

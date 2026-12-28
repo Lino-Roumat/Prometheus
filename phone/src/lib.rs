@@ -9,6 +9,7 @@
 //! What only the person at the PC may do is not behind the door at all: adding phones, choosing the
 //! agent's folder, turning programs on, and opening windows of the PC.
 
+mod allowed;
 mod book;
 mod door;
 pub mod link;

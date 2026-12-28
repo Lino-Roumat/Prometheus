@@ -227,6 +227,7 @@ impl App {
                 answer(store.message(&id)?)
             }
             "ask" => self.ask(given(args)?),
+            "allow_changes" => self.allow_changes(&given::<Id>(args)?.id),
             "again" => self.again(given(args)?),
             "branch" => self.show(&store.branch(&given::<Id>(args)?.id)?),
             "stop_threads" => answer(self.answers.stop_jobs(&given::<Id>(args)?.id)?),
@@ -322,7 +323,10 @@ impl App {
                 drop(self.updates().look_now());
                 answer(())
             }
-            "seen_update" => answer(self.updates().seen()),
+            "seen_update" => {
+                self.updates().seen();
+                Ok(Value::Null)
+            }
             "link_creation" | "link_chat" => self.link_call(name, args),
             _ if name.contains("skill") => self.skill_call(name, args).await,
             _ if name.starts_with("creation") || name == "page_tried" => self.creation_call(name, args),

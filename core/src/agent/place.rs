@@ -46,6 +46,15 @@ impl Folder {
         let name = if inside { slashes(path.strip_prefix(&self.root).unwrap_or(&path)) } else { plain(&path) };
         Ok(Place { path, name: if name.is_empty() { ".".into() } else { name }, inside })
     }
+
+    /// Whether the path still leads where it did when it was looked up. While the person was asked, or another chat
+    /// was waited for, a program may have put a link there. Called right before something is read, changed or deleted.
+    pub fn still(&self, asked: &str, place: &Place) -> Result<(), String> {
+        match self.find(asked) {
+            Ok(now) if now == *place => Ok(()),
+            _ => Err(format!("\"{asked}\" leads somewhere else than a moment ago, so nothing was done. Look at the folder again, and tell the person.")),
+        }
+    }
 }
 
 /// A place written the way people do.
@@ -183,6 +192,18 @@ mod tests {
         assert!(!f.find("later").unwrap().inside);
         assert!(f.find("data/x").is_err());
         assert_eq!(f.find("in/a.txt").unwrap().name, "src/a.txt");
+
+        // a folder that becomes a link while the person thinks about it
+        for asked in ["src/a.txt", "in/a.txt"] {
+            let place = f.find(asked).unwrap();
+            assert!(f.still(asked, &place).is_ok());
+            fs::write(f.root.parent().unwrap().join("other/a.txt"), "not theirs").unwrap();
+            fs::rename(f.root.join("src"), f.root.join("before")).unwrap();
+            link("../other", "src");
+            assert!(f.still(asked, &place).is_err(), "{asked}");
+            fs::remove_file(f.root.join("src")).unwrap();
+            fs::rename(f.root.join("before"), f.root.join("src")).unwrap();
+        }
     }
 
     #[test]

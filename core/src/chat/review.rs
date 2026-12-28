@@ -1,43 +1,41 @@
 //! Decide once from the person's request. Model output, skill instructions and Max's
 //! internal editing passes cannot grant permissions or turn a review into an edit.
-use crate::store::{Message, Step, StepState, ANSWERS};
+use super::wishes::{self, Wish};
+use crate::store::{Message, Step, StepState, ANSWERS, JOB, RESULTS};
 use regex::Regex;
 use std::sync::LazyLock;
 
-/// Reconstruct the active mode from the saved branch, including after a restart.
-/// Questions and "continue" inherit the review. Only the person can end it.
+/// Reconstruct the active mode from the saved branch, including after a restart. Questions and "continue" inherit the
+/// review. Only the person ends it: by asking for a change, with the button (`Message::allows`), or with their yes to
+/// a job that another chat gives this one.
 pub fn requested(history: &[Message], project: bool) -> bool {
-    for m in history.iter().rev().filter(|m| m.role == "user" && m.written_by.as_deref() != Some(ANSWERS)) {
-        if m.skill.as_ref().is_some_and(|s| review(&s.name)) || starts(&m.body, project) {
+    for (n, m) in history.iter().enumerate().rev().filter(|(_, m)| says(m)) {
+        if m.allows {
+            return false;
+        }
+        if m.skill.as_ref().is_some_and(|s| wishes::named(&s.name)) {
             return true;
         }
-        if m.written_by.is_none() && edits(&m.body) {
-            return false;
+        match wishes::wish(&m.body, project) {
+            Wish::Review => return true,
+            Wish::Change => return false,
+            // The person said yes to each job, and a chat that only reads gives none.
+            Wish::Neither if m.written_by.as_deref() == Some(JOB) && !continuation(&m.body) => return false,
+            Wish::Neither if m.written_by.is_none() && wishes::agrees(&m.body) && offered(&history[..n]) => return false,
+            Wish::Neither => {}
         }
     }
     false
 }
 
-fn starts(words: &str, project: bool) -> bool {
-    // A book review in a regular chat needs neither file tools nor a coverage warning.
-    static SUBJECT: LazyLock<Regex> = LazyLock::new(|| Regex::new(
-        r"(?i)\b(github|repos?|repositories|repository|pull[ -]request|pr[s]?|project|projet|dépôt|code|codebase|diff|files?|fichiers?|folder|dossier|bugs?|read[ -]only|lecture seule|no (edits|changes)|without (editing|changing|modifying)|(?:do not|don['’]t) (edit|change|modify|write)|ne (?:change|modifie) rien)\b"
-    ).unwrap());
-    !words.trim().eq_ignore_ascii_case("exit review mode") && review(words) && (project || SUBJECT.is_match(words))
+/// Answers to cards and the results of threads say nothing about it.
+pub fn says(m: &Message) -> bool {
+    m.role == "user" && !matches!(m.written_by.as_deref(), Some(ANSWERS | RESULTS))
 }
 
-fn edits(words: &str) -> bool {
-    // Match a direct instruction, never a verb in a quote, tool argument or question about a fix.
-    static CHANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(
-        r"(?ix)^\s*(?:(?:please|now|ok(?:ay)?|yes|go\s+ahead\s+and|can\s+you|could\s+you|maintenant|oui)[,\s]+)*(?:
-            (?:fix|implement|apply|edit|modify|update|patch|rename|delete|remove|refactor|commit|push|merge|corrige[rz]?|modifie[rz]?|applique[rz]?|répare[rz]?|implémente[rz]?)\s+\S+
-            |(?:add|create|write|change|build|make)\s+(?:(?:a|an|the|this|these|those|new|my|your|proposed)\s+)*(?:files?|changes?|fix(?:es)?|tests?|code|patch|branch|pr|pull\s+request|version|v?\d+\.\d+)\b
-            |(?:open|send)\s+(?:a\s+)(?:new\s+)?(?:pr|pull\s+request)\b
-            |go\s+ahead\s+with\s+(?:the\s+)?(?:fix(?:es)?|changes?|edits?|patch)\b
-            |(?:start\s+editing|exit\s+review\s+mode\s*$|passe\s+en\s+mode\s+édition)\b
-        )"
-    ).unwrap());
-    CHANGE.is_match(words)
+/// The answer before ended with "Shall I fix these?" or the like.
+fn offered(before: &[Message]) -> bool {
+    before.last().filter(|m| m.role == "assistant").is_some_and(|m| wishes::offers(m.body.split(REPORT).next().unwrap_or("")))
 }
 
 // A request to continue inherits the last task, including its read-only limit.
@@ -48,19 +46,8 @@ pub(super) fn continuation(words: &str) -> bool {
     AGAIN.is_match(words.trim())
 }
 
-fn review(question: &str) -> bool {
-    static LOOK: LazyLock<Regex> = LazyLock::new(|| Regex::new(
-        r"(?i)\b(reviews?|audits?|auditer|audite[rz]?|auditing|reviewing|inspect|inspecte[rz]?|examine[rz]?|analy[sz]e (this |the |my )?(code|files?|folder|changes)|revise le code|revue|relis|relire|read[ -]only|lecture seule|look over|look for (bugs|mistakes)|check .{0,80} for (bugs|errors|mistakes)|no (edits|changes)|without (editing|changing|modifying)|(?:do not|don['’]t) (edit|change|modify|write)|ne (?:change|modifie) rien)\b"
-    ).unwrap());
-    // An example tool call may include a PR title or file content called "Review".
-    let words = question.trim_start().strip_prefix("Use:").map_or(question, |args| args.split('{').next().unwrap_or(args));
-    // A follow-up may refer to a past review while requesting a new edit.
-    static PAST: LazyLock<Regex> = LazyLock::new(|| Regex::new(
-        r"(?i)\b(?:from|after|based on) (?:the |your |our )(?:last |previous )?(?:review|audit)\b"
-    ).unwrap());
-    let words = PAST.replace_all(words, " ");
-    crate::github::intent::audit(&words) || LOOK.is_match(&words)
-}
+/// Begins the list of what was read, under each answer of a review.
+const REPORT: &str = "\n\n---\n\n**Read-only review · tool activity**\n\n";
 
 // An allowlist, including when a model asks for a tool it was never offered.
 // No commands (even tests can write), delayed kits, delegation or skill programs.
@@ -139,7 +126,7 @@ pub fn report(steps: &[Step]) -> String {
     let gap = if reads == 0 { "No file contents read with file tools." }
         else if reads == readmes { "Only README text read with file tools. Source files remain unchecked." }
         else { "Files and sections outside these reads remain unverified." };
-    let mut out = format!("\n\n---\n\n**Read-only review · tool activity**\n\n{gap} No project tests run.\n");
+    let mut out = format!("{REPORT}{gap} No project tests run.\n");
     for line in lines { out += &format!("\n- {line}"); }
     out
 }
@@ -154,32 +141,6 @@ mod tests {
         }
         for q in ["Apply my fix", "Continue and edit foo", "Retry sending the PR"] {
             assert!(!continuation(q), "{q}");
-        }
-    }
-
-    #[test]
-    fn ordinary_reviews_and_explicit_edits() {
-        for q in ["Write a book review", "Review the best grinders", "Look up reviews of headphones", "Relis mon article"] {
-            assert!(!starts(q, false), "{q}");
-        }
-        for q in ["Audit this repository", "Review PR #3", "Do not edit anything", "Analyse ce projet"] {
-            assert!(starts(q, false), "{q}");
-        }
-        for q in ["What fixes would you apply?", "Continue in French", "Please explain how to fix it", "Write a summary", "Open file src/main.ts", "Open PR #42", "Send the code for review", "Do not edit anything"] {
-            assert!(!edits(q), "{q}");
-        }
-        for q in ["Now make the change.", "Open a new PR", "Exit review mode", "Go ahead with the fixes", "Please apply the patch", "Fix the issues from your review", "Corrige le problème"] {
-            assert!(edits(q), "{q}");
-        }
-    }
-
-    #[test]
-    fn reviews_and_commands() {
-        for q in ["In review mode", "Review PR #3", "/requesting-code-review file.py", "Look over shop.py", "Audit", "Analyse ce projet", "En lecture seule", "Don't edit anything"] {
-            assert!(review(q), "{q}");
-        }
-        for q in ["Preview this page", "Update the repository", "Apply the proposed fix", "Fix the issues from your review", "Use: open_pull_request {\"title\":\"Review\"}"] {
-            assert!(!review(q), "{q}");
         }
     }
 }

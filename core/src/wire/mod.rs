@@ -134,17 +134,29 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
     done.map_err(|p| tools::explain(p, !r.tools.is_empty()).hide(r.key.as_deref()))
 }
 
+/// More than a million bits of an answer, which no model writes. A broken service could go on for ever.
+const LONGEST: usize = 256 * 1024 * 1024;
+
 /// Reads a reply line by line as it arrives. `line` returns true when the answer is complete.
 async fn lines(reply: reqwest::Response, mut line: impl FnMut(&str) -> Result<bool>) -> Result<()> {
     let mut body = reply.bytes_stream();
     let mut held: Vec<u8> = vec![];
+    let mut all = 0;
     while let Some(chunk) = body.next().await {
-        held.extend_from_slice(&chunk.map_err(|e| Problem { code: "connection_lost".into(), ..http::unreachable(e) })?);
-        while let Some(end) = held.iter().position(|&b| b == b'\n') {
-            let raw: Vec<u8> = held.drain(..=end).collect();
+        let chunk = chunk.map_err(|e| Problem { code: "connection_lost".into(), ..http::unreachable(e) })?;
+        // no line ended in what was there before
+        let mut from = held.len();
+        held.extend_from_slice(&chunk);
+        while let Some(end) = held[from..].iter().position(|&b| b == b'\n') {
+            let raw: Vec<u8> = held.drain(..=from + end).collect();
+            from = 0;
             if line(String::from_utf8_lossy(&raw).trim())? {
                 return Ok(());
             }
+        }
+        all += chunk.len();
+        if held.len() > http::LARGEST || all > LONGEST {
+            return Err(Problem::new("reply_too_big"));
         }
     }
     // some servers leave out the last line break
@@ -162,6 +174,24 @@ fn text<'a>(v: &'a Value, path: &str) -> &'a str {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[tokio::test]
+    async fn an_answer_without_an_end_is_left() {
+        let heard = async |body: String| {
+            let mut heard = vec![];
+            let end = lines(http::pretend(200, body).await, |l| {
+                heard.push(l.len());
+                Ok(l == "end")
+            });
+            (end.await.map_err(|p| p.code), heard)
+        };
+        assert_eq!(heard("one\ntwo two\n\nend\nmore".into()).await, (Ok(()), vec![3, 7, 0, 3]));
+        assert_eq!(heard("one\nend".into()).await, (Ok(()), vec![3, 3]));
+        assert_eq!(heard("one\ntwo".into()).await, (Err("connection_lost".into()), vec![3, 3]));
+        assert_eq!(heard("x".repeat(http::LARGEST + 1)).await, (Err("reply_too_big".into()), vec![]));
+        let (end, heard) = heard(format!("{}\n", "x".repeat(1 << 20)).repeat(300)).await;
+        assert!(end == Err("reply_too_big".into()) && heard.len() < 300);
+    }
 
     #[test]
     fn the_clock_starts_with_the_first_word() {

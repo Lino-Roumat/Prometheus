@@ -1,6 +1,6 @@
 //! Real project files and git objects, simulated GitHub and model.
 mod common;
-use common::{boat::*, QWEN};
+use common::{boat::*, game::give, QWEN};
 use serde_json::{json, Value};
 
 async fn ask(b: &Boat, effort: &str, text: &str) -> Value {
@@ -125,4 +125,72 @@ async fn review_survives_follow_up_questions_and_restart_until_an_edit_is_reques
     b.t.ask(Some(id), QWEN, r#"Go ahead with the fixes. Use: write_file {"path":"new.js","text":"requested"}"#).await;
     b.t.done(id).await;
     assert_eq!(b.read("new.js"), "requested");
+}
+
+/// The project's folder after a review and then this, whose model always tries to write a file.
+async fn after_a_review(words: &str) -> (Boat, String, Value) {
+    let b = Boat::new().await;
+    let v = b.t.call("ask", json!({"projectId":b.project, "model":QWEN, "effort":"off", "text":"Audit this project"})).await;
+    let id = v["chat"]["id"].as_str().unwrap().to_string();
+    assert_eq!(v["readOnly"], true);
+    b.t.done(&id).await;
+    let v = b.t.ask(Some(&id), QWEN, &format!(r#"{words} Use: write_file {{"path":"new.js","text":"made"}}"#)).await;
+    let m = b.t.done(&v).await;
+    (b, id, m)
+}
+
+#[tokio::test]
+async fn ordinary_requests_work_after_a_review() {
+    for words in ["Make the button blue.", "Let’s fix the first one.", "Yes, do it.", "Ajoute un bouton.", "Fix the header but don't change the footer."] {
+        let (b, id, m) = after_a_review(words).await;
+        assert_eq!((states(&m), b.read("new.js").as_str()), (vec!["done"], "made"), "{words}");
+        assert_eq!(b.t.chat(&id).await["readOnly"], false, "{words}");
+        assert!(!m["body"].as_str().unwrap().contains("Read-only review"));
+    }
+    for words in ["Update me on what you found.", "Fix nothing yet, just explain.", "Commit history: what do you see?"] {
+        let (b, id, m) = after_a_review(words).await;
+        assert_eq!(states(&m), ["failed"], "{words}");
+        assert!(!b.at.join("new.js").exists() && b.t.chat(&id).await["readOnly"] == true, "{words}");
+    }
+}
+
+#[tokio::test]
+async fn the_button_ends_a_review_also_for_another_try_and_in_a_branch() {
+    let (mut b, id, m) = after_a_review("The header is not what I had in mind.").await;
+    assert_eq!(states(&m), ["failed"]);
+    let open = b.t.call("allow_changes", json!({"id":id})).await;
+    assert_eq!(open["readOnly"], false);
+    b.t.app.close().await;
+    b.t.app = common::open(b.t.folder.path(), &b.t.world, &b.t.events);
+    b.t.call("sources", json!({})).await;
+    b.t.call("again", json!({"messageId":m["id"], "model":QWEN, "effort":"off"})).await;
+    let m = b.t.done(&id).await;
+    assert_eq!((states(&m), b.read("new.js").as_str()), (vec!["done"], "made"));
+    let branch = b.t.call("branch", json!({"id":m["id"]})).await;
+    assert_eq!(branch["readOnly"], false);
+    // the next review keeps to itself again
+    b.t.ask(Some(&id), QWEN, r#"Now review it again. Use: write_file {"path":"new.js","text":"no"}"#).await;
+    assert_eq!(states(&b.t.done(&id).await), ["failed"]);
+    assert_eq!((b.t.chat(&id).await["readOnly"].clone(), b.read("new.js").as_str()), (json!(true), "made"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thread_that_did_a_review_can_do_the_job_the_person_allowed() {
+    let b = Boat::new().await;
+    let job = r#"The title should be larger. Use: write_file {"path":"new.js","text":"made"}"#;
+    let mut main = String::new();
+    for (n, job) in ["Audit this project", job].into_iter().enumerate() {
+        let v = b.t.call("ask", json!({"projectId":b.project, "main":true, "model":QWEN, "effort":"off", "text":give(&[("Boat check", job)])})).await;
+        main = v["chat"]["id"].as_str().unwrap().into();
+        let m = b.t.until(&main, |m, _| asking(m).is_some()).await;
+        b.t.call("reply", json!({"id":asking(&m).unwrap()["id"],"yes":true})).await;
+        // the question, its answer, the results and what is said about them
+        common::wait_for("the results", async || {
+            let c = b.t.chat(&main).await;
+            c["messages"].as_array().unwrap().len() == 4 * (n + 1) && c["running"].is_null()
+        }).await;
+        assert_eq!(b.at.join("new.js").exists(), n == 1);
+    }
+    assert_eq!(b.read("new.js"), "made");
+    assert_eq!(b.t.chat(&main).await["readOnly"], false);
 }

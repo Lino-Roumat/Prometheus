@@ -1,0 +1,6 @@
+# What `cargo audit` in the checks may pass over, each with its reason.
+[advisories]
+ignore = [
+    # zbus talks to other programs on Linux. Prometheus is made for Windows and Android, where it is no part of the app.
+    "RUSTSEC-2026-0724",
+]

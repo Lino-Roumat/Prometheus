@@ -1,6 +1,7 @@
 //! The web server that phones talk to, however they got here. Every request passes `guard`, and everything except the
 //! empty screens themselves needs the key that a phone got when it was added.
 
+use crate::allowed::allowed;
 use crate::book::Phone;
 use crate::roads::Way;
 use crate::{screen, seal, Home, Phones};
@@ -152,8 +153,7 @@ async fn leave(State(door): D, Extension(way): Extension<Way>, Extension(phone):
 }
 
 async fn call(State(door): D, Extension(phone): Extension<Phone>, Path(name): Path<String>, Json(args): Json<Value>) -> Response {
-    // A phone keeps its own drafts. It cannot acknowledge a save on the PC.
-    if name == "repo_request" || name == "recover_drafts" || (name == "set" && args["key"] == "back") {
+    if !allowed(&name, &args) {
         return reply(Err(Problem::new("bad_request")));
     }
     let answer = door.home.call(&name, args).await;

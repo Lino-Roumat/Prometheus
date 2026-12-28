@@ -66,6 +66,33 @@ test('the agent changes files, says what changed, and all of it can be undone', 
   await expect(page.getByText('Undone, except sail.js, which you changed yourself.')).toBeVisible()
 })
 
+test('after a review the chat says that it is read-only, until a change is wanted', async ({ page, open }) => {
+  await open('strata')
+  await boat(page)
+  const label = page.getByRole('note').filter({ hasText: 'Read-only' })
+  const changed = answer(page).getByRole('region', { name: 'What changed' })
+  await ask(page, 'Review this project. ' + uses(['read_file', { path: 'src/sail.js' }]))
+  await expect(answer(page)).toContainText('No project tests run', { timeout: 15_000 })
+  await expect(label).toContainText('after a review')
+
+  // asking for a change is enough
+  await ask(page, 'Fix the height of the sail. ' + uses(['edit_file', sail]))
+  await expect(changed).toContainText('sail.js', { timeout: 15_000 })
+  await expect(label).toHaveCount(0)
+
+  // and the button is there for everything that doesn't sound like one
+  await ask(page, 'Review it again. ' + uses(['read_file', { path: 'src/sail.js' }]))
+  await expect(label).toBeVisible({ timeout: 15_000 })
+  await expect(label.getByRole('button', { name: 'Allow changes' })).toBeEnabled({ timeout: 15_000 })
+  await label.getByRole('button', { name: 'Allow changes' }).click()
+  await expect(label).toHaveCount(0)
+  await expect(box(page)).toBeFocused()
+  await ask(page, 'Nine is better. ' + uses(['edit_file', { ...sail, old_text: 'height = 6', new_text: 'height = 9' }]))
+  await expect(changed).toContainText('sail.js', { timeout: 15_000 })
+  await page.reload()
+  await expect(label).toHaveCount(0)
+})
+
 test('it asks before risky steps and does as it is told', async ({ page, open }) => {
   await open('strata')
   await boat(page)
