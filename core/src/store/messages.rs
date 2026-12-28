@@ -1,4 +1,4 @@
-use super::{changes, files, found, gone, memory, new_id, now, search, skills, steps, threads, Brought, FileInfo, MemoryStep, NewChat, SkillUse, Source, Spot, Step, Store, ASKED};
+use super::{changes, files, found, gone, memory, new_id, notes, now, search, skills, steps, threads, Brought, FileInfo, MemoryStep, NewChat, Note, SkillUse, Source, Spot, Step, Store, ASKED, QUESTIONS, REPLY};
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
 use rusqlite::{params, Connection, Row};
@@ -119,6 +119,8 @@ pub struct Message {
     #[serde(skip)]
     pub spots: Vec<Spot>,
     pub found: Vec<Source>,
+    /// What another chat told this one, which went along with this question.
+    pub told: Vec<Note>,
 }
 
 /// A question about to be asked.
@@ -189,6 +191,7 @@ fn read(r: &Row) -> rusqlite::Result<Message> {
         allows: r.get(23)?,
         spots: found::parse(r.get(24)?),
         found: vec![],
+        told: vec![],
         skill: None,
         memory: None,
         steps: vec![],
@@ -211,6 +214,7 @@ pub(super) fn load(db: &Connection, id: &str) -> Result<Message> {
         }
     } else {
         m.skill = skills::of_message(db, id)?;
+        m.told = notes::of_question(db, id)?;
     }
     Ok(m)
 }
@@ -232,7 +236,9 @@ fn insert_question(db: &Connection, chat_id: &str, parent: Option<&str>, q: &New
     )?;
     files::attach(db, &id, q.files)?;
     q.skill.map(|s| skills::mark(db, &id, s)).transpose()?;
-    threads::set_brought(db, chat_id, q.brings)?;
+    if ![Some(QUESTIONS), Some(REPLY)].contains(&q.written_by) {
+        threads::set_brought(db, chat_id, q.brings)?;
+    }
     search::index_message(db, &id)?;
     Ok(id)
 }

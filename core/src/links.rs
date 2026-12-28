@@ -4,7 +4,7 @@
 use crate::calls::{answer, given, Id};
 use crate::cards;
 use crate::problem::{Problem, Result};
-use crate::store::{Copy, Link, Message, State, ANSWERS, JOB, RESULTS};
+use crate::store::{Copy, Link, Message, State, ANSWERS, JOB, QUESTIONS, REPLY, RESULTS};
 use crate::App;
 use serde_json::Value;
 
@@ -16,6 +16,8 @@ fn page(title: &str, messages: &[Message]) -> String {
             // Prometheus went on by itself there
             Some(RESULTS | ANSWERS) => continue,
             Some(JOB) => "The job of this thread",
+            Some(QUESTIONS) => "What its threads asked",
+            Some(REPLY) => "The decision for this thread",
             _ if m.role == "user" => "The person",
             _ => "The answer",
         };

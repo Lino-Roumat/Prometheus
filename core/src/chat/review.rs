@@ -1,7 +1,7 @@
 //! Decide once from the person's request. Model output, skill instructions and Max's
 //! internal editing passes cannot grant permissions or turn a review into an edit.
 use super::wishes::{self, Wish};
-use crate::store::{Message, Step, StepState, ANSWERS, JOB, RESULTS};
+use crate::store::{Message, Step, StepState, ANSWERS, JOB, QUESTIONS, REPLY, RESULTS};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -28,9 +28,9 @@ pub fn requested(history: &[Message], project: bool) -> bool {
     false
 }
 
-/// Answers to cards and the results of threads say nothing about it.
+/// Answers to cards, the results of threads and what those ask say nothing about it.
 pub fn says(m: &Message) -> bool {
-    m.role == "user" && !matches!(m.written_by.as_deref(), Some(ANSWERS | RESULTS))
+    m.role == "user" && !matches!(m.written_by.as_deref(), Some(ANSWERS | RESULTS | QUESTIONS | REPLY))
 }
 
 /// The answer before ended with "Shall I fix these?" or the like.

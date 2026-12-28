@@ -5,7 +5,7 @@ use super::telling::{gist, query, terms, weights, Part, Reading, Term};
 use crate::chat::{looks_secret, review, tokens};
 use crate::models::{Model, Place};
 use crate::problem::Result;
-use crate::store::{Chat, Message, Said, Scope, Spot, Store, JOB};
+use crate::store::{Chat, Message, Said, Scope, Spot, Store, JOB, QUESTIONS};
 use std::collections::HashSet;
 
 /// What goes along with a question by itself: so many passages, each of so many letters.
@@ -110,7 +110,7 @@ fn search(store: &Store, scope: &Scope, terms: &[Term], way: &Way, but: impl Fn(
 /// Looks for what fits the question of this answer, before the model reads it, and keeps where that is.
 pub(crate) fn before(store: &Store, chat: &Chat, answer: &str, history: &[Message], model: &Model) -> Result<()> {
     let Some(project) = chat.project_id.as_deref() else { return Ok(()) };
-    let Some(question) = history.last().filter(|q| q.is_from_person() || q.written_by.as_deref() == Some(JOB)) else { return Ok(()) };
+    let Some(question) = history.last().filter(|q| q.is_from_person() || [Some(JOB), Some(QUESTIONS)].contains(&q.written_by.as_deref())) else { return Ok(()) };
     if !store.looks_across()? || review::continuation(&question.body) {
         return Ok(());
     }

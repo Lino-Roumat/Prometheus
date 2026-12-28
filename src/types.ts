@@ -1,6 +1,6 @@
 // The shapes the core sends. They mirror the Rust ones in core/src.
 
-import type { Elsewhere, Held, Link, Wanted } from './links/types'
+import type { Elsewhere, Held, Link, Told, Wanted } from './links/types'
 import type { Skill } from './skills/types'
 
 export type Place = 'local' | 'cloud'
@@ -32,6 +32,8 @@ export interface Chat {
   parent: string | null
   /** It gave out jobs itself and has not heard of all of them, so its last answer is not its last word. */
   waits: boolean
+  /** Its last answer ended with a question to the chat that gave it its job. */
+  asks: boolean
   /** How its last answer ended, or that it is being written. */
   last: Message['state'] | null
   /** The person put it away. */
@@ -185,8 +187,8 @@ export interface Message {
   copied: boolean
   /** Who wrote a question when it was not the person: the main chat gave a job, Prometheus brings results, or a model
    *  began this chat because the person asked for it in another one. */
-  writtenBy: 'job' | 'results' | 'asked' | 'answers' | null
-  /** The threads whose results come with this question. */
+  writtenBy: 'job' | 'results' | 'asked' | 'answers' | 'questions' | 'reply' | null
+  /** The threads whose results come with this question, or who asks and who replies. */
   brings: Brought[]
   /** The skill whose command begins this question. */
   skill: { name: string } | null
@@ -194,6 +196,8 @@ export interface Message {
   without: string[]
   /** Other conversations of the project that were told of with the question. */
   found: Elsewhere[]
+  /** What another chat told this one, which went along with this question. */
+  told: Told[]
 }
 
 export type Phase = 'waiting' | 'opening' | 'loading' | 'reading'

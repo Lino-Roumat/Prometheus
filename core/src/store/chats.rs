@@ -26,6 +26,8 @@ pub struct Chat {
     pub parent: Option<String>,
     /// It gave out jobs itself and has not heard of all of them, so its last answer is not its last word.
     pub waits: bool,
+    /// Its last answer ended with a question to the chat that gave it its job, see `threads/ask.rs`.
+    pub asks: bool,
     /// How its last answer ended, or that it is being written.
     pub last: Option<State>,
     /// The person put it away.
@@ -72,7 +74,9 @@ pub(super) const COLUMNS: &str = concat!(
     "id, title, named, pinned, model, effort, created_at, updated_at, project_id, web, main, branch_of,
      (SELECT main_id FROM jobs WHERE thread_id = chats.id ORDER BY rowid LIMIT 1), ",
     include_str!("waits.sql"),
-    ", (SELECT state FROM messages WHERE id = chats.head), archived"
+    ", (SELECT state FROM messages WHERE id = chats.head), archived,
+     EXISTS (SELECT 1 FROM jobs WHERE thread_id = chats.id AND brought = 0) AND EXISTS (
+       SELECT 1 FROM messages m JOIN steps s ON s.message_id = m.id WHERE m.id = chats.head AND m.state = 'done' AND s.tool = 'ask_coordinator' AND s.state = 'done')"
 );
 
 pub(super) fn read(r: &Row) -> rusqlite::Result<Chat> {
@@ -93,6 +97,7 @@ pub(super) fn read(r: &Row) -> rusqlite::Result<Chat> {
         waits: r.get(13)?,
         last: r.get::<_, Option<String>>(14)?.map(|s| State::parse(&s)),
         archived: r.get(15)?,
+        asks: r.get(16)?,
     })
 }
 

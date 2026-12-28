@@ -4,27 +4,42 @@ use super::find::Passage;
 use super::stays_here;
 use crate::chat::{cut, looks_secret};
 use crate::problem::Result;
-use crate::store::{Chat, Message, State, Store};
+use crate::store::{Chat, Message, Note, State, Store, QUESTIONS, RESULTS};
 use crate::web;
 use regex::Regex;
 use std::sync::LazyLock;
 
 /// For a thread that was given a job.
-const JOB: &str = "This chat is a thread: it does one job of a larger piece of work in the project. The job was written by another chat of the project, and your last answer goes back there as the result, so it must hold everything on its own, in about one page unless the job needs more. Nobody is there to answer questions: when something is left open, choose what fits best and say in one line what you chose. Do only this job. Other threads do the other parts.";
+const JOB: &str = "This chat is a thread: it does one job of a larger piece of work in the project. The job was written by another chat of the project, and your last answer goes back there as the result, so it must hold everything on its own, in about one page unless the job needs more. When something is left open, choose what fits best and say in one line what you chose. Do only this job. Other threads do the other parts.";
 
 const TOGETHER: &str = "Now answer what I asked for before, with these results brought together. Don't repeat all of it, because I can open each thread: give me the whole picture, the decisions that matter, and where the parts don't fit each other. End with what you suggest to do next.";
 
 /// The same for a thread that shared out the job it was given itself.
 const ON: &str = "Now finish the job this thread was given, with these results brought together. Only this answer goes back to the chat that gave you the job, and nobody there reads your threads, so it must hold everything that matters from them, in about one page unless the job needs more. Where the parts don't fit each other, choose what fits best and say so in one line.";
 
+/// For the chat that gave the jobs, below what its threads ask.
+const DECIDE: &str = "Answer them now. They get your answer word for word, so write only what they asked for: the fact or the choice, in one or two sentences for each, that make sense on their own. Go by what the person said here and in this project. When only the person can know it and it matters, ask them first with ask_person. Otherwise choose what fits best.";
+
+/// For the thread that asked, below the decision, or in its place. Its job stands behind it once more, because small
+/// models lose sight of it.
+const DECIDED: &str = "Now do your job with this, all of it in this answer:";
+const OPEN: &str = "Nobody could answer your question. Choose what fits best yourself and say in one line what you chose.";
+
+const NOT_ONLINE: &str = "(This was written by a model on the person's PC, and you run online, so you may not read it.)";
+
 /// What the main chat of a project is called.
 pub const MAIN: &str = "Main chat";
 
 /// How much of a result stays in the conversation once it was dealt with, in letters.
 pub const OLDER: usize = 1000;
+/// How much of a job is said again after a decision.
+const AGAIN: usize = 2000;
 
 /// The threads a model is told of, newest last. More would cost every question too much.
 pub const LISTED: usize = 30;
+/// Of these it hears what was asked there since, and so many notes go along with a question.
+const NEWS: usize = 5;
+const NOTES: usize = 6;
 
 static CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?ms)^(```|~~~)([^\n]*)\n(.*?)^(?:```|~~~)[ \t]*$").unwrap());
 static MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\[【](\d{1,3}(?:\s*,\s*\d{1,3})*)[\]】]").unwrap());
@@ -98,8 +113,56 @@ pub fn found(all: &[Passage]) -> String {
     format!("[Found in other conversations of this project, for the question below. Newest first. Use what fits, and say nothing about it when it does not fit.\n{}]\n\n", passages(all))
 }
 
-/// How far each thread is, for the main chat. Another chat only hears of its own.
-pub fn list(store: &Store, chat: &Chat, cloud: bool) -> Result<String> {
+fn open(asked: &str) -> String {
+    format!("[Threads you started need a decision before they can go on:]\n{asked}\n\n{DECIDE}")
+}
+
+/// A question of a thread or the decision about it, for the model that has to deal with it.
+pub fn between(store: &Store, m: &Message, cloud: bool) -> String {
+    // one that is gone may have been from a model on this PC as well
+    let stays = cloud && m.brings.iter().filter_map(|b| b.answer.as_ref()).any(|id| store.message(id).map_or(true, |a| stays_here(&a, cloud)));
+    let words = if stays { NOT_ONLINE } else { m.body.trim() };
+    if m.written_by.as_deref() == Some(QUESTIONS) {
+        return open(words);
+    }
+    // what it was at when it asked
+    let task = m.parent_id.as_ref().and_then(|a| store.task_of(a).ok().flatten());
+    let next = match task.as_ref().map(|q| (q.written_by.as_deref(), q.body.trim())) {
+        Some((Some(QUESTIONS), asked)) => open(asked),
+        Some((Some(RESULTS), _)) => ON.into(),
+        other => format!("{DECIDED}\n{}", cut(other.map_or("", |(_, job)| job), AGAIN)),
+    };
+    if words.is_empty() { format!("{OPEN}\n\n{next}") } else { format!("[The answer from the chat that gave you this job:]\n{words}\n\n{next}") }
+}
+
+/// A decision, for the threads beside the one that asked.
+pub fn decided(asked: &str, answer: &str) -> String {
+    let line = |t: &str, letters: usize| t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(letters).collect::<String>();
+    format!("Another thread asked: {} The decision: {}", line(asked, 300), line(answer, 500))
+}
+
+/// What other chats told this one, a line for each. Only the last ones count.
+fn notes(all: &[Note], cloud: bool) -> Option<String> {
+    let may: Vec<&Note> = all.iter().filter(|n| !(cloud && n.local)).collect();
+    let line = |n: &&Note| format!("- \"{}\", {}: {}", name(&n.title, n.main), day(n.created_at), n.words);
+    let lines: Vec<String> = may[may.len().saturating_sub(NOTES)..].iter().map(line).collect();
+    Some(lines.join("\n")).filter(|l| !l.is_empty())
+}
+
+/// The same before a question. `trial/src/sim/script.rs` knows how this begins.
+pub fn heard(all: &[Note], cloud: bool) -> String {
+    notes(all, cloud).map_or(String::new(), |lines| format!("[Another conversation of this project told this one, newest last. This is so now, whatever was said here before:\n{lines}]\n\n"))
+}
+
+/// The same while an answer is being written. `end` when the model thinks it is done.
+pub fn meanwhile(all: &[Note], cloud: bool, end: bool) -> Option<String> {
+    let then = if end { "When that changes what you did, change it now, and write the parts of your answer that are different. When it changes nothing, say so in one short sentence." } else { "Go on with this in mind." };
+    notes(all, cloud).map(|lines| format!("While you worked, another conversation of this project told you:\n{lines}\n\n{then}"))
+}
+
+/// How far each thread is, for the main chat, and what the person asked in it since the last answer here. Another chat
+/// only hears of its own.
+pub fn list(store: &Store, chat: &Chat, cloud: bool, since: Option<i64>) -> Result<String> {
     let mut all = store.threads(chat.project_id.as_deref().unwrap_or_default(), &chat.id, cloud)?;
     if !chat.main {
         let own = store.given(&chat.id, false)?;
@@ -108,16 +171,24 @@ pub fn list(store: &Store, chat: &Chat, cloud: bool) -> Result<String> {
     if all.is_empty() {
         return Ok(String::new());
     }
+    let mut news = std::collections::HashMap::new();
+    let mut changed: Vec<&Chat> = all.iter().filter(|c| chat.main && since.is_some_and(|s| c.updated_at > s)).collect();
+    changed.sort_by_key(|c| std::cmp::Reverse(c.updated_at));
+    for c in changed.into_iter().take(NEWS) {
+        let asked = store.last_asked(&c.id, since.unwrap_or_default())?.filter(|q| !looks_secret(q));
+        news.extend(asked.map(|q| (c.id.clone(), format!(", new there: \"{}\"", cut_short(&q)))));
+    }
     let lines: Vec<String> = all[all.len().saturating_sub(LISTED)..]
         .iter()
         .map(|c| {
             let now = match c.last {
+                _ if c.asks => "waits for a decision",
                 _ if c.waits => "working",
                 Some(State::Waiting | State::Running) => "working",
                 Some(State::Done) => "done",
                 _ => "not finished",
             };
-            format!("\"{}\" ({now})", c.title)
+            format!("\"{}\" ({now}{})", c.title, news.get(&c.id).map_or("", |n| n))
         })
         .collect();
     let whose = if chat.main { "of this project" } else { "you started" };
@@ -135,7 +206,7 @@ pub fn brought(store: &Store, m: &Message, cloud: bool, room: usize, job: bool) 
         let said = match answer {
             None if b.answer.is_some() => "(This thread was deleted.)".into(),
             None => "(This one did not finish. The person can go on with it.)".into(),
-            Some(a) if stays_here(&a, cloud) => "(This was written by a model on the person's PC, and you run online, so you may not read it.)".into(),
+            Some(a) if stays_here(&a, cloud) => NOT_ONLINE.into(),
             Some(a) => {
                 let mut chat = store.history(&a.id, cloud)?;
                 chat.push(a);

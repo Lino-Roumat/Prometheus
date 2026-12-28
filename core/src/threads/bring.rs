@@ -4,7 +4,7 @@
 use crate::chat::Answers;
 use crate::events::Event;
 use crate::problem::Result;
-use crate::store::{Brought, Chat, Gone, NewAnswer, NewQuestion, State, JOB, RESULTS};
+use crate::store::{Brought, Chat, Gone, NewAnswer, NewQuestion, State, JOB, QUESTIONS, RESULTS};
 use std::collections::HashSet;
 
 /// For a thread that was cut off after it changed files. Another answer in the place of that one would take away the
@@ -12,10 +12,10 @@ use std::collections::HashSet;
 const GO_ON: &str = "You were stopped before you were done. What you changed in the files so far is still there. Look at how far you got, and finish the job.";
 
 impl Answers {
-    /// More is to come of its last answer: it is being written, or it waits for threads of its own. The same while
+    /// More is to come of its last answer: it is being written, or it waits for threads of its own or for a decision. The same while
     /// it is being deleted, so that nobody hears of a thread that is gone a moment later.
     pub(crate) fn unsettled(&self, c: &Chat) -> bool {
-        c.waits || self.busy(&c.id) || self.leaving.lock().unwrap().contains(&c.id)
+        c.waits || c.asks || self.busy(&c.id) || self.leaving.lock().unwrap().contains(&c.id)
     }
 
     /// The finished threads this chat has not heard of. With `all`, nothing before every one has ended, and
@@ -48,13 +48,19 @@ impl Answers {
 
     fn try_share(&self, chat: &str) -> Result<()> {
         // whoever pressed Stop or closes Prometheus wants quiet: what is there comes with their next question
-        if matches!(self.store.chat(chat)?.last, Some(State::Stopped | State::Interrupted)) || self.go_on(chat)? {
+        let c = self.store.chat(chat)?;
+        if matches!(c.last, Some(State::Stopped | State::Interrupted)) {
+            return Ok(());
+        }
+        self.hand_down(&c)?;
+        if self.go_on(chat)? {
             return Ok(());
         }
         let mut next = vec![chat.to_string()];
         while let Some(chat) = next.pop() {
             // its threads are still at work, so this was not its last word
-            if self.unsettled(&self.store.chat(&chat)?) {
+            let c = self.store.chat(&chat)?;
+            if !c.asks && self.unsettled(&c) {
                 continue;
             }
             for giver in self.store.givers(&chat)? {
@@ -67,15 +73,22 @@ impl Answers {
         Ok(())
     }
 
-    /// Lets a chat go on with what its threads found. False when there is nothing for it to do.
+    /// Lets a chat go on with what its threads ask or found. False when there is nothing for it to do.
     fn go_on(&self, giver: &str) -> Result<bool> {
         let _one = self.one.lock().unwrap_or_else(|e| e.into_inner());
         if self.busy(giver) {
             // it is looked at again when that answer ends
             return Ok(true);
         }
+        if self.decide(giver, false)? {
+            return Ok(true);
+        }
         let brings = self.brings(giver, true)?;
         let c = self.store.chat(giver)?;
+        if c.asks {
+            // first it needs an answer itself
+            return Ok(false);
+        }
         // The person sees what failed and can go on with it. A thread with a job of its own has to say so itself.
         let worth = brings.iter().any(|b| b.answer.is_some()) || !brings.is_empty() && c.waits && self.failed(&brings)? && !self.store.givers(giver)?.is_empty();
         let model = c.model.as_deref().and_then(|m| self.hub.model(m).ok());
@@ -176,6 +189,11 @@ impl Answers {
     /// Stops everything this chat gave out, and what came of that.
     pub(crate) fn stop_jobs(&self, giver: &str) -> Result<()> {
         self.store.below(giver)?.iter().for_each(|t| self.stop(t));
+        // it may be about to decide something for one of them
+        let last = self.store.last_message(giver)?.filter(|_| self.busy(giver));
+        if last.map(|m| self.store.task_of(&m.id)).transpose()?.flatten().is_some_and(|q| q.written_by.as_deref() == Some(QUESTIONS)) {
+            self.stop(giver);
+        }
         Ok(())
     }
 
@@ -183,6 +201,9 @@ impl Answers {
     pub(crate) fn resume_jobs(&self, giver: &str) -> Result<()> {
         let _one = self.one.lock().unwrap_or_else(|e| e.into_inner());
         let mut next = self.store.given(giver, true)?;
+        if !self.busy(giver) {
+            self.decide(giver, true)?;
+        }
         while !next.is_empty() {
             let c = next.remove(0);
             if self.busy(&c.id) {
@@ -191,6 +212,7 @@ impl Answers {
             if c.waits {
                 // it goes on by itself once its own threads are done
                 next.extend(self.store.given(&c.id, true)?);
+                self.decide(&c.id, true)?;
                 continue;
             }
             let (false, Some(last), Some(model)) = (c.last == Some(State::Done), self.store.last_message(&c.id)?, &c.model) else { continue };

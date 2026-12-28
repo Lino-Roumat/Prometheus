@@ -1,7 +1,7 @@
 //! Messages that go for good: an answer that a newer one took the place of, and what the person deleted. A chat
 //! keeps one line of messages, so every message on another line goes, with all that hangs on it.
 
-use super::{files, links, messages, Brought, State, Store, JOB};
+use super::{files, links, messages, Brought, State, Store, JOB, QUESTIONS, REPLY};
 use crate::problem::{Problem, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::HashSet;
@@ -27,7 +27,7 @@ fn shared_out(db: &Connection, ids: &[String]) -> Result<(HashSet<String>, HashS
     let (mut given, mut brought) = (HashSet::new(), HashSet::new());
     for id in ids {
         given.extend(all::<Option<String>>(db, "SELECT json_extract(t.value, '$.chat') FROM steps s, json_each(s.shown, '$.threads') t WHERE s.message_id = ?1 AND s.tool = 'start_threads'", [id])?.into_iter().flatten());
-        let brings: Option<String> = db.query_row("SELECT brings FROM messages WHERE id = ?1", [id], |r| r.get(0))?;
+        let brings: Option<String> = db.query_row("SELECT CASE WHEN written_by IN (?2, ?3) THEN NULL ELSE brings END FROM messages WHERE id = ?1", [id, QUESTIONS, REPLY], |r| r.get(0))?;
         let brings: Vec<Brought> = brings.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         brought.extend(brings.into_iter().map(|b| b.thread));
     }

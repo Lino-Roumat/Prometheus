@@ -8,11 +8,14 @@ use serde::{Deserialize, Serialize};
 
 /// Who wrote a question, when it was not the person: a chat for one of its threads, or Prometheus when it brings
 /// results to the chat that gave the jobs, or a model that began a chat because the person asked for it, or when the
-/// person answered questions that outlived their answer.
+/// person answered questions that outlived their answer. A thread can ask the chat above it for a decision, and that
+/// one replies. Both have the words in their body, and in `brings` the answers they come from.
 pub const JOB: &str = "job";
 pub const RESULTS: &str = "results";
 pub const ASKED: &str = "asked";
 pub const ANSWERS: &str = "answers";
+pub const QUESTIONS: &str = "questions";
+pub const REPLY: &str = "reply";
 
 /// A thread that comes back with a question to the chat that gave it a job. What it found stays in the thread.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -87,6 +90,27 @@ impl Store {
         Ok(all)
     }
 
+    /// The chat that gave this thread the job it is on.
+    pub fn giver(&self, thread: &str) -> Result<Option<Chat>> {
+        let sql = format!("SELECT {} FROM chats WHERE id = (SELECT main_id FROM jobs WHERE thread_id = ?1 AND brought = 0 ORDER BY rowid DESC LIMIT 1)", chats::COLUMNS);
+        Ok(self.db().query_row(&sql, [thread], chats::read).optional()?)
+    }
+
+    /// What this answer is for, looking past what was decided on the way: by the person with a click, or by the chat
+    /// above that it had asked.
+    pub fn task_of(&self, answer: &str) -> Result<Option<Message>> {
+        let db = self.db();
+        let mut from = messages::load(&db, answer)?.parent_id;
+        while let Some(id) = from {
+            let q = messages::load(&db, &id)?;
+            if ![Some(ANSWERS), Some(REPLY)].contains(&q.written_by.as_deref()) {
+                return Ok(Some(q));
+            }
+            from = q.parent_id.map(|a| messages::load(&db, &a)).transpose()?.and_then(|a| a.parent_id);
+        }
+        Ok(None)
+    }
+
     /// Every thread below this chat with a job that is not done with.
     pub fn below(&self, giver: &str) -> Result<Vec<String>> {
         let db = self.db();
@@ -126,15 +150,21 @@ impl Store {
         head.map(|id| messages::load(&db, &id)).transpose()
     }
 
+    /// What the person asked last in a chat, when that was after this moment.
+    pub fn last_asked(&self, chat: &str, since: i64) -> Result<Option<String>> {
+        let sql = "SELECT body FROM messages WHERE chat_id = ?1 AND role = 'user' AND (written_by IS NULL OR written_by = ?3) AND created_at > ?2 AND body <> '' ORDER BY created_at DESC, rowid DESC LIMIT 1";
+        Ok(self.db().query_row(sql, params![chat, since, ASKED], |r| r.get(0)).optional()?)
+    }
+
     /// The place among all jobs when this answer is work that a chat gave: a higher number was given later. What
-    /// the thread writes once its own threads are back still belongs to its job. None when the person asked.
+    /// the thread writes once its own threads are back, or once something was decided, still belongs to its job. None when the person asked.
     pub fn job_number(&self, answer: &str) -> Result<Option<i64>> {
         let sql = "WITH RECURSIVE up (id, by) AS (
                      SELECT q.id, q.written_by FROM messages a JOIN messages q ON q.id = a.parent_id WHERE a.id = ?1
                      UNION ALL SELECT q.id, q.written_by FROM up JOIN messages here ON here.id = up.id JOIN messages a ON a.id = here.parent_id
-                       JOIN messages q ON q.id = a.parent_id WHERE up.by = ?3)
+                       JOIN messages q ON q.id = a.parent_id WHERE up.by IN (?3, ?4, ?5))
                    SELECT m.rowid FROM up JOIN messages m ON m.id = up.id WHERE up.by = ?2";
-        Ok(self.db().query_row(sql, [answer, JOB, RESULTS], |r| r.get(0)).optional()?)
+        Ok(self.db().query_row(sql, [answer, JOB, RESULTS, QUESTIONS, REPLY], |r| r.get(0)).optional()?)
     }
 
     /// A new chat with everything up to this answer. The chat it comes from stays as it is.
