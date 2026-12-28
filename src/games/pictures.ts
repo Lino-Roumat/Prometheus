@@ -4,6 +4,7 @@
 import { meant } from '../../libraries/sprites'
 import { colourOf } from '../../libraries/sprites/colours'
 import { mirrored, type Sprite } from '../../libraries/sprites/set'
+import { drawsSprites } from '../panel/libraries'
 import { inside } from './numbers'
 import { type Drawing, readyOf } from './pixels'
 import { hasInstead, shapesIn, signsIn, withShape, withSign } from './plain'
@@ -28,7 +29,7 @@ const ASKED = /(\bsprite(?:\.(?:url|walk))?\(\s*)(["'`])([\w #-]+)\2(?:(\s*,\s*)
 const MADE = /[ \t]*\bsprite\.make\(\s*(["'`])([\w -]+)\1\s*,\s*`([^`]*)`(?:\s*,\s*(["'`])([\w #]*)\4)?(?:\s*,\s*(\{[^{}]*\}))?\s*,?\s*\);?/g
 
 /** It is worth offering pictures for it. */
-export const isGame = (code: string) => /\bmakeGame\s*\(|\bPhaser\s*\.|ready-sprites\.js/.test(code) || (/<canvas\b/i.test(code) && /\bkey(?:down|up)\b/i.test(code))
+export const isGame = (code: string) => /\bmakeGame\s*\(|\bPhaser\s*\.|ready-sprites\.js/.test(code) || drawsSprites(code) || (/<canvas\b/i.test(code) && /\bkey(?:down|up)\b/i.test(code))
 export const hasKit = (code: string) => /\bmakeGame\s*\(\s*\{/.test(code)
 
 function looksIn(code: string): [number, number] | null {
@@ -102,15 +103,14 @@ export function withPicture(code: string, drawing: Drawing, use?: Use): string |
   return use ? withLook(code, use, look, drawing) : code
 }
 
+/** The page with the line that asks for the ready pictures, unless one of ours is there already. */
+export const withOurs = (code: string) => OURS.test(code) ? code : code.replace(/<script\b/i, '<script src="ready-sprites.js"></script>\n$&')
+
 /** Cut where a picture can be made: at the beginning of the first script after ours. Ours is put in when it is missing. */
 function placeFor(code: string): [string, string] | null {
-  let ours = OURS.exec(code)
-  if (!ours) {
-    const first = /<script\b/i.exec(code)
-    if (!first) return null
-    code = `${code.slice(0, first.index)}<script src="ready-sprites.js"></script>\n${code.slice(first.index)}`
-    ours = OURS.exec(code)!
-  }
+  code = withOurs(code)
+  const ours = OURS.exec(code)
+  if (!ours) return null
   const after = ours.index + ours[0].length
   const next = /<script\b(?![^>]*\bsrc\s*=)[^>]*>/i.exec(code.slice(after))
   if (!next) return null

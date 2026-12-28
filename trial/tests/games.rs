@@ -51,7 +51,7 @@ async fn a_game_without_the_kit_hears_of_the_ready_pictures() {
         t.world.state.questions("strata").pop().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].to_string()
     };
     let said = asked("Can the enemies look like skeletons?").await;
-    assert!(said.contains("ready-sprites.js") && said.contains("pen.drawImage(sprite(") && said.contains("dragon") && said.ends_with("Can the enemies look like skeletons?\""), "{said}");
+    assert!(said.contains("sprite is there already") && said.contains("pen.drawImage(sprite(") && said.contains("dragon") && said.ends_with("Can the enemies look like skeletons?\""), "{said}");
     assert_eq!(asked("Make it faster").await, "\"Make it faster\"");
 
     // in the project's files as well

@@ -93,6 +93,11 @@ const RUNS = /^(?:module|text\/(?:babel|jsx|component))$/i
 /** Light was counted in another way before this version of Three.js. */
 const NEW_LIGHT = 155
 
+/** It draws ready pictures. They are brought also without the line that asks for them, because a small model that was told
+ *  to add this line wrote it over the beginning of its script. */
+export const drawsSprites = (page: string) =>
+  /(?<![.\w$])sprite(?:\.(?:url|walk|make|instead))?\(\s*["'`{]/.test(page) && !/\b(?:function|const|let|var|class)\s+sprite\b/.test(page)
+
 /** The page without the addresses of libraries, and the marks in front of it that bring them in. */
 export function withLibraries(html: string): { marks: string; html: string } {
   const load = new Set<string>()
@@ -137,6 +142,7 @@ export function withLibraries(html: string): { marks: string; html: string } {
   })
   html = html.replace(/@import\s+(?:url\(\s*)?["']?(?:https?:)?\/\/fonts\.[^;"']+["']?\s*\)?\s*;/gi, gone)
   if (jsx) ['react', 'jsx'].forEach((l) => load.add(l))
+  if (!load.has('game-kit') && drawsSprites(html)) load.add('ready-sprites')
 
   const files = ORDER.filter((l) => load.has(l)).map((l) => `<script library="${l}"></script>`)
   if (three < NEW_LIGHT) files.push('<script>__prometheus.oldThree()</script>')
