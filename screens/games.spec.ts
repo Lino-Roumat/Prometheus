@@ -76,3 +76,43 @@ test('pointing at something in a game tells the model what it is', async ({ page
   await expect(page.getByRole('article').last()).toContainText('sprite "hero"')
   await expect(page.getByRole('article').last()).toContainText('It is the sign "@" of the map, in its row')
 })
+
+const swap = (find: string, put: string) => `\`\`\`html\n<<<<<<< SEARCH\n${find}\n=======\n${put}\n>>>>>>> REPLACE\n\`\`\``
+
+test.describe('made by a model', () => {
+  test.setTimeout(70_000)
+
+  test('a model begins with a ready game, and it is played out of sight before the answer ends', async ({ page, open }) => {
+    await open('strata')
+    const [wrong, slower] = [swap('  flyerSpeed: 999,', '  flyerSpeed: 40,'), swap('  flyerSpeed: 110,', '  flyerSpeed: 40,')]
+    await ask(page, `Build a jump and run with slow bees. Use: start_game {"kind":"jump","look":"pixel","title":"Bee day"} Then say: ${swap('  lives: 3,', '  lives: 5,')}\n\n${wrong} || ${slower}\n\nRun to the flag.`)
+    // it can be played while the model goes on
+    await expect(panel(page).getByRole('heading', { name: 'Bee day' })).toBeVisible({ timeout: 15_000 })
+    await expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 40_000 })
+    await expect(panel(page)).toContainText('2 of 2')
+    await expect.poll(() => run<string>(page, 'JSON.stringify([GAME.lives, GAME.flyerSpeed, GAME.look])').catch(() => ''), { timeout: 10_000 }).toBe('[5,40,"pixel"]')
+    await expect(answer(page)).toContainText('Run to the flag.')
+    await answer(page).getByRole('button', { name: /^Worked for/ }).click()
+    await expect(answer(page)).toContainText('Began with a jump and run that already works')
+    await expect(answer(page)).toContainText('Played the game and found a problem')
+    await expect(answer(page)).toContainText('Played the game, and nothing broke')
+  })
+
+  test.describe('with a mistake', () => {
+    test.use({ broken: true })
+
+    test('a mistake in a game goes back to the model, and it can play by itself', async ({ page, open }) => {
+      await open('strata')
+      const [broken, right] = [swap("  music(GAME.music)", '  musik(GAME.music)'), swap('  musik(GAME.music)', '  music(GAME.music)')]
+      await ask(page, `Build a jump and run. Use: start_game {"kind":"jump"} then try_game {"script":"await press('ArrowRight', 500); return look()"} Then say: ${broken} || ${right}`)
+      await expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 45_000 })
+      await answer(page).getByRole('button', { name: /^Worked for/ }).click()
+      await answer(page).getByText('Played the game, and nothing broke').first().click()
+      await expect(answer(page)).toContainText('"onGround":true')
+      await answer(page).getByText('Played the game and found a problem').click()
+      await expect(answer(page)).toContainText('musik is not defined')
+      await expect.poll(() => run<number>(page, 'time()').catch(() => 0), { timeout: 10_000 }).toBeGreaterThan(0)
+      await expect(panel(page)).not.toContainText('doesn’t work')
+    })
+  })
+})
