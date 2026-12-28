@@ -1,7 +1,7 @@
 //! What is published on GitHub, and getting it. Only this file chooses the release, its address and where it goes.
 //! It trusts GitHub's HTTPS API and the project's release workflow, never an address from a chat.
 
-use super::{invalid, newer, Release, Source, CURRENT};
+use super::{invalid, newer, Publisher, Release, Source, CURRENT};
 use crate::problem::{Problem, Result};
 use async_trait::async_trait;
 use reqwest::{redirect, Client};
@@ -97,8 +97,8 @@ pub struct GitHub;
 
 #[async_trait]
 impl Source for GitHub {
-    fn accepts_publisher(&self, path: &Path) -> bool {
-        super::publisher::check(path)
+    fn publisher(&self, path: &Path, patience: Duration) -> Publisher {
+        super::publisher::check(path, patience)
     }
 
     async fn latest(&self) -> Result<Option<Release>> {

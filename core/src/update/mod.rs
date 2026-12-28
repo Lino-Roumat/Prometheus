@@ -12,6 +12,7 @@ mod shelf;
 mod publisher;
 
 pub use github::GitHub;
+pub use publisher::Publisher;
 pub(crate) use github::comes_from;
 
 use crate::backup;
@@ -31,6 +32,12 @@ pub(crate) const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// The start of the app has enough to do already.
 const FIRST_LOOK: Duration = Duration::from_secs(20);
 const NEXT_LOOK: Duration = Duration::from_secs(4 * 3600);
+/// How long Windows may take to say who made an installer: at a start nothing is on the screen meanwhile, and after
+/// the button every screen says that the app restarts.
+const AT_START: Duration = Duration::from_secs(15);
+const ASKED: Duration = Duration::from_secs(45);
+/// At so many starts one version waits for that answer. After them only the button is left.
+const STARTS: u32 = 3;
 
 fn invalid() -> Problem {
     Problem::new("update_unverified")
@@ -82,7 +89,7 @@ impl Release {
 #[async_trait]
 pub trait Source: Send + Sync {
     /// Only after the digest matches, with the installer still locked for reading.
-    fn accepts_publisher(&self, path: &Path) -> bool;
+    fn publisher(&self, path: &Path, patience: Duration) -> Publisher;
     /// The newest version, when it is newer than this one.
     async fn latest(&self) -> Result<Option<Release>>;
     /// Writes its installer to a new file and checks it. `got` hears how many bytes there are so far.
@@ -112,7 +119,7 @@ pub struct Went {
     pub well: bool,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Update {
     #[serde(flatten)]
     pub stage: Stage,
@@ -251,36 +258,45 @@ impl Updates {
     /// Starts the installer of the version that is ready. It waits for the app to close, and opens it again.
     /// The saved data must have been copied before.
     pub fn start(&self) -> Result<()> {
+        self.launch(ASKED, || Ok(()))
+    }
+
+    fn launch(&self, patience: Duration, copy: impl FnOnce() -> Result<()>) -> Result<()> {
         let ready = self.shelf.waiting().ok_or_else(invalid)?;
-        self.shelf.start(&ready, self.source.as_ref())
+        self.shelf.start(&ready, self.source.as_ref(), patience, copy)
     }
 
     /// Puts in what is ready before the app opens. Yes when the app must close for it.
-    /// Each version is tried once this way, so that one that can't go in never keeps the app from opening.
+    /// Each version is tried once this way, so that one that can't go in never keeps the app from opening. When
+    /// Windows gave no answer about its publisher, it waits for the next start.
     pub fn at_start(&self, data: &Path) -> bool {
-        let ready = self.shelf.waiting().is_some_and(|r| !self.shelf.tried(&r));
+        let ready = self.shelf.waiting().is_some_and(|r| !self.shelf.tried(&r)) && self.shelf.unchecked() < STARTS;
+        if !ready { return false }
         // whatever is wrong with the data is looked at when the app opens
-        if !ready || !copied(data).unwrap_or(false) { return false }
-        match self.start() {
-            Ok(()) => true,
-            Err(problem) => {
-                if problem.code == "update_publisher" {
-                    self.state().stage = Stage::Trouble { problem };
-                }
-                false
-            }
+        let Ok(Some(store)) = saved(data) else { return false };
+        // made only once the installer is good: few of these copies are kept, so one in vain costs an older one
+        let copy = move || match backup::before_update(&store, &data.join("copies"))? {
+            true => Ok(()),
+            false => Err(Problem::new("update_backup")),
+        };
+        match self.launch(AT_START, copy) {
+            Ok(()) => return true,
+            Err(problem) if problem.code == "update_publisher" => self.state().stage = Stage::Trouble { problem },
+            Err(problem) if problem.code == "update_unchecked" => self.shelf.note_unchecked(),
+            Err(_) => {}
         }
+        false
     }
 }
 
-/// Makes the copy before an update while nothing is open yet. No when the person wants to choose the moment.
-fn copied(data: &Path) -> Result<bool> {
+/// The saved data, while nothing is open yet. None when there is none, or when the person wants to choose the moment.
+fn saved(data: &Path) -> Result<Option<Store>> {
     let file = data.join("prometheus.db");
     if !file.try_exists()? {
-        return Ok(false);
+        return Ok(None);
     }
     let store = Store::open(&file)?;
-    Ok(wanted(&store)? && backup::before_update(&store, &data.join("copies"))?)
+    Ok(wanted(&store)?.then_some(store))
 }
 
 /// Whether new versions come by themselves. They do unless the person turned that off.
