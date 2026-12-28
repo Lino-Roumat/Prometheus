@@ -1,19 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { isGame } from '../games/pictures'
+import { Share } from '../games/Share'
 import { SoundMaker } from '../games/SoundMaker'
 import { SpriteMaker } from '../games/SpriteMaker'
-import { whole } from '../games/whole'
+import { whole } from '../games/alone'
 import { shell } from '../host'
+import { onPhone } from '../phone/on'
 import { attempt } from '../store'
 import { text } from '../text'
 import { Button, CopyButton, IconButton } from '../ui/parts'
 import { titleOf } from './Card'
 import { ChangeBar, usePointing } from './ChangeBar'
 import type { Item } from './items'
-import { fileName } from './page'
+import { fileName, writtenPage } from './page'
 import { PageView } from './PageView'
 
 const t = text.panel
+const MAKERS = { sprites: SpriteMaker, sounds: SoundMaker }
 
 function SaveButton({ item, content }: { item: Item; content: string }) {
   const [done, setDone] = useState(false)
@@ -66,27 +69,31 @@ export function ItemView({ items, item, version, at, count, go, can, saves = tru
   const v = item.versions[version]!
   const title = titleOf(item)
   const pointing = usePointing(item, v.content)
-  const [makes, setMakes] = useState<'sprites' | 'sounds' | null>(null)
-  const Maker = makes === 'sounds' ? SoundMaker : SpriteMaker
+  const game = item.kind === 'web' && isGame(v.content)
+  const [makes, setMakes] = useState<keyof typeof MAKERS | null>(null)
+  const Maker = makes && MAKERS[makes]
+  const [shares, setShares] = useState(false)
   return (
     <>
       {head(title, (
         <>
           <Versions at={at} count={count} go={go} />
           {can && <IconButton icon="point" label={pointing.on ? t.point.close : t.point.open} aria-pressed={pointing.on} onClick={() => pointing.turn(!pointing.on)} />}
-          {can && item.kind === 'web' && isGame(v.content) && <>
+          {can && game && <>
             <IconButton icon="sprite" label={text.sprites.open} onClick={() => setMakes('sprites')} />
             <IconButton icon="sound" label={text.sounds.open} onClick={() => setMakes('sounds')} />
           </>}
-          <CopyButton value={v.content} label={text.copy} />
-          {saves && <SaveButton key={v.ref} item={item} content={v.content} />}
+          {/* a phone has no room for all of them, and nobody writes a game there */}
+          {!(onPhone && game) && <CopyButton value={v.content} label={text.copy} />}
+          {saves && (game ? <IconButton icon="share" label={text.share.open} onClick={() => setShares(true)} /> : <SaveButton key={v.ref} item={item} content={v.content} />)}
         </>
       ))}
       {at < count - 1 && <div className="panel-note"><span>{t.isOlder}</span><Button onClick={() => go(count - 1)}>{t.toLatest}</Button></div>}
       {v.cut && <div className="panel-note"><span>{t.cutAbout}</span></div>}
       {note}
       {pointing.runs ? <PageView items={items} item={item} version={version} title={title} repairs={at === count - 1 && (can || v.cut || item.changing)} pointing={pointing} /> : <div ref={pointing.box} className="panel-piece">{children}</div>}
-      {makes && <Maker item={item} code={v.content} title={title} onClose={() => setMakes(null)} />}
+      {Maker && <Maker item={item} code={v.content} title={title} onClose={() => setMakes(null)} />}
+      {shares && <Share item={item} page={writtenPage(items, item, version)} title={title} can={can} onClose={() => setShares(false)} />}
       {can && pointing.on && <ChangeBar item={item} pointing={pointing} />}
     </>
   )

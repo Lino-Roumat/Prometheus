@@ -5,7 +5,7 @@ import { button, part, show } from './screen'
 import type { Words } from './words'
 
 /** Inside Prometheus the app writes changed numbers into the game. In the window of the Play button nobody hears us. */
-const inPreview = () => '__prometheus' in window
+const inPreview = () => { const app = (window as { __prometheus?: { alone?: boolean } }).__prometheus; return !!app && !app.alone }
 export const beingMade = () => inPreview() || location.hostname === 'play.localhost' || /[?&]tune\b/.test(location.search)
 
 /** Says to Prometheus what is different, by name: what the code says, and what it is now. See `src/panel/creation.ts`. */

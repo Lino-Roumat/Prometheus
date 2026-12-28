@@ -8,6 +8,7 @@ import { eyes } from './eyes'
 import { files } from './files'
 import { links } from './links'
 import { games } from './games'
+import { share } from './share'
 import { sounds } from './sounds'
 import { sprites } from './sprites'
 import { github } from './github'
@@ -47,6 +48,7 @@ export const en = {
   files,
   links,
   games,
+  share,
   sounds,
   sprites,
   github,

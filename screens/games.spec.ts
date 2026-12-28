@@ -69,8 +69,9 @@ test('numbers that feel right with the sliders go into the game, and the model k
   await expect(score(page)).toContainText('Lives 5')
 
   // outside of Prometheus nobody brings the kit, so it goes along
-  await panel(page).getByRole('button', { name: 'Save to your PC' }).click()
-  await expect(panel(page).getByRole('button', { name: 'Saved' })).toBeVisible()
+  await panel(page).getByRole('button', { name: 'Share your game' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save the game' }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Saved' })).toBeVisible()
   const saved = (await (await page.request.get(`${address}/api/shell/save_text`)).json()) as { args: { name: string; text: string } }[]
   const { name, text } = saved.at(-1)!.args
   expect(name).toBe('Coin Hop.html')

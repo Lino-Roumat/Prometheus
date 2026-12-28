@@ -1,4 +1,4 @@
-import { menu, test } from './phones'
+import { menu, test, wishes } from './phones'
 import { expect } from './run'
 
 test('a phone begins a game, plays it by touch, and keeps its numbers', async ({ add }) => {
@@ -50,7 +50,7 @@ test('a phone draws a sprite with a finger', async ({ add }) => {
   await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
 })
 
-test('a phone chooses a sound with a finger', async ({ add }) => {
+test('a phone chooses a sound with a finger, and shares the game', async ({ add }) => {
   const { phone } = await add('strata')
   await menu(phone, 'Creations')
   await phone.getByRole('button', { name: 'Make a game' }).tap()
@@ -69,4 +69,17 @@ test('a phone chooses a sound with a finger', async ({ add }) => {
   await maker.getByRole('button', { name: 'Keep it in the game' }).tap()
   await expect(maker).toHaveCount(0)
   await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
+
+  // what is saved on the phone is the whole game
+  const row = (name: string) => phone.getByRole('button', { name, exact: true }).last().boundingBox().then((b) => Math.round(b!.y))
+  expect(await row('Share your game')).toBe(await row('Close the panel'))
+  await phone.getByRole('button', { name: 'Share your game' }).tap()
+  const share = phone.getByRole('dialog', { name: 'Share your game' })
+  await expect(share).toContainText(' MB')
+  if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/share-phone.png` })
+  await share.getByRole('button', { name: 'Save the game' }).tap()
+  await expect(share.getByRole('button', { name: 'Saved' })).toBeVisible()
+  const [, save] = await wishes(phone)
+  expect(save).toMatchObject({ do: 'save', name: 'Lost Key.html' })
+  expect(save!.text).toContain('Frank Force')
 })

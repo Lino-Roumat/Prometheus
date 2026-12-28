@@ -14,3 +14,17 @@ dialog.new-game { width: min(56rem, calc(100vw - 32px)); max-width: none; }
 [data-on='phone'] .starters button { flex-direction: row; }
 [data-on='phone'] .starters svg { width: 38%; aspect-ratio: auto; min-height: 96px; }
 [data-on='phone'] .starters span { flex: 1; align-content: center; }
+
+/* Giving a game to others. */
+dialog.share { width: min(38rem, calc(100vw - 32px)); max-width: none; }
+.share header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.share section { display: flex; flex-direction: column; gap: 10px; line-height: 1.55; }
+.share section + section { padding-top: 20px; border-top: 1px solid var(--line); }
+.share h3 { font: 500 1rem/1.3 var(--head); }
+.share ol { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 6px; }
+.share ol li::marker { color: var(--mu); }
+.share .cannot { color: var(--mu); }
+.share-row, .share-keys { display: flex; align-items: center; gap: 12px; }
+.share-keys { justify-content: space-between; }
+.share-keys > button { flex: none; }
+[data-on='phone'] .share-keys { flex-direction: column; align-items: flex-start; }
