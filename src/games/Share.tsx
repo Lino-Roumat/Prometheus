@@ -3,20 +3,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { draw } from '../../libraries/sprites'
 import { colourOf } from '../../libraries/sprites/colours'
-import { chosenModel } from '../chosen'
-import { isFile } from '../files/item'
 import { shell } from '../host'
-import { useAsked } from '../panel/home'
 import type { Item } from '../panel/items'
 import { fileName } from '../panel/page'
-import { withParts } from '../panel/pointed'
-import { usePanel } from '../panel/state'
-import { attempt, useApp } from '../store'
+import { attempt } from '../store'
 import { text } from '../text'
 import { Button, Dialog, IconButton } from '../ui/parts'
-import { alone, fetched, forFingers } from './alone'
+import { alone, fetched } from './alone'
 import './games.css'
 import { drawingOf, madeIn, usesIn } from './pictures'
+import { AddTouch } from './AddTouch'
+import { forFingers } from './touch'
 
 const t = text.share
 const SITE = 'https://itch.io'
@@ -31,20 +28,14 @@ function iconOf(code: string): string {
   return ''
 }
 
-export function Share({ item, page, title, can, onClose }: { item: Item; page: string; title: string; can: boolean; onClose: () => void }) {
+/** `code` is what the model wrote, and `page` the same with the other files it is made of. */
+export function Share({ item, code, page, title, can, onClose }: { item: Item; code: string; page: string; title: string; can: boolean; onClose: () => void }) {
   const [file, setFile] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   useEffect(() => void attempt(alone(page, { title, icon: iconOf(page) })).then((all) => all && setFile(all)), [page, title])
   const { sites, files } = useMemo(() => fetched(page), [page])
-  const { ask } = usePanel()
-  const asked = useAsked(item)
-  const model = useApp(chosenModel)
-  const writing = useApp((s) => !!s.open && s.busy.includes(s.open.chat.id))
   // false when the person closed the window without saving
   const save = async () => setSaved((await attempt(shell<boolean>('save_text', { name: fileName(item, title), text: file! }))) === true)
-  const addKeys = async () => {
-    if (model && (await ask(withParts(t.keysWords, [], asked, isFile(item)), model))) onClose()
-  }
   return (
     <Dialog title={t.open} onClose={onClose} className="share">
       <header><div><h2>{t.open}</h2><p className="muted">{t.about}</p></div><IconButton icon="close" label={text.close} onClick={onClose} /></header>
@@ -63,7 +54,7 @@ export function Share({ item, page, title, can, onClose }: { item: Item; page: s
         <p>{t.onlineAbout}</p>
         <ol>{t.steps.map((s) => <li key={s}>{s}</li>)}</ol>
         <div className="share-row"><Button onClick={() => void attempt(shell('open_link', { url: SITE }))}>{t.site}</Button></div>
-        {!forFingers(page) && <div className="share-keys"><p className="cannot">{t.keys}</p>{can && <Button disabled={!model || writing} onClick={() => void addKeys()}>{t.keysAsk}</Button>}</div>}
+        {!forFingers(page) && <div className="share-keys"><p className="cannot">{t.keys}</p>{can && <AddTouch item={item} code={code} page={page} title={title} onDone={onClose} />}</div>}
       </section>
     </Dialog>
   )

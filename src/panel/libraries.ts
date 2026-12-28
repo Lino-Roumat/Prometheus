@@ -17,6 +17,8 @@ const KIT = { load: ['phaser', 'game-kit'], is: 'phaser' }
 const SPRITES = { load: ['ready-sprites'], is: 'ready-sprites' }
 /** Ready sounds and music, in the same way. */
 const SOUNDS = { load: ['ready-sounds'], is: 'ready-sounds' }
+/** Buttons on a touch screen, for games that listen to keys. */
+const TOUCH = { load: ['touch-keys'], is: 'touch-keys' }
 const KNOWN: Record<string, Known> = {
   react: REACT,
   'react-dom': { load: ['react'], is: 'react-dom' },
@@ -35,6 +37,8 @@ const KNOWN: Record<string, Known> = {
   'ready-sprites.js': SPRITES,
   'ready-sounds': SOUNDS,
   'ready-sounds.js': SOUNDS,
+  'touch-keys': TOUCH,
+  'touch-keys.js': TOUCH,
   'chart.js': { load: ['chart'], is: 'chart' },
   d3: { load: ['d3'], is: 'd3' },
   mermaid: { load: ['mermaid'], is: 'mermaid' },
@@ -44,11 +48,11 @@ const KNOWN: Record<string, Known> = {
   'font-awesome': AWESOME,
   '@fortawesome/fontawesome-free': AWESOME,
 }
-const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', 'ready-sprites', 'ready-sounds', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
+const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', 'ready-sprites', 'ready-sounds', 'touch-keys', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
 
 /** The library behind an address on the internet or a name in an import. */
 export function knownAt(address: string): Known | null {
-  const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=(?:game-kit|ready-sprites|ready-sounds)\.js$)/, '')
+  const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=(?:game-kit|ready-sprites|ready-sounds|touch-keys)\.js$)/, '')
   if (/^[./]/.test(at) && !at.startsWith('//')) return null
   const web = /^(?:https?:)?\/\/([^/]+)\/?(.*)$/i.exec(at)
   if (!web) return byName(at)
@@ -105,6 +109,8 @@ export const drawsSprites = (page: string) => /(?<![.\w$])sprite(?:\.(?:url|walk
 export const makesSounds = (page: string) =>
   /(?<![.\w$])ready(?:Sound|Music)\(/.test(page) || ['sound', 'music'].some((what) => new RegExp(`(?<![.\\w$])${what}(?:\\.make)?\\(\\s*["'\`]`).test(page) && !own(what).test(page))
 
+export const touchesKeys = (page: string) => /(?<![.\w$])touchKeys\(/.test(page) && !own('touchKeys').test(page)
+
 /** The page without the addresses of libraries, and the marks in front of it that bring them in. */
 export function withLibraries(html: string): { marks: string; html: string } {
   const load = new Set<string>()
@@ -151,6 +157,7 @@ export function withLibraries(html: string): { marks: string; html: string } {
   if (jsx) ['react', 'jsx'].forEach((l) => load.add(l))
   if (!load.has('game-kit') && drawsSprites(html)) load.add('ready-sprites')
   if (!load.has('game-kit') && makesSounds(html)) load.add('ready-sounds')
+  if (touchesKeys(html)) load.add('touch-keys')
 
   const files = ORDER.filter((l) => load.has(l)).map((l) => `<script library="${l}"></script>`)
   if (three < NEW_LIGHT) files.push('<script>__prometheus.oldThree()</script>')

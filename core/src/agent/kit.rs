@@ -9,10 +9,11 @@ use regex::Regex;
 use std::sync::{Arc, LazyLock};
 
 /// The files, what each is put together from, and what it is.
-const FILES: [(&str, &[&str], &str); 3] = [
+const FILES: [(&str, &[&str], &str); 4] = [
     ("game-kit.js", &["phaser", "game-kit"], "the kit and Phaser 4"),
     ("ready-sprites.js", &["ready-sprites"], "the ready pictures"),
     ("ready-sounds.js", &["ready-sounds"], "the ready sounds"),
+    ("touch-keys.js", &["touch-keys"], "the buttons for a touch screen"),
 ];
 /// Finds a file of the interface, where the libraries are.
 pub type ScreenFile = Arc<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
@@ -33,17 +34,20 @@ fn used(what: &str, guide: &str) -> String {
     format!("/*!\n{what} of Prometheus. Don't change this file. How to use it:\n\n{}\n*/\n", guide.replace("*/", "* /"))
 }
 
+const TOUCH: &str = "touchKeys('ArrowLeft', 'ArrowRight', 'Space') at the end of the page shows a button for each key on a touch screen. While one is held it does what the key does. touchKeys('ArrowLeft', 'p', { p: 'Potion' }) gives one a name.";
+
 fn guide(name: &str) -> String {
     match name {
         "game-kit.js" => GUIDE.clone(),
         "ready-sounds.js" => used("Ready sounds and music", &sounds::GUIDE),
+        "touch-keys.js" => used("Buttons on a touch screen for a game that listens to keys", TOUCH),
         _ => used("Ready pixel pictures", &pictures::GUIDE),
     }
 }
 
 /// Where the page expects each of them, as the page writes it.
 fn wanted(page: &str) -> impl Iterator<Item = (&str, &str)> {
-    static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)<script\b[^>]*\bsrc\s*=\s*["']?(?:\./)*((?:[\w-]+/)*((?:game-kit|ready-sprites|ready-sounds)\.js))\b"#).unwrap());
+    static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)<script\b[^>]*\bsrc\s*=\s*["']?(?:\./)*((?:[\w-]+/)*((?:game-kit|ready-sprites|ready-sounds|touch-keys)\.js))\b"#).unwrap());
     TAG.captures_iter(page).filter_map(|c| Some((c.get(1)?.as_str(), c.get(2)?.as_str())))
 }
 

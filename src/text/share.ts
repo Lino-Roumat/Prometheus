@@ -22,8 +22,13 @@ export const share = {
   site: 'Open itch.io',
   /** Without this a phone can't play it. */
   keys: 'So far this game only listens to a keyboard. On a phone nobody could play it.',
-  keysAsk: 'Add touch buttons',
-  keysWords: 'Add buttons on the screen for every key this game uses, large enough for a thumb. They show only on a screen that is touched, and work while they are held. The keys go on working.',
+  /** The same on the phone, above the game. */
+  keysHere: 'This game only listens to a keyboard.',
+  keysAdd: 'Add touch buttons',
+  keysAsked: (title: string) => `Add touch buttons to “${title}”.`,
+  keysSaid: (swap: string) => `Done. On a phone the game has buttons for its keys now.\n\n\`\`\`html\n${swap}\n\`\`\``,
+  /** For a model, when we can't read in the code which keys there are. */
+  keysWords: 'Add buttons on the screen for every key this game uses. Put this at the end of the page, with the keys of this game: <script>touchKeys(\'ArrowLeft\', \'ArrowRight\', \'Space\')</script>. touchKeys is there already and makes the buttons.',
   sites: (all: string[]) => `It still needs the internet, for ${all.join(', ')}.`,
   files: (all: string[]) => `It asks for files that aren’t in it: ${all.join(', ')}.`,
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { alone, fetched, forFingers, whole } from './alone'
+import { alone, fetched, whole } from './alone'
 
 beforeEach(() => void vi.stubGlobal('fetch', async (at: string) => new Response(`/* ${at.replace('/libraries/', '')} $& */`)))
 afterEach(() => void vi.unstubAllGlobals())
@@ -11,6 +11,7 @@ test('a game that leaves Prometheus takes with it what it counts on', async () =
   // also when nobody wrote that it needs them
   expect(await whole(`<html><head lang="en"></head><script>sprite('bat')</script></html>`)).toBe(`<!doctype html><html><head lang="en">\n${META}\n<script>/* ready-sprites.js $& */</script>\n</head><script>sprite('bat')</script></html>`)
   expect(await whole(`<script>sound('coin')</script>`)).toContain('/* ready-sounds.js $& */')
+  expect(await whole(`<script>touchKeys('a')</script>`)).toContain('/* touch-keys.js $& */')
   // a page of another kind is what was written
   for (const page of ['<script>let a = 1</script>', '<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>']) expect(await whole(page)).toBe(page)
 })
@@ -30,9 +31,4 @@ test('what a game still fetches is told', () => {
 <script>const a = new Audio('https://sounds.net/x.mp3'); b.src = "enemy.png"; this.load.image('sky', 'assets/sky.png'); go('level.one'); c.src = \`\${name}.png\`</script>`
   expect(fetched(page)).toEqual({ sites: ['pics.org', 'sounds.net'], files: ['hero.png', 'enemy.png', 'assets/sky.png'] })
   expect(fetched('<a href="https://a.org">a</a><script>makeGame({})</script>')).toEqual({ sites: [], files: [] })
-})
-
-test('a game that only listens to keys is none for a phone', () => {
-  const keys = "addEventListener('keydown', go)"
-  expect([keys, `${keys}; addEventListener('touchstart', go)`, 'makeGame({})', 'onclick = go'].map(forFingers)).toEqual([false, true, true, true])
 })

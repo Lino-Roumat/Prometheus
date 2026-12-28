@@ -1,4 +1,4 @@
-import { menu, test, wishes } from './phones'
+import { menu, say, test, wishes } from './phones'
 import { expect } from './run'
 
 test('a phone begins a game, plays it by touch, and keeps its numbers', async ({ add }) => {
@@ -82,4 +82,42 @@ test('a phone chooses a sound with a finger, and shares the game', async ({ add 
   const [, save] = await wishes(phone)
   expect(save).toMatchObject({ do: 'save', name: 'Lost Key.html' })
   expect(save!.text).toContain('Frank Force')
+})
+
+/** The way models write one: only for a keyboard, and wider than a phone. */
+const CAVE = `Write this:
+\`\`\`html
+<!doctype html><title>Cave</title><p id="at"></p><canvas id="map" width="640" height="480"></canvas>
+<script>
+const hero = { x: 5, y: 5, held: 0 }
+const show = () => { at.textContent = hero.x + ' ' + hero.y + ' ' + hero.held }
+addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') hero.x++
+  if (e.key === 'ArrowUp') hero.y--
+  if (e.code === 'Space') hero.held++
+  show()
+})
+show()
+</script>
+\`\`\``
+
+test('a game for a keyboard gets touch buttons, and can be played on a phone', async ({ add }) => {
+  const { phone } = await add('strata')
+  await say(phone, CAVE)
+  await phone.getByRole('button', { name: /^Cave/ }).tap()
+  const game = phone.getByRole('complementary', { name: 'Side panel' }).frameLocator('iframe')
+  await expect(game.locator('#at')).toHaveText('5 5 0')
+  await phone.getByRole('button', { name: 'Add touch buttons' }).tap()
+  await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
+  await expect(phone.getByRole('button', { name: 'Add touch buttons' })).toHaveCount(0)
+  await game.getByRole('button', { name: 'right' }).tap()
+  await game.getByRole('button', { name: 'up', exact: true }).tap()
+  await expect(game.locator('#at')).toHaveText('6 4 0')
+  // held like a key, it goes on
+  const space = game.getByRole('button', { name: 'Space' })
+  await space.dispatchEvent('pointerdown', { pointerId: 1 })
+  await expect.poll(async () => Number((await game.locator('#at').innerText()).split(' ')[2])).toBeGreaterThan(3)
+  await space.dispatchEvent('pointerup', { pointerId: 1 })
+  expect(await game.locator('#map').evaluate((c) => c.getBoundingClientRect().width)).toBeLessThanOrEqual(412)
+  if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/touch-keys.png` })
 })

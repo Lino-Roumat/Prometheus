@@ -1,8 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { isGame } from '../games/pictures'
 import { Share } from '../games/Share'
 import { SoundMaker } from '../games/SoundMaker'
 import { SpriteMaker } from '../games/SpriteMaker'
+import { AddTouch } from '../games/AddTouch'
+import { forFingers } from '../games/touch'
 import { whole } from '../games/alone'
 import { shell } from '../host'
 import { onPhone } from '../phone/on'
@@ -72,6 +74,7 @@ export function ItemView({ items, item, version, at, count, go, can, saves = tru
   const game = item.kind === 'web' && isGame(v.content)
   const [makes, setMakes] = useState<keyof typeof MAKERS | null>(null)
   const Maker = makes && MAKERS[makes]
+  const page = useMemo(() => (game ? writtenPage(items, item, version) : ''), [game, items, item, version])
   const [shares, setShares] = useState(false)
   return (
     <>
@@ -91,9 +94,10 @@ export function ItemView({ items, item, version, at, count, go, can, saves = tru
       {at < count - 1 && <div className="panel-note"><span>{t.isOlder}</span><Button onClick={() => go(count - 1)}>{t.toLatest}</Button></div>}
       {v.cut && <div className="panel-note"><span>{t.cutAbout}</span></div>}
       {note}
+      {onPhone && can && game && !v.live && !forFingers(page) && <div className="panel-note"><span>{text.share.keysHere}</span><AddTouch item={item} code={v.content} page={page} title={title} /></div>}
       {pointing.runs ? <PageView items={items} item={item} version={version} title={title} repairs={at === count - 1 && (can || v.cut || item.changing)} pointing={pointing} /> : <div ref={pointing.box} className="panel-piece">{children}</div>}
       {Maker && <Maker item={item} code={v.content} title={title} onClose={() => setMakes(null)} />}
-      {shares && <Share item={item} page={writtenPage(items, item, version)} title={title} can={can} onClose={() => setShares(false)} />}
+      {shares && <Share item={item} code={v.content} page={page} title={title} can={can} onClose={() => setShares(false)} />}
       {can && pointing.on && <ChangeBar item={item} pointing={pointing} />}
     </>
   )

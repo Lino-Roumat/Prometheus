@@ -72,6 +72,7 @@ test('a game with a library from the internet has it inside, and hears what it m
   await expect(alone.locator('#out')).toHaveText('works')
   await elsewhere.close()
 
+  // it says nothing about which keys it means, so a model is asked
   await share(page).getByRole('button', { name: 'Add touch buttons' }).click()
   await expect(share(page)).toHaveCount(0)
   await expect(page.locator('.bubble').last()).toContainText('Add buttons on the screen for every key this game uses')

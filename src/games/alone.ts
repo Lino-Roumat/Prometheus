@@ -5,7 +5,7 @@ import { withLibraries } from '../panel/libraries'
 
 const MARK = /<script library="([a-z\d-]+)"><\/script>/g
 /** These stand by themselves. The others put themselves into something the preview has. */
-const FREE = new Set(['phaser', 'game-kit', 'ready-sprites', 'ready-sounds'])
+const FREE = new Set(['phaser', 'game-kit', 'ready-sprites', 'ready-sounds', 'touch-keys'])
 
 async function library(name: string): Promise<string> {
   const answer = await fetch(`/libraries/${name}.js`)
@@ -40,7 +40,7 @@ export async function alone(page: string, { title = '', icon = '' } = {}): Promi
 }
 
 /** The page as it is saved: only what nobody else would bring is put in. Any other page stays as it was written. */
-export const whole = async (page: string): Promise<string> => (/"(?:game-kit|ready-\w+)"/.test(withLibraries(page).marks) ? alone(page) : page)
+export const whole = async (page: string): Promise<string> => (/"(?:game-kit|ready-\w+|touch-keys)"/.test(withLibraries(page).marks) ? alone(page) : page)
 
 /** What a page still fetches from somewhere: sites on the internet, and files that would have to lie beside it. */
 export function fetched(page: string): { sites: string[]; files: string[] } {
@@ -55,6 +55,3 @@ export function fetched(page: string): { sites: string[]; files: string[] } {
   const sites = all.filter((a) => /^(?:https?:)?\/\//i.test(a)).map((a) => new URL(a, 'https://x').hostname.replace(/^www\./, ''))
   return { sites: [...new Set(sites)], files: [...new Set(all.filter((a) => !/^(?:https?:)?\/\//i.test(a)))] }
 }
-
-/** It can be played with a finger. A game of the kit has buttons for that. */
-export const forFingers = (page: string) => /\bmakeGame\s*\(|\btouch(?:start|end|move)\b|\bpointer(?:down|up|move)\b|\.input\.on\(/.test(page) || !/\bkey(?:down|up|press)\b/i.test(page)
