@@ -37,7 +37,7 @@ test('levels come with the kit, or are drawn in one of several ways', () => {
   expect(levelsOf(['ready', '\n  .o.\n  H.D\n'], ready)).toEqual([...two, levelOf('.o.\nH.D')])
   // a small model wrote each line as a text of its own
   expect(levelsOf(['ready', '.o.', 'H.D', '###'], ready)).toEqual([...two, levelOf('.o.\nH.D\n###')])
-  expect(levelsOf([['H.D'], ['HoD']], [])).toEqual(two)
+  expect(levelsOf([['H.D'], ['HoD'], '...\n...', ''], [])).toEqual(two)
 })
 
 test('a level that nobody can win is found, and no other', () => {

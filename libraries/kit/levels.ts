@@ -23,7 +23,7 @@ export function levelOf(drawn: string | string[]): Level {
 }
 
 /** All levels of a game. "ready" stands for those that come with the kit. Lines that were written as texts of their own
- *  are one drawing, because no level has only one. */
+ *  are one drawing, because no level has only one. An empty drawing is none. */
 export function levelsOf(told: (string | string[])[] | undefined, ready: string[]): Level[] {
   const drawings: (string | string[])[] = []
   let lines: string[] | undefined
@@ -34,7 +34,7 @@ export function levelsOf(told: (string | string[])[] | undefined, ready: string[
     } else if (lines) lines.push(one)
     else drawings.push((lines = [one]))
   }
-  return drawings.map(levelOf)
+  return drawings.map(levelOf).filter((l) => l.cells.some((row) => row.some((c) => !isEmpty(c))))
 }
 
 /** What is wrong with the levels, in words that help to repair them, and those that can be played. */

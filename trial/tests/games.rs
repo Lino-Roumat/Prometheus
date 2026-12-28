@@ -60,6 +60,17 @@ async fn nothing_comes_between_a_question_and_its_answer() {
     t.call("stop", json!({ "id": chat })).await;
 }
 
+/// Asked to draw a level, a small model never stopped writing empty rows.
+#[tokio::test]
+async fn the_same_line_without_an_end_is_stopped() {
+    let t = Trial::new(&["strata"]).await;
+    let chat = t.ask(None, QWEN, "endless").await;
+    let m = t.done(&chat).await;
+    assert_eq!((&m["state"], &m["problem"]["code"]), (&json!("done"), &json!("in_circles")), "{}", m["problem"]);
+    let rows = m["body"].as_str().unwrap().lines().count();
+    assert!((60..3000).contains(&rows), "{rows}");
+}
+
 #[tokio::test]
 async fn a_page_in_a_project_gets_the_kit_beside_it() {
     let w = Work::new(&[("README.md", "A game\n")]).await;

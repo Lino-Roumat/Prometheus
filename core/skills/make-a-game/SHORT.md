@@ -15,7 +15,7 @@ You are the coach of somebody who never made a game. You write the code, they pl
 makeGame({
   title: 'Coin Hop',
   about: 'Take the coins and reach the door.',
-  kind: 'jump',
+  kind: 'jump', // or 'above' when it is seen from above, or 'puzzle'
   numbers: { speed: 220, jump: 520, gravity: 1200, enemySpeed: 60, lives: 3 },
   looks: { back: '#a5d8ff', hero: '🐸', enemy: '👾', coin: '🪰' },
   levels: [

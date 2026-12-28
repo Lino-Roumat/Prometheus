@@ -81,6 +81,15 @@ impl Draft {
         self.trying && [&self.now.0, &self.now.1].into_iter().any(|t| circles(t))
     }
 
+    /// The same line has come so often that it can't be meant. A small model that draws a level of a game may never get
+    /// past an empty row. The person could stop it, but doesn't know that nothing else will come.
+    pub fn stuck(&self) -> bool {
+        const ROWS: usize = 60;
+        // the last one may not be whole yet
+        let mut rows = self.now.1.lines().rev().skip(1).take(ROWS);
+        rows.next().is_some_and(|row| row.trim().len() > 2 && rows.filter(|r| *r == row).count() == ROWS - 1)
+    }
+
     fn think(&mut self, words: &str) {
         self.thinking_from.get_or_insert_with(Instant::now);
         let long = self.thinking.len().saturating_sub(self.round.1);
@@ -188,6 +197,20 @@ mod tests {
         assert!(d.in_circles());
         d.trying = false;
         assert!(!d.in_circles(), "the person can stop it");
+    }
+
+    #[test]
+    fn the_same_line_without_an_end_is_noticed() {
+        let mut d = Draft::default();
+        d.add(Piece::Text("A level:\n".into()));
+        (0..60).for_each(|_| d.add(Piece::Text("    ..........\n".into())));
+        assert!(!d.stuck(), "a drawing may have many empty rows");
+        d.add(Piece::Text("    ..........\n    ....".into()));
+        assert!(d.stuck());
+        d.add(Piece::Text("H.....\n    ##########\n".into()));
+        assert!(!d.stuck());
+        (0..100).for_each(|_| d.add(Piece::Text("\n".into())));
+        assert!(!d.stuck());
     }
 
     #[test]
