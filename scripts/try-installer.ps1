@@ -105,12 +105,50 @@ function Offer {
   @{ version = $version; size = $setup.Length; commit = 'a' * 40; digest = $digest } | ConvertTo-Json | Set-Content "$at\release.json" -Encoding ascii
 }
 function Copies { @(Get-ChildItem "$env:APPDATA\app.prometheus.desktop\copies\*T*.db").Count }
+# What the app left behind says why an update stayed out: core/src/update/shelf.rs.
+function Kept {
+  $shelf = "$env:LOCALAPPDATA\app.prometheus.desktop\updates"
+  $names = 'ready\release.json', 'ready\Prometheus-setup.exe', 'ready\unchecked.json', 'tried.json' | Where-Object { Test-Path "$shelf\$_" }
+  if ($names) { $names -join ', ' } else { 'nothing' }
+}
+# Opens the app with an update that is ready. Yes when it closed for that, no when it opened without it.
+function Start-Update {
+  Remove-Item $ready -ErrorAction SilentlyContinue
+  $script:run = Start-Process $app -PassThru
+  $until = (Get-Date).AddSeconds(60)
+  while (-not $run.HasExited) {
+    if (Test-Path $ready) { return $false }
+    if ((Get-Date) -gt $until) { throw "The app neither opened nor made room for its update. In its folder: $(Kept)" }
+    Start-Sleep -Milliseconds 200
+  }
+  $true
+}
 $copies = Copies
 Close-App $run
 Offer
-Remove-Item $ready
-$run = Start-Process $app -PassThru
-if (-not $run.WaitForExit(30000)) { throw 'The app did not make room for its update' }
+if ($env:GITHUB_ACTIONS -eq 'true') {
+  # Windows gives no answer about the publisher: the app opens as it is, and keeps the update for the next start.
+  # Only on a throwaway machine, since every other Windows PowerShell waits meanwhile too.
+  $slow = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\powershell.exe'
+  New-Item $slow -Force | Out-Null
+  Set-ItemProperty $slow Debugger "$env:SystemRoot\System32\cmd.exe /d /c ping -n 40 127.0.0.1 >nul & rem"
+  try { $went = Start-Update } finally { Remove-Item $slow }
+  if ($went) { throw 'The app closed for an update that Windows gave no answer about' }
+  if ((Kept) -ne 'ready\release.json, ready\Prometheus-setup.exe, ready\unchecked.json') { throw "The update was not kept for the next start. In its folder: $(Kept)" }
+  if ((Copies) -ne $copies) { throw 'A copy was made for an update that did not go in' }
+  Write-Host 'Without an answer from Windows the update waited for the next start.'
+  Start-Sleep 3
+  Close-App $run
+}
+# a slow machine may really give no answer in time, and then the next start has to do it
+foreach ($n in 1..2) {
+  $went = Start-Update
+  if ($went -or (Kept) -notlike '*unchecked.json*') { break }
+  Write-Host 'Windows was too slow to check the publisher, so the next start tries again.'
+  Start-Sleep 3
+  Close-App $run
+}
+if (-not $went) { throw "The app did not make room for its update. In its folder: $(Kept)" }
 $run = Wait-Again 'The update at a start'
 node screens/installed-restart.ts went
 if ($LASTEXITCODE -ne 0) { throw 'The app does not say that it was updated' }
@@ -123,7 +161,7 @@ foreach ($how in 'press', 'ask') {
   Remove-Item $ready
   node screens/installed-restart.ts $how
   if ($LASTEXITCODE -ne 0) { throw "The update could not be started: $how" }
-  if (-not $run.WaitForExit(30000)) { throw "The app did not close for its update: $how" }
+  if (-not $run.WaitForExit(60000)) { throw "The app did not close for its update: $how. In its folder: $(Kept)" }
   $run = Wait-Again "The update ($how)"
   node screens/installed-restart.ts went back
   if ($LASTEXITCODE -ne 0) { throw "The app did not come back the way it was: $how" }
