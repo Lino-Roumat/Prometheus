@@ -26,7 +26,7 @@ const ALLOWED: [&str; 86] = [
 
 pub fn allowed(name: &str, args: &Value) -> bool {
     // a phone keeps its own drafts, and can't say that those of the PC are saved
-    ALLOWED.contains(&name) && !(name == "set" && args["key"] == "back")
+    ALLOWED.contains(&name) && !(name == "ask" && args.get("desktopDraft").is_some()) && !(name == "set" && args["key"] == "back")
 }
 
 #[cfg(test)]
@@ -35,9 +35,17 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn private_edits_do_not_notify_a_phone() {
+        for name in ["save_drafts", "recover_drafts", "repo_request"] {
+            assert!(!super::super::changes(name));
+        }
+        assert!(super::super::changes("ask"));
+    }
+
+    #[test]
     fn only_what_the_screens_of_a_phone_need_is_answered() {
         assert!(allowed("chats", &json!({})) && allowed("set", &json!({ "key": "theme" })));
-        for (name, args) in [("repo_request", json!({})), ("recover_drafts", json!({})), ("something_new", json!({})), ("set", json!({ "key": "back" }))] {
+        for (name, args) in [("save_drafts", json!({})), ("ask", json!({"desktopDraft":"new"})), ("repo_request", json!({})), ("recover_drafts", json!({})), ("something_new", json!({})), ("set", json!({ "key": "back" }))] {
             assert!(!allowed(name, &args), "{name}");
         }
     }

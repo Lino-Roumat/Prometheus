@@ -163,6 +163,7 @@ const said: Record<string, Say> = {
   update_publisher: () => 'Windows could not verify the installer’s signature status or match the existing publisher. Nothing was installed.',
   update_unverified: () => 'The release changed or could not be verified. Nothing was installed. Check again later.',
   update_files: () => 'Send or remove unsent attachments before restarting. Check the PC too.',
+  draft_save: () => 'Prometheus could not save your latest draft changes. It will try again. Copy important text before closing.',
   update_drafts: () => 'Prometheus stayed open because the PC did not confirm saving your drafts. Try again.',
   update_busy: () => 'Wait for active chats and other tasks to finish, then try again.',
   update_backup: () => 'The backup could not be verified. Nothing was installed. Check your free disk space.',

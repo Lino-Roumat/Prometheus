@@ -115,7 +115,7 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
         if (drafts.get(id)?.words === draft.words) setSetup(true)
         return
       }
-      await whileSending(id, draft, () => ask({ chatId, projectId: destination ?? projectId, main, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model }, chat => {
+      await whileSending(id, draft, () => ask({ desktopDraft: onPhone ? undefined : id, chatId, projectId: destination ?? projectId, main, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model }, chat => {
         accepted(id, draft, chat)
         destinationId.current = chat
         if (id === 'new') void discardSetup(draft.words.trim()).catch(notify)

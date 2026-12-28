@@ -4,6 +4,7 @@
 mod changes;
 mod chats;
 mod creations;
+mod drafts;
 mod files;
 mod gone;
 mod links;
@@ -73,6 +74,8 @@ impl Store {
         db.pragma_update(None, "synchronous", "NORMAL")?;
         db.pragma_update(None, "foreign_keys", true)?;
         upgrade(&mut db)?;
+        // Route edits during the short interval between accepting a question and the UI receiving its chat ID.
+        db.execute_batch("CREATE TEMP TABLE draft_delivery(source TEXT PRIMARY KEY, target TEXT NOT NULL)")?;
         let store = Store { path: path.into(), db: Mutex::new(db) };
         store.tidy()?;
         Ok(store)

@@ -171,6 +171,8 @@ impl Store {
         for chat in chats {
             had.extend(Self::drop_chat(&tx, chat)?);
         }
+        super::drafts::remove(&tx, id)?;
+        super::drafts::remove(&tx, &format!("new:{id}"))?;
         tx.execute("DELETE FROM projects WHERE id = ?1", [id])?;
         files::drop_unused(&tx, &had)?;
         tx.commit()?;

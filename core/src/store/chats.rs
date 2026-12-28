@@ -191,6 +191,7 @@ impl Store {
         // Avoid recursive cascades beyond SQLite's trigger depth on long threads.
         tx.execute("UPDATE messages SET parent_id = NULL WHERE chat_id = ?1", [id])?;
         tx.execute("DELETE FROM words WHERE chat_id = ?1", [id])?;
+        super::drafts::remove(tx, id)?;
         tx.execute("DELETE FROM chats WHERE id = ?1", [id])?;
         Ok(had)
     }
