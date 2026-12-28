@@ -32,7 +32,8 @@ test('a page cannot reach any address', async ({ page, open, outside }) => {
   await open('strata')
   for (const [way, js] of Object.entries(ways(outside.web))) {
     await ask(page, `Write this:\n\`\`\`html Way ${way}\n${inPage(js)}\n\`\`\``)
-    await expect(answer(page).getByRole('button', { name: `Way ${way}` })).toHaveAttribute('aria-pressed', 'true')
+    // from its start: while it is written, the line above the card names the page too, and is a button as well
+    await expect(answer(page).getByRole('button', { name: new RegExp(`^Way ${way}`) })).toHaveAttribute('aria-pressed', 'true')
     await expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('iframe')).toBeAttached()
     await page.waitForTimeout(400)
