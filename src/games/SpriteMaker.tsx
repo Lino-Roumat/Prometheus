@@ -101,7 +101,7 @@ export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: 
             <div className="sprite-uses">
               {uses.map(({ use: u, drawing }) => (
                 <button key={`${u.at} ${u.name}`} type="button" aria-pressed={u === use} onClick={() => take(drawingFor(u, made) ?? now, u)}>
-                  {drawing ? <Face drawing={drawing} /> : <span className="sprite other" style={{ background: CSS.supports('color', u.look) ? u.look : undefined }}>{CSS.supports('color', u.look) ? '' : u.look}</span>}
+                  {drawing ? <Face drawing={drawing} /> : <span className="sprite other" aria-hidden style={{ background: CSS.supports('color', u.look) ? u.look : undefined }}>{CSS.supports('color', u.look) ? '' : u.look}</span>}
                   <span>{nameOf(u)}</span>
                 </button>
               ))}

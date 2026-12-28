@@ -26,7 +26,8 @@ export function draw({ colour, own }: Pick<Sprite, 'colour' | 'own'>, rows: stri
 
 /** Which sprite and which colour these words mean, such as "slime purple". Null when no sprite is called so. */
 export function meant(words: string): { sprite: Sprite; colour: string | null } | null {
-  const all = words.trim().split(/[\s,_-]+/)
+  // "dark-knight" is a knight, unless somebody made one with this very name
+  const all = words.trim().split(/[\s,]+/).flatMap((w) => (SPRITES.has(w.toLowerCase()) ? [w] : w.split(/[_-]+/)))
   const sprite = all.map(spriteOf).findLast((s) => s)
   return sprite ? { sprite, colour: all.map(colourOf).find((c) => c) ?? null } : null
 }

@@ -65,8 +65,8 @@ export function madeIn(code: string): Map<string, Sprite> {
 
 /** What a look shows: one made for this game, or a ready one. Null for a sign or a plain colour. */
 export function drawingOf(look: string, made: Map<string, Sprite>): Drawing | null {
-  const all = look.trim().split(/[\s,_-]+/)
-  const mine = made.get(look.trim().toLowerCase()) ?? all.map((w) => made.get(w.toLowerCase())).find(Boolean)
+  const all = look.trim().split(/[\s,]+/)
+  const mine = all.map((w) => made.get(w.toLowerCase())).findLast(Boolean)
   const sprite = mine ?? meant(look)?.sprite
   if (!sprite) return null
   const colour = all.find((w) => colourOf(w))

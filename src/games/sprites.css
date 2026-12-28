@@ -28,7 +28,7 @@ dialog.sprite-maker { width: min(60rem, calc(100vw - 32px)); max-width: none; ma
 .pixels img { position: absolute; inset: 0; pointer-events: none; }
 .pixels i { position: absolute; border: 2px solid var(--kw); pointer-events: none; }
 .sprite-tools { display: flex; align-items: center; gap: 12px; }
-.sprite-tools .pick button { height: 1.875rem; padding: 0 .75rem; }
+:root:not([data-on='phone']) .sprite-tools .pick button { height: 1.875rem; padding: 0 .75rem; }
 .sprite-tools .check { flex: 1; display: flex; align-items: center; gap: 6px; line-height: 1.2; }
 .swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .swatches > span { flex-basis: 100%; }
@@ -43,5 +43,13 @@ input.swatch::-webkit-color-swatch { opacity: 0; }
 
 [data-on='phone'] .sprite-parts { grid-template-columns: minmax(0, 1fr); }
 [data-on='phone'] .sprite-draws { order: -1; }
-[data-on='phone'] .swatch { width: 2.125rem; height: 2.125rem; }
-[data-on='phone'] .sprite-tools { flex-wrap: wrap; }
+[data-on='phone'] .swatch { width: 2.75rem; height: 2.75rem; }
+[data-on='phone'] .sprite-tools { flex-wrap: wrap; gap: 4px 12px; }
+[data-on='phone'] .sprite-tools .pick { flex: 1 1 100%; }
+[data-on='phone'] .sprite-tools .check { min-height: 44px; }
+
+.tour-figures { display: grid; grid-template-columns: repeat(6, 4rem); justify-content: center; gap: 20px; }
+.tour-figures span { height: 4rem; }
+.tour-draws { display: flex; align-items: center; justify-content: center; gap: 48px; }
+.tour-draws .pixels { width: 17rem; }
+.tour-draws > span { width: 8rem; height: 8rem; }

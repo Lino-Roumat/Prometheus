@@ -65,6 +65,9 @@ test('one drawn by hand goes in front of the game, and is found there again', ()
     expect(again).toContain("`, 'red', { 'z': '#123456' })")
     expect(madeIn(again).get('frog')?.own).toEqual({ z: '#123456' })
   }
+  // a name of two words is one name
+  const two = withPicture(KIT, { ...FROG, name: 'my-frog' }, usesIn(KIT)[1])!
+  expect(drawingOf('my-frog purple', madeIn(two))).toMatchObject({ name: 'my-frog', colour: 'purple' })
   // a knight of one's own, and then the ready one again
   const mine = withPicture(KIT, { ...ready('knight'), rows: filled(ready('knight').rows, [0, 0], '2', false) }, usesIn(KIT)[1])!
   expect(mine).toContain("sprite.make('knight'")
