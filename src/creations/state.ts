@@ -113,7 +113,7 @@ export function useAnswering() {
   useEffect(() => {
     const answer = ({ ask, projectId, whole }: Wanted) => {
       const about = ({ item, chatId, at, pinned, archived }: Creation) => ({
-        id: item.id, name: titleOf(item), kind: whatIs(item), is: item.kind, language: item.language, chatId, at, pinned, archived,
+        id: item.id, name: titleOf(item), named: !!item.name, kind: whatIs(item), is: item.kind, language: item.language, chatId, at, pinned, archived,
         shared: item.versions.some((v) => v.held), content: item.id === whole ? item.versions.at(-1)!.content : null,
       })
       const look = find(projectId ?? '', (known, last) => {

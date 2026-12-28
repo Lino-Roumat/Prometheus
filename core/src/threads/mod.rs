@@ -21,6 +21,7 @@ mod telling;
 pub(crate) mod told;
 
 pub(crate) use search::SEARCH;
+pub(crate) use telling::speaks_of;
 
 use crate::chat::Answers;
 use crate::models::{Model, Place};

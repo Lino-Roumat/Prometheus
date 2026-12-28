@@ -77,7 +77,7 @@ export function ItemView({ items, item, version, at, count, go, can, saves = tru
       {v.cut && <div className="panel-note"><span>{t.cutAbout}</span></div>}
       {note}
       {pointing.runs ? <PageView items={items} item={item} version={version} title={title} repairs={at === count - 1 && (can || v.cut || item.changing)} pointing={pointing} /> : <div ref={pointing.box} className="panel-piece">{children}</div>}
-      {can && pointing.on && <ChangeBar item={item} title={title} pointing={pointing} />}
+      {can && pointing.on && <ChangeBar item={item} pointing={pointing} />}
     </>
   )
 }
