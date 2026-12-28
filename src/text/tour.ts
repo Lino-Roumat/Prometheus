@@ -16,6 +16,5 @@ export const tour = {
   game: 'Coin Hop.html',
   sounds: ['Games you can hear', '37 sounds and 6 pieces of music come with Prometheus. New games play them by themselves. Say what you want, such as “play boss music” or “the coins should sound like a bell”.'],
   shaped: ['Make your own sounds', 'Press the small speaker above a game. Choose what should be heard when, change it by ear, and keep it. That works in most older games too, and needs no model.'],
-  sprites: ['Real sprites for your games', 'New games come with pixel figures that walk: 49 heroes, monsters, things and grounds. Say what you want, such as “make the hero a wizard”.'],
-  maker: ['Make your own sprites', 'Press the small ghost above a game. Choose a figure, change its pixels and colours, and keep it. That works in most older games too, and needs no model.'],
+  kept: ['Updates wait for a slow PC', 'When Windows is too slow to check an update, Prometheus keeps it and tries again at the next start. Before, it threw the update away and had to get it again.'],
 } as const

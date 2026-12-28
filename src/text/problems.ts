@@ -164,6 +164,7 @@ const said: Record<string, Say> = {
   update_none: () => 'There is no new version to install. Look for one in Settings, under About.',
   copy_unavailable: () => 'This backup is unavailable. Reopen Manage backups to refresh the list.',
   update_publisher: () => 'Windows could not verify the installer’s signature status or match the existing publisher. Nothing was installed.',
+  update_unchecked: () => 'Windows could not finish checking the installer. Nothing was installed, and the download is kept. Try again in a moment.',
   update_unverified: () => 'The release changed or could not be verified. Nothing was installed. Check again later.',
   update_files: () => 'Send or remove unsent attachments before restarting. Check the PC too.',
   draft_save: () => 'Prometheus could not save your latest draft changes. It will try again. Copy important text before closing.',

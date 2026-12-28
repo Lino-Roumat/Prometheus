@@ -5,7 +5,6 @@ import type { View } from '../store'
 import { text } from '../text'
 import { OneFile } from './share'
 import { Another, Heard } from './sounds'
-import { Drawn, Figures } from './sprites'
 
 const t = text.tour
 
@@ -28,5 +27,5 @@ export interface Tour {
 export const tours: Tour[] = [
   { version: '1.36.0', stops: [{ words: t.share, picture: OneFile }] },
   { version: '1.35.0', stops: [{ words: t.sounds, picture: Heard }, { words: t.shaped, picture: Another }] },
-  { version: '1.34.0', stops: [{ words: t.sprites, picture: Figures }, { words: t.maker, picture: Drawn }] },
+  { version: '1.34.1', stops: [{ words: t.kept, go: 'settings', at: 'updates' }] },
 ]
