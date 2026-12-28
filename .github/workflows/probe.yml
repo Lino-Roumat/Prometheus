@@ -1,0 +1,63 @@
+name: Probe
+
+# For a moment only: the check of an installer's publisher and the update at a start, on a real Windows.
+on:
+  push:
+    branches: [claude/project-thread-6gdofq]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: What each kind of file gets
+        run: |
+          $shell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          $words = Get-Content core/src/update/publisher.ps1 -Raw
+          $signed = @(Get-ChildItem 'C:\Program Files*\Microsoft\Edge\Application\msedge.exe', 'C:\Program Files\nodejs\node.exe', 'C:\Program Files\Git\cmd\git.exe' -ErrorAction SilentlyContinue | Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -eq 'Valid' })
+          $signed | ForEach-Object { Write-Host "SIGNED $($_.FullName) $((Get-AuthenticodeSignature $_.FullName).SignerCertificate.Subject)" }
+          $good = $signed[0].FullName
+          $other = ($signed | Where-Object { (Get-AuthenticodeSignature $_.FullName).SignerCertificate.Thumbprint -ne (Get-AuthenticodeSignature $good).SignerCertificate.Thumbprint } | Select-Object -First 1).FullName
+          $bytes = [IO.File]::ReadAllBytes($good); $bytes[4096] = $bytes[4096] -bxor 255
+          $changed = "$env:RUNNER_TEMP\changed.exe"; [IO.File]::WriteAllBytes($changed, $bytes)
+          $plain = "$env:RUNNER_TEMP\plain.exe"; Add-Type -TypeDefinition 'class P { static void Main() {} }' -OutputAssembly "$env:RUNNER_TEMP\plain.dll"; Copy-Item "$env:RUNNER_TEMP\plain.dll" $plain
+          Write-Host "STATUS changed: $((Get-AuthenticodeSignature $changed).Status), plain: $((Get-AuthenticodeSignature $plain).Status)"
+          $env:PSModulePath = "$shell\Modules"
+          foreach ($case in @(
+            @('unsigned app, unsigned installer', $plain, $plain, 23), @('unsigned app, signed installer', $plain, $good, 23),
+            @('unsigned app, changed installer', $plain, $changed, 24), @('signed app, unsigned installer', $good, $plain, 24),
+            @('signed app, same publisher', $good, $good, 23), @('signed app, other publisher', $good, $other, 24),
+            @('signed app, changed installer', $good, $changed, 24), @('no installer', $plain, "$env:RUNNER_TEMP\none.exe", 1))) {
+            $env:PROMETHEUS_CURRENT_APP = $case[1]; $env:PROMETHEUS_INSTALLER = $case[2]
+            $info = [System.Diagnostics.ProcessStartInfo]::new("$shell\powershell.exe")
+            '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $words | ForEach-Object { $info.ArgumentList.Add($_) }
+            $info.WorkingDirectory = $shell; $info.CreateNoWindow = $true
+            $p = [System.Diagnostics.Process]::Start($info); $p.WaitForExit()
+            Write-Host "CASE $($case[0]): $($p.ExitCode), should be $($case[3]) $(if ($p.ExitCode -eq $case[3]) { 'OK' } else { 'WRONG' })"
+          }
+      - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+        shell: bash
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo test --locked -p prometheus-core update::
+
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+        shell: bash
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: npm ci
+      - run: npx tauri build --ci --bundles nsis -- --locked
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/try-installer.ps1
