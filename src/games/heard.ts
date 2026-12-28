@@ -42,7 +42,7 @@ function kitSounds(code: string): [number, number] | null {
 
 // ---- lines where something happens ----
 
-const VALUE = String.raw`(?:[^;\n(){}]|\((?:[^()\n]|\([^()\n]*\))*\))+`
+const VALUE = String.raw`(?:(?!\/\/)[^;\n(){}]|\((?:[^()\n]|\([^()\n]*\))*\))+`
 const PATH = String.raw`((?:[\w$]+\.)*`
 const UP = new RegExp(`${PATH}\\w*(?:gold|coins?|score|points?|money|loot|gems?|level|stage|floor|depth|wave|hp|health|lives|hearts?|xp|exp))(?:\\+\\+|\\s*\\+=\\s*${VALUE})`, 'i')
 const DOWN = new RegExp(`${PATH}\\w*(?:hp|health|lives|life|hearts?))(?:--|\\s*-=\\s*${VALUE})`, 'i')

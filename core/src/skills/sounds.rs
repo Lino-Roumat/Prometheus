@@ -25,7 +25,8 @@ fn about_sound(question: &str) -> bool {
 /// What can happen in a game: words of a question about it, the sound that fits, and the line of a game where it happens.
 fn moments() -> &'static [(Regex, &'static str, Regex)] {
     static ALL: LazyLock<Vec<(Regex, &'static str, Regex)>> = LazyLock::new(|| {
-        const VALUE: &str = r"(?:[^;\n(){}]|\((?:[^()\n]|\([^()\n]*\))*\))+";
+        // up to the end of the statement, without a remark behind it
+        const VALUE: &str = r"(?:[^;\n(){}/]|/?\((?:[^()\n]|\([^()\n]*\))*\)|/[^;\n(){}/])+";
         let up = |names: &str| format!(r"(?i)((?:[\w$]+\.)*(?:{names})(?:\+\+|\s*\+=\s*{VALUE}))");
         let down = |names: &str| format!(r"(?i)((?:[\w$]+\.)*(?:{names})(?:--|\s*-=\s*{VALUE}))");
         [
@@ -49,7 +50,7 @@ fn line_of(question: &str, game: &str) -> Option<(String, String)> {
         let alone = tail.is_empty() || tail.starts_with([';', '}']) || tail.starts_with("//");
         match head.trim_end().chars().last() {
             None | Some('{' | ';') if alone => Some(format!("{head}{call}('{sound}'); {}", &line[part.start()..])),
-            Some(')') if alone => Some(format!("{head}{{ {call}('{sound}'); {does} }}{}", tail.strip_prefix(';').unwrap_or(tail))),
+            Some(')') if alone => Some(format!("{head}{{ {call}('{sound}'); {does} }}{}{}", if tail.starts_with('/') { " " } else { "" }, tail.strip_prefix(';').unwrap_or(tail))),
             _ => None,
         }
     };
@@ -111,6 +112,7 @@ mod tests {
     fn it_names_the_line_of_the_game_where_it_happens() {
         let line = |q: &str| line_of(q, GAME).unwrap();
         assert_eq!(line("a sound when I find gold"), ("gold += 5".into(), "sound('coin'); gold += 5".into()));
+        assert_eq!(line_of("a sound for the gold", "if (near) gold += (5 + hero.luck) / 2 // found").unwrap().1, "if (near) { sound('coin'); gold += (5 + hero.luck) / 2 } // found");
         assert_eq!(line("a sound when I am hit"), ("if (hit) hero.hp -= e.power; else miss()".into(), "if (hit) { sound('hit'); hero.hp -= e.power } else miss()".into()));
     }
 
