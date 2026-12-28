@@ -146,6 +146,7 @@ const said: Record<string, Say> = {
   phone_link: () => 'Prometheus could not open its private line.',
   // files and data
   bad_file: () => 'This file can’t be read.',
+  file_changed: () => 'This file was changed in the meantime. Close this, look at it again, and then change it.',
   file_too_big: () => 'This file is too big. The limit is 20 MB.',
   pdf_no_text: () => 'This PDF holds pictures of pages, not text, so it can’t be read yet.',
   not_text: () => 'Prometheus can read pictures, PDFs, text, code and zips. This file is something else.',

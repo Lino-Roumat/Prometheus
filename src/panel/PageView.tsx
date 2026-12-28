@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { isFile } from '../files/item'
 import { Tried } from '../games/Tried'
 import { shell } from '../host'
 import { onPhone } from '../phone/on'
@@ -62,7 +61,7 @@ function Running({ page, item, code, title, repairs, pointing: { frame, point, r
   return (
     <>
       {trouble && <Repair item={item} trouble={trouble} lines={lines} repairs={repairs} />}
-      {repairs && !isFile(item) && <Tried numbers={numbers} code={code} title={title} />}
+      {repairs && <Tried item={item} numbers={numbers} code={code} title={title} />}
       <div className="page">
         {address && <iframe key={address} ref={frame} onLoad={ready} title={title} src={address} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" allow="" />}
       </div>

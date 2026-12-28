@@ -199,6 +199,10 @@ impl App {
                 let f: ProjectFile = given(args)?;
                 answer(store.add_project_file(&f.id, &f.file)?)
             }
+            "change_file" => {
+                self.change_file(given(args)?)?;
+                Ok(Value::Null)
+            }
             "add_zip_piece" => {
                 let p: ZipPiece = given(args)?;
                 self.agent.zips.add(store, &p.id, p.at, &p.piece, p.last)?;

@@ -30,7 +30,7 @@ export function CreationsPage() {
         <h1>{t.title}</h1>
         {all.length > 0 && <FindBox label={t.find} value={words} onChange={setWords} />}
         {there.length > 1 && <Pick<Group> label={t.which} value={at} options={[['all', t.all], ...there.map((g): [Group, string] => [g, t.groups[g]])]} onPick={setGroup} />}
-        <Button data-tour="game" onClick={() => setGame(true)}>{text.games.make}</Button>
+        <Button onClick={() => setGame(true)}>{text.games.make}</Button>
       </header>
       <ul>
         {shown.map((c) => <Cell key={c.item.id} c={c} onMark={(change) => mark(c.item.id, change)} />)}

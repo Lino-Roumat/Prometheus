@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { chosenEffort, chosenModel } from '../chosen'
 import { call } from '../host'
 import { findItems } from '../panel/items'
@@ -7,6 +7,7 @@ import { answered, attempt, get, refreshChats } from '../store'
 import { text } from '../text'
 import type { OpenChat } from '../types'
 import { Dialog, IconButton } from '../ui/parts'
+import { meant, sprite } from '../../libraries/sprites'
 import { pageOf, pictureOf, STARTERS, type Starter } from './starters'
 import './games.css'
 
@@ -30,12 +31,19 @@ const STAYS: Record<Starter, string> = { jump: 'xMinYMax slice', above: 'xMinYMi
 /** The beginning of its first level, with the hero some steps further on. */
 export function Picture({ kind, steps = 0 }: { kind: Starter; steps?: number }) {
   const { back, squares, wide, high } = useMemo(() => pictureOf(kind), [kind])
+  const ground = meant(back) ? sprite.url(back) : null
+  const id = useId()
   return (
-    <svg viewBox={`0 0 ${wide} ${high}`} preserveAspectRatio={STAYS[kind]} aria-hidden style={{ background: back }}>
-      {squares.map(({ x, y, name, colour }) => (name === 'coin' || name === 'goal'
-        ? <circle key={`${x} ${y}`} cx={x + 0.5} cy={y + 0.5} r={0.32} fill={colour} />
-        // a little larger, so there is no line between two
-        : <rect key={`${x} ${y}`} x={name === 'hero' ? x + steps : x} y={y} width={1.02} height={1.02} fill={colour} />))}
+    <svg viewBox={`0 0 ${wide} ${high}`} preserveAspectRatio={STAYS[kind]} aria-hidden style={{ background: ground ? undefined : back }}>
+      {ground && <>
+        <pattern id={id} width={1} height={1} patternUnits="userSpaceOnUse"><image href={ground} width={1.02} height={1.02} /></pattern>
+        <rect width={wide} height={high} fill={`url(#${id})`} />
+      </>}
+      {squares.map(({ x, y, name, look }) => {
+        const at = name === 'hero' ? x + steps : x
+        if (meant(look)) return <image key={`${x} ${y}`} href={sprite.url(look)} x={at} y={y} width={1.02} height={1.02} />
+        return <circle key={`${x} ${y}`} cx={at + 0.5} cy={y + 0.5} r={0.32} fill={look} />
+      })}
     </svg>
   )
 }

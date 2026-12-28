@@ -22,3 +22,30 @@ test('a phone begins a game, plays it by touch, and keeps its numbers', async ({
   await phone.getByRole('button', { name: 'Keep it in the game' }).tap()
   await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
 })
+
+test('a phone draws a sprite with a finger', async ({ add }) => {
+  const { phone } = await add('strata')
+  await menu(phone, 'Creations')
+  await phone.getByRole('button', { name: 'Make a game' }).tap()
+  await phone.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Seen from above' }).tap()
+  await phone.getByRole('button', { name: 'Lost Key' }).tap()
+  await phone.getByRole('button', { name: 'Change the sprites' }).tap()
+  const maker = phone.getByRole('dialog', { name: 'Sprite maker' })
+  await expect(maker.getByLabel('Name of the sprite for “Hero”')).toHaveValue('knight')
+  // nothing sticks out but the row that scrolls sideways, and a finger finds everything
+  const wrong = await maker.evaluate((d) => [...d.querySelectorAll('button, input')].flatMap((e) => {
+    const r = (e.closest('label') ?? e).getBoundingClientRect()
+    const out = !e.closest('.sprite-uses') && (r.right > innerWidth + 1 || r.left < -1)
+    return out || r.height < 43 || r.width < 43 ? [`${e.getAttribute('aria-label') ?? e.textContent} ${Math.round(r.width)} by ${Math.round(r.height)}`] : []
+  }))
+  expect(wrong).toEqual([])
+  expect(await maker.evaluate((d) => [d, ...d.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'auto').map((e) => e.className))).toEqual(['sprite-uses'])
+  if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/sprite-maker-phone.png` })
+  await maker.getByRole('button', { name: 'purple' }).tap()
+  const box = (await maker.getByRole('application').boundingBox())!
+  await phone.touchscreen.tap(box.x + box.width / 32, box.y + box.height / 32)
+  await expect(maker.getByRole('button', { name: 'Undo' })).toBeEnabled()
+  await maker.getByRole('button', { name: 'Keep it in the game' }).tap()
+  await expect(maker).toHaveCount(0)
+  await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
+})

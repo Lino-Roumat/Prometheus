@@ -208,7 +208,8 @@ impl Job {
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort, &history)?;
         let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
         // told to make the enemies of a game faster, a small model changed things in Prometheus instead
-        let game = skills::makes_a_game(&history) || eyes::has_game(&history);
+        let there = eyes::has_game(&history);
+        let game = there || skills::makes_a_game(&history);
         let folder = tools.iter().any(|t| t.writes_files());
         // Max takes its time anyway, and has to know all of its tools
         if self.is_max() || !(game || folder) {
@@ -225,9 +226,10 @@ impl Job {
                 used.insert(first.spec().name.to_owned());
             }
         }
-        // a small one also asked again and again, or opened one kit after the other, instead of beginning
+        // a small one also asked again and again, or opened one kit after the other, instead of beginning. Told to make
+        // the hero green, it asked which green. When the game is there, the person sees at once what they got
         let small = game && self.model.place == Place::Local;
-        tools.extend(ask.into_iter().filter(|_| !(small && used.contains(cards::ASK))).chain(files));
+        tools.extend(ask.into_iter().filter(|_| !(small && (there || used.contains(cards::ASK)))).chain(files));
         let mut kits = vec![
             Kit { name: "github", about: github::about(&github), tools: github },
             Kit { name: "threads", about: threads::ABOUT, tools: threads },
