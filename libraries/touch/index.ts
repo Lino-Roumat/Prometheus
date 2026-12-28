@@ -1,8 +1,8 @@
 // Buttons on a touch screen for a game that only listens to a keyboard. While one is held it does what a held key does,
 // so nothing else in the game has to change: `touchKeys('ArrowLeft', 'ArrowRight', 'Space', { Space: 'Jump' })`.
 
-const SAME: Record<string, string> = { space: ' ', spacebar: ' ', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', esc: 'Escape' }
-const NUMBERS: Record<string, number> = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ' ': 32, Enter: 13, Escape: 27, Shift: 16, Tab: 9 }
+import { keyOf, NUMBERS, written } from './names.ts'
+
 const CODES: Record<string, string> = { ' ': 'Space', Shift: 'ShiftLeft' }
 /** Where the ways stand in their cross, and what is on them. */
 const WAYS: Record<string, [area: string, sign: string]> = {
@@ -21,8 +21,6 @@ const STYLE = `
 .touch-keys button{all:unset;box-sizing:border-box;min-width:58px;height:58px;padding:0 10px;border-radius:29px;text-align:center;font:600 18px/58px system-ui,sans-serif;color:#fff;background:rgb(40 40 52/.72);box-shadow:inset 0 0 0 2px rgb(255 255 255/.28);pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
 .touch-keys button.held{background:rgb(255 212 59/.9);color:#16161d}`
 
-const keyOf = (name: string) => SAME[name.toLowerCase()] ?? name.replace(/^(?:Key([A-Z])|Digit(\d))$/, (_, letter, digit) => letter?.toLowerCase() ?? digit)
-
 function press(key: string, kind: 'keydown' | 'keyup', repeat = false) {
   const code = CODES[key] ?? (/^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : /^\d$/.test(key) ? `Digit${key}` : key)
   const number = NUMBERS[key] ?? key.toUpperCase().charCodeAt(0)
@@ -38,7 +36,7 @@ function button(key: string, label?: string): HTMLButtonElement {
   const way = WAYS[key]
   made.type = 'button'
   made.textContent = label ?? way?.[1] ?? SIGNS[key] ?? key.toUpperCase()
-  made.setAttribute('aria-label', label ?? (way?.[0] ?? (key === ' ' ? 'Space' : key)))
+  made.setAttribute('aria-label', label ?? (way?.[0] ?? written(key)))
   let timer = 0
   const again = (after: number) => {
     timer = window.setTimeout(() => { press(key, 'keydown', true); again(NEXT) }, after)
