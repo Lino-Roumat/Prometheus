@@ -20,6 +20,8 @@ export const going = {
   changedAbout: 'Otherwise they stay as they are now, and can’t be undone later.',
   resumeTitle: 'Continue without the old answer?',
   resumeAbout: 'Once you resume, the option to bring back the previous answer will disappear. Cancel to restore it first.',
+  /** The button under an answer that Prometheus ended, and what it sends. */
+  goOn: 'Go on',
   earlier: 'The new answer was not finished. The old one is still there.',
   bringBack: 'Bring back the old answer',
 }

@@ -24,6 +24,8 @@ const LOOK: Duration = Duration::from_secs(5);
 /// Said when a model stops without a word after it used tools, as small ones do.
 const GO_ON: &str = "Now answer my question, using what you found.";
 const NO_MORE: &str = "That was the last step for one answer. Say what is done now and what is still left to do. I can ask you to go on.";
+const REPEATS: &str = "These calls keep repeating. Stop here. Summarize the results, any failures and what remains unverified.";
+const FAILS: &str = "These calls keep failing. Stop here. Say what is done, what did not work and why, and what is still left to do.";
 /// How often one answer is helped along after a cut, and how often it is made smaller after a refusal.
 const CUTS: usize = 3;
 const REFUSALS: usize = 4;
@@ -31,6 +33,8 @@ const REFUSALS: usize = 4;
 const LOOKED: &str = "Not done yet.";
 /// How often Prometheus looks after a model that thinks it is done, in one answer.
 const CHECKS: usize = 4;
+/// This many rounds in a row in which nothing worked, and it won't get any further.
+const FAILED: usize = 8;
 /// Words between steps that are no longer than this only say what comes next.
 const ASIDE: usize = 300;
 /// The same call, or the same result of a calculation, this many times in a row, and it won't stop by itself.
@@ -62,7 +66,7 @@ fn repeated_reads(turns: &[Turn], calls: &[ToolCall], tools: &Tools) -> bool {
         });
         if (width..width * 3).all(|i| same(batches[i], batches[i % width]))
             && batches[..width].iter().flat_map(|b| b.iter()).all(|c| tools.iter().any(|t| {
-                t.alongside() && !t.repeats() && t.deed() == crate::tools::Deed::Looked && t.spec().name == c.name
+                !t.repeats() && t.deed() == crate::tools::Deed::Looked && t.spec().name == c.name
             })) {
             return true;
         }
@@ -112,6 +116,8 @@ pub struct Said {
     /// What it said before that is long enough to be a part of the answer, see `src/steps/say.ts`.
     pub before: String,
     pub cut_short: bool,
+    /// Prometheus ended it before the model did. The code of a problem.
+    pub ended: Option<&'static str>,
     pub next: Next,
     /// Everything it had read by then.
     pub turns: Vec<Turn>,
@@ -120,6 +126,11 @@ pub struct Said {
 impl Said {
     pub fn whole(&self) -> String {
         [self.before.as_str(), &self.text].iter().filter(|t| !t.is_empty()).copied().collect::<Vec<_>>().join("\n\n")
+    }
+
+    /// What there is to say about it, see `Written`.
+    pub fn but(&self) -> Option<&'static str> {
+        self.cut_short.then_some("cut_short").or(self.ended)
     }
 }
 
@@ -130,8 +141,7 @@ impl Job {
     pub async fn write(&self, draft: &Mutex<Draft>, mut tools: Tools) -> Result<Written> {
         let mut bench = self.bench(&mut tools).await?;
         let said = self.rounds(draft, &mut bench, tools, 1, &|hold, tools| self.read(hold, tools)).await?;
-        let but = said.cut_short.then_some("cut_short");
-        Ok(Written { but, next: said.next, desk: bench.desk })
+        Ok(Written { but: said.but(), next: said.next, desk: bench.desk })
     }
 
     fn listed_only(&self) -> Result<bool> {
@@ -151,7 +161,8 @@ impl Job {
     pub async fn rounds(&self, draft: &Mutex<Draft>, bench: &mut Bench, mut tools: Tools, patience: usize, read: Read<'_>) -> Result<Said> {
         bench.hold.beside(bench.desk.route.memory, &tools);
         let mut turns = read(&bench.hold, &tools)?;
-        let (mut round, mut silent, mut cuts, mut refusals, mut checks, mut lost, mut before) = (0, 0, 0, 0, 0, false, String::new());
+        let (mut round, mut silent, mut cuts, mut refusals, mut checks, mut failed, mut before) = (0, 0, 0, 0, 0, 0, String::new());
+        let mut ended = None;
         loop {
             self.phase(Phase::Reading);
             let limit = tools.iter().map(|t| t.rounds()).max().unwrap_or(0) * patience;
@@ -167,7 +178,7 @@ impl Job {
                 max_tokens: bench.most,
                 temperature: None,
                 tools: tools.iter().map(|t| t.spec()).collect(),
-                no_more_tools: round >= limit || silent > 1 || lost,
+                no_more_tools: round >= limit || silent > 1 || ended.is_some(),
             };
             let end = self.listen(&request, draft, &tools).await;
             let last = request.no_more_tools;
@@ -209,8 +220,8 @@ impl Job {
             };
             // it thinks it is done
             if wrote.calls.is_empty() && !last && !end.cut_short && !wrote.text.is_empty() && checks < CHECKS {
-                if let Some(words) = self.missing(&tools, &wrote.text, bench, &turns, draft).await? {
-                    checks += 1;
+                if let Some((words, check)) = self.missing(&tools, &wrote.text, bench, &turns, draft).await? {
+                    checks += usize::from(check);
                     keep(&wrote.text);
                     turns.push(Turn::new("assistant", wrote.text));
                     turns.push(aside(words));
@@ -223,7 +234,7 @@ impl Job {
                 let cut = end.cut_short && !last && cuts < CUTS && (round > 0 || end.during.is_some());
                 let nothing = !end.cut_short && round > 0 && wrote.text.is_empty() && silent < 2;
                 if !cut && !nothing {
-                    return Ok(Said { text: wrote.text, before, cut_short: end.cut_short, next: Next::GoOn, turns });
+                    return Ok(Said { text: wrote.text, before, cut_short: end.cut_short, ended, next: Next::GoOn, turns });
                 }
                 if cut {
                     cuts += 1;
@@ -241,46 +252,51 @@ impl Job {
             }
             (round, silent) = (round + 1, 0);
             bench.steps += 1;
-            lost = is_lost(&turns, &wrote.calls, &tools);
+            let lost = is_lost(&turns, &wrote.calls, &tools);
             tools.iter().for_each(|t| wrote.calls.iter().for_each(|c| t.called(&c.name)));
             self.more(&mut tools, bench);
             let results = self.use_tools(&tools, &wrote.calls, bench.steps, &turns, draft, &mut bench.desk).await?;
             keep(&wrote.text);
             if results.next != Next::GoOn {
-                return Ok(Said { text: if part { String::new() } else { wrote.text }, before, cut_short: false, next: results.next, turns });
+                return Ok(Said { text: if part { String::new() } else { wrote.text }, before, cut_short: false, ended: None, next: results.next, turns });
             }
             self.more(&mut tools, bench);
             turns.push(Turn { calls: wrote.calls, thinking: wrote.thinking, sealed: wrote.sealed, ..Turn::new("assistant", wrote.text) });
             turns.extend(results.turns);
-            if lost {
-                turns.push(aside("These calls keep repeating. Stop here. Summarize the results, any failures and what remains unverified."));
+            failed = if results.failed { failed + 1 } else { 0 };
+            if lost || failed >= FAILED {
+                ended = Some("in_circles");
+                turns.push(aside(if lost { REPEATS } else { FAILS }));
             } else if round >= limit {
+                ended = Some("step_limit");
                 turns.push(aside(NO_MORE));
             }
             fit(&mut turns, bench.hold.memory())?;
         }
     }
 
-    /// What the model is told when it wants to end its answer and something is still missing.
-    async fn missing(&self, tools: &Tools, said: &str, bench: &mut Bench, turns: &[Turn], draft: &Mutex<Draft>) -> Result<Option<String>> {
+    /// What the model is told when it wants to end its answer and something is still missing, and whether that counts
+    /// as a check.
+    async fn missing(&self, tools: &Tools, said: &str, bench: &mut Bench, turns: &[Turn], draft: &Mutex<Draft>) -> Result<Option<(String, bool)>> {
         // One reminder after a listing, never after a refusal or a request for clarification.
         if self.review && tools.iter().any(|t| t.spec().name == "read_file") && !bench.reminded && !said.trim_end().ends_with('?') && self.listed_only()?
             && !self.all.store.message(&self.answer)?.steps.iter().any(|s| s.state == StepState::Refused)
         {
             bench.reminded = true;
-            return Ok(Some(format!("{LOOKED} No files were read. For this audit use read_file on relevant source and tests, then cite paths. If blocked, explain the limits. Do not edit or send anything.")));
+            return Ok(Some((format!("{LOOKED} No files were read. For this audit use read_file on relevant source and tests, then cite paths. If blocked, explain the limits. Do not edit or send anything."), true)));
         }
         for t in tools {
             match t.missing(said).await {
                 None => {}
-                Some(Missing::Say(words)) => return Ok(Some(words)),
+                Some(Missing::Say(words)) => return Ok(Some((words, true))),
+                Some(Missing::GoOn(words)) => return Ok(Some((words, false))),
                 Some(Missing::Use(all)) => {
                     let calls: Vec<ToolCall> = all.into_iter().map(|inputs| ToolCall { id: new_id(), name: t.spec().name.into(), inputs: inputs.to_string() }).collect();
                     bench.steps += 1;
                     let results = self.use_tools(tools, &calls, bench.steps, turns, draft, &mut bench.desk).await?;
                     if !results.well {
                         let found: Vec<&str> = results.turns.iter().map(|t| t.text.as_str()).collect();
-                        return Ok(Some(format!("{LOOKED} {}", found.join("\n\n"))));
+                        return Ok(Some((format!("{LOOKED} {}", found.join("\n\n")), true)));
                     }
                 }
             }

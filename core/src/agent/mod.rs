@@ -26,6 +26,7 @@ pub use look::{number, spec, word, ROUNDS};
 pub use place::is_secret;
 pub use session::Session;
 pub(crate) use text::full_difference;
+pub(crate) use to_do::ToDo;
 
 use crate::events::{Event, Tell};
 use crate::problem::{Problem, Result};
@@ -96,7 +97,7 @@ impl Agent {
             Arc::new(change::EditFile(session.clone())),
             Arc::new(change::WriteFile(session.clone())),
             Arc::new(change::Delete(session.clone())),
-            Arc::new(to_do::ToDo::new(self.store.clone())),
+            Arc::new(ToDo::new(self.store.clone(), true)),
             Arc::new(pages::TryPage(session.clone())),
             Arc::new(show::ShowApp(session.clone())),
         ];
