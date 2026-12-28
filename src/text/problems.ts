@@ -29,6 +29,8 @@ const said: Record<string, Say> = {
   fence: () => 'Programs can’t run safely right now, so none was started. Turn “Let models run programs” off and on again in Settings.',
   cannot_run: () => 'The command could not be started.',
   app_gone: () => 'This can’t be opened any more. Its files are gone, or the project has another folder now.',
+  cannot_share: () => 'This is made of parts that can’t go into one file.',
+  too_big_to_share: () => 'Its pictures and sounds are too big for one file.',
   programs_off: () => 'Turn on “Let models run programs” in Settings first, so it can run closed in.',
   port_taken: () => 'Another program on this PC already uses the place this app needs. Close it, then press Play again.',
   // connections

@@ -23,6 +23,8 @@ for (const kind of ['jump', 'explore', 'puzzle', 'space'])
     await expect(panel(page)).not.toContainText('blocked here')
     const before = await time(page)
     await expect.poll(() => time(page)).toBeGreaterThan(before)
+    // every level can be won, and everything in it can be reached
+    expect(await run(page, '__prometheus.problems()')).toEqual([])
   })
 
 test('a game stands still, goes on, begins again and fills the screen', async ({ page, open }) => {
@@ -96,6 +98,17 @@ test.describe('made by a model', () => {
     await expect(answer(page)).toContainText('Began with a jump and run that already works')
     await expect(answer(page)).toContainText('Played the game and found a problem')
     await expect(answer(page)).toContainText('Played the game, and nothing broke')
+  })
+
+  test('a level that nobody can win goes back to the model', async ({ page, open }) => {
+    await open('strata')
+    const [weak, strong] = [swap('  jumpPower: 850,', '  jumpPower: 500,'), swap('  jumpPower: 500,', '  jumpPower: 900,')]
+    await ask(page, `Build a jump and run. Use: start_game {"kind":"jump"} Then say: ${weak} || ${strong}`)
+    await expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 45_000 })
+    await answer(page).getByRole('button', { name: /^Worked for/ }).click()
+    await answer(page).getByText('Played the game and found a problem').click()
+    await expect(answer(page)).toContainText('Level 1: the hero can\'t get to the')
+    await expect(answer(page).getByText('Played the game, and nothing broke')).toBeVisible()
   })
 
   test.describe('with a mistake', () => {

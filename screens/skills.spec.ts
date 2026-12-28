@@ -64,7 +64,7 @@ test('a model starts a skill by itself, and the answer shows it', async ({ page,
 test('skills are read, turned off, deleted and got again', async ({ page, open }) => {
   await open('strata')
   await toSkills(page)
-  await expect(page.getByRole('listitem')).toHaveCount(17)
+  await expect(page.getByRole('listitem')).toHaveCount(18)
   await shot(page, 'page')
   await page.getByRole('textbox', { name: 'Find a skill' }).fill('word')
   await expect(cell(page, 'docx')).toBeVisible()
@@ -102,7 +102,7 @@ test('skills are read, turned off, deleted and got again', async ({ page, open }
   await expect(dialog(page).getByRole('listitem').filter({ hasText: 'You have it' })).toHaveCount(16)
   await shot(page, 'get')
   await dialog(page).getByRole('button', { name: 'Get /grill-me' }).click()
-  await expect(dialog(page).getByRole('listitem').filter({ hasText: 'You have it' })).toHaveCount(17)
+  await expect(dialog(page).getByRole('listitem').filter({ hasText: 'You have it' })).toHaveCount(18)
   await dialog(page).getByRole('button', { name: 'Close' }).click()
   await expect(cell(page, 'grill-me').getByRole('switch')).toBeChecked()
 })

@@ -150,8 +150,14 @@ const PAGE: &str = "<script>__prometheus.begin(";
 /// Marks the page wrote itself are not looked at. It could place one where the library is read as a part of the page,
 /// and the words of a library never passed the seal of a phone.
 pub fn with_libraries(page: &str, file: impl Fn(&str) -> Option<Vec<u8>>) -> String {
-    let (mut rest, theirs) = page.split_at(page.find(PAGE).unwrap_or(0));
-    let mut out = String::with_capacity(page.len());
+    let (marks, theirs) = page.split_at(page.find(PAGE).unwrap_or(0));
+    libraries(marks, file) + theirs
+}
+
+/// The libraries for these marks, and what else is between them.
+pub fn libraries(marks: &str, file: impl Fn(&str) -> Option<Vec<u8>>) -> String {
+    let mut rest = marks;
+    let mut out = String::with_capacity(marks.len());
     while let Some(at) = rest.find(MARK) {
         out.push_str(&rest[..at]);
         rest = &rest[at + MARK.len()..];
@@ -163,7 +169,7 @@ pub fn with_libraries(page: &str, file: impl Fn(&str) -> Option<Vec<u8>>) -> Str
             out.push_str(&file(&format!("libraries/{name}.js")).and_then(|code| String::from_utf8(code).ok()).unwrap_or_default());
         }
     }
-    out + rest + theirs
+    out + rest
 }
 
 #[cfg(test)]

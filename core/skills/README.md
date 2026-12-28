@@ -16,6 +16,7 @@ Each folder holds a skill as its maker published it, with its licence. `list.jso
 | humanizer | Siqi Chen | blader/humanizer | 772ddef0 | MIT | Only the skill of the repository |
 | copywriting | Corey Haines | coreyhaines31/marketingskills | 52e78c71 | MIT | Its tests left out |
 | caveman | Julius Brussee | juliusbrussee/caveman | 95227c7c | Apache 2.0 | Only the skill of the repository, without its README |
+| game | Prometheus | | | | Written for Prometheus, so its long form is ours too. It goes with the tools in `core/src/games/` |
 | frontend-design, skill-creator, docx, xlsx, pptx, pdf | Anthropic | anthropics/skills | 719bc4d7 | Apache 2.0 | |
 
 To add one: read all of it, check that its licence allows it, put it in a folder with its licence, write a line in

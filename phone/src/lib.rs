@@ -97,7 +97,7 @@ enum Ask {
 
 /// What changes something other screens show.
 fn changes(call: &str) -> bool {
-    !matches!(call, "start" | "chats" | "chat" | "search" | "projects" | "memories" | "see_change" | "creations" | "creation_kept" | "creation_keep" | "creation_tried" | "page_tried" | "game_tried" | "creations_found" | "stop" | "stop_threads" | "picture" | "file_words" | "add_file" | "sources" | "offered" | "web" | "copies" | "skills" | "skill" | "skill_file" | "skill_shelf" | "look_for_skills" | "found_skill" | "newer_skill" | "github" | "wait_github" | "github_repos" | "repo_state" | "check_update" | "seen_update" | "install_update")
+    !matches!(call, "start" | "chats" | "chat" | "search" | "projects" | "memories" | "see_change" | "creations" | "creation_kept" | "creation_keep" | "creation_tried" | "page_tried" | "game_tried" | "creation_share" | "creations_found" | "stop" | "stop_threads" | "picture" | "file_words" | "add_file" | "sources" | "offered" | "web" | "copies" | "skills" | "skill" | "skill_file" | "skill_shelf" | "look_for_skills" | "found_skill" | "newer_skill" | "github" | "wait_github" | "github_repos" | "repo_state" | "check_update" | "seen_update" | "install_update")
 }
 
 impl Phones {

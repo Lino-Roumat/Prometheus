@@ -94,6 +94,10 @@
   function inGame() {
     try { return window.GAME_PICTURES && typeof window.look === 'function' ? JSON.stringify(window.look()) : '' } catch { return '' }
   }
+  /** What is wrong with its levels, see libraries/game/check.js. */
+  function inLevels() {
+    try { return window.GAME_PICTURES && __prometheus.problems?.() } catch { return [] }
+  }
   const changed = (before) => pictures().some((p, n) => p !== before[n])
 
   /** The drawings before the script pressed its first key, and whether they moved after it. */
@@ -186,6 +190,7 @@
       try {
         found = { empty: empty(), moves: await moves(), seen: [document.title, document.body?.innerText.trim(), inGame()].filter(Boolean).join('\n').slice(0, SEEN) }
         found.picture = shot()
+        found.problems = inLevels()
         if (moved && found.moves === false) found.stands = await stands()
       } finally {
         answer(found)

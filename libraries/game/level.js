@@ -7,7 +7,7 @@ let now = null
 /** Pictures that show another side when the same one is above them, such as earth under grass. */
 const inside = (name) => about(name)?.moves?.inside?.[0]
 
-const rowsOf = (map) => (typeof map === 'string' ? map.replace(/^\s*\n|\n\s*$/g, '').split('\n') : [...map])
+export const rowsOf = (map) => (typeof map === 'string' ? map.replace(/^\s*\n|\n\s*$/g, '').split('\n') : [...map])
 const has = (parts, id) => parts.find((p) => p?.id === id)
 
 /** Puts the things of a map in their places. `signs` says for each sign what it is: `'#': () => [sprite('ground'), ...]`.

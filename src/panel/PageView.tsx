@@ -12,7 +12,7 @@ import { isGame } from './game'
 import { GameControls, useGame } from './GameBar'
 import type { Item } from './items'
 import { usePanel } from './state'
-import { wholePage, withKept, type Page } from './page'
+import { fileName, wholePage, withKept, type Page } from './page'
 
 const t = text.panel
 type Pointing = ReturnType<typeof usePointing>
@@ -66,7 +66,7 @@ function Running({ page, item, title, repairs, pointing: { frame, point, ready, 
     game.setStill(false)
     open()
   }
-  const controls = plays && <GameControls game={game} again={again} />
+  const controls = plays && <GameControls game={game} again={again} page={page} name={fileName(item, title)} />
   return (
     <>
       {trouble && <Repair title={title} trouble={trouble} lines={lines} repairs={repairs} />}

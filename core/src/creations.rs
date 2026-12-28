@@ -47,6 +47,16 @@ struct GameTried {
     played: crate::games::Played,
 }
 
+/// A page that goes to somebody else as one file.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Shared {
+    /// What an answer offered to open, in the folder of its project.
+    App { step: String },
+    /// From a chat, with the marks of its libraries.
+    Page { marks: String, html: String },
+}
+
 #[derive(Deserialize)]
 struct Keep {
     id: String,
@@ -91,6 +101,10 @@ impl App {
                 self.answers.games.answer(&t.ask, t.played);
                 Ok(Value::Null)
             }
+            "creation_share" => answer(match given(args)? {
+                Shared::App { step } => self.agent.apps.share(&step)?,
+                Shared::Page { marks, html } => crate::games::share::page(&marks, &html, &*self.parts),
+            }),
             "creation_mark" => {
                 let m: Mark = given(args)?;
                 answer(store.mark_creation(&m.id, &m.mark)?)

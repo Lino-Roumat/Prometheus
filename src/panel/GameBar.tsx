@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { shell } from '../host'
 import { text } from '../text'
 import { IconButton } from '../ui/parts'
+import type { Page } from './page'
+import { Share } from './Share'
 
 const t = text.panel.game
 
@@ -50,11 +52,12 @@ export function useGame(frame: RefObject<HTMLIFrameElement | null>, pointing: bo
   }
 }
 
-export function GameControls({ game: { still, setStill, full, setFull }, again }: { game: ReturnType<typeof useGame>; again: () => void }) {
+export function GameControls({ game: { still, setStill, full, setFull }, again, page: { marks, html }, name }: { game: ReturnType<typeof useGame>; again: () => void; page: Page; name: string }) {
   return (
     <div className="game-controls" role="group">
       <IconButton icon={still ? 'play' : 'pause'} label={still ? t.goOn : t.pause} aria-pressed={still} onClick={() => setStill(!still)} />
       <IconButton icon="redo" label={t.again} onClick={again} />
+      {!full && <Share what={{ marks, html }} name={name} button={(p) => <IconButton icon="share" label={text.panel.share.open} {...p} />} />}
       <IconButton icon={full ? 'smaller' : 'full'} label={full ? t.leave : t.full} onClick={() => setFull(!full)} />
     </div>
   )

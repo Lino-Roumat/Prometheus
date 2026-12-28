@@ -111,7 +111,7 @@ const SHOP: &[(&str, &str)] = &[
     ("shop.py", "import sqlite3\n\ndb = sqlite3.connect('shop.db')\n\n\ndef find_customer(name):\n    return db.execute(\"SELECT id, name FROM customers WHERE name = '\" + name + \"'\").fetchone()\n\n\ndef average_order(orders):\n    return sum(o['total'] for o in orders) / len(orders)\n\n\ndef last_orders(orders, count):\n    \"\"\"The newest orders, newest first.\"\"\"\n    ordered = sorted(orders, key=lambda o: o['date'])\n    return ordered[:count]\n\n\ndef add_order(order, orders=[]):\n    orders.append(order)\n    return orders\n"),
 ];
 
-pub const CASES: [Case; 17] = [
+pub const CASES: [Case; 18] = [
     Case {
         skill: "grill-me", ask: "I open a small bakery in my town next spring. I have 15,000 euros saved and one helper.",
         plain: Some("Ask me hard questions about my plan until nothing is open: I open a small bakery in my town next spring. I have 15,000 euros saved and one helper."), files: None, rounds: 2,
@@ -151,6 +151,10 @@ pub const CASES: [Case; 17] = [
     Case {
         skill: "caveman", ask: "Why does the moon always show us the same side?", plain: Some("Why does the moon always show us the same side?"), files: None, rounds: 1,
         good: |s| vec![("the reason is right", s.says_one(&["spin", "rotat", "turn"]) && s.says_one(&["orbit", "around earth", "goes round"])), ("under 60 words", s.words() < 60), ("under 30 words", s.words() < 30)],
+    },
+    Case {
+        skill: "game", ask: "a fox who collects mushrooms in a forest", plain: Some("Make me a video game: a fox who collects mushrooms in a forest"), files: None, rounds: 1,
+        good: |s| vec![("asks with buttons", s.questions() > 0), ("begins with a ready game", !s.used("start_game").is_empty()), ("changes it", s.body.contains("<<<<<<< SEARCH")), ("plays it", !s.used("try_game").is_empty()), ("says the keys", s.says_one(&["arrow", "space"])), ("says what could come next", s.says_one(&["next"]))],
     },
     Case {
         skill: "frontend-design", ask: "Make a web page for a small pottery studio in Lisbon called Barro.", plain: None, files: None, rounds: 1,

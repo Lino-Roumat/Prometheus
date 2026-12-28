@@ -6,6 +6,7 @@ export const play = {
   play: 'Play',
   close: 'Close',
   playIt: (name: string) => `Play ${name}`,
+  shareIt: (name: string) => `Share ${name}`,
   closeIt: (name: string) => `Close ${name}`,
   starting: 'Opening',
   open: 'It is open',

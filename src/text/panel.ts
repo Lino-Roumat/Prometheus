@@ -70,6 +70,12 @@ export const panel = {
     full: 'Fill the whole screen',
     leave: 'Leave the whole screen (Esc)',
   },
+  share: {
+    open: 'Share',
+    about: 'Everything goes into one file. Friends open it in any browser, also on a phone and without internet.',
+    save: 'Save the file',
+    online: ['To put a game online, upload the same file to', 'as an “HTML game”.'],
+  },
   trouble: 'Something in it doesn’t work.',
   repair: 'Ask to repair it',
   /** Goes to the model as a question. */

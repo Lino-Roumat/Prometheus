@@ -66,6 +66,8 @@ pub struct App {
     /// The last thing deleted on the Memory page, to put it back when asked.
     deleted_facts: Mutex<Vec<store::Memory>>,
     skills: skills::Skills,
+    /// Finds what comes with the interface, for a page that takes its libraries along.
+    parts: games::Parts,
 }
 
 impl App {
@@ -85,7 +87,7 @@ impl App {
         let answers = chat::Answers::new(store.clone(), hub.clone(), c.tell.clone(), tools::Toolbox { always: c.tools, web: web.clone(), store: store.clone(), agent: agent.clone(), github: github.clone(), updates: c.updates, parts: c.parts.clone() });
         let checked = Arc::new(backup::Checked::default());
         keep_copies(store.clone(), copies_dir.clone(), c.tell, checked.clone());
-        Ok(App { store, hub, web, answers, agent, github, copies_dir, checked, notice, deleted_facts: Mutex::default(), skills })
+        Ok(App { store, hub, web, answers, agent, github, copies_dir, checked, notice, deleted_facts: Mutex::default(), skills, parts: c.parts })
     }
 
     pub fn copies_dir(&self) -> &Path {

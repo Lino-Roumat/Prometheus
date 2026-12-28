@@ -128,6 +128,13 @@ impl Apps {
         Ok((Opened { step: step.into(), project, name, internet, shows }, root, program))
     }
 
+    /// A page that needs no server, as one file.
+    pub fn share(&self, step: &str) -> Result<String> {
+        let (app, ..) = self.find(step)?;
+        let Shows::Files { root, page } = &app.shows else { return Err(Problem::new("cannot_share")) };
+        crate::games::share::folder(root, page, app.internet)
+    }
+
     /// Opens an app. `None` when it was over before there was anything to show, which the screen was told.
     pub async fn play(self: &Arc<Self>, step: &str) -> Result<Option<Opened>> {
         if let Some(one) = self.all().get(step) {

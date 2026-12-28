@@ -7,6 +7,7 @@
 
 mod play;
 pub mod ready;
+pub mod share;
 mod start;
 
 use crate::agent::Session;

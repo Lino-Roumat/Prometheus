@@ -3,6 +3,7 @@
 import kaplay from 'kaplay'
 import { useBackground } from './background.js'
 import { controller, touchButtons } from './hands.js'
+import { problems } from './check.js'
 import { cameraFollows, isSolid, level } from './level.js'
 import { bar, burst, flies, floats, message, say, thin, walks } from './parts.js'
 import { getReady, getReadyAll, pageWords, sprite, TILE, useLook } from './pictures.js'
@@ -45,10 +46,12 @@ export function startGame(options = {}) {
   window.background = (name) => useBackground(name)
   k.setGravity(gravity)
   addEventListener('focus', () => k.canvas.focus())
+  // in a window of its own it has the keyboard from the start
+  if (document.hasFocus()) k.canvas.focus()
   const hear = () => (controller(), requestAnimationFrame(hear))
   hear()
   touchButtons(keysOf(pageWords()))
-  if (window.__prometheus) __prometheus.thingAt = thingAt
+  if (window.__prometheus) Object.assign(__prometheus, { thingAt, problems })
   getReadyAll()
   getReady('heart')
   getSoundsReady()

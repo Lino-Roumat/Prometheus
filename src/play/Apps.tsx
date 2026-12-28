@@ -4,6 +4,7 @@ import { chosenModel } from '../chosen'
 import { call, shell } from '../host'
 import { onPhone } from '../phone/on'
 import { field, value } from '../steps/field'
+import { Share } from '../panel/Share'
 import { attempt, get, openChat, useApp } from '../store'
 import { text } from '../text'
 import type { Message, Project, Step } from '../types'
@@ -46,7 +47,10 @@ function App({ s, chat }: { s: Step; chat: string }) {
       </div>
       {now !== 'closed' ? <Button aria-label={t.closeIt(name)} onClick={() => void close()}>{t.close}</Button>
         : onPhone ? <OnPc>{t.onPc}</OnPc>
-        : <Button kind="main" aria-label={t.playIt(name)} title={field(s, 'command') ?? undefined} onClick={() => void attempt(shell('play', { id: s.id }))}>{t.play}</Button>}
+        : <>
+          {field(s, 'page') && !field(s, 'command') && <Share what={{ step: s.id }} name={`${name.replace(/[<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').trim() || 'game'}.html`} below button={(p) => <Button aria-label={t.shareIt(name)} {...p}>{text.panel.share.open}</Button>} />}
+          <Button kind="main" aria-label={t.playIt(name)} title={field(s, 'command') ?? undefined} onClick={() => void attempt(shell('play', { id: s.id }))}>{t.play}</Button>
+        </>}
     </div>
   )
 }

@@ -85,7 +85,8 @@ async function openPage(address: string, lines: string, script: string | null = 
     const seen = await tell({ look: true })
     if (!seen) return found(played, t.stuck)
     const more = { ...played, seen: words(seen.seen, 2000) ?? '', moves: typeof seen.moves === 'boolean' ? seen.moves : null, ...(typeof seen.picture === 'string' && { picture: seen.picture }) }
-    return found(more, ...(seen.empty === true ? [t.empty] : seen.stands === true ? [t.stands] : []))
+    const problems = Array.isArray(seen.problems) ? seen.problems.slice(0, TROUBLES).flatMap((p) => words(p, 600) ?? []) : []
+    return found(more, ...(seen.empty === true ? [t.empty] : seen.stands === true ? [t.stands] : []), ...problems)
   } finally {
     frame.remove()
     window.removeEventListener('message', listen)

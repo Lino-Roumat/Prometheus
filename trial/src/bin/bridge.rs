@@ -2,6 +2,7 @@
 //! Usage: bridge <folder with the interface> <apps to open, separated by commas>. Prints its address.
 //! "github" among the apps opens the pretend GitHub, where no repository was chosen yet.
 //! "update" among the apps has a newer Prometheus published, 99.0.0.
+//! With REAL_MODEL=http://127.0.0.1:8098 a real llama-server answers instead of the pretend llama.cpp.
 //! "tool" among the apps gives the models a pretend tool, "closed" begins with running programs turned off.
 
 use async_trait::async_trait;
@@ -111,7 +112,10 @@ async fn main() {
     let mut args = std::env::args().skip(1);
     let dist = args.next().expect("the interface's folder");
     let apps = args.next().unwrap_or_default();
-    let world = World::new(&apps.split(',').collect::<Vec<_>>()).await;
+    let mut world = World::new(&apps.split(',').collect::<Vec<_>>()).await;
+    if let Ok(real) = std::env::var("REAL_MODEL") {
+        world.addresses.llamacpp = real;
+    }
     if let Some(github) = &world.github {
         github.now.lock().unwrap().installed = false;
         make_skills(github);

@@ -34,9 +34,10 @@ function draw() {
   const p = about(name)
   if (!p || !isReady(name)) return
   const wide = h * p.size[0]
-  const from = -(((at.x * 0.3) % wide) + wide) % wide
-  for (let x = from; x < w; x += wide) {
-    if (night) window.drawSprite({ sprite: name, pos: window.vec2(x, h * 0.18), width: wide + 1, height: h, color: window.rgb(60, 70, 130), opacity: 0.55 })
-    else window.drawSprite({ sprite: name, pos: window.vec2(x, 0), width: wide + 1, height: h })
+  const far = at.x * 0.3
+  // every second one is turned around, so that no edge shows where two meet
+  for (let n = Math.floor(far / wide); n * wide - far < w; n++) {
+    const look = night ? { pos: window.vec2(n * wide - far, h * 0.18), color: window.rgb(60, 70, 130), opacity: 0.55 } : { pos: window.vec2(n * wide - far, 0) }
+    window.drawSprite({ sprite: name, width: wide + 1, height: h, flipX: n % 2 !== 0, ...look })
   }
 }

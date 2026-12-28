@@ -353,7 +353,6 @@ impl App {
         Ok(self.store.project(project)?.folder)
     }
 
-    /// Opens what the agent made. Only the PC can: a phone has no window for it there.
     /// Keeps a page for the sealed preview and returns its place there. `ask` is the question of a model that tries
     /// out a page of a project's folder, which then gets the files beside it.
     pub fn preview(&self, pages: &Previews, page: &str, ask: Option<&str>) -> String {
@@ -363,6 +362,7 @@ impl App {
         }
     }
 
+    /// Opens what the agent made. Only the PC can: a phone has no window for it there.
     pub async fn play(&self, step: &str) -> Result<Option<crate::agent::apps::Opened>> {
         self.agent.apps.play(step).await
     }
