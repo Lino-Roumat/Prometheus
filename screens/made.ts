@@ -23,6 +23,16 @@ const renderer = new THREE.WebGLRenderer(); renderer.setSize(80, 80); document.b
 const camera = new THREE.PerspectiveCamera(); new OrbitControls(camera, renderer.domElement).update()
 renderer.render(new THREE.Scene(), camera); document.getElementById('out').textContent = 'works'
 </script>`),
+  kaplay: page('<script src="https://unpkg.com/kaplay@3001.0.19/dist/kaplay.js"></script>', `<p id="out"></p>
+<script>kaplay({ width: 80, height: 80 }); add([rect(10, 10), pos(5, 5), 'box'])
+onUpdate(() => { document.getElementById('out').textContent = get('box').length === 1 && time() > 0 ? 'works' : 'empty' })</script>`),
+  kaplayModule: page('', `<p id="out"></p>
+<script type="module">
+import kaplay from "https://unpkg.com/kaplay@3001/dist/kaplay.mjs";
+const k = kaplay({ width: 80, height: 80, global: false })
+k.add([k.rect(10, 10), k.pos(5, 5), 'box'])
+k.onUpdate(() => { document.getElementById('out').textContent = k.get('box').length === 1 ? 'works' : 'empty' })
+</script>`),
   d3: page('<script src="https://d3js.org/d3.v7.min.js"></script>', `<svg width="100" height="20"></svg><p id="out"></p>
 <script>d3.select('svg').selectAll('rect').data([1, 2, 3]).join('rect').attr('width', (d) => d * 10).attr('height', 5)
 document.getElementById('out').textContent = document.querySelectorAll('rect').length === 3 ? 'works' : 'empty'</script>`),

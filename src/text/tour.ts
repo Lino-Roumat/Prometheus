@@ -12,10 +12,13 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  game: ['Make your own video game', 'Describe it in a chat. Prometheus begins with a game that already works, turns it into yours, and plays it before you do. Type /game and it asks what it needs to know.'],
+  gameAsk: '/game A fox collects mushrooms in a forest',
+  gamePoint: ['Point at it and say what should change', 'Press the pointer above the game and click something in it. The game waits meanwhile. “Slower”, “bigger” or “three of them” is enough.'],
+  gameChange: 'Make this one slower',
+  gameThing: 'bee',
+  gameShare: ['Share it with friends', 'The share button puts the whole game into one file. It opens in any browser, on phones too. The buttons beside it pause the game, begin again and fill the screen.'],
   protect: ['Keep your next message', 'You can start typing while your previous message is sending. Your next draft stays in the box. Creations also opens faster in large libraries.'],
-  resume: ['Pick up an interrupted task', 'Choose Resume task in the chat to continue with the saved request and recent steps. On PC, paste a GitHub repository link in a new chat to open it.'],
-  review: ['Review a project without edits', 'Ask for a review to see which lines the model read and what it could not check. Ask for changes in a new message when you’re ready.'],
-  coverage: 'Read-only review · tool activity',
   sample: 'src/cart.js · lines 12–36 of 80',
-  gap: 'No project tests run.',
+  resume: ['Pick up an interrupted task', 'Choose Resume task in the chat to continue with the saved request and recent steps. On PC, paste a GitHub repository link in a new chat to open it.'],
 } as const

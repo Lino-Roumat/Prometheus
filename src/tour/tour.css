@@ -25,3 +25,8 @@ dialog.tour.lit::backdrop { background: none; }
 .tour-picture > .commands { position: static; box-shadow: none; }
 .tour-picture > .composer { margin: 0; }
 .tour-typed { padding: 14px 18px; }
+.tour-game { position: relative; align-self: center; width: 25rem; max-width: 100%; }
+.tour-game img { display: block; width: 100%; border-radius: 10px; }
+.tour-game > i { position: absolute; left: 18.500%; top: 53%; width: 7%; height: 11.500%; border: 3px solid var(--kw); border-radius: 6px; background: rgb(255 255 255 / 25%); }
+.tour-buttons { align-self: center; margin-top: -6px; }
+@media (max-height: 640px) { .tour-game { width: 19rem; } }
