@@ -10,6 +10,8 @@ export interface Pointed {
   html: string
   /** In a picture that a script draws: from the left, from the top, and how wide and high it is. */
   at: number[] | null
+  /** In a game made with the kit: what stands there, and what the model has to know to find it. */
+  thing?: { name: string; words: string } | null
 }
 export interface Part {
   /** "The button “Start”" */
@@ -25,11 +27,12 @@ const LONG = 1200
 const cut = (words: string, most: number) => (words.length > most ? `${words.slice(0, most).trimEnd()}…` : words)
 const oneLine = (words: string) => words.replace(/[\s`]+/g, ' ').trim()
 
+const isThing = (v: unknown) => v === undefined || v === null || (typeof v === 'object' && ['name', 'words'].every((k) => typeof (v as Record<string, unknown>)[k] === 'string'))
 /** Null when it doesn't have the right shape. A page could say anything. */
 export function asPointed(v: unknown): Pointed[] | null {
   if (!Array.isArray(v) || v.length > MOST) return null
-  const ok = v.every((p) => p && typeof p === 'object' && [p.tag, p.words, p.html].every((x) => typeof x === 'string') && (p.at === null || (Array.isArray(p.at) && p.at.length === 4 && p.at.every(Number.isFinite))))
-  return ok ? v.map((p) => ({ tag: p.tag.slice(0, 40), words: oneLine(p.words.slice(0, 200)), html: p.html.slice(0, LONG + 1), at: p.at })) : null
+  const ok = v.every((p) => p && typeof p === 'object' && [p.tag, p.words, p.html].every((x) => typeof x === 'string') && (p.at === null || (Array.isArray(p.at) && p.at.length === 4 && p.at.every(Number.isFinite))) && isThing(p.thing))
+  return ok ? v.map((p) => ({ tag: p.tag.slice(0, 40), words: oneLine(p.words.slice(0, 200)), html: p.html.slice(0, LONG + 1), at: p.at, ...(p.thing && { thing: { name: oneLine(p.thing.name.slice(0, 60)), words: p.thing.words.slice(0, LONG) } }) })) : null
 }
 
 type Kind = keyof typeof t.kinds
@@ -37,7 +40,8 @@ const KINDS: [RegExp, Kind][] = [
   [/^(?:button|summary)$/, 'button'], [/^a$/, 'link'], [/^h[1-6]$/, 'title'], [/^(?:img|svg|canvas|picture|video)$/, 'picture'],
   [/^(?:input|textarea|select)$/, 'field'], [/^(?:p|span|b|i|strong|em|small|li|td|th|label|text|tspan)$/, 'text'], [/^body$/, 'page'],
 ]
-export function nameOf({ tag, words, at }: Pointed): string {
+export function nameOf({ tag, words, at, thing }: Pointed): string {
+  if (thing) return t.thing(thing.name)
   const kind = KINDS.find(([is]) => is.test(tag))?.[1] ?? 'part'
   if (at) return t.spot(...(at as [number, number, number, number]))
   if (kind === 'page') return t.kinds.page
@@ -57,6 +61,7 @@ function lineWith(content: string, find: string): string | null {
 
 /** The part as it is written there, so the model can find it again. What a script made can look different on the page. */
 export function partOf(content: string, p: Pointed, drawn: boolean): Part {
+  if (p.thing) return { name: nameOf(p), code: p.thing.words }
   const [open = ''] = /^<[^>]*>/.exec(p.html) ?? []
   const id = /\sid="([^"]+)"/.exec(open)?.[1]
   const from = p.tag === 'body' ? '' : (id && (lineWith(content, `id="${id}"`) ?? lineWith(content, `id='${id}'`))) || lineWith(content, open) || lineWith(content, p.words)

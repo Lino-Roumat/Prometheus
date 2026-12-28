@@ -225,6 +225,12 @@ fn maximize(window: WebviewWindow) {
     let _ = if window.is_maximized().unwrap_or(false) { window.unmaximize() } else { window.maximize() };
 }
 
+/// For a game that fills the whole screen.
+#[tauri::command]
+fn full_screen(window: WebviewWindow, on: bool) {
+    let _ = window.set_fullscreen(on);
+}
+
 #[tauri::command]
 fn close(window: WebviewWindow) {
     let _ = window.close();
@@ -317,7 +323,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(from_the_screen(tauri::generate_handler![call, export, save_text, choose_folder, download_repo, open_folder, open_file, programs, call_back, preview, saved_copies, check_copy, open_copies, open_data, start_fresh, start_again, open_link, ready, minimize, maximize, close, phone::phones, play::play]))
+        .invoke_handler(from_the_screen(tauri::generate_handler![call, export, save_text, choose_folder, download_repo, open_folder, open_file, programs, call_back, preview, saved_copies, check_copy, open_copies, open_data, start_fresh, start_again, open_link, ready, minimize, maximize, full_screen, close, phone::phones, play::play]))
         .build(context)
         .expect("the window could not be made")
         .run(|app, event| {

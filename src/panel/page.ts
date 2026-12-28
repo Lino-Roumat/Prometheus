@@ -42,9 +42,11 @@ export function wholePage(items: Item[], item: Item, version: number): Page {
 
 /** How a page is tried out: with the files `beside` it in a folder, and whether the window draws `nothing` now. */
 export interface Tried { beside: boolean; nothing: boolean }
+/** One that plays can be held still, see GameBar.tsx. */
+export interface Played { game: boolean }
 
 /** With what was done in it last time. */
-export const withKept = ({ marks, html }: Omit<Page, 'lines'>, kept: Record<string, string>, how?: Tried) =>
+export const withKept = ({ marks, html }: Omit<Page, 'lines'>, kept: Record<string, string>, how?: Tried | Played) =>
   `${marks}<script>__prometheus.begin(${JSON.stringify(kept).replace(/</g, '\\u003c')}${how ? `, ${JSON.stringify(how)}` : ''})</script>${html}`
 
 /** A page written as several files is put back together, because the preview cannot fetch the others. */

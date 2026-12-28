@@ -63,6 +63,13 @@ export const panel = {
   wantsInternet: 'It asks for something from the internet, which is blocked here, so parts of it may be missing.',
   keeps: 'What you do in it is kept on your PC.',
   startOver: 'Start over',
+  game: {
+    pause: 'Pause',
+    goOn: 'Play on',
+    again: 'Start the game again',
+    full: 'Fill the whole screen',
+    leave: 'Leave the whole screen (Esc)',
+  },
   trouble: 'Something in it doesn’t work.',
   repair: 'Ask to repair it',
   /** Goes to the model as a question. */
@@ -82,6 +89,8 @@ export const panel = {
     kinds: { button: 'button', link: 'link', title: 'title', picture: 'picture', field: 'field', text: 'text', page: 'The whole page', part: 'part' },
     named: (kind: string, words: string) => `The ${kind} “${words}”`,
     unnamed: (kind: string) => `A ${kind}`,
+    /** In a game. */
+    thing: (name: string) => `The ${name}`,
     spot: (x: number, y: number, wide: number, high: number) => `A place in the picture, ${x} from the left and ${y} from the top (it is ${wide} wide and ${high} high)`,
     these: (words: string) => `The words “${words}”`,
     within: (name: string, title: string) => `${name} in “${title}”`,

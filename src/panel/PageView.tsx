@@ -8,6 +8,8 @@ import { Nano } from '../ui/Nano'
 import { Button } from '../ui/parts'
 import { useCreation, type Trouble } from './creation'
 import type { usePointing } from './ChangeBar'
+import { isGame } from './game'
+import { GameControls, useGame } from './GameBar'
 import type { Item } from './items'
 import { usePanel } from './state'
 import { wholePage, withKept, type Page } from './page'
@@ -40,13 +42,15 @@ function Repair({ title, trouble, lines, repairs }: { title: string; trouble: Tr
 }
 
 /** One page, running where it can reach nothing. The seal itself is in core/src/preview.rs. */
-function Running({ page, item, title, repairs, pointing: { frame, point, ready } }: { page: Page; item: Item; title: string; repairs: boolean; pointing: Pointing }) {
-  const { kept, keeps, trouble, blocked, startOver } = useCreation(item.id, frame, point)
+function Running({ page, item, title, repairs, pointing: { frame, point, ready, on } }: { page: Page; item: Item; title: string; repairs: boolean; pointing: Pointing }) {
+  const plays = useMemo(() => isGame(page), [page])
+  const game = useGame(frame, on)
+  const { kept, keeps, trouble, blocked, startOver, open } = useCreation(item.id, frame, point, game.leave)
   const [address, setAddress] = useState<string | null>(null)
   useEffect(() => {
     if (!kept) return
     let current = true
-    void attempt(shell<string>('preview', { page: withKept(page, kept) })).then((a) => current && setAddress(a))
+    void attempt(shell<string>('preview', { page: withKept(page, kept, plays ? { game: true } : undefined) })).then((a) => current && setAddress(a))
     return () => {
       current = false
       setAddress(null)
@@ -54,16 +58,27 @@ function Running({ page, item, title, repairs, pointing: { frame, point, ready }
   }, [kept])
   // a script that counts its own lines says nothing about the lines of a whole page
   const lines = trouble?.own && page.lines === page.html ? '' : page.lines
+  const opened = () => {
+    ready()
+    game.opened()
+  }
+  const again = () => {
+    game.setStill(false)
+    open()
+  }
+  const controls = plays && <GameControls game={game} again={again} />
   return (
     <>
       {trouble && <Repair title={title} trouble={trouble} lines={lines} repairs={repairs} />}
-      <div className="page">
-        {address && <iframe key={address} ref={frame} onLoad={ready} title={title} src={address} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" allow="" />}
+      <div ref={game.stage} className="page">
+        {address && <iframe key={address} ref={frame} onLoad={opened} title={title} src={address} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" allow="" />}
+        {game.full && <div className="game-top">{controls}</div>}
       </div>
-      <p className="page-note">
+      <div className="page-note">
         <span>{t.sealed}{blocked && <> {t.wantsInternet}</>}{keeps && <> {t.keeps}</>}</span>
         {keeps && <button type="button" className="quiet" onClick={startOver}>{t.startOver}</button>}
-      </p>
+        {!game.full && controls}
+      </div>
     </>
   )
 }

@@ -100,7 +100,8 @@ pub fn is_learning(b: &Value) -> bool {
 }
 
 fn words(text: &str) -> impl Iterator<Item = Line> + '_ {
-    text.split_inclusive(' ').map(|w| Line::Text(w.into()))
+    // a whole game comes line by line, or a test would wait for it too long
+    text.split_inclusive(if text.len() > 4000 { '\n' } else { ' ' }).map(|w| Line::Text(w.into()))
 }
 
 /// What was found since the last question, one text for each time tools were asked for.

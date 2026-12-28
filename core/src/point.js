@@ -9,6 +9,7 @@
   let down = null
   let cover = null
   let cursor = null
+  let mouse = [0, 0]
 
   const small = (el) => {
     const { width, height } = el.getBoundingClientRect()
@@ -41,16 +42,21 @@
     const r = el.getBoundingClientRect()
     return [((x - r.left) / r.width) * el.width, ((y - r.top) / r.height) * el.height, el.width, el.height].map(Math.round)
   }
+  /** In a game of the kit, what stands there, see libraries/game/things.js. */
+  const thingOf = (el, x, y) => (el?.localName === 'canvas' && __prometheus.thingAt?.(x, y)) || null
   const tell = () => app.postMessage({ creation: { point: picked.map((p) => p.about) } }, '*')
 
   const draw = () => {
     if (!on) return
-    const all = [...picked.map((p) => [p.el, true]), ...(over && !picked.some((p) => p.el === over) ? [[over, false]] : [])].filter(([el]) => el.isConnected)
+    const under = over && { el: over, thing: thingOf(over, ...mouse) }
+    const same = (p) => p.el === over && p.about.thing?.words === (under.thing?.words ?? undefined)
+    const all = [...picked.map((p) => [p.el, true, p.about.thing]), ...(over && !picked.some(same) ? [[over, false, under.thing]] : [])].filter(([el]) => el.isConnected)
     while (cover.childElementCount < all.length) cover.append(document.createElement('i'))
     ;[...cover.children].forEach((box, n) => {
-      const [el, fixed] = all[n] ?? []
+      const [el, fixed, thing] = all[n] ?? []
       if (!el) return void (box.style.display = 'none')
-      const r = el.getBoundingClientRect()
+      const [left, top, width, height] = thing?.box ?? []
+      const r = thing ? { left, top, width, height } : el.getBoundingClientRect()
       box.style.cssText = `position:fixed;box-sizing:border-box;border-radius:6px;pointer-events:none;left:${Math.max(1, r.left - 4)}px;top:${Math.max(1, r.top - 4)}px;width:${Math.min(innerWidth - 2, r.width + 8)}px;height:${Math.min(innerHeight - 2, r.height + 8)}px;border:2px ${fixed ? 'solid' : 'dashed'} #f55529;box-shadow:0 0 0 1px #fff,inset 0 0 0 1px #fff`
     })
     requestAnimationFrame(draw)
@@ -78,7 +84,7 @@
   const pick = (e) => {
     const el = meant(e)
     if (!el) return
-    const about = { tag: el.localName, words: wordsOf(el), html: htmlOf(el), at: placeOf(el, e.clientX, e.clientY) }
+    const about = { tag: el.localName, words: wordsOf(el), html: htmlOf(el), at: placeOf(el, e.clientX, e.clientY), thing: thingOf(el, e.clientX, e.clientY) }
     const more = e.ctrlKey || e.metaKey || e.shiftKey
     const known = picked.some((p) => p.el === el) && !about.at
     if (known) picked = picked.filter((p) => p.el !== el)
@@ -88,7 +94,7 @@
 
   // buttons that are turned off hear no clicks, so this goes by the pointer
   const hears = {
-    pointermove: (e) => (over = meant(e)),
+    pointermove: (e) => ((over = meant(e)), (mouse = [e.clientX, e.clientY])),
     pointerleave: () => (over = null),
     pointerdown: (e) => (down = e.button ? null : [e.clientX, e.clientY]),
     pointerup: (e) => {

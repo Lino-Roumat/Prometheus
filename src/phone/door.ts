@@ -126,7 +126,7 @@ const own: Record<string, (args: Record<string, string>) => unknown> = {
   programs: ({ turn }) => (turn === undefined ? ask('/api/programs', {}) : Promise.reject(ONLY_THERE)),
   start_again: () => location.reload(),
   // the window belongs to the phone
-  ready: () => null, call_back: () => null, minimize: () => null, maximize: () => null, close: () => null,
+  ready: () => null, call_back: () => null, minimize: () => null, maximize: () => null, close: () => null, full_screen: () => null,
 }
 
 export const door = {

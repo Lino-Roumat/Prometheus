@@ -9,6 +9,7 @@ interface Known {
   is: string
 }
 const REACT = { load: ['react'], is: 'react' }
+const GAME = { load: ['game-pictures', 'game-kit'], is: 'kaplay' }
 const AWESOME = { load: ['fontawesome'], is: 'fontawesome' }
 const KNOWN: Record<string, Known> = {
   react: REACT,
@@ -27,14 +28,18 @@ const KNOWN: Record<string, Known> = {
   marked: { load: ['marked'], is: 'marked' },
   tailwindcss: { load: ['tailwind'], is: 'tailwind' },
   '@tailwindcss/browser': { load: ['tailwind'], is: 'tailwind' },
+  kaplay: GAME,
+  kaboom: GAME,
   'font-awesome': AWESOME,
   '@fortawesome/fontawesome-free': AWESOME,
 }
-const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
+const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'game-pictures', 'game-kit', 'jsx']
 
 /** The library behind an address on the internet or a name in an import. */
 export function knownAt(address: string): Known | null {
   const at = address.trim().replace(/[?#].*$/, '')
+  // our own kit for games, which a page of a folder has beside it, see core/src/games
+  if (/^(?:\.?\/)?game-kit\.js$/.test(at)) return GAME
   if (/^[./]/.test(at) && !at.startsWith('//')) return null
   const web = /^(?:https?:)?\/\/([^/]+)\/?(.*)$/i.exec(at)
   if (!web) return byName(at)

@@ -31,6 +31,12 @@
 .page-note { flex: none; min-height: 3.25rem; padding: 8px 12px 8px 20px; display: flex; align-items: center; gap: 12px; font-size: .8125rem; color: var(--mu); }
 .page-note span { flex: 1; }
 .page-note .quiet { flex: none; }
+/* a game can be held still, begin again and fill the screen */
+.game-controls { flex: none; display: flex; gap: 4px; }
+.game-controls .icon-button[aria-pressed='true'] { background: var(--act); color: var(--tx); }
+.page:popover-open { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; }
+.game-top { position: absolute; top: 12px; right: 12px; padding: 4px; border-radius: 10px; background: var(--bg); opacity: .35; }
+.game-top:hover, .game-top:focus-within { opacity: 1; }
 .panel-note.working { padding-left: 12px; }
 .panel-note.working .nano { flex: none; margin: -6px 0 0; }
 .panel > header .icon-button[aria-pressed='true'] { background: var(--act); color: var(--tx); }

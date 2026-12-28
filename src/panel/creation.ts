@@ -7,7 +7,7 @@ import { asPointed, type Pointed } from './pointed'
 
 export type Kept = Record<string, string>
 export interface Trouble { words: string; line: number; own: boolean }
-interface Said { point?: unknown; keep?: unknown; trouble?: unknown; line?: unknown; own?: unknown; blocked?: unknown }
+interface Said { point?: unknown; keep?: unknown; trouble?: unknown; line?: unknown; own?: unknown; blocked?: unknown; escape?: unknown }
 
 const isChanges = (v: unknown): v is Record<string, string | null> =>
   !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((x) => x === null || typeof x === 'string')
@@ -36,7 +36,7 @@ function forget(id: string) {
 }
 
 /** What the person did in it, on its way in and out, what goes wrong in it, and what they point at in it. */
-export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | null>, onPoint?: (parts: Pointed[] | null) => void) {
+export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | null>, onPoint?: (parts: Pointed[] | null) => void, onEscape?: () => void) {
   const [kept, setKept] = useState<Kept | null>(null)
   const [keeps, setKeeps] = useState(false)
   const [trouble, setTrouble] = useState<Trouble | null>(null)
@@ -44,6 +44,8 @@ export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | nul
   const here = useRef(true)
   const point = useRef(onPoint)
   point.current = onPoint
+  const escape = useRef(onEscape)
+  escape.current = onEscape
 
   const read = async () => {
     await writing
@@ -69,6 +71,7 @@ export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | nul
         setTrouble((t) => t ?? { words: words.slice(0, 400), line: typeof line === 'number' ? line : 0, own: own === true })
       }
       if (typeof said.blocked === 'string') setBlocked(true)
+      if (said.escape === true) escape.current?.()
       if (said.point === null) point.current?.(null)
       const parts = asPointed(said.point)
       if (parts) point.current?.(parts)
@@ -84,5 +87,10 @@ export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | nul
     forget(id)
     void read()
   }
-  return { kept, keeps, trouble, blocked, startOver }
+  /** From its beginning, with what it kept. */
+  const open = () => {
+    setTrouble(null)
+    void read()
+  }
+  return { kept, keeps, trouble, blocked, startOver, open }
 }

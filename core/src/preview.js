@@ -90,6 +90,7 @@
       begin: (last, how) => {
         beside = how?.beside === true
         if (how?.nothing) window.__prometheus.clock()
+        else if (how?.game) window.__prometheus.game()
         for (const [k, v] of Object.entries(last)) kept.set(k, v)
         firstLine = Number(/:(\d+):\d+\)?\s*$/.exec(new Error().stack.trim())?.[1] ?? 0) - 1
       },

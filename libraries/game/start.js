@@ -36,12 +36,15 @@ export function startGame(options = {}) {
   const plain = Array.isArray(background) || /^#/.test(background ?? '')
   const k = kaplay({
     width, height, stretch: true, letterbox: true, texFilter: 'linear', touchToMouse: true, global: true,
+    // it must not take the keyboard away from what the person is writing beside it
+    focus: false,
     background: plain ? background : '#101220', pixelDensity: Math.min(2, window.devicePixelRatio || 1), ...more,
   })
   useLook(style, k.loadSprite, k.sprite)
   Object.assign(window, { sprite, play: player(k.play), level, cameraFollows, isSolid, walks, flies, floats, thin, bar, message, say, burst, music, makeSound, TILE, look, startGame })
   window.background = (name) => useBackground(name)
   k.setGravity(gravity)
+  addEventListener('focus', () => k.canvas.focus())
   const hear = () => (controller(), requestAnimationFrame(hear))
   hear()
   touchButtons(keysOf(pageWords()))
