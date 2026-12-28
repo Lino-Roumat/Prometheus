@@ -6,6 +6,8 @@ export const sprites = {
   title: 'Sprite maker',
   about: 'Choose a picture, change it if you like, and keep it in your game.',
   inGame: 'In your game',
+  /** Whoever wasn't found in the code. A model puts the sprite in then. */
+  else: 'Other',
   ready: 'Ready sprites',
   empty: 'Begin with an empty one',
   /** The pieces of the kit. Others keep the name the game gives them. */

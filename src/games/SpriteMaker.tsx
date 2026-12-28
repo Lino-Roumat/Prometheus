@@ -11,9 +11,10 @@ import { withParts } from '../panel/pointed'
 import { usePanel } from '../panel/state'
 import { useApp } from '../store'
 import { text } from '../text'
+import { Icon } from '../ui/Icon'
 import { Button, Dialog, IconButton, Pick } from '../ui/parts'
 import { keepIn } from './keep'
-import { drawingOf, madeIn, usesIn, withPicture, type Use } from './pictures'
+import { drawingOf, hasKit, madeIn, usesIn, withPicture, type Use } from './pictures'
 import { drawn, EMPTY, filled, isEven, nameFrom, NOTHING, readyOf, type Drawing } from './pixels'
 import { Face, Pixels, Walking } from './Canvas'
 import './sprites.css'
@@ -46,20 +47,21 @@ export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: 
   const writing = useApp((s) => !!s.open && s.busy.includes(s.open.chat.id))
   const colours = { ...letters(colourOf(now.colour)!), ...now.own }
 
-  const take = (drawing: Drawing, for_ = use) => {
+  const take = (drawing: Drawing, for_: Use | undefined) => {
     setUse(for_)
     setNow(drawing)
     setBefore([])
     setBoth(isEven(drawing.rows))
   }
-  const change = (to: Partial<Drawing>, remember = true) => {
+  /** A quick finger moves more than once before the screen follows, so each change builds on the one before. */
+  const change = (to: (d: Drawing) => Partial<Drawing>, remember = true) => {
     if (remember) setBefore((all) => [...all.slice(-99), now])
-    setNow((d) => ({ ...d, ...to }))
+    setNow((d) => ({ ...d, ...to(d) }))
   }
   const onDraw = (from: [number, number], to: [number, number], isFirst: boolean) => {
     const with_ = tool === 'rub' ? NOTHING : letter
-    if (tool !== 'fill') return change({ rows: drawn(now.rows, from, to, with_, both) }, isFirst)
-    if (isFirst) change({ rows: filled(now.rows, to, with_, both) })
+    if (tool !== 'fill') return change((d) => ({ rows: drawn(d.rows, from, to, with_, both) }), isFirst)
+    if (isFirst) change((d) => ({ rows: filled(d.rows, to, with_, both) }))
   }
 
   const sprite: Drawing = { ...now, name: nameFrom(now.name) || t.own }
@@ -67,8 +69,8 @@ export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: 
   const same = after === code
   const byHand = !readyOf(sprite)
   const empty = now.rows.every((r) => !r.replaceAll(NOTHING, ''))
-  // a game that draws no sprite yet has nobody who could change
-  const asks = !uses.length
+  // somebody whose place in the code isn't clear is for a model
+  const asks = !use
   const keep = async () => {
     if (!after) return
     setBusy(true)
@@ -93,7 +95,7 @@ export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: 
   )
   return (
     <Dialog title={t.title} onClose={onClose} className="sprite-maker">
-      <header><div><h2>{t.title}</h2><p className="muted">{asks ? t.none : t.about}</p></div><IconButton icon="close" label={text.close} onClick={onClose} /></header>
+      <header><div><h2>{t.title}</h2><p className="muted">{uses.length ? t.about : t.none}</p></div><IconButton icon="close" label={text.close} onClick={onClose} /></header>
       <div className="sprite-parts">
         <div className="sprite-lists">
           {uses.length > 0 && <section aria-label={t.inGame}>
@@ -105,19 +107,20 @@ export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: 
                   <span>{nameOf(u)}</span>
                 </button>
               ))}
+              {!hasKit(code) && <button type="button" aria-pressed={!use} onClick={() => take(now, undefined)}><Icon name="plus" size={24} /><span>{t.else}</span></button>}
             </div>
           </section>}
           <section aria-label={t.ready}>
             <h3>{t.ready}</h3>
             <div className="sprite-tiles">
-              {[...made.values()].map((d) => tile(d, d.name, now.name === d.name, () => take(d)))}
-              {READY.filter((d) => !made.has(d.name)).map((d) => tile(d, d.name, now.name === d.name, () => take(d)))}
+              {[...made.values()].map((d) => tile(d, d.name, now.name === d.name, () => take(d, use)))}
+              {READY.filter((d) => !made.has(d.name)).map((d) => tile(d, d.name, now.name === d.name, () => take(d, use)))}
             </div>
-            <Button onClick={() => take({ name: t.own, colour: 'red', rows: EMPTY })}>{t.empty}</Button>
+            <Button onClick={() => take({ name: t.own, colour: 'red', rows: EMPTY }, use)}>{t.empty}</Button>
           </section>
         </div>
         <section className="sprite-draws">
-          <div className="sprite-now"><span className="sprite-walk"><Walking drawing={now} /></span><label className="field">{use ? t.nameFor(nameOf(use)) : t.name}<input value={now.name} maxLength={24} spellCheck={false} onChange={(e) => change({ name: e.target.value }, false)} /></label></div>
+          <div className="sprite-now"><span className="sprite-walk"><Walking drawing={now} /></span><label className="field">{use ? t.nameFor(nameOf(use)) : t.name}<input value={now.name} maxLength={24} spellCheck={false} onChange={(e) => { const name = e.target.value; change(() => ({ name }), false) }} /></label></div>
           <Pixels drawing={now} onDraw={onDraw} />
           <div className="sprite-tools">
             <Pick label={t.tool} value={tool} options={Object.entries(t.tools) as [Tool, string][]} onPick={setTool} />
@@ -130,8 +133,8 @@ export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: 
           </div>
           <div className="swatches main" role="group" aria-label={t.main}>
             <span className="muted">{t.main}</span>
-            {Object.entries(COLOURS).map(([name, hex]) => <button key={name} type="button" className="swatch" title={name} aria-label={name} aria-pressed={now.colour === name} style={{ background: hex }} onClick={() => change({ colour: name })} />)}
-            <input type="color" className="swatch" title={t.other} aria-label={t.other} value={colourOf(now.colour)!} onChange={(e) => change({ colour: e.target.value }, false)} />
+            {Object.entries(COLOURS).map(([name, hex]) => <button key={name} type="button" className="swatch" title={name} aria-label={name} aria-pressed={now.colour === name} style={{ background: hex }} onClick={() => change(() => ({ colour: name }))} />)}
+            <input type="color" className="swatch" title={t.other} aria-label={t.other} value={colourOf(now.colour)!} onChange={(e) => { const colour = e.target.value; change(() => ({ colour }), false) }} />
           </div>
         </section>
       </div>

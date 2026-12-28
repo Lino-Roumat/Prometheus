@@ -11,6 +11,7 @@ dialog.sprite-maker { width: min(60rem, calc(100vw - 32px)); max-width: none; ma
 .sprite-uses { display: flex; flex-wrap: wrap; gap: 6px; }
 .sprite-uses button { width: 4.75rem; padding: 8px 4px 6px; border: 1px solid var(--line); border-radius: 8px; display: grid; justify-items: center; gap: 6px; }
 .sprite-uses .sprite { width: 2.5rem; height: 2.5rem; }
+.sprite-uses svg { height: 2.5rem; }
 .sprite-uses .other { border-radius: 6px; display: grid; place-items: center; font-size: 1.5rem; }
 .sprite-uses button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; }
 .sprite-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.875rem, 1fr)); gap: 4px; margin-bottom: 12px; }
@@ -42,7 +43,12 @@ input.swatch::-webkit-color-swatch { opacity: 0; }
 .sprite-maker .actions > .muted { flex: 1; align-self: center; }
 
 [data-on='phone'] .sprite-parts { grid-template-columns: minmax(0, 1fr); }
-[data-on='phone'] .sprite-draws { order: -1; }
+/* who it is about, then the drawing, then what else there is */
+[data-on='phone'] .sprite-lists { display: contents; }
+[data-on='phone'] .sprite-draws { order: 1; }
+[data-on='phone'] .sprite-lists > section:last-child { order: 2; }
+[data-on='phone'] .sprite-uses { flex-wrap: nowrap; overflow-x: auto; }
+[data-on='phone'] .sprite-uses button { flex: none; }
 [data-on='phone'] .swatch { width: 2.75rem; height: 2.75rem; }
 [data-on='phone'] .sprite-tools { flex-wrap: wrap; gap: 4px 12px; }
 [data-on='phone'] .sprite-tools .pick { flex: 1 1 100%; }

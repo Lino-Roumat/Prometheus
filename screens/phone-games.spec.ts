@@ -32,12 +32,14 @@ test('a phone draws a sprite with a finger', async ({ add }) => {
   await phone.getByRole('button', { name: 'Change the sprites' }).tap()
   const maker = phone.getByRole('dialog', { name: 'Sprite maker' })
   await expect(maker.getByLabel('Name of the sprite for “Hero”')).toHaveValue('knight')
-  // nothing sticks out, and a finger finds everything
+  // nothing sticks out but the row that scrolls sideways, and a finger finds everything
   const wrong = await maker.evaluate((d) => [...d.querySelectorAll('button, input')].flatMap((e) => {
     const r = (e.closest('label') ?? e).getBoundingClientRect()
-    return r.right > innerWidth + 1 || r.left < -1 || r.height < 43 || r.width < 43 ? [`${e.getAttribute('aria-label') ?? e.textContent} ${Math.round(r.width)} by ${Math.round(r.height)}`] : []
+    const out = !e.closest('.sprite-uses') && (r.right > innerWidth + 1 || r.left < -1)
+    return out || r.height < 43 || r.width < 43 ? [`${e.getAttribute('aria-label') ?? e.textContent} ${Math.round(r.width)} by ${Math.round(r.height)}`] : []
   }))
   expect(wrong).toEqual([])
+  expect(await maker.evaluate((d) => [d, ...d.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'auto').map((e) => e.className))).toEqual(['sprite-uses'])
   if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/sprite-maker-phone.png` })
   await maker.getByRole('button', { name: 'purple' }).tap()
   const box = (await maker.getByRole('application').boundingBox())!
