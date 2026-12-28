@@ -7,7 +7,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 struct Shop {
     newest: Mutex<Option<Release>>,
     closed: AtomicBool,
-    reject: AtomicBool,
+    /// What Windows says about its installers, when that isn't yes.
+    says: Mutex<Option<Publisher>>,
+    checked: Mutex<Vec<Duration>>,
     broken: AtomicBool,
     fetched: AtomicUsize,
 }
@@ -20,7 +22,10 @@ fn release(version: &str) -> Release {
 
 #[async_trait]
 impl Source for Shop {
-    fn accepts_publisher(&self, _: &Path) -> bool { !self.reject.load(Relaxed) }
+    fn publisher(&self, _: &Path, patience: Duration) -> Publisher {
+        self.checked.lock().unwrap().push(patience);
+        self.says.lock().unwrap().unwrap_or(Publisher::Accepted)
+    }
 
     async fn latest(&self) -> Result<Option<Release>> {
         if self.closed.load(Relaxed) {
@@ -197,8 +202,47 @@ async fn a_matching_digest_cannot_override_a_publisher_failure() {
     t.publish("99.0.0");
     let app = t.open();
     app.look(false).await;
-    t.shop.reject.store(true, Relaxed);
+    *t.shop.says.lock().unwrap() = Some(Publisher::Refused);
     assert_eq!(app.start().unwrap_err().code, "update_publisher");
     assert_eq!(t.open().now().stage, Stage::Idle);
     assert_eq!(t.open().now().went, None);
+}
+
+#[tokio::test]
+async fn an_installer_nobody_answered_for_never_starts_and_waits_for_the_next_start() {
+    let t = Trial::new();
+    std::fs::create_dir_all(t.data()).unwrap();
+    drop(Store::open(&t.data().join("prometheus.db")).unwrap());
+    t.publish("99.0.0");
+    t.open().look(false).await;
+    let copies = || copies(&t.data().join("copies")).len();
+    let checked = || std::mem::take(&mut *t.shop.checked.lock().unwrap());
+    *t.shop.says.lock().unwrap() = Some(Publisher::Unknown);
+
+    for _ in 0..STARTS {
+        let app = t.open();
+        assert!(!app.at_start(&t.data()));
+        assert_eq!(checked(), [AT_START]);
+        assert_eq!(app.now(), Update { stage: ready("99.0.0"), went: None });
+    }
+    assert_eq!(copies(), 0, "no copy in vain, because it would cost an older one");
+    // a PC that never answers doesn't open late every time
+    let app = t.open();
+    assert!(!app.at_start(&t.data()));
+    assert!(checked().is_empty());
+    // the button is still there, and has more time
+    assert_eq!(app.start().unwrap_err().code, "update_unchecked");
+    assert_eq!(checked(), [ASKED]);
+    assert_eq!(t.open().now(), Update { stage: ready("99.0.0"), went: None });
+    assert_eq!(t.shop.fetched.load(Relaxed), 1, "it is still the one that was fetched");
+
+    // the next version begins anew, and goes in as soon as there is an answer
+    t.publish("99.1.0");
+    app.look(false).await;
+    assert!(!t.open().at_start(&t.data()));
+    assert_eq!((checked().len(), copies()), (1, 0));
+    *t.shop.says.lock().unwrap() = None;
+    assert!(!t.open().at_start(&t.data()), "the installer is only words here");
+    assert_eq!((checked().len(), copies()), (1, 1));
+    assert_eq!(t.open().now().went, Some(Went { version: "99.1.0".into(), well: false }), "it was started");
 }

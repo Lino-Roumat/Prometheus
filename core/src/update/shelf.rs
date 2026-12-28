@@ -1,16 +1,18 @@
 //! What was fetched and waits to go in: the installer, and a note of what it must be. The app itself stands in
 //! the same kind of place, where only this person's own programs can write.
 
-use super::{invalid, newer, Release, Went, CURRENT};
+use super::{invalid, newer, Publisher, Release, Source, Went, CURRENT};
 use crate::problem::{Problem, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
+use std::time::Duration;
 use tempfile::TempDir;
 
 pub const SETUP: &str = "Prometheus-setup.exe";
 const NOTE: &str = "release.json";
 const TRIED: &str = "tried.json";
+const UNCHECKED: &str = "unchecked.json";
 const WORK: &str = "update-";
 
 pub struct Shelf {
@@ -61,6 +63,16 @@ impl Shelf {
         // the note first: without it, an installer that can't be deleted yet counts for nothing
         let _ = fs::remove_file(self.ready().join(NOTE));
         let _ = fs::remove_file(self.ready().join(SETUP));
+        let _ = fs::remove_file(self.ready().join(UNCHECKED));
+    }
+
+    /// At how many starts Windows gave no answer about who made the one that is ready.
+    pub fn unchecked(&self) -> u32 {
+        fs::read(self.ready().join(UNCHECKED)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(0)
+    }
+
+    pub fn note_unchecked(&self) {
+        let _ = fs::write(self.ready().join(UNCHECKED), (self.unchecked() + 1).to_string());
     }
 
     /// The version that can go in. One that isn't newer than this app has done its work, and is thrown away.
@@ -103,8 +115,8 @@ impl Shelf {
     }
 
     /// Checks the file once more while nobody else can write to it, then starts it: `/P` shows only how far it
-    /// is, `/UPDATE` keeps everything, `/R` opens the app again.
-    pub fn start(&self, release: &Release, source: &dyn super::Source) -> Result<()> {
+    /// is, `/UPDATE` keeps everything, `/R` opens the app again. `copy` saves the data once the file is good.
+    pub fn start(&self, release: &Release, source: &dyn Source, patience: Duration, copy: impl FnOnce() -> Result<()>) -> Result<()> {
         use sha2::{Digest, Sha256};
         use std::io::Read;
         let path = self.ready().join(SETUP);
@@ -126,10 +138,16 @@ impl Shelf {
             self.clear();
             return Err(invalid());
         }
-        if !source.accepts_publisher(&path) {
-            self.clear();
-            return Err(Problem::new("update_publisher"));
+        match source.publisher(&path, patience) {
+            Publisher::Accepted => {}
+            Publisher::Refused => {
+                self.clear();
+                return Err(Problem::new("update_publisher"));
+            }
+            // nothing is known to be wrong with it, so it stays for the next try
+            Publisher::Unknown => return Err(Problem::new("update_unchecked")),
         }
+        copy()?;
         self.note(&Tried { version: release.version.clone(), told: false })?;
         let started = std::process::Command::new(&path).args(["/P", "/UPDATE", "/R"]).current_dir(&self.folder).spawn();
         started.map(drop).map_err(|_| Problem::new("update_launch"))
