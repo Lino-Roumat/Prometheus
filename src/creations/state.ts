@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { call } from '../host'
 import { findItems, type Item, type Version } from '../panel/items'
 import { titleOf, whatIs } from '../panel/Card'
+import { scan } from './scan'
 import { newest } from './newest'
 import { makers } from '../ears'
 import { attempt, useApp } from '../store'
@@ -24,6 +25,7 @@ type Made = Omit<Creation, 'pinned' | 'archived'>
 interface Mark { id: string; pinned: boolean; hidden: boolean; deleted?: boolean }
 type Change = Partial<Omit<Mark, 'id'>>
 interface Makers {
+  revision: string
   /** `copied` is only there because a change needs it. It is listed in the chat it was copied from. */
   chats: { chatId: string; answers: (Pick<Message, 'id' | 'body' | 'createdAt' | 'steps'> & { copied: boolean; ended: boolean })[]; versions: Held[] }[]
   marked: Mark[]
@@ -53,17 +55,15 @@ interface Known { found: Made[]; marks: Map<string, Mark> }
 /** What was found the last time, to have something to show at once. For one project, or for all under ''. */
 const before = new Map<string, Known>()
 
-/** Reads through all answers, a part at a time. `shown` hears of each part, and says whether to go on. */
-async function find(projectId: string, shown: (known: Known, last: boolean) => boolean) {
-  const found: Made[] = []
-  let marks = new Map<string, Mark>()
-  for (let from: number | null = 0; from !== null;) {
-    const part: Makers = await call<Makers>('creations', { from, projectId: projectId || null })
-    if (from === 0) marks = new Map(part.marked.map((m) => [m.id, m]))
-    found.push(...inChats(part.chats))
-    from = part.next
-    if (!shown({ found: [...found], marks }, from === null)) return
-  }
+function find(projectId: string, current: () => boolean) {
+  return scan(
+    (from) => call<Makers>('creations', { from, projectId: projectId || null }),
+    (first): Known => ({ found: [], marks: new Map(first.marked.map((m) => [m.id, m])) }),
+    (known, part) => {
+      for (const item of inChats(part.chats)) known.found.push(item)
+    },
+    current,
+  )
 }
 
 /** Those that were not deleted, the pinned and the newest first. */
@@ -81,17 +81,15 @@ export function useCreations(projectId = '', code = false) {
   const chats = useApp((s) => s.chats)
   useEffect(() => {
     let current = true
-    const first = !before.has(projectId)
-    const look = find(projectId, (known, last) => {
-      if (!current) return false
-      // only the first time is each part shown as it comes
-      if (first || last) {
+    setLooking(true)
+    void attempt(find(projectId, () => current)).then((known) => {
+      if (!current) return
+      if (known) {
         before.set(projectId, known)
         draw((n) => n + 1)
       }
-      return true
+      setLooking(false)
     })
-    void attempt(look).then(() => current && setLooking(false))
     return () => {
       current = false
     }
@@ -111,19 +109,23 @@ export function useCreations(projectId = '', code = false) {
 /** Tells the core what there is, for a model that looks for something. */
 export function useAnswering() {
   useEffect(() => {
+    let mounted = true
     const answer = ({ ask, projectId, whole }: Wanted) => {
+      const until = performance.now() + 20_000 // the core stops waiting after PATIENCE
+      const current = () => mounted && performance.now() < until
       const about = ({ item, chatId, at, pinned, archived }: Creation) => ({
         id: item.id, name: titleOf(item), named: !!item.name, kind: whatIs(item), is: item.kind, language: item.language, chatId, at, pinned, archived,
         shared: item.versions.some((v) => v.held), content: item.id === whole ? item.versions.at(-1)!.content : null,
       })
-      const look = find(projectId ?? '', (known, last) => {
-        if (last) void attempt(call('creations_found', { ask, all: all(known).filter((c) => projectId || isShown(c.item)).map(about) }))
-        return true
+      void attempt(find(projectId ?? '', current)).then((known) => {
+        if (known && current()) void attempt(call('creations_found', { ask, all: all(known).filter((c) => projectId || isShown(c.item)).map(about) }))
       })
-      void attempt(look)
     }
     makers.add(answer)
-    return () => void makers.delete(answer)
+    return () => {
+      mounted = false
+      makers.delete(answer)
+    }
   }, [])
 }
 

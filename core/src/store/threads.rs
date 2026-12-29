@@ -182,7 +182,7 @@ impl Store {
             params![chat, last.chat_id, now()],
         )?;
         let title: String = tx.query_row("SELECT title FROM chats WHERE id = ?1", [&chat], |r| r.get(0))?;
-        search::index_title(&tx, &chat, &title)?;
+        search::insert_title(&tx, &chat, &title)?;
         let path: Vec<String> = tx
             .prepare(
                 "WITH RECURSIVE up (id, parent_id, depth) AS (
@@ -211,7 +211,8 @@ impl Store {
                 params![id, old],
             )?;
             tx.execute("INSERT INTO shots (id, message_id, data) SELECT id, ?1, data FROM shots WHERE message_id = ?2", params![id, old])?;
-            search::index_message(&tx, &id)?;
+            // These IDs are new. Deleting a previous entry would scan the whole index for each copy.
+            search::insert_message(&tx, &id)?;
             parent = Some(id);
         }
         tx.execute("UPDATE chats SET head = ?2 WHERE id = ?1", params![chat, parent])?;

@@ -83,6 +83,7 @@ impl Store {
         upgrade(&mut db)?;
         // Route edits during the short interval between accepting a question and the UI receiving its chat ID.
         db.execute_batch("CREATE TEMP TABLE draft_delivery(source TEXT PRIMARY KEY, target TEXT NOT NULL)")?;
+        creations::watch(&db)?;
         let store = Store { path: path.into(), db: Mutex::new(db) };
         store.tidy()?;
         Ok(store)

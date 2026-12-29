@@ -16,12 +16,22 @@ pub struct Found {
 
 pub(super) fn index_title(db: &Connection, chat_id: &str, title: &str) -> Result<()> {
     db.execute("DELETE FROM words WHERE chat_id = ?1 AND message_id = ''", [chat_id])?;
+    insert_title(db, chat_id, title)
+}
+
+/// Only for a newly inserted title or after removing its old entry.
+pub(super) fn insert_title(db: &Connection, chat_id: &str, title: &str) -> Result<()> {
     db.execute("INSERT INTO words (body, chat_id, message_id) VALUES (?1, ?2, '')", params![title, chat_id])?;
     Ok(())
 }
 
 pub(super) fn index_message(db: &Connection, id: &str) -> Result<()> {
     db.execute("DELETE FROM words WHERE message_id = ?1", [id])?;
+    insert_message(db, id)
+}
+
+/// Only for a newly inserted message or after removing its old entry.
+pub(super) fn insert_message(db: &Connection, id: &str) -> Result<()> {
     db.execute("INSERT INTO words (body, chat_id, message_id) SELECT body, chat_id, id FROM messages WHERE id = ?1 AND body <> ''", [id])?;
     Ok(())
 }
@@ -64,3 +74,6 @@ impl Store {
         Ok(out)
     }
 }
+
+#[cfg(test)]
+mod branches;
