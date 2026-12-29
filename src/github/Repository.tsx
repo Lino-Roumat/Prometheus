@@ -9,6 +9,7 @@ import type { Problem, Project, Repo } from '../types'
 import { Icon } from '../ui/Icon'
 import { Button, IconButton, OnPc, Popover } from '../ui/parts'
 import { ConnectGitHub } from './Connect'
+import { PushRecovery } from './Recovery'
 import { NewRepo } from './NewRepo'
 import { PickRepo } from './PickRepo'
 import { openLink, useGitHub, useReturning } from './state'
@@ -25,7 +26,7 @@ function useRepoState(p: Project) {
     void call<RepoState>('repo_state', { id: p.id }).then((s) => { setState(s); setProblem(null) }, (e) => setProblem(asProblem(e)))
   }
   useReturning(look, [p.id, p.folder, p.repo, working])
-  return { state, problem, working }
+  return { state, problem, working, look }
 }
 
 function place(r: Repo, s: RepoState) {
@@ -36,7 +37,7 @@ function place(r: Repo, s: RepoState) {
 const Title = ({ children }: { children?: ReactNode }) => <div className="aside-title"><h2>{t.title}</h2>{children}</div>
 
 function Linked({ project: p, repo: r, status, onPick }: { project: Project; repo: Repo; status: GitHubStatus; onPick: () => void }) {
-  const { state, problem, working } = useRepoState(p)
+  const { state, problem, working, look } = useRepoState(p)
   const [getting, setGetting] = useState(false)
   const [brought, setBrought] = useState<number | null>(null)
   // what was brought is old news once a model worked on it
@@ -74,7 +75,8 @@ function Linked({ project: p, repo: r, status, onPick }: { project: Project; rep
       {problem && <p className="muted">{explain(problem).text}</p>}
       {r.archived && <p>{t.archived}</p>}
       {state && !problem && <p>{place(r, state)}</p>}
-      {state && !problem && <p className="muted" role="status">{brought === null ? t.unsent(state.changed ?? 0, state.unsent ?? 0) : t.brought(brought)}</p>}
+      {state?.pending && !working && !problem && !onPhone && <PushRecovery key={state.pending.attempt ?? state.pending.tip} pending={state.pending} id={p.id} refresh={look} />}
+      {state && !state.pending && !problem && <p className="muted" role="status">{brought === null ? t.unsent(state.changed ?? 0, state.unsent ?? 0) : t.brought(brought)}</p>}
       <Button disabled={getting || working || !!problem} onClick={() => void latest()}>{getting ? t.getting : t.latest}</Button>
     </>
   )

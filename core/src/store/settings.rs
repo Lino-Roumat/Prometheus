@@ -24,7 +24,23 @@ impl Store {
         })
     }
 
-    /// As if it had never been chosen.
+    /// Only one chat can claim the reviewed attempt, even if both approvals were open.
+    pub(crate) fn claim_setting(&self, key: &str, prior: Option<&Value>, value: &Value) -> Result<bool> {
+        let db = self.db();
+        let count = match prior {
+            Some(old) => db.execute("UPDATE settings SET value = ?3 WHERE key = ?1 AND value = ?2",
+                params![key, old.to_string(), value.to_string()])?,
+            None => db.execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO NOTHING",
+                params![key, value.to_string()])?,
+        };
+        Ok(count == 1)
+    }
+
+    pub(crate) fn clear_if_same(&self, key: &str, expected: &Value) -> Result<bool> {
+        Ok(self.db().execute("DELETE FROM settings WHERE key = ?1 AND value = ?2",
+            params![key, serde_json::to_string(expected)?])? == 1)
+    }
+
     pub fn drop_setting(&self, key: &str) -> Result<()> {
         self.db().execute("DELETE FROM settings WHERE key = ?1", [key])?;
         Ok(())

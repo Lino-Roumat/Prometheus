@@ -50,6 +50,25 @@ export const github = {
     done: 'Done',
   },
 
+  recovery: {
+    title: 'Check an earlier submission',
+    check: 'Check GitHub',
+    finish: 'End this check',
+    branch: {
+      exact: 'GitHub has this commit at the branch tip.',
+      advanced: 'GitHub has this commit and newer commits. Latest',
+      different: 'The branch now has different history. Latest',
+      missing: 'The original branch is missing or renamed.',
+    },
+    also: 'Branches containing this commit include',
+    state: { open: 'Open', merged: 'Merged', closed: 'Closed', unknown: 'Unknown' },
+    contains: 'The pull request history includes this commit.',
+    unknown: 'This commit could not be confirmed in the pull request.',
+    noPull: 'No matching pull request verified.',
+    local: (files: number, commits: number) => `On this PC · ${count(files, 'changed file')} · ${count(commits, 'commit')} ahead of the tracked branch or main`,
+    files: 'Local edits (up to 50 paths, sensitive names omitted)',
+    explain: 'Ending this check clears the reminder only. Your files stay here. Check the latest version before sending more work. Sending requires a new approval.',
+  },
   project: {
     title: 'GitHub',
     off: 'Connect GitHub, and models can work on one of your repositories here.',
@@ -207,6 +226,7 @@ export const github = {
     failed: (n: number) => `${count(n, 'step')} failed, stopped or incomplete. See the steps above.`,
     approval: 'Waiting for your approval.',
     declined: 'You declined the send. Ask again to review the changes before sending.',
+    recovered: (n: number) => `Verified the earlier commit in pull request #${n}. No new changes sent.`,
     confirmed: (n: number) => `GitHub confirmed pull request #${n}.`,
     unconfirmed: 'No confirmed pull request for this attempt.',
     local: 'No pull request was attempted in this answer.',

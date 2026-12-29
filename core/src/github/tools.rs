@@ -271,6 +271,16 @@ impl Tool for Send {
             return Outcome::failed("Give a title of one line.", shown);
         }
         let (github, project) = (self.0.github.clone(), self.0.project());
+        match github.advanced_push(&project).await {
+            Ok(Some(report)) => {
+                let pull = &report["pull"];
+                let said = format!("Verified the previous commit in {}. The branch advanced. Get the latest before sending further edits. Nothing new was sent.", pull["url"]);
+                return Outcome::done(said, json!({"repo":report["repo"], "number":pull["number"], "url":pull["url"],
+                    "commit":report["attempt"]["tip"], "sent":true, "recovered":true, "head":report["head"]}));
+            }
+            Ok(None) => (),
+            Err(p) => return broke(p, shown),
+        }
         let ready = match github.prepare(&project).await {
             Ok(r) => r,
             Err(p) => return broke(p, shown),

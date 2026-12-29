@@ -25,7 +25,7 @@ export function delivery(s: Step) {
   if (s.state === 'asking') return t.approval
   if (s.state === 'refused') return t.declined
   if (code === 'github_pushed' || code === 'github_half' || code === 'github_unconfirmed') return text.github.steps.pushed
-  if (confirmed(s)) return t.confirmed(number(s, 'number'))
+  if (confirmed(s)) return (value(s, 'recovered') ? t.recovered : t.confirmed)(number(s, 'number'))
   return t.unconfirmed
 }
 

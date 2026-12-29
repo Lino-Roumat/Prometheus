@@ -69,6 +69,17 @@ impl App {
             }
             "leave_repo" => answer(store.set_project_repo(&given::<Id>(args)?.id, None)?),
             "repo_state" => github.here(&store.project(&given::<Id>(args)?.id)?).await,
+            "inspect_push" | "resolve_push" => {
+                let project = store.project(&given::<Id>(args.clone())?.id)?;
+                self.check_quiet(&project)?;
+                let report = github.inspect_push(&project).await?;
+                if name == "resolve_push" {
+                    self.check_quiet(&project)?;
+                    if args["report"] != report { return Err(Problem::new("github_changed")); }
+                    github.finish_push(&project, &report)?;
+                }
+                Ok(report)
+            }
             "latest_repo" => {
                 let project = store.project(&given::<Id>(args)?.id)?;
                 self.check_quiet(&project)?;

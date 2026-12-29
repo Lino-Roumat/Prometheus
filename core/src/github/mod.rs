@@ -14,6 +14,7 @@ mod look;
 mod manage;
 mod merge;
 mod pull;
+mod recovery;
 mod say;
 mod sign_in;
 mod tools;
@@ -247,11 +248,16 @@ impl GitHub {
     /// How a project's folder stands: its branch and what was not sent, or the repository it could be linked to.
     pub async fn here(&self, project: &Project) -> Result<Value> {
         let Some(folder) = project.folder.clone() else { return Ok(json!({})) };
+        let pending = project.repo.as_ref().map(|r| self.store.setting(&pull::pending(&project.id, r))).transpose()?.flatten();
         let (data, site, repo) = (self.data.clone(), self.site.web.clone(), project.repo.clone());
         work(move || {
             let copy = Folder::open(Path::new(&folder), &data);
             match repo {
-                Some(r) => Ok(json!(copy?.here(&r.main)?)),
+                Some(r) => {
+                    let mut state = json!(copy?.here(&r.main)?);
+                    if let Some(record) = pending { state["pending"] = record; }
+                    Ok(state)
+                },
                 None => Ok(json!({ "found": copy.ok().and_then(|f| f.origin(&site)) })),
             }
         })

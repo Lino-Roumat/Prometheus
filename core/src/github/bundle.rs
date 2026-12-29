@@ -250,6 +250,11 @@ impl Folder {
         Ok(None)
     }
 
+    pub(super) fn same_tree(&self, b: &Bundle, target: &str) -> Result<bool> {
+        let Some(id) = self.there(target) else { return Ok(false) };
+        Ok(self.git.find_commit(id).map_err(broken)?.tree_id() == b.tree)
+    }
+
     /// Saves the bundle in git, sends it to a branch on GitHub, and leaves the folder on that branch.
     /// Until GitHub has it, nothing about the folder changes.
     #[allow(clippy::too_many_arguments)]
@@ -259,6 +264,12 @@ impl Folder {
             return Err(Problem::new("github_changed"));
         }
         self.unchanged(b, branch)?;
+        if let Some(tip) = self.there(branch).filter(|_| b.branch.as_deref() != Some(branch)) {
+            if !self.same_tree(b, branch)? { return Err(Problem::new("github_changed")); }
+            remember(tip)?;
+            self.follow_push(b, branch, tip, &repo.main).map_err(|_| Problem::new("github_pushed").detail(branch))?;
+            return Ok(tip);
+        }
         let after = b.after.iter().map(|id| git.find_commit(*id)).collect::<std::result::Result<Vec<_>, _>>().map_err(broken)?;
         let tip = if after.len() == 1 && after[0].tree_id() == b.tree {
             // it is there already, and only the pull request is missing

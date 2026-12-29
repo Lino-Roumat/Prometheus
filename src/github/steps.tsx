@@ -25,7 +25,10 @@ function line(done: (s: Step) => string) {
     const code = (value(s, 'problem') as Problem | undefined)?.code
     if (code === 'github_pushed' || code === 'github_half' || code === 'github_unconfirmed') return t.pushed
     if (code === 'github_made') return t.created(field(s, 'repo') ?? '')
-    if (s.state === 'done' && s.tool === 'open_pull_request' && !confirmed(s)) return text.github.work.unconfirmed
+    if (s.state === 'done' && s.tool === 'open_pull_request') {
+      if (!confirmed(s)) return text.github.work.unconfirmed
+      if (value(s, 'recovered')) return text.github.work.recovered(number(s, 'number'))
+    }
     return said[s.tool] ?? done(s)
   }
 }
