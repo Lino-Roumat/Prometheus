@@ -3,7 +3,7 @@
 import { told } from '../steps/say'
 import type { Held } from '../links/types'
 import type { Message } from '../types'
-import { changed, misfit, type Swap } from './edits'
+import { changed, misfit, written, type Swap, type Written } from './edits'
 import { findPieces, ownTitle, type Kind, type Part, type Piece } from './find'
 
 export interface Version {
@@ -30,6 +30,8 @@ export interface Item {
   versions: Version[]
   /** A model is writing a change to it right now. The change goes in when the answer is done. */
   changing: boolean
+  /** How it would look with what is there of that change. */
+  soFar?: Written | null
   /** The last change had no clear place in it, so nothing was changed. */
   missed: boolean
 }
@@ -137,6 +139,7 @@ export function findItems(messages: Message[], running: string | null, held: Hel
         const content = live || cut ? null : changed(last.content, swaps)
         const change = live ? 'live' : cut ? 'cut' : content === null ? 'missed' : undefined
         item.changing = change === 'live'
+        item.soFar = live ? written(last.content, swaps) : null
         item.missed = change === 'missed'
         if (content !== null && content !== last.content) {
           isOwn(item, refs[0]!)
@@ -171,6 +174,8 @@ export function findItems(messages: Message[], running: string | null, held: Hel
       const version: Version = { ref, messageId: m.id, content: p.content, live: !p.closed && m.id === running, cut: !p.closed && m.id !== running, at: at++ }
       // two pages of one answer are two things, unless the second one came after the first was tried
       let item = sameThing(items, p, repairs ? '' : m.id)
+      // its name may be half there, and would be the name of something else
+      if (!item && version.live && !p.content) return []
       if (!item) {
         item = { id: ref, kind: p.kind, name: p.name, named: p.named, language: p.language, versions: [version], changing: false, missed: false }
         items.push(item)

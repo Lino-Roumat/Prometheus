@@ -19,12 +19,12 @@ import { toggle, usePanel } from './state'
 const t = text.panel.point
 
 /** Whether the person is pointing, and at what: in a page by clicking, in a document and in code by selecting. */
-export function usePointing(item: Item, content: string) {
+export function usePointing(item: Item, content: string, asCode: boolean) {
   const [on, setOn] = useState(false)
   const [parts, setParts] = useState<Part[]>([])
   const frame = useRef<HTMLIFrameElement>(null)
   const box = useRef<HTMLDivElement>(null)
-  const runs = item.kind === 'web' || item.kind === 'diagram'
+  const runs = !asCode
 
   const say = (what: { pointing: boolean } | { without: number }) => frame.current?.contentWindow?.postMessage({ prometheus: what }, '*')
   const words = () => {
@@ -38,8 +38,8 @@ export function usePointing(item: Item, content: string) {
     if (to) words()
     setOn(to)
   }
-  // another version has other parts
-  useEffect(() => turn(false), [content])
+  // another version has other parts, and a page others than its code
+  useEffect(() => turn(false), [content, runs])
   useEffect(() => {
     say({ pointing: on })
     if (!on || runs) return

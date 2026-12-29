@@ -99,6 +99,30 @@ export function misfit(content: string, swaps: Swap[]): string {
   return ''
 }
 
+/** A change that is still being written, and the lines that are different by now. */
+export interface Written {
+  content: string
+  from: number
+  to: number
+}
+/** What is there of the changes so far. Null before the first of them has its place. */
+export function written(content: string, swaps: Swap[]): Written | null {
+  let last: Written | null = null
+  for (const s of swaps) {
+    const before: string = last?.content ?? content
+    const now = swap(before, s)
+    if (now === null || now === before) continue
+    const [a, b] = [before.split('\n'), now.split('\n')]
+    const most = Math.min(a.length, b.length)
+    let from = 0
+    while (from < most && a[from] === b[from]) from++
+    let same = 0
+    while (same < most - from && a.at(-1 - same) === b.at(-1 - same)) same++
+    last = { content: now, from, to: b.length - same }
+  }
+  return last
+}
+
 /** All of it with the changes in it, or null when one of them has no clear place. A half of them could break it. */
 export function changed(content: string, swaps: Swap[]): string | null {
   let now: string | null = content

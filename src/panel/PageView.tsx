@@ -5,21 +5,26 @@ import { onPhone } from '../phone/on'
 import { chosenModel } from '../chosen'
 import { attempt, useApp } from '../store'
 import { text } from '../text'
-import { Nano } from '../ui/Nano'
+import { Nano, type Mood } from '../ui/Nano'
 import { Button } from '../ui/parts'
 import { useCreation, type Trouble } from './creation'
 import type { usePointing } from './ChangeBar'
 import { useAsked } from './home'
 import type { Item } from './items'
+import { breaksOff, halfPage } from './half'
+import { Drawn } from './Drawn'
 import { onlyAbout } from './pointed'
 import { usePanel } from './state'
-import { wholePage, withKept, type Page } from './page'
+import { isComponent, wholePage, withKept, type Page } from './page'
 
 const t = text.panel
 type Pointing = ReturnType<typeof usePointing>
 
 /** On a phone the seal needs something that only some browsers have, see phone/src/seal.rs. */
 const canSeal = !onPhone || 'trustedTypes' in window
+
+/** In place of a page that can't be shown, or not yet. */
+const Wait = ({ mood, words }: { mood: Mood; words: string }) => <div className="panel-wait"><Nano mood={mood} size={78} place="local" /><p>{words}</p></div>
 
 /** Something in it went wrong, with a way to have the model repair it. */
 function Repair({ item, trouble, lines, repairs }: { item: Item; trouble: Trouble; lines: string; repairs: boolean }) {
@@ -44,7 +49,7 @@ function Repair({ item, trouble, lines, repairs }: { item: Item; trouble: Troubl
 }
 
 /** One page, running where it can reach nothing. The seal itself is in core/src/preview.rs. */
-function Running({ page, item, code, title, repairs, pointing: { frame, point, ready } }: { page: Page; item: Item; code: string; title: string; repairs: boolean; pointing: Pointing }) {
+function Running({ page, item, code, title, repairs, half, pointing: { frame, point, ready } }: { page: Page; item: Item; code: string; title: string; repairs: boolean; half: boolean; pointing: Pointing }) {
   const { kept, keeps, trouble, blocked, numbers, startOver } = useCreation(item.id, frame, point)
   const [address, setAddress] = useState<string | null>(null)
   useEffect(() => {
@@ -56,6 +61,8 @@ function Running({ page, item, code, title, repairs, pointing: { frame, point, r
       setAddress(null)
     }
   }, [kept])
+  // a half of it that doesn't work is no mistake to repair
+  if (half && trouble) return <Wait mood="idle" words={t.stopped} />
   // a script that counts its own lines says nothing about the lines of a whole page
   const lines = trouble?.own && page.lines === page.html ? '' : page.lines
   return (
@@ -77,10 +84,12 @@ function Running({ page, item, code, title, repairs, pointing: { frame, point, r
 
 /** Something that runs or is drawn. `repairs` when a model can be asked to mend it here. */
 export function PageView({ items, item, version, title, repairs, pointing }: { items: Item[]; item: Item; version: number; title: string; repairs: boolean; pointing: Pointing }) {
-  const { live, content } = item.versions[version]!
-  const page = useMemo(() => (live ? null : wholePage(items, item, version)), [items, item, version, live])
-  if (!page) return <div className="panel-wait"><Nano mood="run" size={78} place="local" /><p>{t.pageSoon}</p></div>
-  if (!canSeal) return <div className="panel-wait"><Nano mood="error" size={78} place="local" /><p>{text.phone.cannotSeal}</p></div>
+  const { live, cut, content } = item.versions[version]!
+  const half = live || (cut && breaksOff(item, content))
+  const page = useMemo(() => (half ? halfPage(items, item, version) : wholePage(items, item, version)), [items, item, version, half])
+  if (!canSeal) return <Wait mood="error" words={text.phone.cannotSeal} />
+  if (!page) return live ? <Wait mood="run" words={t.pageSoon} /> : <Wait mood="idle" words={t.stopped} />
+  if (half) return <Drawn page={page} title={title} />
   // the items are new ones each time the chat changes, and that alone must not open the page again
-  return <Running key={page.marks + page.html} page={page} item={item} code={content} title={title} repairs={repairs} pointing={pointing} />
+  return <Running key={page.marks + page.html} page={page} item={item} code={content} title={title} repairs={repairs} half={cut && (item.kind === 'diagram' || isComponent(item))} pointing={pointing} />
 }

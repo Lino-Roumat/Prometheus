@@ -92,7 +92,7 @@ test('closing it is respected, and each chat keeps its own', async ({ page, open
 test('a stopped page says it is not finished', async ({ page, open }) => {
   await open('strata')
   await write(page, PLAYGROUND.replace(/\n```\n$/, '\n' + '<!-- more -->\n'.repeat(400)))
-  await expect(panel(page)).toContainText('It opens as soon as it is written.')
+  await expect(panel(page)).toContainText('Writing line')
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(panel(page)).toContainText('this may be incomplete')
   await expect(card(page, 'Wave playground')).toContainText('not finished')

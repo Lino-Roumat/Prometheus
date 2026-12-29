@@ -52,6 +52,7 @@ function PieceView({ place: { item, version }, hidesChat }: { place: Place; hide
   const v = item.versions[version]!
   const sources = useKnownSources(v.messageId)
   const last = item.versions.length - 1
+  const soFar = version === last && item.changing ? item.soFar : null
   const title = useAsked(item)
   return (
     <ItemView
@@ -61,7 +62,7 @@ function PieceView({ place: { item, version }, hidesChat }: { place: Place; hide
       head={(name, buttons) => <Head title={name}>{buttons}</Head>}
       note={<><From chat={v.held?.chat} /><ChangeNote title={title} changing={item.changing} missed={item.missed} changed={found.items.some((i) => i.versions.some((x) => x.messageId === asked))} hidesChat={hidesChat} /></>}
     >
-      {item.kind === 'code' && <CodeView key={v.ref} code={v.content} language={item.language} file={item.name ?? undefined} live={v.live} />}
+      {item.kind === 'code' && <CodeView code={soFar?.content ?? v.content} at={soFar} language={item.language} file={item.name ?? undefined} live={v.live || !!soFar} />}
       {item.kind === 'document' && <div key={v.ref} className="panel-document" tabIndex={0}><Markdown text={v.content} sources={sources} /></div>}
     </ItemView>
   )

@@ -42,13 +42,23 @@
 .change-bar > div:last-child { display: flex; align-items: flex-end; }
 .change-bar .chip { max-width: 100%; }
 .change-bar textarea { flex: 1; min-width: 0; padding-bottom: 8px; }
-.page + .page-note + .change-bar { margin-top: 0; }
+/* preview and code of the same thing. The page stays where it is behind its code */
+.panel-ways { flex: none; min-height: 3.25rem; padding: 6px 16px 0; display: flex; align-items: center; gap: 14px; }
+.panel-ways .pick button { height: 1.875rem; font-size: .8125rem; }
+.panel-ways small { min-width: 0; color: var(--mu); font-variant-numeric: tabular-nums; }
+.panel-both { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.panel-both > div { grid-area: 1 / 1; min-height: 0; display: flex; flex-direction: column; }
+.panel-both > [inert] { visibility: hidden; }
+.panel-ways + .panel-both .page { margin-top: 10px; }
+.panel-both:has(.page) + .change-bar { margin-top: 0; }
 .panel-wait { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: var(--mu); }
 
-.panel-code { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding: 18px 0; font: .84375rem/1.7 var(--mono); outline-offset: -4px; }
+.panel-code { position: relative; flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding: 18px 0; font: .84375rem/1.7 var(--mono); outline-offset: -4px; }
 .panel-code pre { margin: 0; font: inherit; padding: 0 20px 0 4px; user-select: text; }
 .panel-code pre code { font: inherit; }
-.panel-code pre:first-child { position: sticky; left: 0; padding: 0 14px 0 20px; text-align: right; color: var(--mu); background: var(--bg); user-select: none; }
+.panel-code pre[aria-hidden] { position: sticky; left: 0; padding: 0 14px 0 20px; text-align: right; color: var(--mu); background: var(--bg); user-select: none; }
+/* what a model changes right now */
+.new-lines { position: absolute; left: 0; right: 0; min-height: 2px; background: color-mix(in srgb, var(--add) 12%, transparent); pointer-events: none; }
 
 .panel-document { flex: 1; min-height: 0; overflow-y: auto; padding: 36px 40px; font-size: 1rem; line-height: 1.65; }
 .panel-document > * { max-width: 45rem; margin: 0 auto; }

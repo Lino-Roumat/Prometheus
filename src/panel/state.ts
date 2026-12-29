@@ -21,12 +21,18 @@ export type At =
   /** A file the person added to a question, or one of the project's own. */
   | { is: 'file'; id: string; own?: boolean }
 
+/** The two ways to look at something that runs. */
+export type Way = 'page' | 'code'
+
 interface Look {
   /** When it was opened here, counted up, or 0. In a split screen the last one opened is shown. */
   on: number
   at: At
   /** It has the whole window, and the chat waits behind it. */
   wide: boolean
+  /** What the person chose to see of what runs, until they open something else. An answer can go on to a newer version
+   *  or another page, and that alone changes nothing. */
+  way: Way | null
   /** The page of creations it was opened from, so that is where "back" leads: all of them, or those of a project. */
   from: 'creations' | { project: string } | null
   /** The answer being written, or the last one that was. */
@@ -40,7 +46,7 @@ interface Look {
   /** The answer that a change was asked of in the panel. */
   asked: string | null
 }
-const START: Look = { asked: null, on: 0, at: { is: 'all' }, wide: false, from: null, picked: false, watched: null, followed: [], mine: null }
+const START: Look = { asked: null, on: 0, at: { is: 'all' }, wide: false, way: null, from: null, picked: false, watched: null, followed: [], mine: null }
 
 export type Part = 'project' | 'chat'
 
@@ -63,15 +69,15 @@ const useLooks = () => useSyncExternalStore(watch, () => looks)
 
 /** Opens a chat at something that was made in it. */
 export async function openCreation(chatId: string, ref: string, project?: string) {
-  change(chatId, { on: ++times, at: { is: 'piece', ref, latest: true }, wide: true, from: project ? { project } : 'creations', picked: true })
+  change(chatId, { on: ++times, at: { is: 'piece', ref, latest: true }, wide: true, way: null, from: project ? { project } : 'creations', picked: true })
   await openChat(chatId)
 }
 
 /** Shows something beside a chat that is about to be opened. A phone has no room for both, so there the person opens it. */
-export const showBeside = (chatId: string, ref: string) => change(chatId, { on: onPhone ? 0 : ++times, at: { is: 'piece', ref, latest: true }, from: null, picked: true })
+export const showBeside = (chatId: string, ref: string) => change(chatId, { on: onPhone ? 0 : ++times, at: { is: 'piece', ref, latest: true }, way: null, from: null, picked: true })
 
 /** Shows a project file or an attachment beside this chat. */
-export const openFile = (chatId: string, id: string, own = true) => change(chatId, { on: ++times, at: { is: 'file', id, own }, from: null, mine: look(chatId).watched })
+export const openFile = (chatId: string, id: string, own = true) => change(chatId, { on: ++times, at: { is: 'file', id, own }, way: null, from: null, mine: look(chatId).watched })
 
 /** The chat whose things the panel shows, or null while it is closed: the one in use, unless something was only
  *  opened in another one beside it. */
@@ -161,10 +167,10 @@ export function usePanel() {
   const place = useMemo(() => shown(found, now.at), [found, now.at])
   // a phone has a page for the project
   const ofProject = now.at.is === 'file' && !!now.at.own && !onPhone
-  const show = (at: At) => change(chatId, { on: ++times, at, from: null, mine: now.watched })
-  const go = (ref: string) => {
+  const show = (at: At, way: Way | null = null) => change(chatId, { on: ++times, at, way, from: null, mine: now.watched })
+  const go = (ref: string, way?: Way | null) => {
     const to = found.places.get(ref)
-    if (to) show({ is: 'piece', ref, latest: to.version === to.item.versions.length - 1 })
+    if (to) show({ is: 'piece', ref, latest: to.version === to.item.versions.length - 1 }, way)
   }
   return {
     found,
@@ -173,7 +179,9 @@ export function usePanel() {
     at: now.at,
     show,
     go,
-    toVersion: (n: number) => place?.item.versions[n] && go(place.item.versions[n].ref),
+    toVersion: (n: number) => place?.item.versions[n] && go(place.item.versions[n].ref, now.way),
+    way: now.way,
+    choose: (way: Way) => change(chatId, { way }),
     wide: now.wide && now.at.is !== 'all',
     widen: () => change(chatId, { wide: !now.wide }),
     asked: now.asked,
