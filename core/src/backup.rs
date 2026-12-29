@@ -228,7 +228,7 @@ pub fn open_or_restore(file: &Path, copies_dir: &Path) -> Result<(Store, Option<
     for copy in copies(copies_dir).iter().rev() {
         let work = tempfile::tempdir_in(file.parent().unwrap_or(Path::new(".")))?;
         let staged = work.path().join("recovered.db");
-        match prepare(copy, &staged) {
+        match prepare(copy, &staged).and_then(|_| Store::open(&staged)?.rebuild_search()) {
             Ok(_) => {
                 let day = copy.file_stem().and_then(|n| n.to_str()).unwrap_or("").trim_start_matches("prometheus-");
                 let store = install(file, &staged)?;

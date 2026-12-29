@@ -1,7 +1,7 @@
 use super::*;
 use std::time::Instant;
 
-fn workspace(store: &Store, chats: usize) {
+pub(super) fn workspace(store: &Store, chats: usize) {
     store.db().execute_batch(&format!("BEGIN;
         WITH RECURSIVE seq(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM seq WHERE i+1<{chats})
         INSERT INTO chats(id,title,effort,created_at,updated_at,head)

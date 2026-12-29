@@ -1,62 +1,108 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { isAway } from '../archive/listed'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { searchable } from '../creations/state'
 import { asProblem, call } from '../host'
+import { openCreation, openFile } from '../panel/state'
 import { onPhone } from '../phone/on'
-import { projectOf } from '../projects/state'
-import { openChat, reach, show, useApp } from '../store'
+import { openChat, openProject, reach, show, useApp } from '../store'
 import { explain, text } from '../text'
-import type { Found } from '../types'
+import { Icon } from '../ui/Icon'
 import { Dialog, FindBox, IconButton } from '../ui/parts'
+import { SearchFilters } from './SearchFilters'
+import { indexCreations, initial, matchCreations, ranked, scopeFor, type Hit, type Page } from './workspace'
 
-/** The project of a chat that was found and when it was used, where there is room for it, and whether it was put away. */
-function Where({ id }: { id: string }) {
-  const chat = useApp((s) => s.chats.find((c) => c.id === id))
-  const away = useApp((s) => !!chat && isAway(s, chat))
-  const project = useApp((s) => projectOf(s, chat?.projectId))
-  if (!chat || (!onPhone && !away)) return null
-  return <small className="where">{(onPhone ? [project?.name, text.projects.when(chat.updatedAt), away && text.archive.is] : [text.archive.is]).filter(Boolean).join(', ')}</small>
+const t = text.search
+const icons = { chat: 'speech', message: 'speech', document: 'file', project: 'projects', note: 'pen', creation: 'creations' } as const
+
+function visit(hit: Hit, query: string) {
+  const { kind, id, projectId, chatId, messageId, title, excerpt, ref } = hit
+  if (kind === 'project') return openProject(id)
+  if (kind === 'document' && projectId && !chatId) return openProject(projectId, id)
+  if (!chatId) return
+  if (kind === 'creation' && ref) return void openCreation(chatId, ref)
+  if (!messageId) return void openChat(chatId)
+  void reach(chatId, (open) => {
+    const message = open.messages.find((m) => m.id === messageId)
+    if (kind === 'document' && message?.files.some((f) => f.id === id)) openFile(chatId, id, false)
+    show(open, message ? { chatId, messageId, title, excerpt: excerpt || title, query } : undefined)
+  })
 }
+
+type Index = ReturnType<typeof indexCreations>
+interface Loading { key: string; result: Promise<Index | undefined> }
 
 export function Search({ onClose }: { onClose: () => void }) {
   const [words, setWords] = useState('')
-  const [found, setFound] = useState<Found[] | null>(null)
+  const [filters, setFilters] = useState(initial)
+  const [found, setFound] = useState<Hit[] | null>(null)
+  const [looking, setLooking] = useState(false)
   const [failure, setFailure] = useState('')
   const [retry, setRetry] = useState(0)
   const submitted = useRef(false)
-  const change = (value: string) => {
+  const index = useRef<Loading | null>(null)
+  const chats = useApp((s) => s.chats)
+  const projects = useApp((s) => s.projects)
+  const byChat = useMemo(() => new Map(chats.map((c) => [c.id, c])), [chats])
+  const byProject = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
+  const reset = () => {
     submitted.current = false
     setFailure('')
     setFound(null)
-    setWords(value)
+    setLooking(false)
   }
-  const go = (f: Found) => {
+  const go = (hit: Hit) => {
     onClose()
-    if (!f.messageId) return void openChat(f.chatId)
-    // an answer that is being written again is found by the words of the one before, which isn't on screen now
-    void reach(f.chatId, (open) => show(open, open.messages.some((m) => m.id === f.messageId) ? { ...f, query: words } : undefined))
+    visit(hit, words)
   }
-  // Invalidate both the results and any queued Enter as soon as the input changes.
+  useLayoutEffect(() => () => { index.current = null }, [])
+  // Keep the search responsive while Creations is read in batches. Keystrokes
+  // share that work, but never reuse it after a change of project or revision.
   useLayoutEffect(() => {
-    if (!words.trim()) return
+    if (!words.trim()) {
+      index.current = null
+      return
+    }
+    setFound(null)
     let old = false
+    const scope = scopeFor(filters)
+    const include = filters.kind === 'all' || filters.kind === 'creation'
+    if (!include) index.current = null
     const wait = setTimeout(async () => {
       try {
-        const rows = await call<Found[]>('search', { text: words })
+        const { rows, revision } = await call<Page>('search', { text: words, scope })
         if (old) return
-        if (submitted.current && rows[0]) go(rows[0])
-        else setFound(rows)
+        const base = ranked(rows, words)
+        if (!include && submitted.current && base[0]) return go(base[0])
+        if (!include) return setFound(base)
+        setLooking(true)
+        if (base.length) setFound(base)
+        const key = JSON.stringify([revision, filters.project])
+        if (index.current?.key !== key) {
+          const loading: Loading = { key, result: Promise.resolve(undefined) }
+          index.current = loading
+          loading.result = searchable(filters.project, revision, () => index.current === loading)
+            .then((items) => items && indexCreations(items))
+        }
+        const items = await index.current.result
+        if (old || !items) return
+        const made = matchCreations(items, words, scope, new Map(chats.map((c) => [c.id, c.projectId])))
+        const complete = ranked([...base, ...made], words)
+        if (submitted.current && complete[0]) go(complete[0])
+        else setFound(complete)
       } catch (e) {
         if (!old) {
+          index.current = null
           submitted.current = false
           setFailure(explain(asProblem(e)).text)
         }
+      } finally {
+        if (!old) setLooking(false)
       }
-    }, 120)
+    }, 75)
     return () => {
       old = true
       clearTimeout(wait)
     }
-  }, [words, retry])
+  }, [words, filters, retry, chats, projects])
   const submit = () => {
     if (found?.[0]) go(found[0])
     else if (!found && words.trim()) {
@@ -68,20 +114,32 @@ export function Search({ onClose }: { onClose: () => void }) {
     }
   }
   return (
-    <Dialog title={text.search.title} onClose={onClose} className="search" typing>
+    <Dialog title={t.title} onClose={onClose} className="search" typing>
       <form onSubmit={(e) => { e.preventDefault(); submit() }}>
         {onPhone && <IconButton icon="back" size={22} label={text.phone.back} onClick={onClose} />}
-        <FindBox typing label={text.search.placeholder} value={words} onChange={change} />
+        <FindBox typing label={t.placeholder} value={words} onChange={(v) => { reset(); setWords(v) }} />
       </form>
-      {failure && <div className="results"><p role="alert">{failure}</p></div>}
-      {found && (
+      <SearchFilters value={filters} change={(next) => { reset(); setFilters(next) }} />
+      {(found || failure || looking) && (
         <div className="results">
-          {found.map((f) => (
-            <button key={f.chatId} type="button" className="item" onClick={() => go(f)}>
-              <span>{f.title}{f.excerpt && <small>{f.excerpt}</small>}<Where id={f.chatId} /></span>
-            </button>
-          ))}
-          {!found.length && <p className="muted">{text.search.none}</p>}
+          {failure && <p role="alert">{failure}</p>}
+          {found?.map((hit) => {
+            const project = hit.projectId && byProject.get(hit.projectId)
+            const away = hit.archived || (project && project.archived) || (hit.chatId && byChat.get(hit.chatId)?.archived)
+            const where = [t.labels[hit.kind], hit.kind !== 'project' && project && project.name, text.projects.when(hit.updatedAt), away && text.archive.is]
+            return (
+              <button key={hit.kind + hit.id} type="button" className="item" onClick={() => go(hit)}>
+                <Icon name={icons[hit.kind]} size={18} />
+                <span>
+                  <b>{hit.title}</b>
+                  {hit.excerpt && <small>{hit.excerpt}</small>}
+                  <small className="where">{where.filter(Boolean).join(' · ')}</small>
+                </span>
+              </button>
+            )
+          })}
+          {looking && <p role="status" className="muted">{t.looking}</p>}
+          {!looking && !failure && found?.length === 0 && <p className="muted">{t.none}</p>}
         </div>
       )}
     </Dialog>

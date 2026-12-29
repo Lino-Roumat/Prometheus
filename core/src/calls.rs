@@ -115,8 +115,9 @@ struct Replied {
 }
 
 #[derive(Deserialize)]
-struct Text {
+struct Search {
     text: String,
+    scope: Option<crate::store::SearchScope>,
 }
 
 #[derive(Deserialize)]
@@ -155,7 +156,13 @@ impl App {
             })),
             "chats" => answer(store.chats()?),
             "chat" => self.show(&given::<Id>(args)?.id),
-            "search" => answer(store.search(&given::<Text>(args)?.text)?),
+            "search" => {
+                let s: Search = given(args)?;
+                match s.scope {
+                    Some(scope) => answer(store.workspace(&s.text, scope)?),
+                    None => answer(store.search(&s.text)?),
+                }
+            }
             "change_chat" => {
                 let c: Change = given(args)?;
                 answer(store.change_chat(&c.id, &c.change)?)
