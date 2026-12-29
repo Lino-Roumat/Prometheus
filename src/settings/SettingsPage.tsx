@@ -53,7 +53,7 @@ function NewChats() {
           {(close) => <ModelList current={model?.key} onPick={(m) => { close(); void saveSetting({ model: m.key }) }} />}
         </Popover>
       </Row>
-      <Row name={t.effort} about={t.effortAbout}>
+      <Row name={t.effort} about={t.effortAbout} tour="effort">
         <Pick label={t.effort} value={settings.effort ?? 'medium'} options={SCALE.map((e) => [e, text.efforts[e][0]!])} onPick={(effort) => void saveSetting({ effort })} />
       </Row>
     </>
@@ -103,7 +103,7 @@ export function Look() {
       <Row name={t.showWork} about={onPhone ? own.showWorkAbout : t.showWorkAbout}>
         <Switch label={t.showWork} on={expandWork} onChange={(expandWork) => void saveSetting({ expandWork })} />
       </Row>
-      <Row name={t.showVersions} about={t.showVersionsAbout}>
+      <Row name={t.showVersions} about={t.showVersionsAbout} tour="versions">
         <Switch label={t.showVersions} on={showVersions} onChange={(showVersions) => void saveSetting({ showVersions })} />
       </Row>
     </>
