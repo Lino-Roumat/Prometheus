@@ -17,7 +17,6 @@ import { Talk } from '../split/Talk'
 import { goTo, openProject, useApp } from '../store'
 import { Stuck } from '../Stuck'
 import { text } from '../text'
-import { nameOf } from '../threads/state'
 import { Tour } from '../tour/Tour'
 import type { Chat } from '../types'
 import { useLeaving } from '../updates/restart'
@@ -43,7 +42,7 @@ function ChatBar({ chat }: { chat: Chat }) {
     <>
       <div className="bar-title">
         {project && <button type="button" onClick={() => openProject(project.id)}>{project.name}</button>}
-        <h1>{nameOf(chat)}</h1>
+        <h1>{chat.title}</h1>
       </div>
       <PanelWay />
       <IconButton icon="more" size={22} label={t.chatOptions} aria-expanded={menu.shown} onClick={menu.open} />
@@ -56,13 +55,13 @@ function Bar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void })
   const view = useApp((s) => s.view)
   const chat = useApp((s) => s.open?.chat)
   const project = useApp((s) => projectOf(s, s.projectId))
-  const up = view === 'project' ? () => goTo('projects') : view === 'memory' || view === 'archive' ? () => goTo('settings') : view === 'home' && project ? () => openProject(project.id) : null
+  const up = view === 'project' ? () => goTo('projects') : view === 'memory' || view === 'archive' ? () => goTo('settings') : null
   return (
     <header className="topbar">
       {up ? <IconButton icon="back" size={22} label={t.back} onClick={up} /> : <IconButton icon="menu" size={22} label={t.openMenu} onClick={onMenu} />}
-      {view === 'chat' && chat ? <ChatBar key={chat.id} chat={chat} /> : view === 'home' && project ? <div className="bar-title"><span>{project.name}</span><h1>{text.threads.new}</h1></div> : <span className="space" />}
+      {view === 'chat' && chat ? <ChatBar key={chat.id} chat={chat} /> : <span className="space" />}
       {view === 'project' && project && <ProjectMenu key={project.id} project={project} />}
-      {view === 'home' && !project && <IconButton icon="search" size={22} label={text.side.search} onClick={onSearch} />}
+      {view === 'home' && <IconButton icon="search" size={22} label={text.side.search} onClick={onSearch} />}
     </header>
   )
 }

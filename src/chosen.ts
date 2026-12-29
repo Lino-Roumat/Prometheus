@@ -1,12 +1,11 @@
 // Which model answers, how much it thinks, and whether it may search the web.
 
 import { call } from './host'
-import { mainOf } from './projects/state'
 import { attempt, get, putChat, saveSetting, set, type State } from './store'
 import type { Chat, Effort, Model } from './types'
 
-/** The chat the next question goes to, when there is one. On the page of a project that is its main chat. */
-const asked = (s: State): Chat | undefined => s.open?.chat ?? (s.view === 'project' ? mainOf(s, s.projectId) : undefined)
+/** The chat the next question goes to. On the page of a project it begins a new one. */
+const asked = (s: State): Chat | undefined => s.open?.chat
 
 export const allModels = (s: State): Model[] => s.sources?.flatMap((x) => x.models) ?? []
 

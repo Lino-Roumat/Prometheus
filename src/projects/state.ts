@@ -26,7 +26,7 @@ export async function deleteProject(id: string) {
   if (get().projectId === id || (get().view === 'chat' && !get().open)) goTo('projects')
   if ((await attempt(call('delete_project', { id }).then(() => true))) !== null) {
     set({ projects: get().projects.filter((p) => p.id !== id), busy: get().busy.filter((c) => !inside.includes(c)) })
-    for (const words of [id, `new:${id}`, ...inside]) forgetDraft(words)
+    for (const words of [`new:${id}`, ...inside]) forgetDraft(words)
   }
   await refreshChats()
 }
@@ -48,7 +48,6 @@ export async function removeProjectFile(id: string, file: string) {
 }
 
 export const projectOf = (s: State, id: string | null | undefined): Project | null => s.projects.find((p) => p.id === id) ?? null
-export const mainOf = (s: State, projectId: string | null): Chat | undefined => s.chats.find((c) => c.main && c.projectId === projectId)
 
 /** When something last happened in it, its chats included. */
 export const lastUse = (p: Project, chats: Chat[]) => Math.max(p.updatedAt, ...chats.filter((c) => c.projectId === p.id).map((c) => c.updatedAt))

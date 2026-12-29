@@ -25,9 +25,9 @@ import { Start } from '../github/Start'
 import { repositoryRequest } from '../github/request'
 import { Globe } from '../web/Globe'
 
-/** With a project and no chat, `main` begins its main chat, and without it a conversation beside that. */
-export function Composer({ chatId, projectId, main, placeholder }: { chatId?: string; projectId?: string; main?: boolean; placeholder: string }) {
-  const id = chatId ?? (projectId && (main ? projectId : `new:${projectId}`)) ?? 'new'
+/** With a project and no chat, it begins a conversation there. */
+export function Composer({ chatId, projectId, placeholder }: { chatId?: string; projectId?: string; placeholder: string }) {
+  const id = chatId ?? (projectId && `new:${projectId}`) ?? 'new'
   const draft = useDraft(id)
   const destinationId = useRef(id)
   const inFlight = useRef(false)
@@ -46,8 +46,7 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
   const busy = useApp((s) => !!chatId && s.busy.includes(chatId))
   const inProject = useApp((s) => projectId ?? (chatId ? s.chats.find((c) => c.id === chatId)?.projectId : null) ?? null)
   const folder = useApp((s) => projectOf(s, projectId ?? s.open?.chat.projectId)?.folder)
-  const sharesOut = useApp((s) => main || !!(chatId && s.open?.chat.main))
-  const cannot = model && !model.tools && (folder ? text.agent.folder.noTools : sharesOut ? text.threads.cannot : null)
+  const cannot = model && !model.tools && folder ? text.agent.folder.noTools(model.name) : null
   const fromHere = draft.files.find((f) => f.link?.local)
   const area = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -115,7 +114,7 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
         if (drafts.get(id)?.words === draft.words) setSetup(true)
         return
       }
-      await whileSending(id, draft, () => ask({ desktopDraft: onPhone ? undefined : id, chatId, projectId: destination ?? projectId, main, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model }, chat => {
+      await whileSending(id, draft, () => ask({ desktopDraft: onPhone ? undefined : id, chatId, projectId: destination ?? projectId, text: draft.words, files: draft.files.map((f) => f.id), skill: draft.skill, model }, chat => {
         accepted(id, draft, chat)
         destinationId.current = chat
         if (id === 'new') void discardSetup(draft.words.trim()).catch(notify)
@@ -154,7 +153,7 @@ export function Composer({ chatId, projectId, main, placeholder }: { chatId?: st
       )}
       {afterLocal && model?.place === 'cloud' && !busy && <p className="cannot" role="status">{text.box.cloudStart}</p>}
       {model?.place === 'cloud' && fromHere && <p className="cannot" role="status">{text.links.local(fromHere.name)}</p>}
-      {cannot && <p className="cannot">{cannot(model.name)}</p>}
+      {cannot && <p className="cannot">{cannot}</p>}
       <textarea
         ref={area} disabled={opening} rows={1} aria-label={text.box.label} placeholder={over ? text.box.drop : asks ? text.cards.ask.instead : question ? text.agent.ask.instead : placeholder} value={draft.words}
         onChange={(e) => { const words = e.target.value; setAt(e.target.selectionStart); change((d) => ({ ...d, words })) }}

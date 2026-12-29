@@ -18,12 +18,12 @@ pub struct Chat {
     pub project_id: Option<String>,
     /// The model may search the web.
     pub web: bool,
-    /// The main chat of its project.
-    pub main: bool,
     /// The chat it was branched off from, while that exists.
     pub branch_of: Option<String>,
-    /// The chat that first gave it a job, while that exists.
+    /// The chat that began it with a job, while that exists.
     pub parent: Option<String>,
+    /// The chat that waits for what it does now, or did last. Any chat can be given a job by another one.
+    pub works_for: Option<String>,
     /// It gave out jobs itself and has not heard of all of them, so its last answer is not its last word.
     pub waits: bool,
     /// Its last answer ended with a question to the chat that gave it its job, see `threads/ask.rs`.
@@ -52,7 +52,6 @@ pub struct NewChat<'a> {
     /// The title stays, whatever a model would call it.
     pub named: bool,
     pub project: Option<&'a str>,
-    pub main: bool,
 }
 
 /// Only what is given is changed.
@@ -71,8 +70,9 @@ pub struct ChatChange {
 }
 
 pub(super) const COLUMNS: &str = concat!(
-    "id, title, named, pinned, model, effort, created_at, updated_at, project_id, web, main, branch_of,
-     (SELECT main_id FROM jobs WHERE thread_id = chats.id ORDER BY rowid LIMIT 1), ",
+    "id, title, named, pinned, model, effort, created_at, updated_at, project_id, web, branch_of,
+     (SELECT main_id FROM jobs WHERE thread_id = chats.id AND began = 1),
+     (SELECT main_id FROM jobs WHERE thread_id = chats.id AND brought = 0 ORDER BY rowid DESC LIMIT 1), ",
     include_str!("waits.sql"),
     ", (SELECT state FROM messages WHERE id = chats.head), archived,
      EXISTS (SELECT 1 FROM jobs WHERE thread_id = chats.id AND brought = 0) AND EXISTS (
@@ -91,9 +91,9 @@ pub(super) fn read(r: &Row) -> rusqlite::Result<Chat> {
         updated_at: r.get(7)?,
         project_id: r.get(8)?,
         web: r.get(9)?,
-        main: r.get(10)?,
-        branch_of: r.get(11)?,
-        parent: r.get(12)?,
+        branch_of: r.get(10)?,
+        parent: r.get(11)?,
+        works_for: r.get(12)?,
         waits: r.get(13)?,
         last: r.get::<_, Option<String>>(14)?.map(|s| State::parse(&s)),
         archived: r.get(15)?,
@@ -124,11 +124,6 @@ impl Store {
     pub fn change_chat(&self, id: &str, change: &ChatChange) -> Result<Chat> {
         let mut db = self.db();
         let tx = db.transaction()?;
-        let main: bool = tx.query_row("SELECT main FROM chats WHERE id = ?1", [id], |r| r.get(0))?;
-        // a main chat goes where its project goes
-        if main && (change.project_id.is_some() || change.archived == Some(true)) {
-            return Err(Problem::new("bad_request"));
-        }
         if let Some(title) = change.title.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
             tx.execute("UPDATE chats SET title = ?2, named = 1 WHERE id = ?1", params![id, title])?;
             search::index_title(&tx, id, title)?;
@@ -167,7 +162,7 @@ impl Store {
             [id],
             |r| r.get(0),
         )?;
-        if count != 2 || used || theirs || c.main || &c.choices() != expected {
+        if count != 2 || used || theirs || &c.choices() != expected {
             return Err(Problem::new("undo_late"));
         }
         Ok(())
@@ -207,8 +202,8 @@ impl Store {
         let t = now();
         let t = newest.filter(|n| (t..t + 100).contains(n)).map_or(t, |n| n + 1);
         tx.execute(
-            "INSERT INTO chats (id, title, model, effort, created_at, updated_at, project_id, web, named, main) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?7, ?8, ?9)",
-            params![id, c.title, a.model.key, a.effort, t, c.project, a.web, c.named, c.main],
+            "INSERT INTO chats (id, title, model, effort, created_at, updated_at, project_id, web, named) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?7, ?8)",
+            params![id, c.title, a.model.key, a.effort, t, c.project, a.web, c.named],
         )?;
         search::index_title(tx, id, c.title)
     }
@@ -227,7 +222,7 @@ mod tests {
             let tx = db.transaction().unwrap();
             tx.execute_batch("INSERT INTO chats(id,title,effort,created_at,updated_at)
                 VALUES ('old','Old','off',1,1),('new','New','off',2,2);
-                INSERT INTO jobs(id,main_id,thread_id,brought,created_at) VALUES('job','old','new',1,1);
+                INSERT INTO jobs(id,main_id,thread_id,brought,created_at,began) VALUES('job','old','new',1,1,1);
                 INSERT INTO words(body,chat_id,message_id) VALUES('match','old','first');
                 CREATE TRIGGER stop_delete BEFORE DELETE ON chats BEGIN SELECT RAISE(ABORT,'stop'); END;").unwrap();
             for i in 0..1500 {

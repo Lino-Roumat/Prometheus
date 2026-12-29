@@ -1,4 +1,4 @@
-//! The main chat as the one that coordinates: its threads ask it, it decides or asks the person, and it tells others.
+//! Conversations that coordinate: threads ask the one that started them, it decides or asks the person, and one tells others.
 
 mod common;
 use common::game::*;
@@ -9,7 +9,7 @@ use std::time::Duration;
 
 const FREE: &str = "openrouter::google/gemma-4-31b:free";
 
-/// A job that asks for something first. What stands behind "Write this:" is what the main chat decides.
+/// A job that asks for something first. What stands behind "Write this:" is what the chat above decides.
 fn wonders(question: &str) -> String {
     format!("Use: ask_coordinator {}", json!({ "question": question }))
 }
@@ -40,7 +40,7 @@ async fn a_thread_asks_and_goes_on_with_the_decision() {
     let one = g.t.chat(&g.id("Act one").await).await;
     let messages = one["messages"].as_array().unwrap();
     assert_eq!((by(messages), &one["chat"]["asks"]), (vec!["job", "reply"], &json!(false)));
-    assert_eq!((&messages[2]["brings"][0]["name"], &messages[2]["brings"][0]["answer"]), (&json!("Main chat"), &all[3]["id"]));
+    assert_eq!((&messages[2]["brings"][0]["name"], &messages[2]["brings"][0]["answer"]), (&g.t.chat(&main).await["chat"]["title"], &all[3]["id"]));
     // the one beside it heard before it began, so it won't ask the same
     let two = g.t.chat(&g.id("Act two").await).await;
     let told = two["messages"][0]["told"].as_array().unwrap();
@@ -77,7 +77,7 @@ async fn a_job_asks_twice_at_most() {
     let one = |n: usize| format!("ask_coordinator {}", json!({ "question": format!("Question {n}? Write this: Yes, {n}.") }));
     let job = format!("Use: {} then {} then {}", one(1), one(2), one(3));
     // "then" is a word for the pretend model that starts it as well
-    let main = g.main(&give(&[("Act one", &job)]).replace(" then ", " \\u0074hen ")).await;
+    let main = g.say(&give(&[("Act one", &job)]).replace(" then ", " \\u0074hen ")).await;
     g.answer(&main, json!({ "yes": true })).await;
     let all = g.answered(&main, 4).await;
     assert_eq!(by(&all), ["person", "questions", "questions", "results"]);
@@ -103,7 +103,7 @@ async fn a_decision_that_failed_waits_for_the_person() {
     tokio::time::sleep(Duration::from_millis(150)).await;
     assert_eq!((g.answered(&main, 2).await.len(), g.thread("Act one").await["asks"].clone()), (4, json!(true)), "it is not tried again and again");
     // in other words it works, but the question is a thread's, so the person goes on with the threads instead
-    g.main("Write this: Never mind.").await;
+    g.say("Write this: Never mind.").await;
     let all = g.answered(&main, 4).await;
     assert_eq!(by(&all), ["person", "questions", "person", "questions"], "after the person said something it is tried once more");
     g.t.call("stop_threads", json!({ "id": main })).await;
@@ -134,7 +134,7 @@ async fn a_change_reaches_a_quiet_conversation_with_its_next_question() {
     let chat = g.with(QWEN, false, "Write this: The hero is red.").await;
     g.t.done(&chat).await;
     g.t.call("change_chat", json!({ "id": chat, "title": "Hero looks" })).await;
-    let main = g.main(&format!("Use: tell_conversations {}", json!({ "message": "The hero is green now.", "names": ["hero looks"] }))).await;
+    let main = g.say(&format!("Use: tell_conversations {}", json!({ "message": "The hero is green now.", "names": ["hero looks"] }))).await;
     let m = g.t.done(&main).await;
     assert_eq!(m["steps"][0]["shown"], json!({ "message": "The hero is green now.", "names": ["Hero looks"], "count": 1 }));
     assert_eq!(g.t.chat(&chat).await["messages"].as_array().unwrap().len(), 2, "nothing starts by it");
@@ -145,17 +145,17 @@ async fn a_change_reaches_a_quiet_conversation_with_its_next_question() {
     assert!(read(&g.t, "online", "green now").is_empty());
     g.t.ask(Some(&chat), QWEN, "Write this: Paint.").await;
     let m = g.t.done(&chat).await;
-    let now = read(&g.t, "strata", "\\\"Main chat\\\"");
+    let now = read(&g.t, "strata", "told this one, newest last");
     assert!(now.len() == 1 && now[0].contains(": The hero is green now.") && m["body"] == "Paint.", "{now:?}");
     let question = g.t.chat(&chat).await["messages"][4].clone();
-    assert_eq!((&question["told"][0]["words"], &question["told"][0]["main"]), (&json!("The hero is green now."), &json!(true)));
+    assert_eq!((&question["told"][0]["words"], &question["told"][0]["chatId"]), (&json!("The hero is green now."), &json!(main)));
     // it stays with that question, once
     g.t.ask(Some(&chat), QWEN, "Write this: More.").await;
     g.t.done(&chat).await;
     let after = read(&g.t, "strata", "Write this: More.");
     assert_eq!(after.last().unwrap().matches("The hero is green now.").count(), 1);
-    // only the main chat tells others
-    assert!(!g.t.world.state.questions("strata").last().unwrap()["tools"].to_string().contains("tell_conversations"));
+    // it can tell others as well
+    assert!(g.t.world.state.questions("strata").last().unwrap()["tools"].to_string().contains("tell_conversations"));
     g.t.call("delete_chat", json!({ "id": main })).await;
     assert_eq!(g.t.chat(&chat).await["messages"][4]["told"], json!([]), "what is deleted is not told again");
 }
@@ -180,17 +180,20 @@ async fn a_change_is_taken_in_while_a_thread_works() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_main_chat_hears_what_is_new_elsewhere() {
+async fn a_chat_hears_what_is_new_in_its_threads() {
     let g = Game::new().await;
-    let main = g.main("Write this: Hello.").await;
-    g.t.done(&main).await;
-    let chat = g.with(QWEN, false, "Shall we paint the boat?").await;
+    let main = g.share(&[("Act one", "Write this: Hello.")], json!({ "yes": true })).await;
+    g.answered(&main, 2).await;
+    let other = g.with(QWEN, false, "Is the sea calm?").await;
+    g.t.done(&other).await;
+    let chat = g.id("Act one").await;
+    g.t.ask(Some(&chat), QWEN, "Shall we paint the boat?").await;
     g.t.done(&chat).await;
-    g.main("Write this: One.").await;
+    g.say("Write this: One.").await;
     g.t.done(&main).await;
     let first = read(&g.t, "strata", "Write this: One.").pop().unwrap();
-    assert!(first.contains("(done, new there: \\\"Shall we paint the boat?\\\")"), "{first}");
-    g.main("Write this: Two.").await;
+    assert!(first.contains("(done, new there: \\\"Shall we paint the boat?\\\")") && !first.contains("Is the sea calm?"), "{first}");
+    g.say("Write this: Two.").await;
     g.t.done(&main).await;
     let second = read(&g.t, "strata", "Write this: Two.").pop().unwrap();
     assert!(!second.contains("new there") && second.contains("(done)"), "it is told once: {second}");

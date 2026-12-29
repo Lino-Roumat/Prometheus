@@ -1,4 +1,4 @@
-// The words about threads: the main chat of a project, the work it shares out, and branches.
+// The words about the conversations of a project: the work they share out, what they say to each other, and branches.
 
 /** At the beginning of a sentence. */
 const start = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
@@ -6,28 +6,13 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 export const threads = {
   title: 'Conversations',
-  new: 'New conversation',
   tree: (project: string) => `Conversations in ${project}`,
   unfold: (project: string) => `Show the conversations in ${project}`,
   fold: (project: string) => `Hide the conversations in ${project}`,
-  newTitle: 'What should we talk about?',
-  newAbout: 'It knows the instructions and files of the project and what was made in it. What fits your question in the other conversations comes along too.',
-  newPlaceholder: 'Ask anything',
-  none: 'Nothing yet. Ask in the message box to begin the main chat, or start a new conversation about something else.',
+  newAbout: 'Every conversation here knows the instructions and files of the project and what was made in it. They can start threads for larger work, and ask and tell each other things.',
+  newPlaceholder: 'Start a new conversation',
+  none: 'Nothing yet. Your first question starts one.',
   all: (n: number) => `Show all ${n}`,
-  main: 'Main chat',
-  /** `free` when new threads start without a yes. */
-  mainAbout: (free: boolean) => `This is the main chat of the project. When something has several parts, Prometheus can share the work out to threads. ${free ? 'They start right away, because you chose never to be asked.' : 'You see the list first, and no new thread starts without your yes.'} A thread that misses a decision asks here, and what you change here can be passed on to the others.`,
-  mainPlaceholder: 'What do you want to make?',
-  mainAsk: 'Ask in the main chat',
-  mainNeeds: 'The main chat needs you',
-  cannot: (model: string) => `${model} can’t share work out to threads, because it can’t use tools.`,
-  fresh: 'New main chat',
-  freshAsk: 'Begin a new main chat?',
-  freshAbout: 'The one you have now stays in the project, with everything in it.',
-  freshYes: 'Begin',
-  /** What the old one is called then. */
-  until: (now: Date) => `Main chat until ${now.toLocaleDateString('en', { day: 'numeric', month: 'long' })}`,
   stands: { asks: 'Needs you', failed: 'Didn’t work', working: 'Working', wonders: 'Waits for an answer', waiting: 'Waiting its turn', stopped: 'Stopped', done: 'Done' },
 
   branch: 'Branch',
@@ -42,7 +27,7 @@ export const threads = {
     take: (name: string) => `Include ${name}`,
     read: (name: string) => `What ${name} should do`,
     over: (most: number, names: string[]) => `${most} at once is the most. ${names.join(', ')} can follow later.`,
-    goesOn: 'Goes on in the thread that is there',
+    goesOn: 'Goes on in the conversation that is there',
     start: (n: number) => `Start ${count(n, 'thread')}`,
     no: 'Not now',
   },
@@ -54,25 +39,25 @@ export const threads = {
   /** What conversations say to each other: a closed line, and behind it who said what to whom, and why. */
   between: {
     /** In the middle of a sentence. */
-    main: 'the main chat',
+    other: 'another conversation',
     named: (title: string) => `“${title}”`,
     open: 'Open',
     openOf: (who: string) => `Open: ${who}`,
     job: (by: string) => `Job from ${by}`,
-    jobHere: (by: string) => `${start(by)} gave this thread its job`,
-    jobWhy: 'The work was shared out. What this thread finds goes back there by itself.',
+    jobHere: (by: string) => `${start(by)} gave this conversation a job`,
+    jobWhy: 'The work was shared out. What this conversation finds goes back there by itself.',
     wonders: (n: number) => (n === 1 ? 'A thread asked for a decision' : `${n} threads asked for a decision`),
     askedHere: (name: string) => `“${name}” asked this conversation`,
     wondersWhy: 'They could not decide this alone. The answer below goes back to them, and they go on.',
     asked: (who: string) => `Asked ${who}`,
     askedWaits: (who: string) => `Asked ${who} and waits for the answer`,
-    askedBy: (who: string) => `This thread asked ${who}`,
+    askedBy: (who: string) => `This conversation asked ${who}`,
     askedWhy: 'It needed this decision to go on.',
     askedWaitsWhy: 'It needs this decision to go on. The answer comes here by itself.',
     decided: (who: string) => `Answer from ${who}`,
-    answeredHere: (who: string) => `${start(who)} answered this thread`,
-    decidedWhy: 'This thread had asked, because it could not decide this alone.',
-    nobody: 'Nobody could answer this thread',
+    answeredHere: (who: string) => `${start(who)} answered this conversation`,
+    decidedWhy: 'This conversation had asked, because it could not decide this alone.',
+    nobody: 'Nobody could answer this conversation',
     nobodyWhy: 'So it chooses by itself, and says what it chose.',
     told: (who: string | null) => `Told by ${who ?? 'other conversations'}`,
     toldHere: (who: string) => `${start(who)} told this conversation`,

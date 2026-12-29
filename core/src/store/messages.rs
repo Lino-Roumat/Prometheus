@@ -101,11 +101,12 @@ pub struct Message {
     pub earlier: Option<String>,
     /// It came along when this chat was branched off.
     pub copied: bool,
-    /// Who wrote a question when it was not the person, such as `JOB`. See threads.rs.
+    /// Who wrote a question when it was not the person, such as `JOB`, and the chat that gave that job. See threads.rs.
     pub written_by: Option<String>,
+    pub given_by: Option<String>,
     /// The threads whose results come with this question.
     pub brings: Vec<Brought>,
-    /// What the person said in the main chat, when this is a job from there.
+    /// What the person said in the chat this job comes from.
     #[serde(skip)]
     pub said: Vec<String>,
     /// The skill this question was asked with.
@@ -186,6 +187,7 @@ fn read(r: &Row) -> rusqlite::Result<Message> {
         copied: r.get(18)?,
         written_by: r.get(19)?,
         brings: r.get::<_, Option<String>>(20)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
+        given_by: None,
         said: r.get::<_, Option<String>>(21)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
         without: r.get::<_, Option<String>>(22)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
         allows: r.get(23)?,
@@ -215,6 +217,7 @@ pub(super) fn load(db: &Connection, id: &str) -> Result<Message> {
     } else {
         m.skill = skills::of_message(db, id)?;
         m.told = notes::of_question(db, id)?;
+        m.given_by = threads::given_by(db, id)?;
     }
     Ok(m)
 }

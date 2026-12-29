@@ -5,7 +5,7 @@ import { reads } from './reading'
 // the pictures under a step ask the core for them
 vi.mock('../host', () => ({ call: vi.fn(), asProblem: (e: unknown) => e }))
 
-const chats = [{ id: 'main', main: true, title: 'Boat' }, { id: 'a', main: false, title: 'Sails' }, { id: 'b', main: false, title: 'Oars' }, { id: 'c', main: false, title: 'Ropes' }] as Chat[]
+const chats = [{ id: 'plan', title: 'Boat' }, { id: 'a', title: 'Sails' }, { id: 'b', title: 'Oars' }, { id: 'c', title: 'Ropes' }] as Chat[]
 const file = (name: string, link?: object) => ({ id: name, name, link })
 const question = (q: object = {}) => ({ body: 'hi', parentId: 'before', writtenBy: null, brings: [], files: [], skill: null, ...q }) as unknown as Message
 const answer = (...steps: object[]) => ({ body: '', steps }) as unknown as Message
@@ -18,7 +18,7 @@ test('a question is read with all that goes along', () => {
   expect(first({ files: [file('plan.pdf')] })).toBe('Reading your message and plan.pdf')
   expect(first({ body: '', files: [file('plan.pdf'), file('b.txt')] })).toBe('Reading 2 files')
   expect(first({ files: [file('Sails', { chat: 'a' })] })).toBe('Reading your message and “Sails”')
-  expect(first({ skill: { name: 'tidy' } }, ['a', 'a', 'main', 'gone'])).toBe('Reading your message, the skill “tidy”, “Sails” and the main chat')
+  expect(first({ skill: { name: 'tidy' } }, ['a', 'a', 'plan', 'gone'])).toBe('Reading your message, the skill “tidy”, “Sails” and “Boat”')
   expect(first({}, ['a', 'b', 'c'])).toBe('Reading your message and 3 other conversations')
   expect(first({ files: [file(`${'long '.repeat(20)}.txt`)] }).length).toBeLessThan(80)
 })
@@ -32,10 +32,10 @@ test('what conversations send each other has words of its own', () => {
   expect(first({ writtenBy: 'results', body: '', brings: brings('a') })).toBe('Reading what came back from “Sails”')
   expect(first({ writtenBy: 'results', body: '', brings: brings('a', 'b', 'c') })).toBe('Reading what came back from 3 conversations')
   expect(first({ writtenBy: 'questions', brings: brings('gone') })).toBe('Reading a question from “Old name”')
-  expect(first({ writtenBy: 'reply', brings: brings('main') })).toBe('Reading the answer from the main chat')
+  expect(first({ writtenBy: 'reply', brings: brings('plan') })).toBe('Reading the answer from “Boat”')
   expect(first({ writtenBy: 'reply', body: '', brings: [] })).toBe('Reading its job')
   expect(first({ writtenBy: 'answers', body: '' })).toBe('Reading your answers')
-  expect(reads(answer(step('run')), question(), ['main'], 0, chats)).toBe('Reading a message from the main chat')
+  expect(reads(answer(step('run')), question(), ['plan'], 0, chats)).toBe('Reading a message from “Boat”')
 })
 test('after a step it reads what that brought', () => {
   expect(then(step('read_file', { path: 'src/sail.js' }))).toBe('Reading sail.js')

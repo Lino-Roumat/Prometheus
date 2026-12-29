@@ -6,34 +6,19 @@ import { recent } from './sidebar/recent'
 import { chosenModel } from './chosen'
 import { openChat, useApp } from './store'
 import { text } from './text'
-import type { Chat, Project } from './types'
+import type { Chat } from './types'
 import { Nano } from './ui/Nano'
 
 /** The project a chat belongs to, or its date when it has none. */
 function From({ chat }: { chat: Chat }) {
   const p = useApp((s) => projectOf(s, chat.projectId))
-  if (p) return <small className="from-project"><Picture icon={p.icon} colour={p.colour} /><span>{chat.main ? text.threads.main : p.name}</span></small>
+  if (p) return <small className="from-project"><Picture icon={p.icon} colour={p.colour} /><span>{p.name}</span></small>
   return <small>{new Date(chat.updatedAt).toLocaleDateString('en', { day: 'numeric', month: 'long' })}</small>
-}
-
-/** Where a conversation of a project starts. */
-function NewConversation({ project: p }: { project: Project }) {
-  const across = useApp((s) => s.settings.lookAcross !== false)
-  return (
-    <div className="home">
-      <p className="from-project"><Picture icon={p.icon} colour={p.colour} />{p.name}</p>
-      <h1>{text.threads.newTitle}</h1>
-      <Composer key={p.id} projectId={p.id} placeholder={text.threads.newPlaceholder} />
-      <p className="muted">{across ? text.threads.newAbout : text.memory.acrossOff}</p>
-    </div>
-  )
 }
 
 export function Home() {
   const all = useApp((s) => listed(s).chats)
   const place = useApp((s) => chosenModel(s)?.place)
-  const project = useApp((s) => projectOf(s, s.projectId))
-  if (project) return <NewConversation project={project} />
   const chats = recent(all).slice(0, 3)
   return (
     <>

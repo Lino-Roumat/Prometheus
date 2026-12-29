@@ -1,6 +1,7 @@
 //! What was said in the other conversations of a project and fits a question. A model gets a few lines of it, never
 //! a whole conversation: before each answer by itself, and more when it asks with the tool in `search.rs`.
 
+use super::told;
 use super::telling::{gist, holds, query, terms, weights, Part, Reading, Term};
 use crate::chat::{looks_secret, review, tokens};
 use crate::models::{Model, Place};
@@ -70,7 +71,7 @@ fn search(store: &Store, scope: &Scope, terms: &[Term], way: &Way, but: impl Fn(
     found.retain(|s| !but(s) && seen.insert(s.origin.clone()));
     let mut fitting: Vec<(f64, Passage)> = vec![];
     for said in found {
-        let reading = Reading { terms, weights: &weights, title: if said.main { "" } else { &said.title }, letters: way.letters };
+        let reading = Reading { terms, weights: &weights, title: if said.title.starts_with(told::MAIN) { "" } else { &said.title }, letters: way.letters };
         let Some(Part { at, share, topic, terms: count, question }) = reading.best(&said.body) else { continue };
         // an answer there goes on and on about it
         let topic = topic.filter(|_| said.by_person).map_or(0.0, |t| TOPIC + t / 2.0);

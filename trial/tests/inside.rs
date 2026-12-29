@@ -152,16 +152,11 @@ async fn a_word_finds_all_that_are_about_it_and_not_the_request() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_project_goes_with_its_main_conversation() {
+async fn a_project_goes_with_its_conversations() {
     let i = Inside::new().await;
     let project = i.project("Boat").await["id"].clone();
-    let main = i.0.call("ask", json!({ "projectId": project, "main": true, "text": "Hello", "model": QWEN, "effort": "off" })).await["chat"]["id"].as_str().unwrap().to_string();
+    let main = i.0.call("ask", json!({ "projectId": project, "text": "Hello", "model": QWEN, "effort": "off" })).await["chat"]["id"].as_str().unwrap().to_string();
     i.0.done(&main).await;
-    let (chat, step) = i.does("remove_from_prometheus", json!({ "what": "conversation", "names": ["Boat"], "how": "archive" })).await;
-    assert_eq!(step["state"], "failed");
-    assert!(i.found(&chat).await.contains("main conversation of a project"));
-    assert_eq!(i.0.code("change_chat", json!({ "id": main, "archived": true })).await, "bad_request");
-
     let (chat, step) = i.asks("remove_from_prometheus", json!({ "what": "project", "names": ["Boat"], "how": "archive" })).await;
     assert_eq!(step["shown"]["ask"]["items"][0]["about"], json!({ "chats": 1, "files": 0 }));
     i.reply(&chat, &step, json!({ "yes": true })).await;

@@ -23,7 +23,7 @@ import { readParts } from '../panel/pointed'
 import { onPhone } from '../phone/on'
 import { Asked, Back, Closed, Decided, Found, Told, Wondering } from '../threads/Between'
 import { Started } from '../threads/Started'
-import { branch } from '../threads/state'
+import { branch, giverOf } from '../threads/state'
 import { canTake, isPass, runs } from '../steps/max'
 import { told } from '../steps/say'
 import { Steps } from '../steps/Steps'
@@ -68,9 +68,8 @@ function Bubble({ words }: { words: string }) {
 export function Question({ m, busy }: { m: Message; busy: boolean }) {
   const menu = usePopup()
   const going = useGoing(m)
-  // null for the main chat
-  const giver = useApp((s) => s.chats.find((c) => c.id === s.open?.chat.parent && !c.main)?.title ?? null)
-  const by = giver ? between.named(giver) : between.main
+  const giver = useApp((s) => (m.writtenBy === 'job' ? giverOf(s, m)?.title : undefined))
+  const by = giver ? between.named(giver) : between.other
   const [editing, setEditing] = useState(false)
   const [words, setWords] = useState('')
 

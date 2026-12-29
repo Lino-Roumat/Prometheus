@@ -37,12 +37,15 @@ pub(super) fn described(tools: &Tools) -> u64 {
     tools.iter().map(|t| t.spec()).map(|s| tokens(&s.about) + tokens(&s.inputs.to_string()) + 20).sum()
 }
 
-/// With little memory, the work in a folder goes before quizzes and what can be done in Prometheus itself. The
+/// With little memory, quizzes go first, and then what can be done in Prometheus itself, before the work in a folder. The
 /// conversation needs room for what was read and done there, so skills only start when the person says so.
 pub(super) fn make_room(tools: &mut Tools, memory: Option<u64>) {
     let Some(m) = memory else { return };
     if described(tools) > m / 3 {
-        tools.retain(|t| !t.spec().name.ends_with(crate::inside::NAMED) && t.spec().name != crate::cards::QUIZ);
+        tools.retain(|t| t.spec().name != crate::cards::QUIZ);
+    }
+    if described(tools) > m / 3 {
+        tools.retain(|t| !t.spec().name.ends_with(crate::inside::NAMED));
     }
     let share = if tools.iter().any(|t| t.writes_files()) { 4 } else { 3 };
     if described(tools) > m / share {

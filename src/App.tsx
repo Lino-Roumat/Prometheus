@@ -22,7 +22,6 @@ import { Talk } from './split/Talk'
 import { Stuck } from './Stuck'
 import { goTo, lookForModels, openProject, useApp } from './store'
 import { text } from './text'
-import { nameOf } from './threads/state'
 import { Tour } from './tour/Tour'
 import { Icon } from './ui/Icon'
 import { IconButton } from './ui/parts'
@@ -31,7 +30,7 @@ import { UpdateButton } from './updates/UpdateButton'
 
 function Title() {
   // beside each other, every conversation has its name above it
-  const title = useApp((s) => (s.view === 'chat' && s.open ? (s.split.length ? '' : nameOf(s.open.chat)) : s.view === 'home' && s.projectId ? text.threads.new : ''))
+  const title = useApp((s) => (s.view === 'chat' && s.open && !s.split.length ? s.open.chat.title : ''))
   const split = useApp((s) => s.view === 'chat' && s.split.length > 0)
   const inSettings = useApp((s) => (s.view === 'memory' ? text.memory.title : s.view === 'archive' ? text.archive.title : null))
   const project = useApp((s) => projectOf(s, s.view === 'chat' ? s.open?.chat.projectId : s.projectId))

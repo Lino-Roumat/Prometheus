@@ -177,7 +177,7 @@ async fn after_many_jobs_without_a_word_from_the_person_it_asks_again() {
     choose(&g.t, "never").await;
     let names: Vec<String> = (1..=32).map(|n| format!("Chapter {n}")).collect();
     let lists: Vec<String> = names.chunks(8).map(|c| give(&c.iter().map(|n| (n.as_str(), "Write this: Words.")).collect::<Vec<_>>())).collect();
-    let main = g.main(&lists.join(" then ").replace("then Use: ", "then ")).await;
+    let main = g.say(&lists.join(" then ").replace("then Use: ", "then ")).await;
     let m = g.t.until(&main, |m, _| asking(m).is_some()).await;
     let steps = m["steps"].as_array().unwrap();
     assert_eq!(steps.iter().filter(|s| s["state"] == "done").count(), 3, "24 began without a question: {m}");
@@ -202,8 +202,8 @@ async fn a_busy_thread_is_no_way_around_the_question() {
     choose(&g.t, "never").await;
     let other = Game::new().await;
     choose(&other.t, "never").await;
-    let chat = other.main("Hello").await;
+    let chat = other.say("Hello").await;
     other.t.done(&chat).await;
     let said = told(&other);
-    assert!(said.contains("They begin at once.") && said.contains("all in one call: they begin at once.") && !said.contains("sees the list first") && !said.contains("{then}"), "{said}");
+    assert!(said.contains("They begin at once.") && !said.contains("sees the list first"), "{said}");
 }

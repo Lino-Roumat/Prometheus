@@ -7,10 +7,9 @@ import { text } from '../text'
 import type { Chat, Message, Step } from '../types'
 
 const t = text.chat.reads
-const { main, named } = text.threads.between
+const { named } = text.threads.between
 
-/** How a conversation is called in the middle of a sentence. */
-const nameOf = (c: Pick<Chat, 'main' | 'title'>) => (c.main ? main : named(c.title))
+const nameOf = (c: Pick<Chat, 'title'>) => named(c.title)
 const namesOf = (ids: string[], chats: Chat[]) => [...new Set(ids)].flatMap((id) => chats.filter((c) => c.id === id).map(nameOf))
 
 const FILES = ['read_file', 'read_project_file']
@@ -33,7 +32,7 @@ function brought(steps: Step[]): string {
 
 /** What goes to the model with the question. `files` is how many the project has. */
 function withQuestion(q: Message, others: string[], files: number, chats: Chat[]): string {
-  const from = q.brings.map((b) => chats.find((c) => c.id === b.thread) ?? { main: false, title: b.name }).map(nameOf)
+  const from = q.brings.map((b) => chats.find((c) => c.id === b.thread) ?? { title: b.name }).map(nameOf)
   const things: string[] = []
   switch (q.writtenBy) {
     case 'results': things.push(t.results(from)); break

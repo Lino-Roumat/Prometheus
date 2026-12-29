@@ -9,6 +9,5 @@ export const split = {
   none: 'There is no other conversation yet.',
   open: 'Open beside',
   openOne: (title: string) => `Open ${title} beside this one`,
-  openMain: 'Open beside the main chat',
   close: (title: string) => `Close ${title}`,
 }

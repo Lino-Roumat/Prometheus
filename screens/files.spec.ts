@@ -103,7 +103,7 @@ test('a model shows a file, changes it and saves it, and Undo takes that back', 
   await about(page).getByRole('button', { name: 'Remove roadmap.html' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click()
   await side(page).getByRole('region', { name: 'Recent chats' }).getByRole('button', { name: 'Ship', exact: true }).click()
-  await page.getByRole('button', { name: /Main chat/ }).first().click()
+  await page.getByRole('button', { name: /Softer water waves/ }).first().click()
   await expect(card(page, 'roadmap.html')).toBeDisabled()
   await expect(card(page, 'roadmap.html')).toContainText('No longer in the project')
 })

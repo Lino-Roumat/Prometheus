@@ -41,8 +41,6 @@ export interface Elsewhere {
   chatId: string
   messageId: string
   title: string
-  /** The main chat, which has the name of the project. */
-  main: boolean
   /** The person said it, and not a model. */
   byPerson: boolean
   excerpt: string
@@ -53,7 +51,6 @@ export interface Told {
   chatId: string
   messageId: string
   title: string
-  main: boolean
   words: string
   createdAt: number
 }

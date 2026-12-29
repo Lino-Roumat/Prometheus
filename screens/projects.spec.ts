@@ -27,7 +27,7 @@ test('a project is made, and its instructions and files reach the model', async 
 
   await ask(page, 'hola')
   await expect(answer(page)).toContainText('You said: hola')
-  await expect(page.locator('.topbar-title')).toHaveText('Learn SpanishMain chat')
+  await expect(page.locator('.topbar-title')).toHaveText('Learn SpanishSofter water waves')
   // it is the project in the list of chats, which opens the page again
   await side(page).getByRole('region', { name: 'Recent chats' }).getByRole('button', { name: 'Learn Spanish', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Learn Spanish', level: 1 })).toBeVisible()
@@ -124,7 +124,6 @@ test('a project goes on with the model last used in it', async ({ page, open }) 
   await ask(page, 'hello')
   await expect(answer(page)).toContainText('You said: hello')
   await side(page).getByRole('button', { name: 'Quiet', exact: true }).click()
-  await page.getByRole('button', { name: 'New conversation' }).click()
   await expect(model).toContainText('Mistral Small')
   await side(page).getByRole('button', { name: 'New chat' }).click()
   await expect(model).toContainText('gemma3')

@@ -28,8 +28,6 @@ pub struct Source {
     pub chat_id: String,
     pub message_id: String,
     pub title: String,
-    /// The main chat, which has the name of the project.
-    pub main: bool,
     pub by_person: bool,
     /// The words.
     pub excerpt: String,
@@ -52,7 +50,6 @@ pub struct Said {
     pub origin: String,
     pub chat: String,
     pub title: String,
-    pub main: bool,
     pub by_person: bool,
     /// The question, when this is an answer.
     pub asked: Option<String>,
@@ -60,7 +57,7 @@ pub struct Said {
     pub at: i64,
 }
 
-const SAID: &str = "m.id, coalesce(m.copy_of, m.id), c.id, c.title, c.main, m.role = 'user', CASE m.role WHEN 'user' THEN NULL ELSE q.body END, m.body, m.created_at
+const SAID: &str = "m.id, coalesce(m.copy_of, m.id), c.id, c.title, m.role = 'user', CASE m.role WHEN 'user' THEN NULL ELSE q.body END, m.body, m.created_at
     FROM messages m JOIN chats c ON c.id = m.chat_id LEFT JOIN messages q ON q.id = m.parent_id";
 
 /// The words of the other conversations that this chat may be told of.
@@ -68,7 +65,7 @@ const MAY: &str = "c.project_id = ?2 AND c.id <> ?3 AND c.archived = 0 AND NOT (
     AND coalesce(m.copy_of, m.id) NOT IN (SELECT coalesce(copy_of, id) FROM messages WHERE chat_id = ?3)";
 
 fn read(r: &Row) -> rusqlite::Result<Said> {
-    Ok(Said { message: r.get(0)?, origin: r.get(1)?, chat: r.get(2)?, title: r.get(3)?, main: r.get(4)?, by_person: r.get(5)?, asked: r.get(6)?, body: r.get(7)?, at: r.get(8)? })
+    Ok(Said { message: r.get(0)?, origin: r.get(1)?, chat: r.get(2)?, title: r.get(3)?, by_person: r.get(4)?, asked: r.get(5)?, body: r.get(6)?, at: r.get(7)? })
 }
 
 pub(super) fn parse(text: Option<String>) -> Vec<Spot> {
@@ -78,11 +75,11 @@ pub(super) fn parse(text: Option<String>) -> Vec<Spot> {
 /// These words, with the conversations they came from. What was deleted is not among them.
 pub(super) fn sources(db: &Connection, spots: &[Spot]) -> Result<Vec<Source>> {
     let mut out: Vec<Source> = vec![];
-    let mut q = db.prepare_cached("SELECT c.id, m.id, c.title, c.main, m.body, m.role = 'user' FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ?1")?;
+    let mut q = db.prepare_cached("SELECT c.id, m.id, c.title, m.body, m.role = 'user' FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ?1")?;
     for s in spots {
         let found = q.query_row([&s.message], |r| {
-            let excerpt = r.get::<_, String>(4)?.get(s.from..s.to).unwrap_or_default().to_string();
-            Ok(Source { chat_id: r.get(0)?, message_id: r.get(1)?, title: r.get(2)?, main: r.get(3)?, by_person: r.get(5)?, excerpt })
+            let excerpt = r.get::<_, String>(3)?.get(s.from..s.to).unwrap_or_default().to_string();
+            Ok(Source { chat_id: r.get(0)?, message_id: r.get(1)?, title: r.get(2)?, by_person: r.get(4)?, excerpt })
         }).optional()?;
         out.extend(found);
     }
@@ -109,9 +106,8 @@ impl Store {
              ORDER BY w.rank LIMIT ?6"
         ))?;
         let mut found: Vec<Said> = with_words.query_map(params![scope.online, scope.project, scope.but, ASKED, query, MOST as i64], read)?.collect::<rusqlite::Result<_>>()?;
-        // the main chat has the name of the project
         let named: Vec<String> = db
-            .prepare_cached("SELECT c.id FROM words w JOIN chats c ON c.id = w.chat_id WHERE words MATCH ?1 AND w.message_id = '' AND c.project_id = ?2 AND c.main = 0 ORDER BY w.rank LIMIT ?3")?
+            .prepare_cached("SELECT c.id FROM words w JOIN chats c ON c.id = w.chat_id WHERE words MATCH ?1 AND w.message_id = '' AND c.project_id = ?2 ORDER BY w.rank LIMIT ?3")?
             .query_map(params![query, scope.project, NAMED as i64], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         let mut last = db.prepare_cached(&format!(

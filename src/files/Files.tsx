@@ -7,7 +7,6 @@ import { usePanel } from '../panel/state'
 import { projectOf } from '../projects/state'
 import { field, value } from '../steps/field'
 import { attempt, useApp } from '../store'
-import { nameOf } from '../threads/state'
 import { text } from '../text'
 import type { FileInfo, Message, Step } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
@@ -72,7 +71,7 @@ function OneMade({ item, version, steps }: { item: Item | null; version: string;
   const what = about ?? (item ? whatIsMade(item) : t.goneMade)
   return (
     <FileCard
-      icon={item ? ICONS[item.kind] : 'file'} name={item ? titleOf(item) : field(steps[0]!, 'name') ?? ''} about={home ? t.madeIn(nameOf(home), what) : what}
+      icon={item ? ICONS[item.kind] : 'file'} name={item ? titleOf(item) : field(steps[0]!, 'name') ?? ''} about={home ? t.madeIn(home.title, what) : what}
       on={on && !!item && place?.item === item && place.version === found.places.get(ref)?.version} gone={!item} sent={sent}
       onOpen={() => go(ref)} onUndo={undo}
     />

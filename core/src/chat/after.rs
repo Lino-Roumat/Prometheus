@@ -5,17 +5,18 @@ use super::{learn, title};
 use crate::events::Event;
 use crate::models::Route;
 use crate::problem::Result;
-use crate::store::ANSWERS;
+use crate::store::JOB;
 
 impl Job {
     /// After the first answer, or the first one in a branch, the model is asked for a better name.
     pub async fn name(&self, route: &Route, key: Option<String>, body: &str) {
         let store = &self.all.store;
         let Ok(messages) = store.messages(&self.chat) else { return };
-        // questions the person answered with a click only divide the first answer
+        // questions the person answered with a click only divide the first answer, and so does what its threads found:
+        // while they waited for the model there was no time for a name
         let mut own = messages.iter().filter(|m| !m.copied);
         let mut later = own.clone().skip(1).filter(|m| m.role == "user");
-        let (Some(question), Some(answer), true) = (own.next(), own.next_back(), later.all(|m| m.written_by.as_deref() == Some(ANSWERS))) else { return };
+        let (Some(question), Some(answer), true) = (own.next(), own.next_back(), later.all(|m| !m.is_from_person() && m.written_by.as_deref() != Some(JOB))) else { return };
         let named = store.chat(&self.chat).map_or(true, |c| c.named);
         let can_be_quick = self.model.efforts.is_empty() || self.model.efforts[0] == "off";
         if answer.id != self.answer || named || !can_be_quick {

@@ -69,11 +69,8 @@ impl Dock {
         (id, m)
     }
 
-    async fn main(&self, words: &str) -> (String, Value) {
-        self.ask(json!({ "projectId": self.project, "main": true }), QWEN, words).await
-    }
-
-    async fn thread(&self, words: &str) -> (String, Value) {
+    /// In a new conversation of the project.
+    async fn new_one(&self, words: &str) -> (String, Value) {
         self.ask(json!({ "projectId": self.project }), QWEN, words).await
     }
 
@@ -110,12 +107,12 @@ fn last_words(q: &Value) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_thread_opens_and_changes_what_the_main_chat_made() {
+async fn a_conversation_opens_and_changes_what_another_one_made() {
     let d = Dock::new().await;
-    let (main, made) = d.main(&write(PAGE)).await;
+    let (main, made) = d.new_one(&write(PAGE)).await;
     let id = format!("{}/0", made["id"].as_str().unwrap());
 
-    let (thread, m) = d.thread(r#"Use: show_project_file {"name":"Harbour"}"#).await;
+    let (thread, m) = d.new_one(r#"Use: show_project_file {"name":"Harbour"}"#).await;
     assert_eq!(d.may(), ["Harbour"]);
     assert!(m["body"].as_str().unwrap().contains("<p>Three boats</p>"), "{m}");
     let v = d.versions(&thread).await;
@@ -133,11 +130,11 @@ async fn a_thread_opens_and_changes_what_the_main_chat_made() {
     assert!(d.t.events.lock().unwrap().iter().any(|e| matches!(e, Event::Versions { chats } if chats.contains(&main) && chats.contains(&thread))));
 
     // one that is only read is not brought into the chat, so there is nothing to show
-    let (reader, read) = d.thread(r#"Use: read_project_file {"name":"Harbour"}"#).await;
+    let (reader, read) = d.new_one(r#"Use: read_project_file {"name":"Harbour"}"#).await;
     assert!(read["body"].as_str().unwrap().contains("Four boats"), "{read}");
     assert_eq!((&read["steps"][0]["shown"]["version"], d.versions(&reader).await), (&Value::Null, vec![]));
 
-    // the main chat is told, because its own words are old now
+    // the first one is told, because its own words are old now
     let said = d.on(&main, "How many boats?").await;
     assert!(last_words(&d.asked("strata")).contains("[Changed in another conversation of this project since you wrote it: \"Harbour\"."), "{said}");
     assert_eq!(d.may(), ["Harbour"]);
@@ -159,7 +156,7 @@ async fn a_chat_changes_its_own_and_not_one_with_the_same_name() {
     let d = Dock::new().await;
     let mut chats = vec![];
     for (title, ability) in [("Knight ability tree", "Shield Bash"), ("rogue abilities", "Backstab")] {
-        let (id, _) = d.thread(&format!("Write this:\n```html Flowchart\n<p>Tier 1</p>\n<p>{ability}</p>\n```")).await;
+        let (id, _) = d.new_one(&format!("Write this:\n```html Flowchart\n<p>Tier 1</p>\n<p>{ability}</p>\n```")).await;
         d.t.call("change_chat", json!({ "id": id, "title": title })).await;
         chats.push(id);
     }
@@ -185,15 +182,15 @@ async fn a_chat_changes_its_own_and_not_one_with_the_same_name() {
     assert_eq!(d.versions(rogue).await.last().unwrap()["home"], **knight);
 
     // alone there is nothing to mix up, but the name says nothing, so it still says where it is from
-    d.thread("hello").await;
+    d.new_one("hello").await;
     assert_eq!(d.may(), ["Flowchart (rogue abilities)", "Flowchart (Knight ability tree)"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_change_is_taken_back_everywhere() {
     let d = Dock::new().await;
-    let (main, _) = d.main(&write(PAGE)).await;
-    let (thread, m) = d.thread(&change("Three", "Four")).await;
+    let (main, _) = d.new_one(&write(PAGE)).await;
+    let (thread, m) = d.new_one(&change("Three", "Four")).await;
     assert_eq!(d.versions(&main).await.len(), 1);
     d.t.call("undo_step", json!({ "id": m["steps"][0]["id"] })).await;
     assert_eq!((d.versions(&main).await.len(), d.versions(&thread).await.len()), (0, 0));
@@ -206,22 +203,22 @@ async fn a_change_is_taken_back_everywhere() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_change_lasts_when_either_chat_is_deleted() {
     let d = Dock::new().await;
-    let (main, _) = d.main(&write(PAGE)).await;
-    let (thread, _) = d.thread(&change("Three", "Four")).await;
+    let (main, _) = d.new_one(&write(PAGE)).await;
+    let (thread, _) = d.new_one(&change("Three", "Four")).await;
     d.t.call("delete_chat", json!({ "id": thread })).await;
     let v = d.versions(&main).await;
     assert_eq!((v.len(), &v[0]["chat"]), (1, &Value::Null));
-    let (other, _) = d.thread(&change("Four", "Five")).await;
+    let (other, _) = d.new_one(&change("Four", "Five")).await;
     d.t.call("delete_chat", json!({ "id": main })).await;
     let v = d.versions(&other).await;
     assert_eq!((&v[0]["gone"], v[0]["content"].as_str().unwrap().contains("Five")), (&json!(true), true));
     // the next thread still finds it
-    let (last, m) = d.thread(r#"Use: show_project_file {"name":"Harbour"}"#).await;
+    let (last, m) = d.new_one(r#"Use: show_project_file {"name":"Harbour"}"#).await;
     assert!(m["body"].as_str().unwrap().contains("Five boats"), "{m}");
     for id in [other, last] {
         d.t.call("delete_chat", json!({ "id": id })).await;
     }
-    d.thread("hello").await;
+    d.new_one("hello").await;
     assert_eq!(d.may(), Vec::<String>::new());
 }
 
@@ -229,7 +226,7 @@ async fn a_change_lasts_when_either_chat_is_deleted() {
 async fn only_the_same_project_is_reached_and_nothing_local_goes_online() {
     let d = Dock::new().await;
     d.t.connect_online().await;
-    d.main(&write(PAGE)).await;
+    d.new_one(&write(PAGE)).await;
     let other = d.t.call("save_project", json!({ "name": "Plane" })).await["id"].clone();
     d.ask(json!({ "projectId": other }), QWEN, "hello").await;
     assert_eq!(d.may(), Vec::<String>::new());
@@ -249,7 +246,7 @@ async fn only_the_same_project_is_reached_and_nothing_local_goes_online() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_linked_creation_goes_with_the_question() {
     let d = Dock::new().await;
-    let (main, made) = d.main(&write(PAGE)).await;
+    let (main, made) = d.new_one(&write(PAGE)).await;
     let id = format!("{}/0", made["id"].as_str().unwrap());
     let copy = json!({ "id": id, "name": "Harbour", "kind": "web", "language": "html", "content": PAGE });
     let file = d.t.call("link_creation", copy.clone()).await;
@@ -273,9 +270,10 @@ async fn a_linked_creation_goes_with_the_question() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_linked_conversation_is_read_as_it_was() {
     let d = Dock::new().await;
-    let (main, _) = d.main("Write this: The storm comes on Friday.").await;
+    let (main, _) = d.new_one("Write this: The storm comes on Friday.").await;
+    d.t.call("change_chat", json!({ "id": main, "title": "The storm" })).await;
     let file = d.t.call("link_chat", json!({ "id": main })).await;
-    assert_eq!((&file["name"], &file["link"]["chat"], &file["link"]["local"]), (&json!("Ship"), &json!(main), &json!(true)));
+    assert_eq!((&file["name"], &file["link"]["chat"], &file["link"]["local"]), (&json!("The storm"), &json!(main), &json!(true)));
     d.on(&main, "Write this: No, on Sunday.").await;
     let (chat, _) = d.ask(json!({ "files": [file["id"]] }), QWEN, "When is the storm?").await;
     let said = last_words(&d.asked("strata"));
@@ -291,10 +289,10 @@ async fn a_linked_conversation_is_read_as_it_was() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_branch_keeps_what_was_changed_elsewhere_apart() {
     let d = Dock::new().await;
-    let (main, made) = d.main(&write(PAGE)).await;
+    let (main, made) = d.new_one(&write(PAGE)).await;
     d.on(&main, "Thanks").await;
     let branch = d.t.call("branch", json!({ "id": d.t.done(&main).await["id"] })).await["chat"]["id"].as_str().unwrap().to_string();
-    d.thread(&change("Three", "Four")).await;
+    d.new_one(&change("Three", "Four")).await;
     assert_eq!(d.versions(&main).await.len(), 1);
     // the copy is a creation of its own
     assert_eq!(d.versions(&branch).await, Vec::<Value>::new());

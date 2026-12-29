@@ -9,18 +9,21 @@ const ORDER: (Stand | null)[] = ['asks', 'failed', 'working', 'wonders', 'waitin
 
 type Now = Pick<State, 'asking' | 'busy' | 'waiting' | 'chats'>
 
-/** The threads below a chat that a job of its own still waits for. */
-function below(s: Now, id: string): Chat[] {
-  return s.chats.filter((c) => c.parent === id).flatMap((c) => [c, ...below(s, c.id)])
+/** The chats that work for this one, and those that work for them. */
+function below(s: Now, id: string, seen: string[] = [id]): Chat[] {
+  const next = s.chats.filter((c) => (c.parent === id || c.worksFor === id) && !seen.includes(c.id))
+  return next.flatMap((c) => [c, ...below(s, c.id, [...seen, ...next.map((x) => x.id)])])
 }
 
 /** Null for a chat the person started that has nothing to say: it shows its date. */
 export function standOf(s: Now, c: Chat): Stand | null {
   if (s.asking.some((q) => q.chat === c.id)) return 'asks'
   if (s.busy.includes(c.id)) return s.waiting.includes(c.id) ? 'waiting' : 'working'
-  if (!c.parent) return null
+  // one that got a job from another chat has something to say until that is done with, and a thread always
+  const above = c.worksFor ?? c.parent
+  if (!above) return null
   // the chat it asked decides it by itself, unless that was stopped or went wrong
-  if (c.asks) return s.busy.includes(c.parent) ? 'wonders' : 'stopped'
+  if (c.asks) return s.busy.includes(above) ? 'wonders' : 'stopped'
   if (c.waits) {
     // it is done when its own threads are, and what they need is what it needs
     const all = below(s, c.id).filter((t) => s.busy.includes(t.id))
@@ -54,8 +57,7 @@ function uses(all: Chat[]): Map<string, number> {
   return out
 }
 
-/** All conversations of a project: its main chat first, and each one followed by the threads that got their job
- *  from it and the ones that were branched off. */
+/** All conversations of a project, each one followed by the threads it started and the ones that were branched off. */
 export function treeOf(projectId: string, now: Now): Thread[] {
   const all = now.chats.filter((c) => c.projectId === projectId)
   const over = (c: Chat) => [c.parent, c.branchOf].find((id) => all.some((x) => x.id === id)) ?? null
@@ -69,8 +71,8 @@ export function treeOf(projectId: string, now: Now): Thread[] {
       .filter((c) => over(c) === id)
       .map((chat) => [{ chat, stand: standOf(now, chat), depth }, ...under(chat.id, depth + 1).flat()])
       // one that needs the person brings those above it to the top
-      .map((group) => ({ group, first: [...group].sort(before)[0]!, main: group[0]!.chat.main }))
-      .sort((a, b) => Number(b.main) - Number(a.main) || before(a.first, b.first))
+      .map((group) => ({ group, first: [...group].sort(before)[0]! }))
+      .sort((a, b) => before(a.first, b.first))
       .map((x) => x.group)
   return under(null, 0).flat()
 }

@@ -2,7 +2,6 @@
 // chats, the title and the sidebar on the right follow it.
 
 import { onPhone } from '../phone/on'
-import { mainOf } from '../projects/state'
 import { get, leave, onScreen, openChat, reach, seen, set, take, type State } from '../store'
 import type { Chat } from '../types'
 
@@ -18,20 +17,12 @@ export function turnTo(id: string) {
 /** Whether there is something to open this chat beside, and room for it. A phone has none. */
 export function canOpenBeside(s: State, chat: Chat): boolean {
   if (onPhone) return false
-  if (s.view === 'project') return !!mainOf(s, s.projectId) && !chat.main
   const all = s.view === 'chat' ? onScreen() : []
   return all.length > 0 && all.length < MOST && !all.some((o) => o.chat.id === chat.id)
 }
 
-/** Opens a chat to the right of the one in use. On the page of a project that is its main chat. */
+/** Opens a chat to the right of the one in use. */
 export async function openBeside(id: string) {
-  const { view, projectId } = get()
-  const main = view === 'project' ? mainOf(get(), projectId) : undefined
-  if (main && main.id !== id) {
-    // a split screen the person left for this page would come back in its place
-    set({ split: [] })
-    await openChat(main.id)
-  }
   if (!onScreen().length || seen(id)) return openChat(id)
   if (onScreen().length >= MOST) return
   await reach(id, (open) => {
