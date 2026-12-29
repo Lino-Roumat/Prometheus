@@ -226,6 +226,7 @@ async fn shell(State(b): Shared, Path(name): Path<String>, Json(args): Json<Valu
     match name.as_str() {
         "second_status" => reply(b.app.second_status()),
         "second_folder" => reply(b.app.second_folder((args["remove"] != true).then(|| b.boat.parent().unwrap().into())).await),
+        "retry_second" => reply(b.app.retry_second(args["name"].as_str().unwrap_or_default().into()).await),
         "test_second" => reply(b.app.test_second().await),
         "saved_copies" => reply(Ok(b.app.saved_copies())),
         "check_copy" => reply(b.app.check_copy(args["selected"].as_str().map(String::from)).await),

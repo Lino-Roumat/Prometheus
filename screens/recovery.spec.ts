@@ -73,3 +73,25 @@ test('a second folder gets verified copies and can be turned off without losing 
   await button('Test recovery').click()
   await expect(page.getByRole('dialog', { name: 'Backup and recovery' }).getByRole('status')).toHaveText('Database recovery passed')
 })
+
+test('an open recovery panel notices a missed manual copy and retries its original name', async ({ page, open }) => {
+  await open('ollama')
+  const name = 'prometheus-2026-03-16T1773651000000-manual.db'
+  const status = { folder: 'Drive/Prometheus-original', failed: false, busy: false, missed: [] as string[] }
+  await page.route('**/api/shell/second_status', (route) => route.fulfill({ json: status }))
+  await page.route('**/api/shell/retry_second', (route) => {
+    expect(route.request().postDataJSON().name).toBe(name)
+    status.missed = []
+    status.failed = false
+    return route.fulfill({ json: status })
+  })
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Manage backups' }).click()
+  const second = page.getByRole('region', { name: 'Second backup folder' })
+  await expect(second).toContainText(status.folder)
+  status.failed = true
+  status.missed = [name]
+  await expect(second).toContainText(name)
+  await second.getByRole('button', { name: 'Retry copy' }).click()
+  await expect(second).not.toContainText(name)
+})

@@ -1,6 +1,7 @@
 //! The daily copy of everything, and going back to one when the data is damaged.
 
 mod inspect;
+mod order;
 mod external;
 pub(crate) use external::External;
 #[cfg(test)]
@@ -101,7 +102,7 @@ fn make_with(dir: &Path, day: &str, write: impl FnOnce(&Path) -> Result<()>) -> 
     };
     let work = tempfile::tempdir_in(dir)?;
     let part = tempfile::NamedTempFile::new_in(work.path())?.into_temp_path();
-    write(&part)?;
+    order::write(dir, &format!("prometheus-{day}.db"), &part, write)?;
     Store::verify(&part)?;
     // A snapshot must stand alone. Never attach a stale journal to a fresh copy.
     for suffix in ["-wal", "-shm", "-journal"] {

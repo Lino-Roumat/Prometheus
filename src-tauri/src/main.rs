@@ -169,6 +169,12 @@ async fn second_folder(calls: State<'_, Calls>, app: AppHandle, core_: State<'_,
 }
 
 #[tauri::command]
+async fn retry_second(calls: State<'_, Calls>, core_: State<'_, Core>, name: String) -> Result<Value> {
+    let _running = calls.begin()?;
+    core(&core_)?.retry_second(name).await
+}
+
+#[tauri::command]
 async fn test_second(calls: State<'_, Calls>, core_: State<'_, Core>) -> Result<Value> {
     let _running = calls.begin()?;
     core(&core_)?.test_second().await
@@ -340,7 +346,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(from_the_screen(tauri::generate_handler![call, export, save_text, choose_folder, download_repo, open_folder, open_file, programs, call_back, preview, second_folder, second_status, test_second, saved_copies, check_copy, open_copies, open_data, start_fresh, start_again, open_link, ready, minimize, maximize, close, phone::phones, play::play]))
+        .invoke_handler(from_the_screen(tauri::generate_handler![call, export, save_text, choose_folder, download_repo, open_folder, open_file, programs, call_back, preview, second_folder, second_status, retry_second, test_second, saved_copies, check_copy, open_copies, open_data, start_fresh, start_again, open_link, ready, minimize, maximize, close, phone::phones, play::play]))
         .build(context)
         .expect("the window could not be made")
         .run(|app, event| {
