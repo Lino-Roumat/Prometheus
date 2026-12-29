@@ -78,7 +78,6 @@
 [data-on='phone'] .question { max-width: 86%; }
 [data-on='phone'] .question.editing { width: 100%; max-width: 100%; }
 [data-on='phone'] .question .under { min-height: 44px; }
-[data-on='phone'] .status { top: -16px; }
 [data-on='phone'] .status .step-line { min-height: 44px; }
 [data-on='phone'] .steps { margin-left: 8px; }
 [data-on='phone'] .step { min-height: 36px; }
@@ -113,6 +112,7 @@
 [data-on='phone'] .panel.all > header h2 { padding-left: 12px; }
 [data-on='phone'] .panel .versions { order: 9; flex: 1 0 calc(100% - 16px); height: 44px; margin: 4px 8px; justify-content: space-between; }
 [data-on='phone'] .page { margin: 0; border-width: 0 0 1px; border-radius: 0; }
+[data-on='phone'] .page:last-child { margin-bottom: var(--below); }
 [data-on='phone'] .page-note { padding: 12px var(--edge) calc(14px + var(--below)); }
 [data-on='phone'] .change-bar { margin: 12px 12px calc(12px + var(--below)); }
 [data-on='phone'] .page-note:has(+ .change-bar) { padding-bottom: 0; }

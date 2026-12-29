@@ -1,5 +1,6 @@
 //! What a model can do with the files of a project, which are kept in Prometheus and not in the project's folder:
-//! - `show.rs`: puts one in front of the person, and reads it.
+//! - `read.rs`: reads one, and the person only sees a line in the steps.
+//! - `show.rs`: puts one in front of the person, who asked for that.
 //! - `add.rs` and `change.rs`: add to one, or change it. It is saved at once, and the person can take it back.
 //! - `made.rs`: the same for what models made in the conversations of the project. For a model that is a file too.
 //!
@@ -11,6 +12,7 @@ mod add;
 mod by_hand;
 mod change;
 mod made;
+mod read;
 mod show;
 
 pub(crate) use made::news;
@@ -30,10 +32,10 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// Said once for all of them. Try any change on a real small model, on plain questions too.
-const HINT: &str = "The person can't see the project's files in this conversation until you show one. When they want to see one, call show_project_file instead of writing out what is in it. When they want one changed, call add_to_project_file for something new in it, or change_project_file: that saves it, and they see it. Change only the file they mean, and leave the rest of it as it is. Don't write the changed file, or the changes, into your answer. Say in one short sentence what you did.";
+const HINT: &str = "The person can't see the project's files in this conversation until you show one. When they ask to see one, call show_project_file instead of writing out what is in it. To look something up, call read_project_file. When they want one changed, call add_to_project_file for something new in it, or change_project_file: they see that. Change only the file they mean, and leave the rest of it as it is. Don't write the changed file, or the changes, into your answer. Say in one short sentence what you did.";
 
 /// Said when another answer changed the same file at the same moment.
-const AGAIN: &str = "The file was changed by somebody else just now, so nothing was done. Look at it with show_project_file, and try again.";
+const AGAIN: &str = "The file was changed by somebody else just now, so nothing was done. Look at it with read_project_file, and try again.";
 
 struct Shelf {
     all: Answers,
@@ -59,7 +61,7 @@ pub(crate) async fn offered(all: &Answers, chat: &Chat, model: &Model, review: b
         return Ok(vec![]);
     }
     let me = Arc::new(Shelf { all: all.clone(), project: project.id.clone(), made, local: model.place == Place::Local });
-    let mut tools: Tools = vec![Arc::new(show::Show(me.clone())), Arc::new(add::Add(me.clone())), Arc::new(change::Change(me))];
+    let mut tools: Tools = vec![Arc::new(show::Show(me.clone())), Arc::new(read::Read(me.clone())), Arc::new(add::Add(me.clone())), Arc::new(change::Change(me))];
     // with a folder, the coding agent brings the list
     if project.folder.is_none() {
         tools.push(Arc::new(ToDo::new(all.store.clone(), false)));

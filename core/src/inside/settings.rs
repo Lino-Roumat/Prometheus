@@ -27,11 +27,12 @@ pub const MODEL: &str = "model_for_new_conversations";
 /// Turning this on lets what Prometheus remembers leave the PC.
 pub const CLOUD: &str = "memory_for_cloud_models";
 
-pub const ALL: [Setting; 10] = [
+pub const ALL: [Setting; 11] = [
     choice("theme", "theme", &["light", "dark", "windows"], "windows", "look"),
     choice("text_size", "size", &["small", "medium", "large"], "medium", "look"),
     switch("animation", "animate", "on", "look"),
     switch("show_work", "expandWork", "on", "look"),
+    switch("show_versions", "showVersions", "on", "look"),
     choice("effort_for_new_conversations", "effort", &["off", "low", "medium", "high", "xhigh", "max"], "medium", "models"),
     switch("web_search_in_new_conversations", "web", "on", "web"),
     switch("memory", "memory", "on", "memory"),

@@ -19,7 +19,7 @@ test('the work of a project is started and followed on the phone', async ({ page
   await pc.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Video game/ }).click()
   await expect(pc.getByRole('region', { name: 'Conversations' }).getByRole('listitem')).toHaveCount(3)
   await pc.getByRole('region', { name: 'Conversations' }).getByRole('button', { name: /^Main chat/ }).click()
-  for (const screen of [phone, pc]) await expect(screen.getByRole('group', { name: 'Back from the threads' })).toBeVisible({ timeout: 15_000 })
+  for (const screen of [phone, pc]) await expect(screen.getByRole('group', { name: /threads? came back/ })).toBeVisible({ timeout: 15_000 })
   await expect(phone.locator('.bar-title')).toHaveText('Video gameMain chat')
 
   // back from the chat is the page of the project, with everything in it

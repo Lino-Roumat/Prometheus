@@ -81,6 +81,26 @@ async fn a_file_is_shown_and_read_only_when_its_words_are_not_known() {
     assert!(said.contains(&format!("log.txt, lines {next} to ")) && said.contains(&format!("Line {next} of the log")));
 }
 
+/// Reading is for the model alone: the step has nothing that a screen makes a card of.
+#[tokio::test]
+async fn a_file_can_be_read_without_showing_it() {
+    let s = Shelf::new(&[("plan.md", PLAN)]).await;
+    let (step, said) = s.does("read_project_file", json!({ "name": "plan" })).await;
+    assert_eq!((&step["state"], &step["shown"]["did"], said.as_str()), (&json!("done"), &json!("read"), "You have all of plan.md already: it stands with the files of the project."));
+
+    let long: String = (1..=9000).map(|n| format!("Line {n} of the log of the ship\n")).collect();
+    s.add(json!({ "name": "log.txt", "mime": "text/plain", "size": long.len(), "text": long })).await;
+    let (step, said) = s.does("read_project_file", json!({ "name": "log.txt", "from_line": 4000 })).await;
+    assert!(said.starts_with("log.txt, lines 4000 to ") && !said.contains("The person sees"), "{}", &said[..200]);
+    assert_eq!(step["shown"]["from"], 4000);
+
+    s.add(json!({ "name": "map.png", "mime": "image/png", "size": 4, "data": "AAAA" })).await;
+    let (_, said) = s.does("read_project_file", json!({ "name": "map.png" })).await;
+    assert!(said.contains("is a picture"), "{said}");
+    let (step, _) = s.does("read_project_file", json!({ "name": "act 3" })).await;
+    assert_eq!(step["state"], "failed");
+}
+
 #[tokio::test]
 async fn a_change_is_saved_at_once_and_can_be_taken_back() {
     let s = Shelf::new(&[("plan.md", PLAN)]).await;

@@ -196,12 +196,16 @@ export function usePanel() {
       const watched = running ?? now.watched
       if (now.picked) return change(chatId, { picked: false, watched, mine: watched })
       // a short piece can be finished before it was ever seen being written
-      const made = found.items.flatMap((i) => i.versions).filter((v) => v.messageId === watched).sort((a, b) => a.at - b.at).map((v): [string, At] => [v.ref, { is: 'piece', ref: v.ref, latest: true }])
+      const made = found.items.flatMap((i) => i.versions).filter((v) => v.messageId === watched && !(running && v.held)).sort((a, b) => a.at - b.at).map((v): [string, At] => [v.ref, { is: 'piece', ref: v.ref, latest: true }])
       const steps = get().open?.messages.find((m) => m.id === watched)?.steps ?? []
-      const files = steps.filter(opensFile).map((s): [string, At] => [s.id, versionIn(s) ? { is: 'piece', ref: refOf(versionIn(s)!), latest: true } : { is: 'file', id: fileIn(s)!, own: true }])
+      // while an answer is at work its files stay out of the way. They open with the answer, as their cards do
+      const files = running ? [] : steps.filter(opensFile).map((s): [string, At] => [s.id, versionIn(s) ? { is: 'piece', ref: refOf(versionIn(s)!), latest: true } : { is: 'file', id: fileIn(s)!, own: true }])
       const fresh = [...made, ...files].filter(([ref]) => !now.followed.includes(ref))
       if (fresh.length && now.mine !== watched) change(chatId, { on: now.on || (onPhone ? 0 : ++times), at: fresh.at(-1)![1], watched, followed: [...now.followed, ...fresh.map(([ref]) => ref)] })
       else if (watched !== now.watched) change(chatId, { watched })
     },
   }
 }
+
+/** Older versions are always kept. The person can choose not to hear of them. */
+export const useVersions = () => useApp((s) => s.settings.showVersions ?? true)

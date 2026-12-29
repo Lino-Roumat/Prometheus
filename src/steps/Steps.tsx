@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { asItIsNow, onlyTicks } from '../agent/ToDo'
+import { Chosen, startsSkill, WithoutIt, type Without } from '../skills/Used'
 import { text } from '../text'
 import type { Message, Step } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
@@ -15,22 +16,23 @@ const LATEST = 8
 
 const ended = (s: Step) => s.state !== 'running'
 
-function Row({ icon, now = false, words, more }: { icon: IconName; now?: boolean; words: ReactNode; more: ReactNode }) {
+function Row({ icon, now = false, words, more, side }: { icon: IconName; now?: boolean; words: ReactNode; more: ReactNode; side?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const inside = <><Icon name={icon} /><span>{words}</span></>
-  if (!more) return <div className="step" data-now={now}>{inside}</div>
+  if (!more) return <div className="step" data-now={now}>{inside}{side}</div>
   return (
     <>
       <button type="button" className="step" data-now={now} aria-expanded={open} onClick={() => setOpen(!open)}>
         {inside}
         <Icon name={open ? 'down' : 'right'} size={16} />
       </button>
+      {side && <div className="step"><i />{side}</div>}
       {open && <div className="step-more">{more}</div>}
     </>
   )
 }
 
-function Group({ steps, wrote }: { steps: Step[]; wrote?: string }) {
+function Group({ steps, wrote, side }: { steps: Step[]; wrote?: string; side?: ReactNode }) {
   const s = steps.at(-1)!
   const kind = kindOf(s)
   // what did not work says so in front already
@@ -40,7 +42,7 @@ function Group({ steps, wrote }: { steps: Step[]; wrote?: string }) {
   const inside = steps.length > 1 ? steps.map((one) => <Group key={one.id} steps={[one]} />) : kind.more?.(s)
   const more = wrote ? <>{inside}<Thoughts words={wrote} now={false} /></> : inside
   const reused = steps.filter((one) => value(one, 'reused') === true).length
-  return <Row icon={icon} now={!ended(s)} words={reused ? <>{words} · {t.reused(reused)}</> : words} more={more} />
+  return <Row icon={icon} now={!ended(s)} words={reused ? <>{words} · {t.reused(reused)}</> : words} more={more} side={side} />
 }
 
 interface Part {
@@ -98,19 +100,24 @@ function Thoughts({ words, now }: { words: string; now: boolean }) {
 }
 
 /** What the model thought and did before and between its words. Shown while it works, one click away afterwards. */
-export function Steps({ m, live, thinking }: { m: Message; live: boolean; thinking: boolean }) {
+export function Steps({ m, live, thinking, without }: { m: Message; live: boolean; thinking: boolean; without: Without }) {
   const [all, setAll] = useState(false)
   const parts = partsOf(m)
+  const side = (s: Step) => {
+    const skill = startsSkill(m, s)
+    return skill && <WithoutIt name={skill} without={without} />
+  }
   const hidden = live && !all ? Math.max(0, parts.length - LATEST) : 0
   return (
     <div className="steps">
+      <Chosen m={m} without={without} />
       {hidden > 0 && <button type="button" className="step" onClick={() => setAll(true)}><i /><span>{t.earlier(hidden)}</span></button>}
       {parts.slice(hidden).map((p) => (
         <div key={p.at}>
           {p.thought && <Thoughts words={p.thought} now={thinking && p.at === m.steps.length} />}
           {p.said && <p className="said">{p.said}</p>}
           {p.steps.some((s) => value(s, 'copied')) && <Row icon="history" words={text.agent.steps.copied} more={null} />}
-          {p.steps.length > 0 && <Group steps={p.steps} wrote={p.wrote} />}
+          {p.steps.length > 0 && <Group steps={p.steps} wrote={p.wrote} side={side(p.steps[0]!)} />}
         </div>
       ))}
     </div>

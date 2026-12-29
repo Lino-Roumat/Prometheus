@@ -2,7 +2,7 @@ import { field } from '../steps/field'
 import type { Kind } from '../steps/field'
 import { useApp } from '../store'
 import { text } from '../text'
-import type { Message } from '../types'
+import type { Message, Step } from '../types'
 import { Icon } from '../ui/Icon'
 import './skills.css'
 
@@ -21,20 +21,29 @@ export const skillKinds: Record<string, Kind> = {
   },
 }
 
-/** Which skills made an answer what it is, and the way to have it without one. */
-export function Used({ m, live, busy, onWithout }: { m: Message; live: boolean; busy: boolean; onWithout: (name: string) => void }) {
-  const asked = useApp((s) => s.open?.messages.find((q) => q.id === m.parentId)?.skill?.name)
-  const started = m.steps.filter((s) => s.tool === USE && s.state === 'done').map(name)
-  const names = [...new Set([asked, ...started])].filter((n): n is string => !!n && !m.without.includes(n))
+/** Has the answer written again without a skill. */
+export type Without = { busy: boolean; answer: (name: string) => void } | null
+
+/** The skill the person asked for with a command. It is no step of the answer, because its words came with the question. */
+export const useAskedSkill = (m: Message) => {
+  const name = useApp((s) => s.open?.messages.find((q) => q.id === m.parentId)?.skill?.name)
+  return name && !m.without.includes(name) ? name : null
+}
+
+export const WithoutIt = ({ name, without }: { name: string; without: Without }) =>
+  without && <button type="button" className="quiet without" aria-label={t.withoutOne(name)} disabled={without.busy} onClick={() => without.answer(name)}>{t.without}</button>
+
+/** The step with which each skill was started, where the way to do without it stands. */
+export const startsSkill = (m: Message, s: Step) =>
+  s.tool === USE && s.state === 'done' && m.steps.find((o) => o.tool === USE && o.state === 'done' && name(o) === name(s)) === s ? name(s) : null
+
+/** What the steps begin with when the person chose skills for this answer, or did without some. */
+export function Chosen({ m, without }: { m: Message; without: Without }) {
+  const asked = useAskedSkill(m)
   return (
     <>
-      {names.map((n) => (
-        <div key={n} className="step used-skill">
-          <Icon name="cap" /><span>{t.used(n)}</span>
-          {!live && <button type="button" className="quiet" disabled={busy} onClick={() => onWithout(n)}>{t.without}</button>}
-        </div>
-      ))}
-      {m.without.length > 0 && <div className="step used-skill"><Icon name="cap" /><span>{t.done(m.without)}</span></div>}
+      {asked && <div className="step"><Icon name="cap" /><span>{t.used(asked)}</span><WithoutIt name={asked} without={without} /></div>}
+      {m.without.length > 0 && <div className="step"><Icon name="cap" /><span>{t.done(m.without)}</span></div>}
     </>
   )
 }

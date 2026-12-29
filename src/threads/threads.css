@@ -45,25 +45,27 @@
 
 /* what came by itself was not said by the person, so it doesn't stand on their side */
 .question.by-itself { align-self: stretch; max-width: none; align-items: stretch; }
-.back-from { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .875rem; }
-.question:not(.by-itself) > .back-from { justify-content: flex-end; margin-bottom: 8px; }
-.back-from .chip { max-width: 100%; }
-.back-from .chip { height: 2.125rem; }
-.back-from button.chip:hover { background: var(--soft2); }
-.back-from [data-done='false'] { color: var(--mu); }
 .written-by { margin-bottom: 6px; }
 
-/* what one chat says to another: who, and the words beside it */
-.between { display: flex; flex-direction: column; gap: 10px; font-size: .9375rem; line-height: 1.5; }
-.between > .muted { font-size: .875rem; }
-.between p { margin: 0; display: flex; align-items: baseline; gap: 12px; }
-.between p > span:last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
-.between .chip { flex: none; max-width: 45%; height: 2.125rem; font-size: .875rem; }
-.between button.chip:hover { background: var(--soft2); }
-.question:not(.by-itself) > .between { align-self: stretch; margin-bottom: 10px; }
-.asked-above { padding: 14px 20px; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); font-size: .9375rem; line-height: 1.5; }
-.asked-above p { margin: 0; overflow-wrap: anywhere; user-select: text; }
-.asked-above .muted { font-size: .875rem; }
+/* What conversations say to each other: one closed line, and behind it who said what to whom, and why. */
+.between { min-width: 0; font-size: .875rem; color: var(--mu); }
+.between-line { max-width: 100%; min-height: 2rem; padding: 0 10px 0 8px; display: flex; align-items: center; gap: 8px; border-radius: 6px; text-align: left; }
+.between-line:hover, .between-line[aria-expanded='true'] { color: var(--tx); }
+.between-line svg { flex: none; }
+.between-line > span { min-width: 0; overflow-wrap: anywhere; }
+.between-more { margin: 4px 0 6px 16px; padding-left: 20px; display: flex; flex-direction: column; gap: 14px; border-left: 1px solid var(--line2); line-height: 1.55; }
+.between-more header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.between-more b { min-width: 0; font-weight: 500; color: var(--tx); overflow-wrap: anywhere; }
+.between-more p { margin: 2px 0 0; max-height: 16lh; overflow-y: auto; color: var(--tx); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.between-more header .quiet { flex: none; height: 1.75rem; padding: 0 10px; font-size: .8125rem; }
+.between-more .job { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.between-more .job .bubble { color: var(--tx); }
+.between-more .job .under { margin: 0 0 -10px -8px; }
+.between-more > small { line-height: 1.45; }
+.question:not(.by-itself) > .between { margin-bottom: 4px; }
+.question:not(.by-itself) > .between:has([aria-expanded='true']) { align-self: stretch; }
+[data-on='phone'] .between-line, [data-on='phone'] .between-more .quiet { min-height: 44px; }
+[data-on='phone'] .between-more { margin-left: 8px; padding-left: 14px; }
 
 .branched { margin: 8px 0; display: flex; align-items: center; gap: 12px; font-size: .875rem; line-height: 1.5; color: var(--mu); }
 .branched::after { content: ''; flex: 1; min-width: 12px; border-top: 1px solid var(--line); }

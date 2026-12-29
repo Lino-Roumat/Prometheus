@@ -43,6 +43,8 @@ export interface Elsewhere {
   title: string
   /** The main chat, which has the name of the project. */
   main: boolean
+  /** The person said it, and not a model. */
+  byPerson: boolean
   excerpt: string
 }
 
@@ -54,4 +56,11 @@ export interface Told {
   main: boolean
   words: string
   createdAt: number
+}
+
+/** A thread that comes back with a question to the chat that gave it a job. No answer when it did not finish. */
+export interface Brought {
+  thread: string
+  name: string
+  answer: string | null
 }

@@ -1,6 +1,6 @@
 import type { Page } from 'playwright/test'
 import { back, box, expect, menu, test } from './phones'
-import { answer } from './run'
+import { answer, steps } from './run'
 
 const dialog = (phone: Page) => phone.getByRole('dialog')
 const cell = (phone: Page, name: string) => phone.getByRole('listitem').filter({ has: phone.getByRole('button', { name: `/${name}`, exact: true }) })
@@ -18,8 +18,8 @@ test('skills are used, read and got on the phone', async ({ add }) => {
   await box(phone).pressSequentially('hello')
   await expect(box(phone)).toHaveValue('/humanizer hello')
   await phone.getByRole('button', { name: 'Send', exact: true }).tap()
-  await expect(answer(phone)).toContainText('Used the skill “humanizer”')
   await expect(answer(phone).getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 15_000 })
+  await expect(await steps(phone)).toContainText('Used the skill “humanizer”')
   await shot(phone, 'used')
 
   await menu(phone, 'Skills')

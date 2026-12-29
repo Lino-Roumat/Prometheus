@@ -10,7 +10,7 @@ import { ICONS, titleOf, whatIs } from './Card'
 import { kindOf } from './contents'
 import { readParts } from './pointed'
 import { Group, Row } from './rows'
-import { toggle, useContents, usePanel } from './state'
+import { toggle, useContents, usePanel, useVersions } from './state'
 
 const t = text.panel
 /** Everything in the chat, to find it again. */
@@ -18,6 +18,7 @@ export function Overview({ hidesChat }: { hidesChat: () => boolean }) {
   const { found, show, go } = usePanel()
   const { questions, files, changed } = useContents()
   const sources = useKnownSources()
+  const versions = useVersions()
   const chat = useApp((s) => s.open?.chat.id) ?? ''
   const items = [...found.items].sort((a, b) => b.versions.at(-1)!.at - a.versions.at(-1)!.at)
 
@@ -30,7 +31,7 @@ export function Overview({ hidesChat }: { hidesChat: () => boolean }) {
     <div className="panel-all" tabIndex={-1}>
       <Group title={t.made} rows={items.map((i) => {
         const last = i.versions.at(-1)!
-        const about = last.live ? t.writing(whatIs(i)) : t.versionsOf(whatIs(i), i.versions.length)
+        const about = last.live ? t.writing(whatIs(i)) : t.versionsOf(whatIs(i), versions ? i.versions.length : 1)
         return <Row key={i.versions[0]!.ref} icon={<Icon name={ICONS[i.kind]} />} name={titleOf(i)} about={about} onClick={() => go(last.ref)} />
       })} />
       <Group title={t.changed} rows={changed.map((f) => (

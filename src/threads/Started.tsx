@@ -2,7 +2,7 @@ import { call } from '../host'
 import { canOpenBeside, openBeside } from '../split/state'
 import { attempt, openChat, useApp } from '../store'
 import { text } from '../text'
-import type { Brought, Message } from '../types'
+import type { Message } from '../types'
 import { Icon } from '../ui/Icon'
 import { Button, IconButton } from '../ui/parts'
 import { standOf } from './order'
@@ -43,23 +43,6 @@ export function Started({ m }: { m: Message }) {
         ? <div className="started-all"><Button onClick={() => void attempt(call('stop_threads', { id: m.chatId }))}>{t.stopAll}</Button></div>
         : some('stopped', 'failed') && <div className="started-all"><Button onClick={() => void attempt(call('resume_threads', { id: m.chatId }))}>{t.goOn}</Button></div>}
     </section>
-  )
-}
-
-/** The threads whose results came with a question. */
-export function Back({ brings }: { brings: Brought[] }) {
-  const chats = useApp((s) => s.chats)
-  if (!brings.length) return null
-  return (
-    <div className="back-from" role="group" aria-label={t.back}>
-      <span className="muted">{t.back}</span>
-      {brings.map((b) => {
-        const name = b.answer ? b.name : t.notDone(b.name)
-        return chats.some((c) => c.id === b.thread)
-          ? <button key={b.thread} type="button" className="chip" data-done={!!b.answer} onClick={() => void openChat(b.thread)}>{b.answer && <Icon name="check" size={16} />}<span>{name}</span></button>
-          : <span key={b.thread} className="chip" data-done={!!b.answer}><span>{name}</span></span>
-      })}
-    </div>
   )
 }
 

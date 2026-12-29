@@ -12,8 +12,8 @@ const name = (s: Step) => field(s, 'name') ?? ''
 export const fileIn = (s: Step) => field(s, 'file')
 /** The same for something a model made in another chat: the version it showed, or that came of its change. */
 export const versionIn = (s: Step) => field(s, 'version')
-/** It puts a file in front of the person. */
-export const opensFile = (s: Step) => s.tool in fileKinds && s.state === 'done' && !!(fileIn(s) ?? versionIn(s))
+/** It puts a file in front of the person. One that a model only read is a line in the steps, and nothing more. */
+export const opensFile = (s: Step) => ['show_project_file', ...CHANGE].includes(s.tool) && s.state === 'done' && !!(fileIn(s) ?? versionIn(s))
 /** It changed one, whether that was taken back or not. */
 export const changesFile = (s: Step) => CHANGE.includes(s.tool) && opensFile(s) && !value(s, 'same')
 /** The files an answer changed. */
@@ -28,6 +28,12 @@ const change: Kind = {
 }
 
 export const fileKinds: Record<string, Kind> = {
+  read_project_file: {
+    mood: 'read',
+    icon: 'file',
+    now: (s) => t.reading(name(s)),
+    line: (s) => (s.state === 'failed' ? t.notShown : t.read(name(s))),
+  },
   show_project_file: {
     mood: 'read',
     icon: 'file',

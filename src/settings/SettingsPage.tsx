@@ -92,7 +92,7 @@ function Data() {
 
 /** How it looks. A phone keeps its own, and has its own words for some of it. */
 export function Look() {
-  const { theme = 'windows', size = 'medium', animate = true, expandWork = true } = useApp((s) => s.settings)
+  const { theme = 'windows', size = 'medium', animate = true, expandWork = true, showVersions = true } = useApp((s) => s.settings)
   const own = text.phone.settings
   const options = <T extends string>(names: Record<T, string>) => Object.entries(names) as [T, string][]
   return (
@@ -102,6 +102,9 @@ export function Look() {
       <Row name={t.animate} about={t.animateAbout}><Switch label={t.animate} on={animate} onChange={(animate) => void saveSetting({ animate })} /></Row>
       <Row name={t.showWork} about={onPhone ? own.showWorkAbout : t.showWorkAbout}>
         <Switch label={t.showWork} on={expandWork} onChange={(expandWork) => void saveSetting({ expandWork })} />
+      </Row>
+      <Row name={t.showVersions} about={t.showVersionsAbout}>
+        <Switch label={t.showVersions} on={showVersions} onChange={(showVersions) => void saveSetting({ showVersions })} />
       </Row>
     </>
   )

@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { test as base, expect, type Page } from 'playwright/test'
+import { test as base, expect, type Locator, type Page } from 'playwright/test'
 
 /** Starts the real core with these pretend model apps and opens the interface on it. */
 export const test = base.extend<{ open: (apps: string) => Promise<string>; broken: boolean }>({
@@ -43,4 +43,17 @@ export async function pickModel(page: Page, name: string) {
 }
 
 export const answer = (page: Page) => page.getByRole('article').last()
+/** Opens the closed line behind which conversations said something to each other, and gives back what is there. */
+export async function unfold(group: Locator) {
+  const line = group.locator('.between-line')
+  await line.click()
+  await expect(line).toHaveAttribute('aria-expanded', 'true')
+  return group.locator('.between-more')
+}
+/** The steps of the newest answer, which fold away once it is written. */
+export async function steps(page: Page) {
+  const line = answer(page).locator('.step-line')
+  if ((await line.getAttribute('aria-expanded')) !== 'true') await line.click()
+  return answer(page).locator('.steps')
+}
 export { expect }

@@ -49,7 +49,7 @@ export const FileCard = ({ icon, name, about, on = false, gone = false, sent = f
 )
 
 /** What the answer changed, if it did, and the way back. */
-function useDone(steps: Step[], live: boolean) {
+function useDone(steps: Step[]) {
   const [sent, setSent] = useState(false)
   const changes = steps.filter(changesFile)
   const undone = changes.length > 0 && changes.every((s) => value(s, 'undone') === true)
@@ -60,13 +60,13 @@ function useDone(steps: Step[], live: boolean) {
     setSent(false)
   }
   const about = undone ? t.undone : changes.length ? t.lines(sum(changes, 'added'), sum(changes, 'removed')) : null
-  return { sent, about, undo: back && !live ? () => void undo() : null }
+  return { sent, about, undo: back ? () => void undo() : null }
 }
 
 /** The same for something a model made, which says so when that was in another chat. `item` is null once this chat no longer shows it. */
-function OneMade({ item, version, steps, live }: { item: Item | null; version: string; steps: Step[]; live: boolean }) {
+function OneMade({ item, version, steps }: { item: Item | null; version: string; steps: Step[] }) {
   const { on, place, found, go } = usePanel()
-  const { sent, undo, about } = useDone(steps, live)
+  const { sent, undo, about } = useDone(steps)
   const ref = refOf(version)
   const home = useHome(item)
   const what = about ?? (item ? whatIsMade(item) : t.goneMade)
@@ -80,9 +80,9 @@ function OneMade({ item, version, steps, live }: { item: Item | null; version: s
 }
 
 /** One file with everything the answer did with it. `file` is null once the project no longer has it. */
-function One({ file, steps, live }: { file: FileInfo | null; steps: Step[]; live: boolean }) {
+function One({ file, steps }: { file: FileInfo | null; steps: Step[] }) {
   const { on, at, show } = usePanel()
-  const { sent, undo, about } = useDone(steps, live)
+  const { sent, undo, about } = useDone(steps)
   return (
     <FileCard
       icon={file ? iconOf(file) : 'file'} name={file?.name ?? field(steps[0]!, 'name') ?? ''} about={file ? about ?? t.kinds[whatIs(file)] : t.gone}
@@ -110,14 +110,15 @@ function useMade(steps: Step[]) {
   return [...all.values()]
 }
 
-/** The files of the project that an answer showed or changed. They open beside the chat. */
-export function Files({ m, live }: { m: Message; live: boolean }) {
+/** The files of the project that the person asked to see, or that the answer changed. They come with the answer, not
+ *  while it is still at work, and open beside the chat. */
+export function Files({ m }: { m: Message }) {
   const project = useApp((s) => projectOf(s, s.open?.chat.projectId))
   const steps = m.steps.filter(opensFile)
   const made = useMade(steps.filter(versionIn))
   const ids = [...new Set(steps.map(fileIn).filter(Boolean))]
   return <>
-    {ids.map((id) => <One key={id} file={project?.files.find((f) => f.id === id) ?? null} steps={steps.filter((s) => fileIn(s) === id)} live={live} />)}
-    {made.map((o) => <OneMade key={o.version} {...o} live={live} />)}
+    {ids.map((id) => <One key={id} file={project?.files.find((f) => f.id === id) ?? null} steps={steps.filter((s) => fileIn(s) === id)} />)}
+    {made.map((o) => <OneMade key={o.version} {...o} />)}
   </>
 }

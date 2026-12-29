@@ -132,6 +132,11 @@ async fn a_thread_opens_and_changes_what_the_main_chat_made() {
     assert_eq!((&there[0]["content"], &there[0]["message"], &there[0]["chat"], &there[0]["gone"]), (&json!(now), &Value::Null, &json!(thread), &json!(false)));
     assert!(d.t.events.lock().unwrap().iter().any(|e| matches!(e, Event::Versions { chats } if chats.contains(&main) && chats.contains(&thread))));
 
+    // one that is only read is not brought into the chat, so there is nothing to show
+    let (reader, read) = d.thread(r#"Use: read_project_file {"name":"Harbour"}"#).await;
+    assert!(read["body"].as_str().unwrap().contains("Four boats"), "{read}");
+    assert_eq!((&read["steps"][0]["shown"]["version"], d.versions(&reader).await), (&Value::Null, vec![]));
+
     // the main chat is told, because its own words are old now
     let said = d.on(&main, "How many boats?").await;
     assert!(last_words(&d.asked("strata")).contains("[Changed in another conversation of this project since you wrote it: \"Harbour\"."), "{said}");

@@ -7,7 +7,7 @@ import { onPhone } from './on'
 const LOOK = 'look'
 /** Gone when the app is closed, because it holds words that were not sent: nothing written stays on a phone. */
 const BACK = 'back'
-const OWN = ['theme', 'size', 'animate', 'expandWork'] as const
+const OWN = ['theme', 'size', 'animate', 'expandWork', 'showVersions'] as const
 type Look = Pick<Settings, (typeof OWN)[number]>
 
 const look = (): Look => JSON.parse(localStorage.getItem(LOOK) ?? '{}')
@@ -16,7 +16,7 @@ const back = (): Settings['back'] => JSON.parse(sessionStorage.getItem(BACK) ?? 
 /** The settings of the PC, with what this phone has of its own. */
 export function withOwn(s: Settings): Settings {
   if (!onPhone) return s
-  const { theme: _t, size: _s, animate: _a, expandWork: _e, ...rest } = s
+  const { theme: _t, size: _s, animate: _a, expandWork: _e, showVersions: _v, ...rest } = s
   return { ...rest, ...look(), back: back() }
 }
 

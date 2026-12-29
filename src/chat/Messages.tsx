@@ -17,13 +17,12 @@ import { Did } from '../inside/Did'
 import { Played } from '../play/Apps'
 import { MemoryNote } from '../memory/Step'
 import { SaveCards } from '../skills/SaveCard'
-import { Used } from '../skills/Used'
+import { useAskedSkill } from '../skills/Used'
 import { AnswerBody } from '../panel/Card'
 import { readParts } from '../panel/pointed'
 import { onPhone } from '../phone/on'
-import { Asked, Decided, Told, Wondering } from '../threads/Between'
-import { Found } from '../threads/Found'
-import { Back, Started } from '../threads/Started'
+import { Asked, Back, Closed, Decided, Found, Told, Wondering } from '../threads/Between'
+import { Started } from '../threads/Started'
 import { branch } from '../threads/state'
 import { canTake, isPass, runs } from '../steps/max'
 import { told } from '../steps/say'
@@ -42,6 +41,7 @@ import { useGoing } from './Going'
 import { useStatus } from './status'
 
 const t = text.chat
+const { between } = text.threads
 
 async function again(messageId: string, words?: string, without?: string) {
   const model = chosenModel(get())
@@ -51,23 +51,32 @@ async function again(messageId: string, words?: string, without?: string) {
   return open
 }
 
+/** The words of a question. Long ones are cut, with a button for the rest. */
+function Bubble({ words }: { words: string }) {
+  const [whole, setWhole] = useState(false)
+  const [tall, setTall] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => setTall(body.current!.scrollHeight > 330), [words])
+  return (
+    <div className="bubble">
+      <div ref={body} className={tall && !whole ? 'words cut' : 'words'}>{words}</div>
+      {tall && <button type="button" className="quiet" onClick={() => setWhole(!whole)}>{whole ? t.less : t.more}</button>}
+    </div>
+  )
+}
+
 export function Question({ m, busy }: { m: Message; busy: boolean }) {
   const menu = usePopup()
   const going = useGoing(m)
   // null for the main chat
   const giver = useApp((s) => s.chats.find((c) => c.id === s.open?.chat.parent && !c.main)?.title ?? null)
+  const by = giver ? between.named(giver) : between.main
   const [editing, setEditing] = useState(false)
   const [words, setWords] = useState('')
-  const [whole, setWhole] = useState(false)
-  const [tall, setTall] = useState(false)
-  const body = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (body.current) setTall(body.current.scrollHeight > 330)
-  }, [m.body, editing])
 
   // Prometheus asked by itself, when the threads were done
   const itself = (what: ReactNode) => <div className="question by-itself" data-message={m.id}><Told m={m} />{what}</div>
-  if (m.writtenBy === 'results') return itself(<Back brings={m.brings} />)
+  if (m.writtenBy === 'results') return itself(<Back m={m} />)
   if (m.writtenBy === 'questions') return itself(<Wondering m={m} />)
   if (m.writtenBy === 'reply') return itself(<Decided m={m} />)
   // what the person clicked stands at the end of the answer above
@@ -107,32 +116,29 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
       </div>
     )
   }
+  const all = <>
+    {files}
+    {said.words && <Bubble words={said.words} />}
+    <div className="under">
+      <span className="question-actions">
+        <CopyButton value={said.words} label={t.copyQuestion} />
+        <IconButton icon="pen" label={t.edit} disabled={busy} onClick={() => { setWords(said.words); setEditing(true) }} />
+        {mine && <IconButton icon="bin" label={text.going.remove} disabled={busy} onClick={going.remove} />}
+      </span>
+    </div>
+  </>
   return (
-    <div className="question" data-message={m.id} onContextMenu={menu.open}>
+    <div className={mine ? 'question' : 'question by-itself'} data-message={m.id} onContextMenu={menu.open}>
       {menu.render(<>
         <button className="item" onClick={() => void navigator.clipboard.writeText(window.getSelection()?.toString() || said.words)}>{text.copy}</button>
         <button className="item" disabled={busy} onClick={() => { setWords(said.words); setEditing(true) }}>{t.edit}</button>
         {mine && <button className="item danger" disabled={busy} onClick={going.remove}>{text.going.remove}</button>}
       </>)}
       {going.dialog}
-      {m.writtenBy === 'job' && <small className="muted written-by">{text.threads.given(giver)}</small>}
       {m.writtenBy === 'asked' && <small className="muted written-by">{text.did.asked}</small>}
       <Told m={m} />
-      <Back brings={m.brings} />
-      {files}
-      {said.words && (
-        <div className="bubble">
-          <div ref={body} className={tall && !whole ? 'words cut' : 'words'}>{said.words}</div>
-          {tall && <button type="button" className="quiet" onClick={() => setWhole(!whole)}>{whole ? t.less : t.more}</button>}
-        </div>
-      )}
-      <div className="under">
-        <span className="question-actions">
-          <CopyButton value={said.words} label={t.copyQuestion} />
-          <IconButton icon="pen" label={t.edit} disabled={busy} onClick={() => { setWords(said.words); setEditing(true) }} />
-          {mine && <IconButton icon="bin" label={text.going.remove} disabled={busy} onClick={going.remove} />}
-        </span>
-      </div>
+      <Back m={m} />
+      {mine ? all : <Closed line={between.job(by)} why={between.jobWhy}><div className="job"><b>{between.jobHere(by)}</b>{all}</div></Closed>}
     </div>
   )
 }
@@ -176,7 +182,8 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
   const place = { m, last, busy }
   const status = useStatus(m, running, isAsking(place))
   const live = !!running
-  const steps = !!m.thinking.trim() || m.steps.length > 0
+  const asked = useAskedSkill(m)
+  const steps = !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
   const answer = told(m).answer
   const send = m.steps.findLast((s) => s.tool === 'open_pull_request')
   const unconfirmed = send ? !confirmed(send) && !['asking', 'waiting', 'running'].includes(send.state) : !live && claimsSend(answer)
@@ -199,8 +206,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
           ? <button type="button" className="step-line" data-live={live} aria-expanded={open} onClick={() => setOpen(!open)}>{status.words}<Icon name={open ? 'down' : 'right'} size={16} /></button>
           : <span data-live={live}>{status.words}</span>}
       </div>
-      {steps && open && <Steps m={m} live={live} thinking={live && (status.words === t.thinking || isPass(runs(m)))} />}
-      <Used m={m} live={live} busy={busy} onWithout={(name) => going.replace(() => again(m.id, undefined, name))} />
+      {steps && open && <Steps m={m} live={live} thinking={live && (status.words === t.thinking || isPass(runs(m)))} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
       <ToDo m={m} live={live} />
       {live && canTake(m) && <p className="note">{text.max.hint}</p>}
       {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}
@@ -215,7 +221,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       {answer.trim() && (unconfirmed
         ? <details className="repo-response"><summary>{text.github.work.model}</summary><AnswerBody m={m} /></details>
         : <AnswerBody m={m} />)}
-      <Files m={m} live={live} />
+      {!live && <Files m={m} />}
       <Said {...place} />
       <Asking {...place} />
       <Quizzes {...place} />

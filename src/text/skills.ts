@@ -155,6 +155,7 @@ export const skills = {
     file: (file: string, name: string) => `Read “${file}” of the skill “${name}”`,
     failed: 'Found no skill for this',
     without: 'Answer without it',
+    withoutOne: (name: string) => `Answer without “${name}”`,
     done: (names: string[]) => `Answered without ${names.map((n) => `“${n}”`).join(' and ')}`,
   },
 }
