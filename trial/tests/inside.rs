@@ -42,6 +42,15 @@ async fn a_setting_changes_at_once_and_can_be_taken_back() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn only_the_person_can_set_instructions_for_every_chat() {
+    let i = Inside::new().await;
+    let (_, step) = i.does("change_in_prometheus", json!({ "what": "setting", "name": "instructions", "to": "Be brief." })).await;
+    assert_eq!(step["state"], "failed");
+    assert_eq!(step["shown"]["go"], json!({ "view": "settings", "part": "instructions" }));
+    assert_eq!(i.start().await["settings"]["instructions"], Value::Null);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_conversation_begins_and_is_answered_by_itself() {
     let i = Inside::new().await;
     let (chat, step) = i.does("add_to_prometheus", json!({ "what": "conversation", "name": "Boat trip", "text": "Write this: Pack light." })).await;

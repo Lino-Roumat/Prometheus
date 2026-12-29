@@ -221,6 +221,9 @@ impl Change {
         // a small model puts the setting into either of the two now and then
         let asked = if a.name.is_empty() { a.field } else { a.name };
         let bare = plain(asked).replace(' ', "_");
+        if bare.contains("instruction") {
+            return themselves(a.shown, "instructions", "They can write instructions for every chat in Settings.");
+        }
         if let Some((_, part)) = settings::THEIRS.iter().find(|(name, _)| bare.contains(name)) {
             return themselves(a.shown, part, "It is a switch or a button in Settings.");
         }

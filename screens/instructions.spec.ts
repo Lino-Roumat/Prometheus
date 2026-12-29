@@ -1,0 +1,60 @@
+import { expect, menu, test } from './phones'
+import { answer, ask } from './run'
+
+const name = 'Instructions for every chat'
+
+test('instructions show their length, survive a reload and apply to a new chat', async ({ page, open }) => {
+  await open('ollama')
+  const settings = page.getByRole('button', { name: 'Settings', exact: true })
+  await settings.click()
+  const section = page.getByRole('region', { name })
+  const box = section.getByRole('textbox', { name })
+  const save = section.getByRole('button', { name: 'Save' })
+  await expect(section).toContainText('0 characters')
+  await expect(box).toHaveAccessibleDescription(/online model.*slow down local models/)
+  await expect(save).toBeDisabled()
+  await box.fill('🌊')
+  await expect(section.getByText('1 character', { exact: true })).toBeVisible()
+  const words = 'Reply with only: Hello!'
+  await box.fill(words)
+  await expect(section).toContainText(`${words.length} characters`)
+  await save.click()
+  await expect(box).toBeEditable()
+  await page.reload()
+  await settings.click()
+  await expect(box).toHaveValue(words)
+  await page.getByRole('button', { name: 'New chat', exact: true }).click()
+  await ask(page, 'hi')
+  await expect(answer(page)).toContainText('Hello!')
+})
+
+test('a failed save leaves the instructions ready to retry', async ({ page, open }) => {
+  await open('ollama')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const section = page.getByRole('region', { name })
+  const box = section.getByRole('textbox', { name })
+  const save = section.getByRole('button', { name: 'Save' })
+  await box.fill('Keep it short.')
+  await page.route('**/api/call/set', (route) => route.fulfill({ status: 400, json: { code: 'storage' } }), { times: 1 })
+  await save.click()
+  await expect(page.getByText(/Your data could not be saved/)).toBeVisible()
+  await expect(box).toHaveValue('Keep it short.')
+  await save.click()
+  await expect(box).toBeEditable()
+  await expect(save).toBeDisabled()
+})
+
+test('the phone can read and clear the instructions saved on the PC', async ({ page, add }) => {
+  const { phone } = await add('ollama')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const pc = page.getByRole('textbox', { name })
+  await pc.fill('Use plain words.')
+  await page.getByRole('region', { name }).getByRole('button', { name: 'Save' }).click()
+  await expect(pc).toBeEditable()
+  await menu(phone, 'Settings')
+  const box = phone.getByRole('textbox', { name })
+  await expect(box).toHaveValue('Use plain words.')
+  await box.clear()
+  await phone.getByRole('region', { name }).getByRole('button', { name: 'Save' }).tap()
+  await expect(pc).toHaveValue('')
+})
