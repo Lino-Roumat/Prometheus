@@ -178,7 +178,8 @@ impl Job {
         let hub = &self.all.hub;
         // the person waits for an answer of their own, not for each thread
         let job = self.all.store.job_number(&self.answer)?;
-        let turn = self.all.gate.enter(&self.model.source, &self.model.key, hub.at_once(&self.model), job, || {
+        let seat = self.model.seat();
+        let turn = self.all.gate.enter(&self.model.source, &seat, hub.at_once(&self.model), job, || {
             if let Some(extras) = self.all.extras.lock().unwrap().get(&self.model.source) {
                 extras.cancel();
             }

@@ -43,6 +43,7 @@ impl Ollama {
         }
         let most = about["model_info"].as_object().into_iter().flatten().find(|(k, _)| k.ends_with(".context_length")).and_then(|(_, v)| v.as_u64());
         m.memory = Some(most.unwrap_or(LOCAL_MEMORY).min(LOCAL_MEMORY));
+        m.most = most;
         // models that only pass through to ollama.com are not on this PC
         (about["remote_host"].as_str().is_none() && !id.ends_with("-cloud") && !id.ends_with(":cloud")).then_some(m)
     }

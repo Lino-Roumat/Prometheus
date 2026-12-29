@@ -272,6 +272,7 @@ export interface Settings {
   animate?: boolean
   model?: string
   effort?: Effort
+  localMemory?: 'normal' | 'large' | 'largest'
   /** Remember things. On unless turned off. */
   memory?: boolean
   /** Cloud models may read it. Off unless turned on. */

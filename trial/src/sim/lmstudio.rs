@@ -5,6 +5,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{json, Value};
+use std::sync::atomic::Ordering::SeqCst;
 
 const APP: &str = "lmstudio";
 
@@ -19,7 +20,7 @@ pub fn routes(s: Shared) -> Router {
 
 async fn models(State(s): State<Shared>) -> Json<Value> {
     let one = |key: &str, name: &str, reasoning: Value| {
-        let on = if s.is_loaded(APP, key) { json!([{ "id": key, "config": { "context_length": 16384, "parallel": 2 } }]) } else { json!([]) };
+        let on = if s.is_loaded(APP, key) { json!([{ "id": key, "config": { "context_length": s.holds.load(SeqCst), "parallel": 2 } }]) } else { json!([]) };
         json!({ "type": "llm", "key": key, "display_name": name, "max_context_length": 131072, "loaded_instances": on, "capabilities": { "vision": false, "reasoning": reasoning } })
     };
     Json(json!({ "models": [
@@ -29,9 +30,16 @@ async fn models(State(s): State<Shared>) -> Json<Value> {
     ] }))
 }
 
-async fn load(State(s): State<Shared>, Json(b): Json<Value>) -> Json<Value> {
+async fn load(State(s): State<Shared>, Json(b): Json<Value>) -> Response {
+    s.loads.lock().unwrap().push(b.clone());
+    if s.no_room(&b["context_length"]) {
+        let said = "Failed to load LLM. Error: Model loading was stopped due to insufficient system resources.";
+        return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": { "type": "model_load_failed", "message": said } }))).into_response();
+    }
+    let (asked, gives) = (b["context_length"].as_u64().unwrap_or(4096), s.gives.load(SeqCst));
+    s.holds.store(if gives > 0 { asked.min(gives) } else { asked }, SeqCst);
     s.load(APP, b["model"].as_str().unwrap());
-    Json(json!({ "instance_id": b["model"] }))
+    Json(json!({ "instance_id": b["model"] })).into_response()
 }
 
 async fn unload(State(s): State<Shared>) -> Json<Value> {

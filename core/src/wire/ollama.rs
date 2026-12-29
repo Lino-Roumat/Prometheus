@@ -1,3 +1,4 @@
+use crate::models::or_no_room;
 use super::{http, lines, text, think::Splitter, tools::Calls, Ended, Piece, Request};
 use crate::problem::{Problem, Result};
 use serde_json::{json, Value};
@@ -45,7 +46,7 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
     }
     let reply = http::client(&r.url, None)?.post(format!("{}/api/chat", r.url)).json(&b).send().await.map_err(http::unreachable)?;
     if !reply.status().is_success() {
-        return Err(http::refused(reply).await);
+        return Err(or_no_room(http::refused(reply).await));
     }
     let mut split = Splitter::default();
     let mut calls = Calls::default();
@@ -55,7 +56,7 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
     let result = lines(reply, |line| {
         let Ok(v) = serde_json::from_str::<Value>(line) else { return Ok(false) };
         if let Some(e) = v.get("error").and_then(Value::as_str) {
-            return Err(Problem::new("server_error").detail(e));
+            return Err(or_no_room(Problem::new("server_error").detail(e)));
         }
         let thought = text(&v, "/message/thinking");
         if !thought.is_empty() {

@@ -1,0 +1,45 @@
+import { answer, ask, expect, test } from './run'
+
+test('a larger memory size for local models reaches the app, shows in the usage and stays', async ({ page, open }) => {
+  await open('ollama')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const size = page.getByRole('group', { name: 'Memory size of local models' }).first()
+  await expect(size).toContainText('about 40 pages')
+  await expect(size.getByRole('button', { name: 'Normal' })).toHaveAttribute('aria-pressed', 'true')
+  await size.getByRole('button', { name: 'Large', exact: true }).click()
+  await expect(size).toContainText('about 80 pages')
+  await page.reload()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await expect(size.getByRole('button', { name: 'Large', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByRole('button', { name: 'New chat', exact: true }).click()
+  await ask(page, 'About rivers')
+  await answer(page).getByRole('button', { name: /tokens\/s/ }).hover()
+  await expect(page.getByRole('tooltip')).toContainText('/ 32,768')
+})
+
+test('a model that does not fit leads to a smaller memory size', async ({ page, open }) => {
+  await open('ollama,small')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const size = page.getByRole('group', { name: 'Memory size of local models' }).first()
+  await size.getByRole('button', { name: 'Largest' }).click()
+  await expect(size).toContainText('about 160 pages')
+  await page.getByRole('button', { name: 'New chat', exact: true }).click()
+  await ask(page, 'About rivers')
+  await expect(answer(page).getByRole('alert')).toContainText('Ollama does not have enough memory for this model at this size')
+  await answer(page).getByRole('button', { name: 'Open settings' }).click()
+  await size.getByRole('button', { name: 'Large', exact: true }).click()
+  await expect(size).toContainText('about 80 pages')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /About rivers/ }).first().click()
+  await answer(page).getByText('Try again').click()
+  await expect(answer(page)).toContainText('You said: About rivers')
+})
+
+test('with Strata, Settings shows what its models hold and where to change it', async ({ page, open }) => {
+  await open('strata')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const row = page.getByRole('group', { name: 'Memory size in Strata' })
+  await expect(row).toContainText('Qwen 4 35B holds about 20 pages (8,192 tokens).')
+  await expect(row).toContainText('Conversation context')
+  await expect(page.getByRole('group', { name: 'Memory size of local models' })).toHaveCount(0)
+})

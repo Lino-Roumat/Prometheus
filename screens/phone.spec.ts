@@ -282,7 +282,7 @@ test('the phone keeps its own look, and can leave', async ({ page: pc, add }) =>
   const { phone, pc: address } = await add('strata')
   await menu(phone, 'Settings')
   await button(phone, 'Dark').tap()
-  await button(phone, 'Large').tap()
+  await phone.getByRole('group', { name: 'Text size' }).last().getByRole('button', { name: 'Large' }).tap()
   await expect(phone.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(phone.locator('html')).toHaveCSS('font-size', '20px')
   await pc.reload()

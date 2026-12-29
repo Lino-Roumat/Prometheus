@@ -1,4 +1,4 @@
-use super::{llamacpp::LlamaCpp, lmstudio::LmStudio, ollama::Ollama, online, strata::Strata, Addresses, App, Look, Model, Place, Route};
+use super::{llamacpp::LlamaCpp, lmstudio::LmStudio, ollama::Ollama, online, strata::Strata, Addresses, App, Look, Model, Place, Route, Size};
 use crate::problem::{Problem, Result};
 use crate::secrets::Secrets;
 use crate::store::{Service, Store};
@@ -50,7 +50,7 @@ const OPENING: Duration = Duration::from_secs(90);
 impl Hub {
     pub fn new(store: Arc<Store>, secrets: Arc<dyn Secrets>, a: Addresses) -> Hub {
         let apps: Vec<Arc<dyn App>> =
-            vec![Arc::new(Strata { addresses: a.strata }), Arc::new(Ollama { url: a.ollama }), Arc::new(LmStudio { url: a.lmstudio }), Arc::new(LlamaCpp { url: a.llamacpp })];
+            vec![Arc::new(Strata { addresses: a.strata }), Arc::new(Ollama { url: a.ollama }), Arc::new(LmStudio::new(a.lmstudio)), Arc::new(LlamaCpp { url: a.llamacpp })];
         Hub { apps, store, secrets, at_once: Mutex::default() }
     }
 
@@ -99,6 +99,8 @@ impl Hub {
             Some(p) if p.code == "key_refused" => Status::Locked,
             Some(_) => Status::Trouble,
         };
+        let size = Size::chosen(&self.store)?;
+        let models = models.into_iter().map(|m| m.sized(size)).collect();
         Ok(Source { id: app.id().into(), kind: app.id().into(), name: app.name().into(), place: Place::Local, status, problem: look.problem, models, added: false })
     }
 
@@ -110,7 +112,7 @@ impl Hub {
             Some(_) => self.store.setting(&format!("seen:{source}"))?.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default(),
             None => self.store.chosen_models(source)?,
         };
-        known.into_iter().find(|m| m.id == id).ok_or_else(gone)
+        Ok(known.into_iter().find(|m| m.id == id).ok_or_else(gone)?.sized(Size::chosen(&self.store)?))
     }
 
     /// How many answers this model's app can write at the same time.
