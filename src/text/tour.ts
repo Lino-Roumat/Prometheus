@@ -12,7 +12,7 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  large: ['Working with more chats', 'Branching a long chat is faster. If a chat changes while Creations is loading, the list refreshes so you can still find everything you made.'],
   recall: ['Pick up a project in another chat', 'Ask which colours you chose for your characters, even in French. Open the source under the answer to check the original conversation.'],
   receipt: ['Check what reached GitHub', 'If a submission loses its reply, choose Check GitHub in the project on your PC. Review the branch, pull request and local edits before deciding what to do next.'],
-  backups: ['Retry a missed backup', 'Open Manage backups to see which manual copies still need the original drive. Reconnect it and retry the copy without making another snapshot.'],
 } as const

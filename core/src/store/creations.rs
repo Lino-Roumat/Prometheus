@@ -4,7 +4,7 @@
 use super::links::{self, Version};
 use super::Store;
 use crate::problem::{Problem, Result};
-use rusqlite::{params, OptionalExtension, Transaction};
+use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -74,6 +74,8 @@ pub struct ChatMakers {
 
 #[derive(Serialize, Debug, Default)]
 pub struct Makers {
+    /// Only combine batches from the same revision.
+    pub revision: String,
     pub chats: Vec<ChatMakers>,
     pub marked: Vec<Marked>,
     /// Where to go on, when there is more.
@@ -97,6 +99,20 @@ fn known(tx: &Transaction, id: &str) -> Result<()> {
 /// Where this is kept. A file of a project that runs is no part of any answer, so it has a place of its own.
 fn place(id: &str) -> (&'static str, &'static str, &str) {
     id.strip_prefix("file/").map_or(("kept", "creation_id", id), |file| ("file_kept", "file_id", file))
+}
+
+/// A connection-local revision, rolled back with the write. Streaming tokens, drafts and
+/// unrelated settings must not keep restarting a long read. Finished answers update their chat.
+pub(super) fn watch(db: &Connection) -> Result<()> {
+    db.execute_batch("CREATE TEMP TABLE maker_revision (value INTEGER NOT NULL);
+        INSERT INTO maker_revision VALUES (0);")?;
+    for table in ["chats", "creations", "links"] {
+        for event in ["INSERT", "UPDATE", "DELETE"] {
+            db.execute_batch(&format!("CREATE TEMP TRIGGER makers_{table}_{event} AFTER {event} ON main.{table}
+                BEGIN UPDATE maker_revision SET value = value + 1; END;"))?;
+        }
+    }
+    Ok(())
 }
 
 impl Store {
@@ -152,11 +168,11 @@ impl Store {
     }
 
     pub fn creations(&self) -> Result<Vec<Saved>> {
-        self.listed("SELECT id, pinned, hidden, deleted FROM creations ORDER BY id")?.into_iter().map(|mark| Ok(Saved { kept: self.kept(&mark.id)?, mark })).collect()
+        let marks = Self::listed(&self.db(), "SELECT id, pinned, hidden, deleted FROM creations ORDER BY id")?;
+        marks.into_iter().map(|mark| Ok(Saved { kept: self.kept(&mark.id)?, mark })).collect()
     }
 
-    fn listed(&self, which: &str) -> Result<Vec<Marked>> {
-        let db = self.db();
+    fn listed(db: &Connection, which: &str) -> Result<Vec<Marked>> {
         let mut q = db.prepare(which)?;
         let all = q.query_map([], |r| Ok(Marked { id: r.get(0)?, pinned: r.get(1)?, hidden: r.get(2)?, deleted: r.get(3)? }))?.collect::<rusqlite::Result<_>>()?;
         Ok(all)
@@ -167,7 +183,11 @@ impl Store {
     /// a change to something from before, what was copied comes along.
     /// `from` is how many chats to pass over, the one used last being the first. `project` for only its chats.
     pub fn makers(&self, from: usize, project: Option<&str>) -> Result<Makers> {
-        let db = self.db();
+        let mut connection = self.db();
+        let db = connection.transaction()?;
+        // data_version also distinguishes commits from a second connection.
+        let revision = db.query_row("SELECT value || ':' || data_version FROM maker_revision, pragma_data_version",
+            [], |r| r.get(0))?;
         let ids: Vec<String> = db.prepare("SELECT id FROM chats WHERE ?1 IS NULL OR project_id = ?1 ORDER BY updated_at DESC, id LIMIT ?2 OFFSET ?3")?.query_map(params![project, CHAT_BATCH as i64 + 1, from as i64], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         // Keep the active chain on the outside of the join. Otherwise SQLite
         // may scan every message in the database once per chat.
@@ -180,7 +200,7 @@ impl Store {
                OR EXISTS (SELECT 1 FROM message_files x JOIN links l ON l.file_id = x.file_id WHERE x.message_id = m.id AND l.creation_id IS NOT NULL)) ORDER BY depth DESC",
         )?;
         let mut steps = db.prepare("SELECT round, body_at FROM steps WHERE message_id = ?1 ORDER BY position")?;
-        let mut out = Makers::default();
+        let mut out = Makers { revision, ..Makers::default() };
         let mut size = 0;
         for (n, chat) in ids.iter().enumerate() {
             if n == CHAT_BATCH || size > AT_ONCE {
@@ -202,10 +222,10 @@ impl Store {
             }
         }
         drop((line, steps));
-        drop(db);
         if from == 0 {
-            out.marked = self.listed("SELECT id, pinned, hidden, deleted FROM creations WHERE pinned OR hidden OR deleted")?;
+            out.marked = Self::listed(&db, "SELECT id, pinned, hidden, deleted FROM creations WHERE pinned OR hidden OR deleted")?;
         }
+        db.commit()?;
         Ok(out)
     }
 }
@@ -233,6 +253,38 @@ mod tests {
         assert_eq!(last.chats.len(), 1);
         assert_eq!(last.chats[0].answers.len(), 1);
         assert_eq!(last.chats[0].answers[0].id, "live");
+    }
+
+    #[test]
+    fn only_committed_changes_to_the_list_invalidate_a_batch() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("batch.db");
+        let store = Store::open(&file).unwrap();
+        store.db().execute_batch("WITH RECURSIVE seq(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM seq WHERE i<999)
+            INSERT INTO chats(id,title,effort,created_at,updated_at,head)
+            SELECT 'c'||i,'Room','off',i,i,'m'||i FROM seq;
+            INSERT INTO messages(id, chat_id, role, body, state, created_at)
+            SELECT head, id, 'assistant', '~~~html', 'done', created_at FROM chats;").unwrap();
+        let first = store.makers(0, None).unwrap();
+        let next = first.next.unwrap();
+        store.db().execute_batch("BEGIN; UPDATE chats SET updated_at=2000 WHERE id='c0'; ROLLBACK;
+            INSERT INTO settings VALUES ('theme','null');").unwrap();
+        assert_eq!(store.makers(next, None).unwrap().revision, first.revision);
+        store.db().execute("UPDATE chats SET updated_at=2000 WHERE id='c0'", []).unwrap();
+        let moved = store.makers(next, None).unwrap();
+        assert_ne!(moved.revision, first.revision);
+        let fresh = store.makers(0, None).unwrap();
+        assert_eq!(fresh.chats[0].chat_id, "c0");
+        assert_eq!(fresh.revision, moved.revision);
+        store.delete_chat("c999", None).unwrap();
+        let deleted = store.makers(next, None).unwrap();
+        assert_ne!(deleted.revision, fresh.revision);
+        store.mark_creation("m0/0", &CreationMark { pinned: Some(true), ..Default::default() }).unwrap();
+        let marked = store.makers(0, None).unwrap();
+        assert_ne!(marked.revision, deleted.revision);
+        assert!(marked.marked[0].pinned);
+        Connection::open(&file).unwrap().execute("UPDATE chats SET updated_at=3000 WHERE id='c1'", []).unwrap();
+        assert_ne!(store.makers(next, None).unwrap().revision, marked.revision);
     }
 
     #[test]
