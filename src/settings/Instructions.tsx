@@ -23,7 +23,7 @@ export function Instructions() {
   }
 
   return (
-    <div className="field">
+    <div className="field" data-tour="instructions">
       <textarea aria-label={t.instructions} aria-describedby="instructions-note" rows={5} placeholder={t.instructionsHint}
         value={words} readOnly={saving} onChange={(e) => setDraft(e.target.value === saved ? undefined : e.target.value)} />
       <p className="muted" id="instructions-note">{t.instructionsOnline} {t.instructionsSpeed}</p>
