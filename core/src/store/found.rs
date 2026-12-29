@@ -21,7 +21,7 @@ pub struct Spot {
     pub to: usize,
 }
 
-/// A conversation that words came from, for the screen.
+/// Words of another conversation and where they stand, for the screen.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Source {
@@ -30,6 +30,7 @@ pub struct Source {
     pub title: String,
     /// The main chat, which has the name of the project.
     pub main: bool,
+    pub by_person: bool,
     /// The words.
     pub excerpt: String,
 }
@@ -74,16 +75,16 @@ pub(super) fn parse(text: Option<String>) -> Vec<Spot> {
     text.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
-/// The conversations that these words came from, each once. One that was deleted is not among them.
+/// These words, with the conversations they came from. What was deleted is not among them.
 pub(super) fn sources(db: &Connection, spots: &[Spot]) -> Result<Vec<Source>> {
     let mut out: Vec<Source> = vec![];
-    let mut q = db.prepare_cached("SELECT c.id, m.id, c.title, c.main, m.body FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ?1")?;
+    let mut q = db.prepare_cached("SELECT c.id, m.id, c.title, c.main, m.body, m.role = 'user' FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ?1")?;
     for s in spots {
         let found = q.query_row([&s.message], |r| {
             let excerpt = r.get::<_, String>(4)?.get(s.from..s.to).unwrap_or_default().to_string();
-            Ok(Source { chat_id: r.get(0)?, message_id: r.get(1)?, title: r.get(2)?, main: r.get(3)?, excerpt })
+            Ok(Source { chat_id: r.get(0)?, message_id: r.get(1)?, title: r.get(2)?, main: r.get(3)?, by_person: r.get(5)?, excerpt })
         }).optional()?;
-        out.extend(found.filter(|f| out.iter().all(|o| o.chat_id != f.chat_id)));
+        out.extend(found);
     }
     Ok(out)
 }

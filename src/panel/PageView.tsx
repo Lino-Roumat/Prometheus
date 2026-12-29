@@ -65,10 +65,12 @@ function Running({ page, item, code, title, repairs, pointing: { frame, point, r
       <div className="page">
         {address && <iframe key={address} ref={frame} onLoad={ready} title={title} src={address} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" allow="" />}
       </div>
-      <p className="page-note">
-        <span>{t.sealed}{blocked && <> {t.wantsInternet}</>}{keeps && <> {t.keeps}</>}</span>
-        {keeps && <button type="button" className="quiet" onClick={startOver}>{t.startOver}</button>}
-      </p>
+      {(blocked || keeps) && (
+        <p className="page-note">
+          <span>{[blocked && t.wantsInternet, keeps && t.keeps].filter(Boolean).join(' ')}</span>
+          {keeps && <button type="button" className="quiet" onClick={startOver}>{t.startOver}</button>}
+        </p>
+      )}
     </>
   )
 }

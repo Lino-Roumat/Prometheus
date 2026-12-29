@@ -17,8 +17,8 @@ test('a web page opens beside the chat and really runs', async ({ page, open }) 
   await expect(inside.getByText('Height 5')).toBeVisible()
   await inside.getByRole('slider', { name: 'Wave height' }).fill('9')
   await expect(inside.getByText('Height 9')).toBeVisible()
-  await expect(panel(page)).toContainText('Sealed off from your files, your chats and the internet.')
-  await expect(panel(page)).not.toContainText('blocked here')
+  // nothing has to be said about it, so nothing stands under it
+  await expect(panel(page).locator('.page-note')).toHaveCount(0)
   // its code is never shown in the answer
   await expect(answer(page)).not.toContainText('<!doctype html>')
 })
@@ -40,6 +40,19 @@ test('older versions, and back to the latest', async ({ page, open }) => {
   // the card of the first answer opens the first version
   await page.getByRole('article').first().getByRole('button', { name: 'water.glsl' }).click()
   await expect(panel(page)).toContainText('You are looking at an older version.')
+
+  // the arrows can be hidden, and then the way back is still there
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings', exact: true }).click()
+  const shown = page.getByRole('switch', { name: 'Show version history' })
+  await expect(shown).toBeChecked()
+  await shown.click()
+  await expect(shown).not.toBeChecked()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('region', { name: 'Recent chats' }).locator('.chat-link').first().click()
+  await expect(panel(page)).toContainText('You are looking at an older version.')
+  await expect(panel(page).getByRole('group', { name: 'Versions' })).toHaveCount(0)
+  await panel(page).getByRole('button', { name: 'Back to the latest' }).click()
+  await expect(panel(page)).toContainText('* 0.03')
+  await expect(answer(page)).not.toContainText('version')
 })
 
 test('copy and save', async ({ page, open }) => {

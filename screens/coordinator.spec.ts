@@ -1,5 +1,5 @@
 import type { Page } from 'playwright/test'
-import { answer, ask, expect, test } from './run'
+import { answer, ask, expect, test, unfold } from './run'
 
 const side = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 const tree = (page: Page, name: string) => side(page).getByRole('group', { name: 'Conversations in Video game' }).locator('.chat-link').filter({ hasText: name })
@@ -19,19 +19,21 @@ test('a thread asks the main chat, which decides, and both show it', async ({ pa
   await game(page)
   await ask(page, give(['Act one', wonders('What is the hero called? Write this: Her name is Kai.')], ['Act two', 'slowly']))
   await page.getByRole('button', { name: 'Start 2 threads' }).click()
-  const wondering = page.getByRole('group', { name: 'Threads that need a decision' })
+  const wondering = page.getByRole('group', { name: 'A thread asked for a decision' })
+  await expect(wondering).not.toContainText('What is the hero called?')
+  await expect(await unfold(wondering)).toContainText('“Act one” asked this conversation')
   await expect(wondering).toContainText('What is the hero called?')
-  await expect(page.getByRole('group', { name: 'Back from the threads' })).toBeVisible({ timeout: 15_000 })
-  await wondering.getByRole('button', { name: 'Act one' }).click()
+  await expect(page.getByRole('group', { name: /threads? came back/ })).toBeVisible({ timeout: 15_000 })
+  await wondering.getByRole('button', { name: /^Open: “Act one”/ }).click()
   await expect(page.locator('.topbar-title')).toHaveText('Video gameAct one')
-  const asked = page.getByRole('region', { name: 'Asked for a decision' })
-  await expect(asked).toContainText('Asked the main chat')
+  const asked = page.getByRole('group', { name: 'Asked the main chat', exact: true })
+  await unfold(asked)
   await expect(asked).toContainText('What is the hero called?')
   await expect(asked).not.toContainText('The answer comes here by itself.')
-  await expect(page.getByRole('group', { name: 'The answer to the question of this thread' })).toContainText('Her name is Kai.')
+  await expect(await unfold(page.getByRole('group', { name: 'Answer from the main chat' }))).toContainText('Her name is Kai.')
   // the one beside it was told
   await tree(page, 'Act two').click()
-  await expect(page.getByRole('group', { name: 'Told by the main chat' })).toContainText('The decision: Her name is Kai.')
+  await expect(await unfold(page.getByRole('group', { name: 'Told by the main chat' }))).toContainText('The decision: Her name is Kai.')
 })
 
 test('a thread waits while the main chat asks the person, and goes on after a click', async ({ page, open }) => {
@@ -43,12 +45,12 @@ test('a thread waits while the main chat asks the person, and goes on after a cl
   await expect(page.getByRole('button', { name: 'Kai' })).toBeVisible()
   await expect(started(page).getByRole('button', { name: /^Act one/ })).toContainText('Waits for an answer')
   await tree(page, 'Act one').click()
-  await expect(page.getByText('The answer comes here by itself.')).toBeVisible()
+  await expect(await unfold(page.getByRole('group', { name: 'Asked the main chat and waits for the answer' }))).toContainText('The answer comes here by itself.')
   await tree(page, 'Main chat').click()
   await page.getByRole('button', { name: 'Kai' }).click()
-  await expect(page.getByRole('group', { name: 'Back from the threads' })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('group', { name: /threads? came back/ })).toBeVisible({ timeout: 15_000 })
   await tree(page, 'Act one').click()
-  await expect(page.getByRole('group', { name: 'The answer to the question of this thread' })).toContainText('What is she called? Kai')
+  await expect(await unfold(page.getByRole('group', { name: 'Answer from the main chat' }))).toContainText('What is she called? Kai')
 })
 
 test('the main chat tells a conversation of a change, and it shows with the next question there', async ({ page, open }) => {
@@ -65,7 +67,7 @@ test('the main chat tells a conversation of a change, and it shows with the next
   await ask(page, 'Write this: Paint.')
   await expect(answer(page)).toContainText('Paint.')
   const told = page.getByRole('group', { name: 'Told by the main chat' })
-  await expect(told).toContainText('The hero is green now.')
-  await told.getByRole('button', { name: 'Main chat' }).click()
+  await expect(await unfold(told)).toContainText('The hero is green now.')
+  await told.getByRole('button', { name: 'Open: The main chat told this conversation' }).click()
   await expect(page.locator('.topbar-title')).toHaveText('Video gameMain chat')
 })

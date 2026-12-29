@@ -52,12 +52,12 @@ const REPORT: &str = "\n\n---\n\n**Read-only review · tool activity**\n\n";
 // An allowlist, including when a model asks for a tool it was never offered.
 // No commands (even tests can write), delayed kits, delegation or skill programs.
 pub fn allowed(name: &str) -> bool {
-    matches!(name, "list_files" | "find_text" | "read_file" | "show_project_file" |
+    matches!(name, "list_files" | "find_text" | "read_file" | "read_project_file" | "show_project_file" |
         crate::threads::SEARCH | "list_repositories" | "list_github" | "read_github" | "use_skill")
 }
 
 pub fn read(s: &Step) -> bool {
-    matches!(s.tool.as_str(), "read_file" | "show_project_file") && s.state == StepState::Done
+    matches!(s.tool.as_str(), "read_file" | "read_project_file" | "show_project_file") && s.state == StepState::Done
         && s.shown["from"].is_number() && s.shown["bytes"].as_u64().unwrap_or(0) > 0
 }
 
@@ -74,7 +74,7 @@ pub fn report(steps: &[Step]) -> String {
         let v = &s.shown;
         let done = s.state == StepState::Done;
         match s.tool.as_str() {
-            "read_file" | "show_project_file" => {
+            "read_file" | "read_project_file" | "show_project_file" => {
                 let name = v["path"].as_str().or(v["name"].as_str()).unwrap_or("unknown file");
                 let path = label(name);
                 if read(s) {

@@ -6,17 +6,17 @@ What gets built next in Prometheus, in which order, and by whom. Claude and Chat
 
 ## Where things stand
 
-As of 29 December 2026. Published: 1.40.0. On `main`: 1.41.0, not published yet.
+As of 29 December 2026. Published: 1.41.0.
 
 | Step | Who | State |
 | --- | --- | --- |
-| 1. Restore a backup with one button | Claude | Pull request #80 open |
+| 1. Restore a backup with one button | Claude | Done, merged in #80 |
 | 2. Memory size of local models | Claude | Done, merged in #79 |
-| 3. Thinking levels that fit each model | Claude | Pull request #81 open |
-| 4. A calmer chat | Claude | Being built |
+| 3. Thinking levels that fit each model | Claude | Done, merged in #81 |
+| 4. A calmer chat | Claude | Pull request #84 open |
 | 5. See what Prometheus is doing | Claude | Not started |
 | 6. Choose when Prometheus asks | Claude | Not started |
-| **7. Your own instructions for every chat** | **ChatGPT** | **Build this first** |
+| 7. Your own instructions for every chat | ChatGPT | Done, merged in #83 |
 | 8 to 11 | Nobody yet | Not started |
 | **12. Word, Excel and PowerPoint in chat** | **ChatGPT** | **Only after 7 is merged** |
 | 13 to 25 | Nobody yet | Not started |

@@ -59,7 +59,6 @@ export const panel = {
   save: 'Save to your PC',
   saved: 'Saved',
   pageSoon: 'It opens as soon as it is written.',
-  sealed: 'Sealed off from your files, your chats and the internet.',
   wantsInternet: 'It asks for something from the internet, which is blocked here, so parts of it may be missing.',
   keeps: 'What you do in it is kept on your PC.',
   startOver: 'Start over',

@@ -1,5 +1,5 @@
 import type { Page } from 'playwright/test'
-import { answer, ask, box, expect, pickModel, test } from './run'
+import { answer, ask, box, expect, pickModel, steps, test } from './run'
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 const toSkills = (page: Page) => nav(page).getByRole('button', { name: 'Skills' }).click()
@@ -25,10 +25,12 @@ test('a skill is chosen from the list that opens with a slash', async ({ page, o
   await page.keyboard.press('Enter')
   await finished(page)
   await expect(page.locator('.bubble')).toHaveText('/grill-me my plan')
-  await expect(answer(page)).toContainText('Used the skill “grill-me”')
+  // the skill stands in the work, not in the chat
+  await expect(answer(page)).not.toContainText('Used the skill')
+  await expect(await steps(page)).toContainText('Used the skill “grill-me”')
   await shot(page, 'used')
-  await answer(page).getByRole('button', { name: 'Answer without it' }).click()
-  await expect(answer(page)).toContainText('Answered without “grill-me”')
+  await answer(page).getByRole('button', { name: 'Answer without “grill-me”' }).click()
+  await expect(async () => expect(await (await steps(page)).textContent()).toContain('Answered without “grill-me”')).toPass()
   await finished(page)
   await expect(answer(page)).toContainText('You said: my plan')
 
@@ -54,10 +56,9 @@ test('a model starts a skill by itself, and the answer shows it', async ({ page,
   await open('strata')
   await ask(page, 'Use: use_skill {"skill":"humanizer"}')
   await finished(page)
-  const used = answer(page).locator('.used-skill')
-  await expect(used).toContainText('Used the skill “humanizer”')
-  await used.getByRole('button', { name: 'Answer without it' }).click()
-  await expect(answer(page).locator('.used-skill')).toContainText('Answered without “humanizer”')
+  await expect(await steps(page)).toContainText('Used the skill “humanizer”')
+  await answer(page).getByRole('button', { name: 'Answer without “humanizer”' }).click()
+  await expect(async () => expect(await (await steps(page)).textContent()).toContain('Answered without “humanizer”')).toPass()
   await finished(page)
 })
 

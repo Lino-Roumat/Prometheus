@@ -1,5 +1,7 @@
 // The words about threads: the main chat of a project, the work it shares out, and branches.
 
+/** At the beginning of a sentence. */
+const start = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 export const threads = {
@@ -44,21 +46,45 @@ export const threads = {
     no: 'Not now',
   },
 
-  given: (by: string | null) => (by ? `Written by “${by}”` : 'Written by the main chat'),
   started: 'Threads that were started',
   stopAll: 'Stop all',
   goOn: 'Go on',
-  found: 'From other conversations',
-  back: 'Back from the threads',
-  /** Between a thread and the chat that gave it its job. */
-  wonders: 'Threads that need a decision',
-  asked: (by: string) => `Asked “${by}”`,
-  askedMain: 'Asked the main chat',
-  comes: 'The answer comes here by itself.',
-  decided: 'The answer to the question of this thread',
-  open: 'Nobody could answer, so the thread chooses by itself.',
-  told: (by: string | null) => (by ? `Told by “${by}”` : 'Told by the main chat'),
-  notDone: (name: string) => `${name} did not finish`,
+
+  /** What conversations say to each other: a closed line, and behind it who said what to whom, and why. */
+  between: {
+    /** In the middle of a sentence. */
+    main: 'the main chat',
+    named: (title: string) => `“${title}”`,
+    open: 'Open',
+    openOf: (who: string) => `Open: ${who}`,
+    job: (by: string) => `Job from ${by}`,
+    jobHere: (by: string) => `${start(by)} gave this thread its job`,
+    jobWhy: 'The work was shared out. What this thread finds goes back there by itself.',
+    wonders: (n: number) => (n === 1 ? 'A thread asked for a decision' : `${n} threads asked for a decision`),
+    askedHere: (name: string) => `“${name}” asked this conversation`,
+    wondersWhy: 'They could not decide this alone. The answer below goes back to them, and they go on.',
+    asked: (who: string) => `Asked ${who}`,
+    askedWaits: (who: string) => `Asked ${who} and waits for the answer`,
+    askedBy: (who: string) => `This thread asked ${who}`,
+    askedWhy: 'It needed this decision to go on.',
+    askedWaitsWhy: 'It needs this decision to go on. The answer comes here by itself.',
+    decided: (who: string) => `Answer from ${who}`,
+    answeredHere: (who: string) => `${start(who)} answered this thread`,
+    decidedWhy: 'This thread had asked, because it could not decide this alone.',
+    nobody: 'Nobody could answer this thread',
+    nobodyWhy: 'So it chooses by itself, and says what it chose.',
+    told: (who: string | null) => `Told by ${who ?? 'other conversations'}`,
+    toldHere: (who: string) => `${start(who)} told this conversation`,
+    toldWhy: 'So that this conversation knows it too. It went to the model with the question here.',
+    back: (n: number, notDone: number) => `${n === 1 ? 'A thread' : `${n} threads`} came back${notDone ? `, ${notDone === n ? 'not finished' : `${notDone} not finished`}` : ''}`,
+    cameBack: (name: string) => `“${name}” gave its result to this conversation`,
+    notDone: (name: string) => `“${name}” did not finish`,
+    backWhy: 'This conversation had given them work. The answer below puts it together.',
+    found: (n: number) => `Used ${n === 1 ? 'another conversation' : `${n} other conversations`}`,
+    youIn: (name: string) => `You wrote in ${name}`,
+    answerIn: (name: string) => `Prometheus answered in ${name}`,
+    foundWhy: 'These words fit your question, so they went to the model with it.',
+  },
 
   steps: {
     giving: 'Sharing out the work',

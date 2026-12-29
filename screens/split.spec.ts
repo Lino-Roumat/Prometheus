@@ -111,7 +111,7 @@ test('a thread opens beside the main chat, with one panel for what is made in ei
   await expect(heads(page)).toHaveText(['Main chat', 'Act one'])
   await expect(page.locator('.topbar-title')).toHaveText('Video game')
   // the result comes back while both are on the screen, and the person stays where they are
-  await expect(pane(page, 0).getByRole('group', { name: 'Back from the threads' })).toBeVisible({ timeout: 15_000 })
+  await expect(pane(page, 0).getByRole('group', { name: /threads? came back/ })).toBeVisible({ timeout: 15_000 })
   await expect(side(page).locator('[aria-current="page"]')).toHaveText('Act one')
 
   await box(page, 1).fill(map)

@@ -27,6 +27,8 @@
 .panel-note .path { min-width: 0; overflow-wrap: anywhere; user-select: text; }
 
 .page { flex: 1; min-height: 0; margin: 16px 16px 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+/* the last thing in the panel */
+.page:last-child { margin-bottom: 16px; }
 .page iframe { display: block; width: 100%; height: 100%; border: 0; color-scheme: light; }
 .page-note { flex: none; min-height: 3.25rem; padding: 8px 12px 8px 20px; display: flex; align-items: center; gap: 12px; font-size: .8125rem; color: var(--mu); }
 .page-note span { flex: 1; }

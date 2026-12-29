@@ -12,6 +12,7 @@ import { attempt } from '../store'
 import { text } from '../text'
 import { Button, CopyButton, IconButton } from '../ui/parts'
 import { titleOf } from './Card'
+import { useVersions } from './state'
 import { ChangeBar, usePointing } from './ChangeBar'
 import type { Item } from './items'
 import { fileName, writtenPage } from './page'
@@ -33,8 +34,10 @@ function SaveButton({ item, content }: { item: Item; content: string }) {
   return <IconButton icon={done ? 'check' : 'save'} label={done ? t.saved : t.save} onClick={() => void save()} />
 }
 
+/** The arrows that lead to older versions, unless the person has hidden them. */
 export function Versions({ at, count, go, label = t.versions, older = t.older, newer = t.newer }: { at: number; count: number; go: (n: number) => void; label?: string; older?: string; newer?: string }) {
-  if (count < 2) return null
+  const shown = useVersions()
+  if (count < 2 || !shown) return null
   return (
     <div className="versions" role="group" aria-label={label}>
       <IconButton icon="left" size={16} label={older} disabled={at === 0} onClick={() => go(at - 1)} />

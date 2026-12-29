@@ -22,7 +22,7 @@ const LISTED: usize = 40;
 /// A question with fewer words may not say what it is about.
 const SAYS: usize = 5;
 
-pub(super) const MADE: &str = "What was made in this conversation and in the others of this project is among these files. When the work is about one of them, such as a page, open it with show_project_file first and change it there. Never make it again from memory. A name with a conversation behind it, in brackets, is from that conversation: leave it alone unless the person asks for that one.";
+pub(super) const MADE: &str = "What was made in this conversation and in the others of this project is among these files. When the work is about one of them, such as a page, open it with read_project_file first and change it there. Never make it again from memory. A name with a conversation behind it, in brackets, is from that conversation: leave it alone unless the person asks for that one.";
 
 /// Those the model may know of, the ones of this chat first. Only its own would be no reason for the tools, because
 /// they stand in its own words. But beside others they have to be there, or a model takes the one that is.
@@ -63,7 +63,7 @@ pub(crate) fn news(store: &Store, chat: &str, model: &Model, tools: bool, room: 
     }
     let names = all.iter().map(|(v, _)| format!("\"{}\"", v.name)).collect::<Vec<_>>().join(", ");
     if tools {
-        return Ok(format!("[Changed in another conversation of this project since you wrote it: {names}. What you wrote above is old. Before you change it, open it with show_project_file, and then use change_project_file.]\n\n"));
+        return Ok(format!("[Changed in another conversation of this project since you wrote it: {names}. What you wrote above is old. Before you change it, open it with read_project_file, and then use change_project_file.]\n\n"));
     }
     let now: String = all.iter().map(|(v, _)| file_block(&v.name, &v.content)).collect();
     let now = if tokens(&now) > room { String::new() } else { format!(" This is what it says now:\n\n{}", now.trim_end()) };
@@ -108,6 +108,15 @@ impl Shelf {
         }
         let named = plain(&said).contains(&plain(&c.name)) || speaks_of(&said, from, &store.chat(at.chat_id).ok()?.title);
         (!named).then_some(own)
+    }
+
+    /// Nothing is kept with the answer, because the person is shown nothing.
+    pub(super) async fn read_made(&self, c: &Creation, inputs: &Value, at: &At<'_>) -> std::result::Result<Outcome, String> {
+        let now = self.whole(c).await?;
+        let name = &now.name;
+        let mut shown = json!({ "did": "read", "name": name });
+        let read = part(name, &now.content, number(inputs, "from_line"), number(inputs, "from_char"), None, at.room).map_or(format!("{name} is empty."), |p| { p.record(&mut shown, &now.content); p.said });
+        Ok(Outcome::done(read, shown).later(format!("You read {name}. Read it again before you change it.")))
     }
 
     pub(super) async fn show_made(&self, c: &Creation, inputs: &Value, at: &At<'_>) -> std::result::Result<Outcome, String> {

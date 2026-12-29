@@ -13,7 +13,7 @@ const NAMES: Record<What, [string, string]> = {
 const names = (what: string, n: number) => NAMES[what as What]?.[n === 1 ? 0 : 1] ?? ''
 
 const settings: Record<string, string> = {
-  theme: 'Theme', text_size: 'Text size', animation: 'Animate Nano', show_work: 'Show work while answering', effort_for_new_conversations: 'Effort for new chats',
+  theme: 'Theme', text_size: 'Text size', animation: 'Animate Nano', show_work: 'Show work while answering', show_versions: 'Show version history', effort_for_new_conversations: 'Effort for new chats',
   web_search_in_new_conversations: 'Web search in new chats', memory: 'Memory', memory_for_cloud_models: 'Memory for cloud models', look_in_other_conversations: 'Look in other conversations', automatic_updates: 'Automatic updates', model_for_new_conversations: 'Model for new chats',
 }
 const values: Record<string, string> = { on: 'On', off: 'Off', light: 'Light', dark: 'Dark', windows: 'Same as Windows', small: 'Small', medium: 'Medium', large: 'Large', low: 'Low', high: 'High', xhigh: 'X-High', max: 'Max' }

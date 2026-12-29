@@ -70,9 +70,8 @@ dialog.skill-dialog { width: 44rem; }
 .commands .item > small { flex: none; max-width: 40%; }
 
 /* in an answer */
-.used-skill { margin: -4px 0 0 12px; min-height: 2rem; font-size: .875rem; color: var(--mu); }
-.used-skill .quiet { margin-left: 6px; text-decoration: underline; text-underline-offset: 3px; }
-.used-skill .quiet:hover { color: var(--tx); }
+.step .quiet.without { flex: none; min-height: 1.75rem; margin-left: 2px; text-decoration: underline; text-underline-offset: 3px; }
+.step .quiet.without:hover { color: var(--tx); }
 .skill-card .field input, .skill-card .field textarea { width: 100%; }
 .skill-card .field { font-size: .9375rem; font-weight: 500; }
 .skill-card :is(input, textarea) { font-weight: 400; }
@@ -89,4 +88,4 @@ dialog.skill-dialog { width: 44rem; }
 [data-on='phone'] .skill-text { max-height: 45dvh; padding: 12px 14px; }
 [data-on='phone'] .commands .item > small { display: none; }
 [data-on='phone'] .commands > div { max-height: 34dvh; }
-[data-on='phone'] .used-skill { margin-left: 8px; min-height: 44px; }
+[data-on='phone'] .step .quiet.without { min-height: 44px; }

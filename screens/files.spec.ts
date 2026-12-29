@@ -1,7 +1,7 @@
 // The files of a project: the person opens them, and a model shows and changes them.
 
 import type { Page } from 'playwright/test'
-import { answer, ask, expect, test } from './run'
+import { answer, ask, expect, steps, test } from './run'
 
 const side = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 const about = (page: Page) => page.getByRole('complementary', { name: 'About this project' })
@@ -106,6 +106,23 @@ test('a model shows a file, changes it and saves it, and Undo takes that back', 
   await page.getByRole('button', { name: /Main chat/ }).first().click()
   await expect(card(page, 'roadmap.html')).toBeDisabled()
   await expect(card(page, 'roadmap.html')).toContainText('No longer in the project')
+})
+
+test('a file that a model only reads stays out of the chat', async ({ page, open }) => {
+  await open('strata')
+  await ship(page)
+  await ask(page, 'Use: read_project_file {"name":"notes.txt"}')
+  await finished(page)
+  await expect(answer(page).locator('.file-card')).toHaveCount(0)
+  await expect(panel(page).getByRole('heading', { name: 'notes.txt' })).toHaveCount(0)
+  await expect(await steps(page)).toContainText('Read notes.txt')
+
+  // one that is shown comes with the answer, and not while it is still being written
+  await ask(page, 'slowly Use: show_project_file {"name":"notes.txt"} then show_project_file {"name":"roadmap.html"}')
+  await expect(answer(page).locator('.step', { hasText: 'Showed you notes.txt' })).toBeVisible()
+  expect(await answer(page).locator('.file-card').count()).toBe(0)
+  await finished(page)
+  await expect(answer(page).locator('.file-card')).toHaveCount(2)
 })
 
 test('a change is asked for beside the file itself', async ({ page, open }) => {

@@ -4,6 +4,8 @@ const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`
 
 export const files = {
   /** Beside Nano and in the list of steps. */
+  reading: (name: string) => `Reading ${name || 'a file'}`,
+  read: (name: string) => `Read ${name}`,
   opening: (name: string) => `Opening ${name || 'a file'}`,
   showed: (name: string) => `Showed you ${name}`,
   notShown: 'Could not find the file',

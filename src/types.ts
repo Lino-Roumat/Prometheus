@@ -1,6 +1,6 @@
 // The shapes the core sends. They mirror the Rust ones in core/src.
 
-import type { Elsewhere, Held, Link, Told, Wanted } from './links/types'
+import type { Brought, Elsewhere, Held, Link, Told, Wanted } from './links/types'
 import type { Skill } from './skills/types'
 
 export type Place = 'local' | 'cloud'
@@ -38,13 +38,6 @@ export interface Chat {
   last: Message['state'] | null
   /** The person put it away. */
   archived: boolean
-}
-
-/** A thread that comes back with a question to the chat that gave it a job. No answer when it did not finish. */
-export interface Brought {
-  thread: string
-  name: string
-  answer: string | null
 }
 
 /** What the model could not read of the files. */
@@ -268,6 +261,8 @@ export interface Settings {
   instructions?: string
   aliases?: Record<string, string>
   expandWork?: boolean
+  /** The arrows that lead to older versions. On unless turned off. */
+  showVersions?: boolean
   theme?: 'light' | 'dark' | 'windows'
   size?: 'small' | 'medium' | 'large'
   animate?: boolean
