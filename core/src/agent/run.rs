@@ -200,6 +200,8 @@ impl Tool for Run {
         if ready.shown["copied"] == true {
             shown["copied"] = json!(true);
         }
+        // the copy is made, or its turn has come, and the program may take long
+        at.show(shown.clone());
         self.secrets.learn(&self.session.folder.root);
         let ready = tokio::task::spawn_blocking(move || runner.command(&program)).await;
         let started = ready.unwrap_or_else(|e| Err(Problem::new("cannot_run").detail(e.to_string()))).and_then(|c| self.session.programs.start(c));

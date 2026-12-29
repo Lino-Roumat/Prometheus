@@ -95,6 +95,7 @@ export const agentKinds: Record<string, Kind> = {
     mood: 'read',
     icon: 'read',
     now: (s) => t.reading(path(s)),
+    reads: (s) => t.reading(path(s)),
     line: line((s) => t.read(path(s))),
     together: (all) => t.readAll(paths(all)),
     more: more((s) => number(s, 'of') > 0 && t.readPart(number(s, 'from'), number(s, 'to'), number(s, 'of'))),

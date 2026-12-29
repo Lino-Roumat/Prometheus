@@ -26,6 +26,8 @@ pub struct Job {
     pub effort: String,
     /// How long it waited for the person, or for its turn at the model app. Neither is work.
     pub waited: Mutex<Duration>,
+    /// The other chats whose words are new to the model in its next round, for the screen.
+    pub hears: Mutex<Vec<String>>,
 }
 
 /// The model app, ready and ours to use.
@@ -43,6 +45,7 @@ enum Plan {
 
 impl Job {
     pub fn phase(&self, phase: Phase) {
+        let from = if phase == Phase::Reading { std::mem::take(&mut *self.hears.lock().unwrap()) } else { vec![] };
         let behind = {
             let mut all = self.all.running.lock().unwrap();
             let first = all.iter().find(|(id, r)| **id != self.chat && r.source == self.model.source && !matches!(r.phase, None | Some(Phase::Waiting)));
@@ -50,11 +53,12 @@ impl Job {
             if let Some(me) = all.get_mut(&self.chat) {
                 me.phase = Some(phase);
                 me.behind = behind.clone();
+                me.from = from.clone();
                 me.calling = None;
             }
             behind
         };
-        (self.all.tell)(Event::Phase { chat_id: self.chat.clone(), message_id: self.answer.clone(), phase, behind });
+        (self.all.tell)(Event::Phase { chat_id: self.chat.clone(), message_id: self.answer.clone(), phase, behind, from });
     }
 
     pub async fn run(mut self, stop: CancellationToken, draft: &Mutex<Draft>) {
@@ -293,6 +297,10 @@ impl Job {
         d.shown_js = (body_at + js_len(&body), thinking_at + js_len(&thinking));
         let thinking_ms = d.thinking_ms;
         drop(d);
+        // it writes now, so it has read them
+        if let Some(me) = self.all.running.lock().unwrap().get_mut(&self.chat) {
+            me.from.clear();
+        }
         (self.all.tell)(Event::Words {
             chat_id: self.chat.clone(),
             message_id: self.answer.clone(),

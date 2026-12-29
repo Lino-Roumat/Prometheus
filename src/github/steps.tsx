@@ -39,6 +39,8 @@ type Changed = keyof typeof t.changed
 type Part = 'talk' | 'changes' | 'checks'
 const part = (s: Step) => (field(s, 'part') ?? 'talk') as Part
 
+const reading = (s: Step) => (value(s, 'number') ? t.reading[part(s)](number(s, 'number')) : s.id ? t.reading.main : t.reading.any)
+
 export const githubKinds: Record<string, Kind> = {
   list_github: {
     mood: 'search',
@@ -50,7 +52,8 @@ export const githubKinds: Record<string, Kind> = {
   read_github: {
     mood: 'read',
     icon: 'read',
-    now: (s) => (value(s, 'number') ? t.reading[part(s)](number(s, 'number')) : s.id ? t.reading.main : t.reading.any),
+    now: reading,
+    reads: reading,
     line: line((s) => {
       const n = number(s, 'number')
       if (!n) return t.read.main

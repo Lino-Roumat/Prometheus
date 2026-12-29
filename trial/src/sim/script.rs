@@ -1,7 +1,7 @@
 //! What the pretend models say. A word in the last question chooses:
 //! "Write this:" gives back exactly what follows it.
 //! "slowly" writes for a few seconds, "code" writes a file, "break" loses the connection halfway,
-//! "endless" writes the same line again and again, "busy" is refused, "nothing" at the start gives an empty answer, "toolong" stops at the length limit.
+//! "leisurely" reads for two seconds before each round, "endless" writes the same line again and again, "busy" is refused, "nothing" at the start gives an empty answer, "toolong" stops at the length limit.
 //! "Use:" asks for tools, as in "Use: look_up {"word":"tides"} + look_up {"word":"moon"} then look_up {}",
 //! where "+" is at the same time and "then" is after reading what was found. It ends by saying what it found,
 //! or nothing at all if the question holds "silent". A tool after "cut" is asked for with too many words.
@@ -236,13 +236,14 @@ pub fn reply(state: &Shared, app: &str, b: Value, thinks: bool, format: fn(Line)
         return (StatusCode::TOO_MANY_REQUESTS, Json(json!({ "error": { "message": "Too many requests today" } }))).into_response();
     }
     let (lines, pause) = answer(&b, thinks, state);
+    let reads = Duration::from_millis(if last_question(&b).contains("leisurely") && !is_learning(&b) { 2000 } else { 0 });
     let writing = Writing::new(state.clone());
-    let parts = futures_util::stream::iter(lines).then(move |l| {
+    let parts = futures_util::stream::iter(lines).enumerate().then(move |(n, l)| {
         let _ = &writing;
         async move {
             // thinking is slow enough to be seen
             let pause = match l { Line::Think(_) => 40, Line::More(..) => 100, _ => pause };
-            tokio::time::sleep(Duration::from_millis(pause)).await;
+            tokio::time::sleep(Duration::from_millis(pause) + if n == 0 { reads } else { Duration::ZERO }).await;
             match l {
                 Line::Lost => Err(std::io::Error::other("lost")),
                 l => Ok(format(l)),
