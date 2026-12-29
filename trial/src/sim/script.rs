@@ -12,6 +12,7 @@
 //! "Tries: a | b | c" gives another answer each time it is asked with Max, see max.rs. What it asks for after
 //! "Review:" is asked for when it looks over its work.
 //! Asked what to remember, it answers with what follows "Learn this:", with a new line for each "|".
+//! In the system message, "Reply with only: " supplies the answer. The last such line wins.
 
 use super::{eyes, max, Shared, State};
 use axum::body::Body;
@@ -179,6 +180,12 @@ fn answer(b: &Value, thinks: bool, state: &Shared) -> (Vec<Line>, u64) {
     if is_learning(b) {
         let found = q.split_once("Learn this:").map_or("none", |(_, rest)| rest.lines().next().unwrap_or(""));
         return (vec![Line::Text(found.replace('|', "\n")), Line::End("stop")], if q.contains("ponder") { 1500 } else { 1 });
+    }
+    let system = &b["messages"][0];
+    if system["role"] == "system" {
+        if let Some(reply) = system["content"].as_str().unwrap_or_default().lines().rev().find_map(|s| s.strip_prefix("Reply with only: ")) {
+            return (vec![Line::Text(reply.into()), Line::End("stop")], 1);
+        }
     }
     let mut out = vec![];
     if thinks && q.contains("think hard") {

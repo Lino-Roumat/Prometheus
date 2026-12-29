@@ -265,6 +265,7 @@ export interface Found {
 }
 
 export interface Settings {
+  instructions?: string
   aliases?: Record<string, string>
   expandWork?: boolean
   theme?: 'light' | 'dark' | 'windows'
@@ -273,8 +274,7 @@ export interface Settings {
   model?: string
   effort?: Effort
   localMemory?: 'normal' | 'large' | 'largest'
-  /** Remember things. On unless turned off. */
-  memory?: boolean
+  memory?: boolean // Remember things. On unless turned off.
   /** Cloud models may read it. Off unless turned on. */
   memoryCloud?: boolean
   /** Before an answer in a project, look in its other chats. On unless turned off. */

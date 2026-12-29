@@ -35,6 +35,52 @@ fn sent(t: &Trial) -> Value {
 }
 
 #[tokio::test]
+async fn every_chat_gets_the_saved_instructions_before_the_projects() {
+    let mut t = Trial::new(&["ollama"]).await;
+    let words = "Keep it short.\nReply with only: Hello!";
+    t.call("set", json!({ "key": "instructions", "value": words })).await;
+    drop(t.app);
+    t.app = open(t.folder.path(), &t.world, &t.events);
+    assert_eq!(t.call("start", json!({})).await["settings"]["instructions"], words);
+    t.call("sources", json!({})).await;
+    t.connect_online().await;
+    for (app, model) in [("ollama", GEMMA), ("online", "openrouter::google/gemma-4-31b:free")] {
+        let chat = t.ask(None, model, "hi").await;
+        assert_eq!(t.done(&chat).await["body"], "Hello!");
+        let requests = t.world.state.questions(app);
+        let messages = &requests.last().unwrap()["messages"];
+        assert_eq!(messages[0]["content"].as_str().unwrap().matches(words).count(), 1);
+        assert_eq!(messages[1]["content"], "hi");
+    }
+
+    let p = project(&t, json!({ "name": "Sea", "instructions": "Reply with only: Ahoy!" })).await;
+    let (_, answer) = ask_in(&t, &p, GEMMA, "hi").await;
+    assert_eq!(answer["body"], "Ahoy!");
+    let messages = sent(&t);
+    let system = messages[0]["content"].as_str().unwrap();
+    assert!(system.split_once(words).unwrap().1.contains("Reply with only: Ahoy!"));
+}
+
+#[tokio::test]
+async fn clearing_instructions_restores_the_original_prompt_even_in_an_open_chat() {
+    let t = Trial::new(&["ollama"]).await;
+    let chat = t.ask(None, GEMMA, "hi").await;
+    t.done(&chat).await;
+    let original = sent(&t)[0].clone();
+    for words in ["Reply with only: Hello!", "", "  \n "] {
+        t.call("set", json!({ "key": "instructions", "value": words })).await;
+        t.ask(Some(&chat), GEMMA, "hi").await;
+        let answer = t.done(&chat).await;
+        if words.trim().is_empty() {
+            assert_eq!(sent(&t)[0], original);
+            assert_eq!(answer["body"], "You said: hi");
+        } else {
+            assert_eq!(answer["body"], "Hello!");
+        }
+    }
+}
+
+#[tokio::test]
 async fn its_instructions_and_files_reach_the_model_and_only_in_its_chats() {
     let t = Trial::new(&["ollama"]).await;
     let p = project(&t, json!({ "name": " Shader ", "about": "Water", "instructions": "Use plain words." })).await;

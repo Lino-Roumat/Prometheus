@@ -253,6 +253,13 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
     let memory = if tools.is_empty() { memory } else { memory.map(|m| m / 4 * 3) };
     // before the files, which measure how much room is left
     let facts = recall::add(&mut system.text, store, project.as_ref().map(|p| p.id.as_str()), model, memory, tools)?;
+    // Both local and online chats get these before project instructions and before files are fitted.
+    if let Some(serde_json::Value::String(words)) = store.setting("instructions")? {
+        let words = words.trim();
+        if !words.is_empty() {
+            system.text.push_str(&format!("\n\nThe person's instructions for every chat:\n{words}"));
+        }
+    }
     let files = project.as_ref().map(|p| project::Files::read(store, p, model)).transpose()?.unwrap_or_default();
     // a short "and the other one?" only makes sense with the question before it
     let asked: Vec<&str> = history.iter().rev().filter(|m| m.role == "user" && m.written_by.as_deref() != Some(ANSWERS)).take(2).map(|m| m.body.as_str()).collect();
