@@ -6,7 +6,7 @@ What gets built next in Prometheus, in which order, and by whom. Claude and Chat
 
 ## Where things stand
 
-As of 29 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3, 4 and 7.
+As of 29 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3, 4 and 7. Version 1.43.0 has steps 5 and 6.
 
 | Step | Who | State |
 | --- | --- | --- |
@@ -14,8 +14,8 @@ As of 29 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3
 | 2. Memory size of local models | Claude | Done, merged in #79 |
 | 3. Thinking levels that fit each model | Claude | Done, merged in #81 and #85 |
 | 4. A calmer chat | Claude | Done, merged in #84 |
-| 5. See what Prometheus is doing | Claude | Not started |
-| 6. Choose when Prometheus asks | Claude | Not started |
+| 5. See what Prometheus is doing | Claude | Done, merged in #87 |
+| 6. Choose when Prometheus asks | Claude | Done, merged in #88 |
 | 7. Your own instructions for every chat | ChatGPT | Done, merged in #83 |
 | 8 to 11 | Nobody yet | Not started |
 | **12. Word, Excel and PowerPoint in chat** | **ChatGPT** | **Build this now** |
