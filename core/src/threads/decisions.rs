@@ -118,14 +118,22 @@ pub(super) fn select(store: &Store, scope: &Scope, history: &[Message], given: &
         });
         // Keep a short, uninterrupted list together. When one choice changes only
         // the surviving clauses of the old message are allowed back in.
-        if facts.len() == all && all > 0 && body.len() <= 320 {
-            let mut rest = body.clone();
-            for (_, range) in &facts {
-                rest.replace_range(range.clone(), "");
-            }
-            if split(&rest).iter().all(|(_, w)| matches!(w.as_str(), "for" | "the" | "game" | "and" | "pour" | "le" | "jeu" | "et" | "la")) {
-                facts.truncate(1);
-                facts[0].1 = 0..body.len();
+        if facts.len() == all && all > 0 {
+            let first = facts[all - 1].1.start;
+            let last = facts[0].1.end;
+            let stops = ['.', '!', '?', '\n', ';'];
+            let start = body[..first].rfind(stops).map_or(0, |i| i + 1);
+            let end = body[last..].find(stops).map_or(body.len(), |i| last + i + 1);
+            if end - start <= 320 {
+                let mut rest = body[start..end].to_string();
+                for (_, range) in &facts {
+                    rest.replace_range(range.start - start..range.end - start, "");
+                }
+                let joins = ["for", "the", "game", "and", "pour", "le", "jeu", "et", "la", "make", "instead", "correction", "actually", "now"];
+                if split(&rest).iter().all(|(_, w)| joins.contains(&w.as_str())) {
+                    facts.truncate(1);
+                    facts[0].1 = start..end;
+                }
             }
         }
         for (_, at) in facts {

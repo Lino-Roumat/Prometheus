@@ -152,9 +152,15 @@ impl Store {
 
     /// What counts in a chat of this project, or in a chat without one. Newest first.
     pub fn facts_for(&self, project_id: Option<&str>) -> Result<Vec<Memory>> {
+        // A project fact learned from a chat must not provide a second route around
+        // sharing or archiving. Keep manually managed facts independent of chat history.
+        let across = project_id.is_some() && self.looks_across()?;
         let db = self.db();
-        let mut q = db.prepare(&format!("SELECT {COLUMNS} FROM memories WHERE project_id IS NULL OR project_id = ?1 ORDER BY learned_at DESC, rowid DESC"))?;
-        let rows = q.query_map([project_id], read)?.collect::<rusqlite::Result<_>>()?;
+        let mut q = db.prepare_cached(&format!("SELECT {COLUMNS} FROM memories
+            WHERE project_id IS NULL OR (project_id = ?1 AND (by_person = 1 OR (?2 AND EXISTS (
+                SELECT 1 FROM chats c WHERE c.id = memories.chat_id AND c.archived = 0 AND c.project_id = ?1
+            )))) ORDER BY learned_at DESC, rowid DESC"))?;
+        let rows = q.query_map(params![project_id, across], read)?.collect::<rusqlite::Result<_>>()?;
         Ok(rows)
     }
 
@@ -249,7 +255,11 @@ impl Store {
                     if *kind == Kind::Project && project_id.is_none() {
                         continue;
                     }
-                    let m = Memory { id: new_id(), kind: *kind, project_id, text: tidy(text)?, chat_id: Some(chat.clone()), by_person: false, learned_at: now() };
+                    let text = tidy(text)?;
+                    if tx.query_row("SELECT EXISTS(SELECT 1 FROM memories WHERE project_id IS ?1 AND kind = ?2 AND text = ?3 COLLATE NOCASE)", params![project_id, kind, text], |r| r.get::<_, bool>(0))? {
+                        continue;
+                    }
+                    let m = Memory { id: new_id(), kind: *kind, project_id, text, chat_id: Some(chat.clone()), by_person: false, learned_at: now() };
                     insert(&tx, &m)?;
                     ("saved", m.id, m.project_id, None)
                 }

@@ -122,6 +122,13 @@ async fn a_project_fact_stays_in_its_project_and_goes_with_it() {
 
     let inside = system(&t, "ollama", GEMMA, Some(&p)).await;
     assert!(inside.contains("About this project:\n- The water stays calm.") && inside.contains("You use Windows."));
+    t.call("set", json!({ "key": "lookAcross", "value": false })).await;
+    assert!(!system(&t, "ollama", GEMMA, Some(&p)).await.contains("The water stays calm."));
+    t.call("set", json!({ "key": "lookAcross", "value": true })).await;
+    t.call("change_chat", json!({ "id": id, "archived": true })).await;
+    assert!(!system(&t, "ollama", GEMMA, Some(&p)).await.contains("The water stays calm."));
+    t.call("change_chat", json!({ "id": id, "archived": false })).await;
+    assert!(system(&t, "ollama", GEMMA, Some(&p)).await.contains("The water stays calm."));
     let outside = system(&t, "ollama", GEMMA, None).await;
     assert!(!outside.contains("calm") && outside.contains("You use Windows."));
 
