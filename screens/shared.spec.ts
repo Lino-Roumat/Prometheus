@@ -30,6 +30,6 @@ test('an answer in a project shows which other conversations it knew of, and lea
   await expect(look).toBeChecked()
   await look.click()
   await expect(look).not.toBeChecked()
-  await expect(page.getByText('Off. In a project, a model only looks')).toBeVisible()
+  await expect(page.getByText('Off. Project conversations are not searched for context.')).toBeVisible()
   await expect(box(page)).toHaveCount(0)
 })

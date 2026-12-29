@@ -26,6 +26,7 @@ function Recent({ chat }: { chat: Chat }) {
 
 /** Where a new chat starts, with the last ones above the message box. */
 export function PhoneHome() {
+  const across = useApp((s) => s.settings.lookAcross !== false)
   const all = useApp((s) => listed(s).chats)
   const place = useApp((s) => chosenModel(s)?.place)
   const project = useApp((s) => projectOf(s, s.projectId))
@@ -33,7 +34,7 @@ export function PhoneHome() {
   if (project) {
     return (
       <>
-        <div className="phone-page phone-home"><div className="hello"><h1>{text.threads.newTitle}</h1><p className="muted">{text.threads.newAbout}</p></div></div>
+        <div className="phone-page phone-home"><div className="hello"><h1>{text.threads.newTitle}</h1><p className="muted">{across ? text.threads.newAbout : text.memory.acrossOff}</p></div></div>
         <div className="dock"><Composer key={project.id} projectId={project.id} placeholder={text.threads.newPlaceholder} /></div>
       </>
     )

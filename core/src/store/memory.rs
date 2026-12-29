@@ -300,3 +300,33 @@ impl Store {
         Ok(())
     }
 }
+
+#[test]
+fn failed_receipts_roll_back_the_fact_and_the_claim() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("memory.db")).unwrap();
+    store.db().execute_batch("INSERT INTO chats(id,title,effort,created_at,updated_at) VALUES ('c','Chat','off',1,1);
+        INSERT INTO messages(id,chat_id,parent_id,role,body,state,created_at) VALUES
+        ('q','c',NULL,'user','Remember my boat','done',1),('a','c','q','assistant','','running',2),
+        ('q2','c','a','user','Forget my boat','done',3),('a2','c','q2','assistant','','running',4);").unwrap();
+    let fail = "CREATE TRIGGER stop_receipt BEFORE INSERT ON memory_steps BEGIN SELECT RAISE(ABORT,'full'); END;";
+    let save = [Lesson::Save { kind: Kind::You, text: "You own a boat.".into() }];
+    store.db().execute_batch(fail).unwrap();
+    let claim = ["q".to_string()];
+    assert!(store.learn("a", &claim, &save).is_err());
+    assert!(store.memories().unwrap().is_empty());
+    assert!(step_of(&store.db(), "a").unwrap().is_none());
+    store.db().execute_batch("DROP TRIGGER stop_receipt").unwrap();
+    assert!(store.learn("a", &claim, &save).unwrap());
+    assert!(!store.learn("a", &claim, &save).unwrap());
+    let saved = store.memories().unwrap();
+    let forget = [Lesson::Forget { old: saved[0].clone() }];
+    store.db().execute_batch(fail).unwrap();
+    let second = ["q2".to_string()];
+    assert!(store.learn("a2", &second, &forget).is_err());
+    assert_eq!(store.memories().unwrap(), saved);
+    assert!(step_of(&store.db(), "a2").unwrap().is_none());
+    store.db().execute_batch("DROP TRIGGER stop_receipt").unwrap();
+    assert!(store.learn("a2", &second, &forget).unwrap());
+    assert!(store.memories().unwrap().is_empty());
+}

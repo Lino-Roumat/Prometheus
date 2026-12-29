@@ -292,3 +292,21 @@ async fn archived_decisions_leave_both_replayed_and_new_questions() {
     assert_eq!(g.t.done(&local).await["found"], json!([]));
     assert!(tool(&sent(&g.t, "strata"), "search_conversations").is_none());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn separate_games_require_a_choice_not_a_correction() {
+    let g = Game::new().await;
+    for text in ["Game Forest: Character A is yellow.", "Game Ocean: Character A is blue."] {
+        let a = g.with(QWEN, false, text).await;
+        g.t.done(&a).await;
+    }
+    let b = g.with(QWEN, false, COLOURS).await;
+    g.t.done(&b).await;
+    let read = question(&sent(&g.t, "strata"));
+    assert!(read.contains("Game Ocean") && read.contains("Game Forest") && read.contains("ask which one"), "{read}");
+    assert!(!read.contains("yellow") && !read.contains("blue"), "{read}");
+    let c = g.with(QWEN, false, "What color is Character A in Forest?").await;
+    g.t.done(&c).await;
+    let picked = question(&sent(&g.t, "strata"));
+    assert!(picked.contains("yellow") && !picked.contains("blue"), "{picked}");
+}
