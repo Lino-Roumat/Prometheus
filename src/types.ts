@@ -1,7 +1,7 @@
 // The shapes the core sends. They mirror the Rust ones in core/src.
 
 import type { FileInfo } from './files/types'
-import type { Brought, Elsewhere, Held, Link, Told, Wanted } from './links/types'
+import type { Brought, Elsewhere, Held, Told, Wanted } from './links/types'
 import type { Skill } from './skills/types'
 
 export type { FileInfo, ZipFiles } from './files/types'

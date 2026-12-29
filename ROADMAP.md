@@ -17,7 +17,8 @@ As of 29 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3
 | 5. See what Prometheus is doing | Claude | Not started |
 | 6. Choose when Prometheus asks | Claude | Not started |
 | 7. Your own instructions for every chat | ChatGPT | Done, merged in #83 |
-| 8 to 11 | Nobody yet | Not started |
+| 8. Crafts and project files, clearly apart | Claude | Pull request open |
+| 9 to 11 | Nobody yet | Not started |
 | **12. Word, Excel and PowerPoint in chat** | **ChatGPT** | **Build this now** |
 | 13 to 25 | Nobody yet | Not started |
 | Games, connectors, phone app | Nobody | Wait. Lino decides first what they should be |

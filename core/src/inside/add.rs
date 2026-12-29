@@ -180,7 +180,7 @@ impl Tool for Add {
         let or = |words: &str| if own { String::new() } else { words.to_string() };
         ToolSpec {
             name: super::ADD,
-            about: format!("Makes something new in Prometheus when the person asks for it. conversation: a new one in their list, which is answered there by itself. project: an empty one. file: a text file among the files of a project, only when the person asks to save or add it there. What you make for them goes into your answer, not here: that is a craft and is kept by itself. skill: a way of doing one kind of task that the person wants to keep, such as when they say \"save this as a skill\". They see it first and save it themselves.{}", or(" memory: a fact to remember in every conversation.")),
+            about: format!("Makes something new in Prometheus when the person asks for it. conversation: a new one in their list, which is answered there by itself. project: an empty one. file: a text file in a project, only when the person asks to save it there. Otherwise write it in your answer. skill: a way of doing one kind of task that the person wants to keep, such as when they say \"save this as a skill\". They see it first and save it themselves.{}", or(" memory: a fact to remember in every conversation.")),
             inputs: json!({ "type": "object", "properties": {
                 "what": { "type": "string", "enum": if own { &KINDS[..4] } else { &KINDS[..] } },
                 "name": { "type": "string", "description": format!("What it is called.{}", or(" Leave out for memory.")) },
