@@ -5,10 +5,12 @@ mod hub;
 mod launch;
 mod llamacpp;
 mod lmstudio;
+mod named;
 mod ollama;
 mod online;
 mod size;
 mod strata;
+mod vllm;
 
 pub use hub::{Hub, Source, Status};
 pub use online::{Preset, PRESETS};
@@ -49,7 +51,7 @@ pub struct Model {
     /// The reasoning efforts it offers, lowest first. Empty when there is nothing to choose.
     pub efforts: Vec<String>,
     /// What Max uses. None when that is the highest of those.
-    #[serde(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top: Option<String>,
     /// How much text it can hold at once, in tokens. None when the app does not say.
     pub memory: Option<u64>,
@@ -63,6 +65,9 @@ pub struct Model {
     pub loaded: bool,
     #[serde(default)]
     pub free: bool,
+    /// vLLM runs it, which turns thinking on and off in its own way.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub vllm: bool,
 }
 
 /// What was found when looking at an app.
@@ -193,6 +198,7 @@ impl Model {
             wanted: None,
             loaded: false,
             free: true,
+            vllm: false,
         }
     }
 

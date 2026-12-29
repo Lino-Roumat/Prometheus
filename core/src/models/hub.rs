@@ -76,10 +76,14 @@ impl Hub {
             }
         }
         for s in self.store.services()? {
-            let models = self.store.chosen_models(&s.id)?;
+            let models = self.chosen(&s)?;
             out.push(Source { place: online::place(&s), id: s.id, kind: s.kind, name: s.name, status: Status::Ready, problem: None, models, added: true });
         }
         Ok(out)
+    }
+
+    fn chosen(&self, s: &Service) -> Result<Vec<Model>> {
+        Ok(self.store.chosen_models(&s.id)?.into_iter().map(|m| online::renewed(s, m)).collect())
     }
 
     fn describe(&self, app: &dyn App, look: Look) -> Result<Source> {
@@ -110,7 +114,7 @@ impl Hub {
         let (source, id) = key.split_once("::").ok_or_else(gone)?;
         let known: Vec<Model> = match self.app(source) {
             Some(_) => self.store.setting(&format!("seen:{source}"))?.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default(),
-            None => self.store.chosen_models(source)?,
+            None => self.chosen(&self.service(source).map_err(|_| gone())?)?,
         };
         Ok(known.into_iter().find(|m| m.id == id).ok_or_else(gone)?.sized(Size::chosen(&self.store)?))
     }
@@ -190,7 +194,14 @@ impl Hub {
 
     pub async fn offered(&self, id: &str) -> Result<Vec<Model>> {
         let s = self.service(id)?;
-        online::offered(&s, self.secrets.get(id)?.as_deref()).await.map_err(|p| p.app(&s.name))
+        let models = online::offered(&s, self.secrets.get(id)?.as_deref()).await.map_err(|p| p.app(&s.name))?;
+        // what the chosen ones can do may have changed since
+        for old in self.store.chosen_models(id)? {
+            if let Some(m) = models.iter().find(|m| m.id == old.id && **m != old) {
+                self.store.choose_model(id, m, true)?;
+            }
+        }
+        Ok(models)
     }
 
     pub fn disconnect(&self, id: &str) -> Result<()> {
