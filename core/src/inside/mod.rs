@@ -5,6 +5,8 @@
 //! - `change.rs`: a name, a setting, a model. `settings.rs` lists the settings, `newest.rs` gets a new version.
 //! - `remove.rs`: archiving and deleting. The person sees the list first and decides.
 //!
+//! For conversations the person chose in Settings when they are asked, see `threads/asks.rs`.
+//!
 //! What can be taken back is done at once, and `back.rs` takes it back. What can't, or would send words of the
 //! person to a service online, is asked first. So is what every later answer follows, because a web page could have
 //! told the model to write it: new instructions for a project that is there, and a fact from a model online. What only
@@ -189,9 +191,14 @@ impl Inside {
         one_of("model", &all, name, |(shown, m)| (&m.key, shown)).map(|(_, m)| m.clone())
     }
 
+    /// Whether words of this conversation would leave the PC with that model, and didn't before.
+    fn leaves(&self, to: &Model) -> bool {
+        !self.cloud() && to.place == Place::Cloud
+    }
+
     /// Asks before what stays on this PC goes to a service online, unless that is where it goes already.
     async fn may_leave(&self, to: &Model, shown: &Value, at: &At<'_>) -> std::result::Result<(), Outcome> {
-        if self.cloud() || to.place == Place::Local {
+        if !self.leaves(to) {
             return Ok(());
         }
         self.asks(json!({ "what": "to_cloud", "model": to.name, "service": to.source_name }), shown, at).await

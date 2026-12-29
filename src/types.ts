@@ -259,6 +259,8 @@ export interface Found {
   updatedAt?: number
 }
 
+export type AskFirst = 'never' | 'create_and_delete' | 'always'
+
 export interface Settings {
   instructions?: string
   aliases?: Record<string, string>
@@ -276,6 +278,8 @@ export interface Settings {
   memoryCloud?: boolean
   /** Before an answer in a project, look in its other chats. On unless turned off. */
   lookAcross?: boolean
+  /** Before a model creates, deletes or writes to chats. See core/src/threads/asks.rs. */
+  askFirst?: AskFirst
   /** Web search in new chats. On unless turned off. */
   web?: boolean
   /** New versions come by themselves. They do unless turned off. */

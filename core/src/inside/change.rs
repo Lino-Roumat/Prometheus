@@ -7,6 +7,7 @@ use super::{broke, finish, kind, themselves, with, Did, Inside};
 use crate::models::Place;
 use crate::problem::Problem;
 use crate::store::{ChatChange, CreationMark, Project, ProjectChange};
+use crate::threads::asks::looser;
 use crate::tools::{At, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -243,8 +244,15 @@ impl Change {
             if s.now(store).map_err(broke)? == readable {
                 return Ok((format!("{} is {readable} already.", s.name), with(&shown, json!({ "same": true }))));
             }
-            if (s.name == settings::CLOUD || s.key == "updates") && value == json!(true) {
-                if let Err(no) = me.asks(json!({ "what": if s.key == "updates" { "automatic_updates" } else { "memory_cloud" } }), &shown, at).await {
+            // what lets a model or a service do more is the person's to allow
+            let ask = match s.name {
+                settings::CLOUD if value == json!(true) => Some("memory_cloud"),
+                "automatic_updates" if value == json!(true) => Some("automatic_updates"),
+                settings::ASKS if looser(&s.now(store).map_err(broke)?, &readable) => Some("ask_less"),
+                _ => None,
+            };
+            if let Some(ask) = ask {
+                if let Err(no) = me.asks(json!({ "what": ask }), &shown, at).await {
                     refused = Some(no);
                     return Err(String::new());
                 }

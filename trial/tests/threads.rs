@@ -104,7 +104,8 @@ async fn a_thread_can_be_given_more_to_do() {
     let main = g.share(&[("Act one", "Write this: The hero leaves home.")], json!({ "yes": true })).await;
     g.answered(&main, 2).await;
     let first = g.id("Act one").await;
-    g.share(&[("act one", "Write this: The hero takes a boat.")], json!({ "yes": true })).await;
+    // it is there already, so nobody is asked
+    g.main(&give(&[("act one", "Write this: The hero takes a boat.")])).await;
     let all = g.answered(&main, 4).await;
     assert_eq!(all[6]["brings"][0]["thread"], json!(first));
     assert!(all[7]["body"].as_str().unwrap().contains("The hero takes a boat."));

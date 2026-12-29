@@ -21,7 +21,7 @@ const own = text.did.ask
 
 /** What the core sends with a step that asks. */
 export interface Asked {
-  what: 'to_cloud' | 'automatic_updates' | 'memory_cloud' | 'instructions' | 'remember' | 'readOutside' | 'changeOutside' | 'secret' | 'delete' | 'run' | 'pull_request' | 'comment' | 'merge' | 'create_repo' | 'change_repo'
+  what: 'to_cloud' | 'new_chat' | 'tell' | 'ask_less' | 'automatic_updates' | 'memory_cloud' | 'instructions' | 'remember' | 'readOutside' | 'changeOutside' | 'secret' | 'delete' | 'run' | 'pull_request' | 'comment' | 'merge' | 'create_repo' | 'change_repo'
   path?: string
   folder?: boolean
   undo?: boolean
@@ -35,6 +35,10 @@ export interface Asked {
   /** For a chat that would go on with a model that runs online. */
   model?: string
   service?: string
+  /** The project a new chat goes into. */
+  project?: string | null
+  /** Who would hear what a model tells other chats. */
+  names?: string[]
   /** What a remembered fact says until now. */
   before?: string
   /** For what goes to GitHub: see src/github/ask.tsx. */
@@ -78,6 +82,19 @@ function lookOf(s: Step, a: Asked, m: Message): Look {
       const why = (first ? own.toCloudNew : own.toCloudWhy)(a.model ?? '', a.service ?? '')
       return { icon: 'globe', title: own.toCloud, why, yes: own.toCloudYes, facts: [[own.model, a.model ?? ''], ...(first ? [[own.first, first] as [string, string]] : [])] }
     }
+    case 'new_chat': {
+      const name = namesOf(s)[0]
+      const facts: [string, ReactNode][] = [[own.first, field(s, 'text')], [own.model, a.model ?? '']]
+      if (a.project) facts.unshift([own.project, a.project])
+      if (name) facts.unshift([own.chatName, name])
+      return { icon: 'speech', title: own.newChat, why: own.newChatWhy, yes: own.newChatYes, no: own.notNow, facts }
+    }
+    case 'tell': {
+      const to = a.names ?? []
+      return { icon: 'speech', title: own.tell(to.length), why: own.tellWhy, yes: own.tellYes, no: own.notNow, facts: [[own.tellTo, to.join(', ')], [own.tellWhat, field(s, 'message')]] }
+    }
+    case 'ask_less':
+      return { icon: 'speech', title: own.askLess, why: own.askLessWhy(field(s, 'to') ?? ''), yes: own.askLessYes, no: own.askLessNo, facts: [] }
     case 'automatic_updates':
       return { icon: 'globe', title: own.autoTitle, why: own.autoWhy, yes: own.autoYes, no: own.autoNo, facts: [] }
     case 'memory_cloud':

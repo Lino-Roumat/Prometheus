@@ -1,11 +1,12 @@
 //! Archiving and deleting. The person sees what it is about and decides, and can leave some of it out.
 
 use super::back::{bring, Back};
-use super::names::{all_of, mark, one_of, plain};
+use super::names::{all_of, is_named, mark, one_of, plain};
 use super::{broke, finish, kind, with, Inside};
 use crate::events::Event;
 use crate::problem::Result;
 use crate::store::{Chat, ChatChange, CreationMark, Memory, Project, ProjectChange};
+use crate::threads::asks::Deed;
 use crate::tools::{At, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -64,8 +65,9 @@ fn names(inputs: &Value) -> Vec<String> {
 }
 
 impl Remove {
-    /// Finds everything that was named. What isn't there is told to the model, and the rest goes on.
-    async fn find(&self, what: &str, how: How, inputs: &Value) -> std::result::Result<(Vec<Line>, Vec<String>), String> {
+    /// Finds everything that was named. What isn't there is told to the model, and the rest goes on. `free` when nobody
+    /// is asked before it goes.
+    async fn find(&self, what: &str, how: How, free: bool, inputs: &Value) -> std::result::Result<(Vec<Line>, Vec<String>), String> {
         let me = &self.0;
         let wanted = names(inputs);
         let (mut found, mut wrong): (Vec<Line>, Vec<String>) = (vec![], vec![]);
@@ -82,7 +84,10 @@ impl Remove {
                 };
                 for n in &wanted {
                     match me.chat(n) {
+                        // nobody looks over it, so a name that is only close isn't enough
+                        Ok(c) if free && c.id != me.chat && !is_named(&c.id, &c.title, n) => add(Err(format!("Close to \"{}\": \"{}\". Give its name exactly.", n.trim(), c.title))),
                         Ok(c) => add(say(c)),
+                        Err(e) if free => add(Err(e)),
                         // the person chooses from the list, so all that fit go in
                         Err(e) => match all_of("conversation", &me.but_this(me.chats().map_err(broke)?.0, n), n, |c| (&c.id, &c.title)) {
                             Ok(several) => several.into_iter().filter(|c| how == How::Delete || c.archived == (how == How::BringBack)).for_each(|c| add(say(c.clone()))),
@@ -133,6 +138,11 @@ impl Remove {
         Ok((found, wrong))
     }
 
+    /// Whether conversations go without a question.
+    fn free(&self) -> bool {
+        self.0.store().asks().is_ok_and(|a| !a.before(Deed::Delete))
+    }
+
     /// Whether this very conversation goes when that does.
     fn holds_me(&self, what: &str, line: &Line) -> bool {
         let me = &self.0;
@@ -177,7 +187,7 @@ impl Tool for Remove {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "remove_from_prometheus",
-            about: "Archives or deletes conversations, projects, creations, files of a project, skills or remembered facts, or disconnects a connector. Only when the person asked for it. They see the list first and decide, so call it right away with everything they mean, and don't ask them yourself.".into(),
+            about: format!("Archives or deletes conversations, projects, creations, files of a project, skills or remembered facts, or disconnects a connector. Only when the person asked for it. They see the list first and decide, so call it right away with everything they mean, and don't ask them yourself.{}", if self.free() { " Only conversations go at once, without that list: look for their exact names first, and name no others." } else { "" }),
             inputs: json!({ "type": "object", "properties": {
                 "what": { "type": "string", "enum": KINDS },
                 "names": { "type": "array", "items": { "type": "string" }, "description": "The exact names of all of them. memory: the facts as they are, or \"everything\"." },
@@ -209,7 +219,8 @@ impl Tool for Remove {
             }
             how = How::Delete;
         }
-        let (mut lines, wrong) = match self.find(what, how, &inputs).await {
+        let free = how != How::BringBack && what == "conversation" && self.free();
+        let (mut lines, wrong) = match self.find(what, how, free, &inputs).await {
             Ok(f) => f,
             Err(said) => return finish(Err(said), shown),
         };
@@ -223,7 +234,7 @@ impl Tool for Remove {
         }
         let list = |lines: &[Line]| lines.iter().map(|l| format!("\"{}\"", l.name)).collect::<Vec<_>>().join(", ");
         let shown = with(&shown, json!({ "how": how.word(), "names": lines.iter().map(|l| &l.name).collect::<Vec<_>>() }));
-        if how != How::BringBack {
+        if how != How::BringBack && !free {
             let mut question = shown.clone();
             let items: Vec<Value> = lines.iter().map(|l| json!({ "name": l.name, "about": l.about, "mark": mark(&l.id) })).collect();
             question["ask"] = json!({ "what": "remove", "items": items, "here": lines.iter().any(|l| self.holds_me(what, l)) });

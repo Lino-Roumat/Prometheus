@@ -52,6 +52,7 @@ async fn a_local_memory_result_is_not_replayed_to_a_cloud_model() {
 #[tokio::test(flavor = "multi_thread")]
 async fn undo_keeps_an_edited_first_turn() {
     let t = Trial::new(&["strata"]).await;
+    t.call("set", json!({"key":"askFirst","value":"never"})).await;
     let chat = t.ask(None, QWEN, r#"Use: add_to_prometheus {"what":"conversation","text":"Hello"}"#).await;
     let step = t.done(&chat).await["steps"][0].clone();
     let id = step["shown"]["go"]["chat"].as_str().unwrap();
@@ -66,6 +67,7 @@ async fn undo_keeps_an_edited_first_turn() {
 #[tokio::test]
 async fn undo_keeps_a_chat_with_another_answer() {
     let t = Trial::new(&["strata"]).await;
+    t.call("set", json!({"key":"askFirst","value":"never"})).await;
     let chat = t.ask(None, QWEN, r#"Use: add_to_prometheus {"what":"conversation","text":"Hello"}"#).await;
     let step = t.done(&chat).await["steps"][0].clone();
     let id = step["shown"]["go"]["chat"].as_str().unwrap();
