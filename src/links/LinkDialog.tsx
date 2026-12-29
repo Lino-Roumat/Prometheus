@@ -5,7 +5,6 @@ import { ICONS, titleOf, whatIs } from '../panel/Card'
 import { projectOf } from '../projects/state'
 import { attempt, useApp } from '../store'
 import { text } from '../text'
-import { nameOf } from '../threads/state'
 import type { Chat, FileInfo } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
 import { Dialog, FindBox } from '../ui/parts'
@@ -36,7 +35,7 @@ function useCreationRows(here: string | null): { rows: Row[]; looking: boolean }
   const where = useWhere()
   const row = (c: Creation): Row => {
     const chat = chats.find((x) => x.id === c.chatId)
-    const about = [whatIs(c.item), c.inFiles ? c.inFiles !== here && projects.find((p) => p.id === c.inFiles)?.name : where(chat, here), chat && (chat.main && chat.projectId !== here ? undefined : nameOf(chat))].filter(Boolean).join(', ')
+    const about = [whatIs(c.item), c.inFiles ? c.inFiles !== here && projects.find((p) => p.id === c.inFiles)?.name : where(chat, here), chat?.title].filter(Boolean).join(', ')
     return { id: c.item.id, icon: ICONS[c.item.kind], name: titleOf(c.item), about, at: c.at, projectId: c.inFiles ?? chat?.projectId ?? null, link: () => call<FileInfo>('link_creation', copyOf(c)) }
   }
   return { rows: all.map(row), looking }
@@ -46,8 +45,7 @@ function useChatRows(here: string | null, chatId?: string): { rows: Row[]; looki
   const chats = useApp((s) => s.chats)
   const where = useWhere()
   const rows = chats.filter((c) => c.id !== chatId && !c.archived).map((c): Row => {
-    // the main chat bears the name of its project
-    const about = c.main ? text.threads.main : where(c, here) ?? ''
+    const about = where(c, here) ?? ''
     return { id: c.id, icon: 'speech', name: c.title, about, at: c.updatedAt, projectId: c.projectId, link: () => call<FileInfo>('link_chat', { id: c.id }) }
   })
   return { rows: rows.sort((a, b) => b.at - a.at), looking: false }

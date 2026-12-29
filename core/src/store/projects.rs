@@ -1,6 +1,6 @@
-use super::{files, new_id, now, search, FileInfo, Store};
+use super::{files, new_id, now, FileInfo, Store};
 use crate::problem::{Problem, Result};
-use rusqlite::{params, Connection, OptionalExtension, Row};
+use rusqlite::{params, Connection, Row};
 use serde::{Deserialize, Serialize};
 
 /// A repository on GitHub that a project's folder is a copy of.
@@ -147,14 +147,6 @@ impl Store {
              archived = coalesce(?10, archived), updated_at = CASE WHEN ?8 THEN ?9 ELSE updated_at END WHERE id = ?1",
             params![id, name(c), trimmed(&c.about), trimmed(&c.instructions), c.icon, c.colour, c.pinned, work, now(), c.archived],
         )?;
-        // its main chat goes by the name of the project
-        if let Some(name) = name(c) {
-            let main: Option<String> = db.query_row("SELECT id FROM chats WHERE project_id = ?1 AND main = 1", [id], |r| r.get(0)).optional()?;
-            if let Some(chat) = main {
-                db.execute("UPDATE chats SET title = ?2 WHERE id = ?1", params![chat, name])?;
-                search::index_title(&db, &chat, name)?;
-            }
-        }
         load(&db, id)
     }
 

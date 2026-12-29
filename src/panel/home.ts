@@ -1,4 +1,3 @@
-import { nameOf } from '../threads/state'
 import { useApp } from '../store'
 import { text } from '../text'
 import type { Chat } from '../types'
@@ -14,5 +13,5 @@ export function useHome(item: Item | null): Chat | undefined {
 /** What to call it in a question, so that a model doesn't take another one with the same name. */
 export function useAsked(item: Item): string {
   const home = useHome(item)
-  return home ? text.panel.of(titleOf(item), nameOf(home)) : titleOf(item)
+  return home ? text.panel.of(titleOf(item), home.title) : titleOf(item)
 }

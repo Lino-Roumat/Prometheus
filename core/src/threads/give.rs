@@ -26,18 +26,27 @@ const LONG: usize = 2000;
 /// can lead to more work, so without this it could go on for ever.
 const ALONE: usize = 24;
 
-const HINT: &str = "This is the main chat of the project: here the person says what they want, and larger work is done in threads. When they want something made of several parts, such as acts, chapters, pages, topics or options to compare, don't write those parts here, not even as a first draft. Call start_threads right away with one thread for each part, all in one call: {then}. The same when they ask for threads or agents. Questions, small talk and single pieces of work you answer yourself, right here.";
-
-/// For a thread the person started.
+/// For a conversation the person started.
 const OWN: &str = "The work of this chat you do yourself, right here, also when it has a few parts, such as a plan, an outline or a scene. But when the person wants several long texts, such as the chapters of a guide or a book, don't write those here: call start_threads right away with one thread for each text, all in one call. The same when the person asks for threads or agents.";
 const OWN_ASKS: &str = " They see that list and decide, and if they say no, you do all of it here.";
 
-/// For a thread that was given a job. That was already cut to size, and while it waits for a yes, everyone waits.
+/// For a thread, and for any chat while it is on a job. That was already cut to size, and while it waits for a yes, everyone waits.
 const GIVEN: &str = "Do all of the job of this chat yourself, right here, also when it has several parts. The threads the person asked for before are at work already, and this chat is one of them. Call start_threads only when the job itself says in so many words to use threads or agents, or the person does so after it: then one thread for each part, all in one call.";
 const GIVEN_ASKS: &str = " The person sees that list and decides, and if they say no, you do all of it here.";
 
 /// Small models would rather guess than ask, and a guess costs the work of every thread.
 const UNKNOWN: &str = " This project is new and says nothing yet about what it is. When the person wants work on something of theirs and doesn't say what it is about, start nothing and write no draft: ask them first, with ask_person.";
+
+/// Whether a question has this title in it. One word alone, such as "Music", means the conversation only in quotes.
+fn calls(question: &str, title: &str) -> bool {
+    let (question, title) = (question.to_lowercase(), title.trim().to_lowercase());
+    let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    let one = !title.contains(char::is_whitespace);
+    !title.is_empty() && question.match_indices(&title).any(|(at, _)| {
+        let (before, after) = (question[..at].chars().next_back(), question[at + title.len()..].chars().next());
+        if one { before.is_some_and(|c| "\"'“„«‘".contains(c)) && !word(after) } else { !word(before) && !word(after) }
+    })
+}
 
 pub struct Give {
     pub all: Answers,
@@ -45,6 +54,8 @@ pub struct Give {
     pub chat: Chat,
     pub model: Model,
     pub effort: String,
+    /// Another chat waits for this answer.
+    pub on_job: bool,
 }
 
 #[derive(Deserialize)]
@@ -96,12 +107,12 @@ fn names<'a>(all: impl IntoIterator<Item = &'a Line>) -> String {
 }
 
 impl Give {
-    /// Neither the project nor this chat says what the work is about.
+    /// Neither the project nor any chat in it says what the work is about.
     fn knows_nothing(&self) -> Result<bool> {
         let p = self.all.store.project(self.chat.project_id.as_deref().unwrap_or_default())?;
         let said = !p.about.is_empty() || !p.instructions.is_empty() || !p.files.is_empty() || p.folder.is_some() || p.repo.is_some();
         // the question and the answer to it that is being written
-        Ok(!said && self.all.store.messages(&self.chat.id)?.len() <= 2)
+        Ok(!said && self.all.store.messages(&self.chat.id)?.len() <= 2 && self.others()?.is_empty())
     }
 
     /// Nothing asks before a thread begins, so the model isn't told that it does.
@@ -109,30 +120,45 @@ impl Give {
         self.all.store.asks().is_ok_and(|a| a == Asks::Never)
     }
 
-    /// The threads that may get more to do. For a thread only its own, or two could wait for each other.
-    fn there(&self) -> Result<Vec<Chat>> {
-        let store = &self.all.store;
-        let mut all = store.threads(self.chat.project_id.as_deref().unwrap_or_default(), &self.chat.id, self.model.place == Place::Cloud)?;
-        if !self.chat.main {
-            let own: Vec<String> = store.given(&self.chat.id, false)?.into_iter().map(|c| c.id).collect();
-            all.retain(|c| own.contains(&c.id));
-        }
-        Ok(all)
+    fn others(&self) -> Result<Vec<Chat>> {
+        self.all.store.conversations(self.chat.project_id.as_deref().unwrap_or_default(), &self.chat.id, self.model.place == Place::Cloud)
     }
 
-    fn lines(&self, inputs: &Value) -> Result<Vec<Line>> {
-        let all = self.there()?;
+    /// The conversations that may get something to do, and those that wait for this one: two that wait for each other
+    /// would do so for ever. While this chat is on a job it goes on with its own threads only.
+    fn there(&self) -> Result<(Vec<Chat>, Vec<Chat>)> {
+        let store = &self.all.store;
+        let own: Vec<String> = store.given(&self.chat.id, false)?.into_iter().map(|c| c.id).collect();
+        let (mut may, mut waiting) = (vec![], vec![]);
+        for c in self.others()? {
+            if store.below(&c.id)?.contains(&self.chat.id) {
+                waiting.push(c);
+            } else if !self.on_job || own.contains(&c.id) {
+                may.push(c);
+            }
+        }
+        Ok((may, waiting))
+    }
+
+    /// The list, and the names in it that this chat can't give anything to.
+    fn lines(&self, inputs: &Value) -> Result<(Vec<Line>, Vec<String>)> {
+        let (all, waiting) = self.there()?;
         let mut out: Vec<Line> = vec![];
+        let mut never = vec![];
         for j in jobs(inputs) {
             let name = short(&j.name);
             // the same name twice in one list would be one thread with two jobs at once
             if out.iter().any(|l| l.name.to_lowercase() == name.to_lowercase()) {
                 continue;
             }
+            if waiting.iter().any(|c| c.title.to_lowercase() == name.to_lowercase()) {
+                never.push(name);
+                continue;
+            }
             let there = by_name(all.clone(), &name).filter(|c| c.title.to_lowercase() == name.to_lowercase());
             out.push(Line { name, job: j.job.trim().into(), chat: there.map(|c| c.id) });
         }
-        Ok(out)
+        Ok((out, never))
     }
 
     /// A thread with a job passes on what came with that.
@@ -168,9 +194,9 @@ impl Give {
         let question = NewQuestion { body: &line.job, files: &said.files, written_by: Some(JOB), said: &said.words, ..NewQuestion::default() };
         let (chat, answer) = match &line.chat {
             Some(chat) => (chat.clone(), store.ask(chat, &question, &new)?),
-            None => store.start_chat(&NewChat { title: &line.name, named: true, project: self.chat.project_id.as_deref(), main: false }, &question, &new)?,
+            None => store.start_chat(&NewChat { title: &line.name, named: true, project: self.chat.project_id.as_deref() }, &question, &new)?,
         };
-        store.add_job(&self.chat.id, &chat)?;
+        store.add_job(&self.chat.id, &chat, &answer)?;
         (self.all.tell)(Event::Chat { chat: store.chat(&chat)? });
         self.all.begin(chat.clone(), answer, self.model.clone(), self.effort.clone());
         (self.all.tell)(Event::Begun { chat_id: chat.clone() });
@@ -232,29 +258,41 @@ impl Tool for Give {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: NAME_OF,
-            about: format!("Shares work out: starts one thread for each job. Threads work by themselves and their results come back to this chat. A thread knows the project's instructions and files and what the person last said here. It can open and change what was made in this chat, by its name, but it sees nothing else of your answers. {}", if self.free() { "They begin at once." } else { "The person sees the list first and can say no." }),
+            about: format!("Shares work out: starts one thread for each job. Threads work by themselves and their results come back to this chat. A thread knows the project's instructions and files and what the person last said here. It can open and change what was made in this chat, by its name, but it sees nothing else of your answers. A conversation of this project that is there already can also be asked for something this way, by its name, and its answer comes back here. {}", if self.free() { "They begin at once." } else { "The person sees the list first and can say no." }),
             inputs: json!({ "type": "object", "properties": { "threads": { "type": "array", "items": { "type": "object", "properties": {
-                "name": { "type": "string", "description": "Two to five words. The name of a thread that is already there gives that one more to do." },
+                "name": { "type": "string", "description": "Two to five words. The name of a thread or conversation that is already there gives that one more to do." },
                 "job": { "type": "string", "description": "Everything it needs: what to do, what was decided here that matters for it, and what its result must hold and how long it should be. Give the job, don't do it here." }
             }, "required": ["name", "job"] } } }, "required": ["threads"] }),
         }
     }
 
     fn hint(&self) -> String {
-        if !self.chat.main {
-            let (words, asks) = if self.chat.parent.is_some() { (GIVEN, GIVEN_ASKS) } else { (OWN, OWN_ASKS) };
-            return format!("{words}{}", if self.free() { "" } else { asks });
-        }
-        let first = if self.knows_nothing().unwrap_or(false) { UNKNOWN } else { "" };
-        let then = if self.free() { "they begin at once" } else { "the person sees that list and decides" };
-        format!("{}{first}", HINT.replace("{then}", then))
+        let own = !self.on_job && self.chat.parent.is_none();
+        let (words, asks) = if own { (OWN, OWN_ASKS) } else { (GIVEN, GIVEN_ASKS) };
+        let first = if own && self.knows_nothing().unwrap_or(false) { UNKNOWN } else { "" };
+        format!("{words}{}{first}", if self.free() { "" } else { asks })
+    }
+
+    /// The person calls a conversation by its name, but doesn't say that it is one. A small model takes it for a
+    /// thing. `trial/src/sim/script.rs` knows this.
+    fn about(&self, question: &str) -> Option<String> {
+        let (may, _) = self.there().ok()?;
+        let named: Vec<String> = may.iter().rev().filter(|c| calls(question, &c.title)).take(3).map(|c| format!("\"{}\"", c.title)).collect();
+        let (first, more) = (named.first()?, named.len() > 1);
+        let (are, that) = if more { ("are other conversations", "their names") } else { ("is another conversation", "that name") };
+        let all = if more { named.join(", ") } else { first.clone() };
+        Some(format!("({all} {are} of this project. Only to have work done or a question answered there, call start_threads with {that}.)"))
     }
 
     async fn run(&self, inputs: Value, at: &At<'_>) -> Outcome {
-        let mut lines = match self.lines(&inputs) {
+        let (mut lines, never) = match self.lines(&inputs) {
             Ok(l) => l,
             Err(p) => return Outcome::failed(format!("This failed inside Prometheus: {}", p.code), Value::Null),
         };
+        let never = if never.is_empty() { String::new() } else { format!(" Nothing was given to {}, because it waits for what this chat finds. Your answer goes there by itself.", never.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join(", ")) };
+        if lines.is_empty() && !never.is_empty() {
+            return Outcome::failed(never.trim_start(), Value::Null);
+        }
         if lines.is_empty() {
             return Outcome::failed("Nothing was started. Give a list of threads, each with a name and a job.", Value::Null);
         }
@@ -284,6 +322,7 @@ impl Tool for Give {
         if !over.is_empty() {
             without.push_str(&format!(" Not started, because {MOST} at once is the most: {}. Say that these can follow when the others are back.", names(&over)));
         }
+        without.push_str(&never);
         let shown = json!({ "threads": started });
         Outcome::done(
             format!("Started: {}.{without} They have only just begun: nothing is done yet, and their results come to this chat by themselves. Tell the person that in one short sentence, then stop. Don't do their jobs here and don't guess what they will find.", names(&started)),
@@ -307,5 +346,15 @@ mod tests {
         assert_eq!(jobs(&json!({ "threads": { "name": "One", "job": "x" } })).len(), 1);
         assert_eq!(jobs(&json!({ "name": "One", "job": "x" })).len(), 1);
         assert!(jobs(&json!({ "threads": "soon" })).is_empty() && jobs(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn a_question_that_names_a_conversation() {
+        for q in ["Give The map this to do", "Let the map draw it.", "ask \"the map\": how big?"] {
+            assert!(calls(q, "The map"), "{q}");
+        }
+        assert!(!calls("Open the maps", "The map") && !calls("Bathe mapless", "The map") && !calls("anything", " "));
+        // one word is mostly just that word
+        assert!(calls("Ask \"Music\" for drums", "Music") && !calls("Make music for the game", "Music"));
     }
 }

@@ -20,7 +20,7 @@ async function plus(page: Page, what: 'craft' | 'conversation') {
   return page.getByRole('dialog', { name: `Link a ${what}` })
 }
 
-/** A project whose main chat made a page. */
+/** A project with a conversation that made a page. */
 async function ship(page: Page) {
   await side(page).getByRole('button', { name: 'Projects', exact: true }).click()
   await page.getByRole('button', { name: 'New project' }).first().click()
@@ -34,13 +34,12 @@ async function ship(page: Page) {
 
 async function thread(page: Page, words: string) {
   await side(page).getByRole('button', { name: 'Ship', exact: true }).click()
-  await page.getByRole('button', { name: 'New conversation' }).click()
-  await expect(page.getByText('It knows the instructions and files of the project and what was made in it')).toBeVisible()
+  await expect(box(page)).toHaveAttribute('placeholder', 'Start a new conversation')
   await ask(page, words)
   await finished(page)
 }
 
-test('a thread opens and changes the page of the main chat, which shows it at once', async ({ page, open }) => {
+test('a conversation opens and changes the page of another one, which shows it at once', async ({ page, open }) => {
   await open('strata')
   await ship(page)
   await thread(page, 'Use: show_project_file {"name":"Harbour"}')
@@ -52,8 +51,8 @@ test('a thread opens and changes the page of the main chat, which shows it at on
   await expect(made(page)).toContainText('Changed and saved: 1 line added, 1 line removed')
   await expect(panel(page)).toContainText('2 of 2')
 
-  // the main chat has the new version, and knows where it came from
-  await tree(page).first().click()
+  // the first one has the new version, and knows where it came from
+  await tree(page).last().click()
   await made(page).click()
   await expect(inside(page).getByText('Three boats')).toBeVisible()
   await panel(page).getByRole('button', { name: 'Newer version' }).click()
@@ -63,7 +62,7 @@ test('a thread opens and changes the page of the main chat, which shows it at on
 
   await answer(page).getByRole('button', { name: 'Undo' }).click()
   await expect(made(page)).toContainText('The change was taken back')
-  await tree(page).first().click()
+  await tree(page).last().click()
   await made(page).click()
   await expect(inside(page).getByText('Three boats')).toBeVisible()
   await expect(panel(page).getByRole('button', { name: 'Newer version' })).toHaveCount(0)

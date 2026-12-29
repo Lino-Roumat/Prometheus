@@ -1,12 +1,8 @@
-// What can be done with threads and branches.
+// What can be done with branches, and who gave a job.
 
 import { call } from '../host'
-import { attempt, goTo, openProject, refreshChats, set, show } from '../store'
-import { text } from '../text'
-import type { Chat, OpenChat } from '../types'
-
-/** What a conversation is called in the lists. The main chat bears the name of its project, which is there already. */
-export const nameOf = (c: Chat): string => (c.main ? text.threads.main : c.title)
+import { attempt, refreshChats, seen, show, type State } from '../store'
+import type { Chat, Message, OpenChat } from '../types'
 
 /** A new chat with everything up to this answer. */
 export async function branch(messageId: string) {
@@ -16,15 +12,11 @@ export async function branch(messageId: string) {
   await refreshChats()
 }
 
-/** An empty message box for a conversation of its own in the project, beside the main chat and below no other. */
-export function newConversation(projectId: string) {
-  goTo('home')
-  set({ projectId })
-}
-
-/** The next question begins a new main chat. The old one stays as a conversation of its own. */
-export async function endMain(projectId: string) {
-  if (!(await attempt(call('end_main', { id: projectId, title: text.threads.until(new Date()) }).then(() => true)))) return
-  await refreshChats()
-  openProject(projectId)
+/** The chat that gave the job a message belongs to, while that exists. Jobs from before 1.44 don't say, and most of
+ *  those came from the chat that began the thread. */
+export function giverOf(s: State, m: Message): Chat | undefined {
+  const all = seen(m.chatId)?.messages ?? []
+  const job = m.writtenBy === 'job' ? m : all.slice(0, all.findIndex((x) => x.id === m.id)).findLast((x) => x.writtenBy === 'job')
+  const id = job?.givenBy ?? s.chats.find((c) => c.id === m.chatId)?.parent
+  return s.chats.find((c) => c.id === id)
 }

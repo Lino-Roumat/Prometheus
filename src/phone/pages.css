@@ -85,8 +85,7 @@ ol.how li::before { content: counter(step); position: absolute; left: 0; top: 14
 [data-on='phone'] .phone-project > .threads > .muted { padding: 4px var(--edge); font-size: .875rem; line-height: 1.6; }
 [data-on='phone'] .made ul { margin: 8px 0 0; }
 [data-on='phone'] .made li { border-width: 0 0 1px; border-radius: 0; }
-[data-on='phone'] .main-needs { width: 100%; }
-[data-on='phone'] .main-about { padding: 18px var(--edge); font-size: .875rem; line-height: 1.6; }
+[data-on='phone'] .begin-about { padding: 18px var(--edge); font-size: .875rem; line-height: 1.6; }
 [data-on='phone'] .about { border-top: 1px solid var(--line); }
 [data-on='phone'] .threads li > button { min-height: 52px; padding-right: var(--edge); }
 [data-on='phone'] .threads .tree { --from: var(--edge); }

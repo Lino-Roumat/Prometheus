@@ -188,7 +188,7 @@ test('the page of a project has what was made in it, and leads there and back', 
   await health.click()
   const made = page.getByRole('region', { name: 'Crafts' })
   await expect(made.getByRole('listitem')).toHaveCount(1)
-  await expect(made.getByRole('listitem')).toContainText('Main chat')
+  await expect(made.getByRole('listitem')).toContainText('Softer water waves')
   await made.getByRole('button', { name: 'Habit tracker', exact: true }).click()
   await expect(inside(page).getByRole('button', { name: 'Done today' })).toBeVisible()
   await panel(page).getByRole('button', { name: 'Back to Health' }).click()

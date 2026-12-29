@@ -7,7 +7,6 @@ import { projectOf } from '../projects/state'
 import { canOpenBeside, openBeside } from '../split/state'
 import { useApp } from '../store'
 import { text } from '../text'
-import { endMain, nameOf } from '../threads/state'
 import type { Chat } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
 import { usePopup } from '../ui/Popup'
@@ -40,11 +39,9 @@ function RenameDialog({ chat, onClose }: { chat: Chat; onClose: () => void }) {
 /** What can be done with a chat, from its row in a list or from its own page. */
 export function useChatMenu(chat: Chat, rename?: () => void) {
   const menu = usePopup()
-  const [open, setOpen] = useState<'name' | 'delete' | 'move' | 'main' | null>(null)
+  const [open, setOpen] = useState<'name' | 'delete' | 'move' | null>(null)
   const canMove = useApp((s) => listed(s).projects.length > 0)
   const beside = useApp((s) => canOpenBeside(s, chat))
-  // on the page of a project nothing is open yet, so it goes beside the main chat
-  const alone = useApp((s) => s.view === 'project')
   const project = useApp((s) => projectOf(s, chat.projectId)?.name)
   const close = () => setOpen(null)
   const item = (name: string, icon: IconName, act: () => void, danger = false) => (
@@ -53,16 +50,13 @@ export function useChatMenu(chat: Chat, rename?: () => void) {
   const content: ReactNode = (
     <>
       {menu.shown && menu.render(<>
-        {beside && item(alone ? text.split.openMain : text.split.open, 'beside', () => void openBeside(chat.id))}
-        {chat.main ? item(text.threads.fresh, 'speech', () => setOpen('main')) : <>
+        {beside && item(text.split.open, 'beside', () => void openBeside(chat.id))}
         {item(t.rename, 'pen', () => (onPhone || !rename ? setOpen('name') : rename()))}
         {item(chat.pinned ? t.unpin : t.pin, 'pin', () => void changeChat(chat.id, { pinned: !chat.pinned }))}
         {canMove && item(text.projects.move, 'projects', () => setOpen('move'))}
         {item(chat.archived ? text.archive.back : text.archive.put, 'box', () => void archiveChat(chat, !chat.archived))}
         {item(t.remove, onPhone ? 'bin' : 'close', () => setOpen('delete'), true)}
-        </>}
-      </>, nameOf(chat), [project, text.projects.when(chat.updatedAt)].filter(Boolean).join(', '))}
-      {open === 'main' && <Ask title={text.threads.freshAsk} about={text.threads.freshAbout} yes={text.threads.freshYes} onYes={() => void endMain(chat.projectId!)} onClose={close} />}
+      </>, chat.title, [project, text.projects.when(chat.updatedAt)].filter(Boolean).join(', '))}
       {open === 'name' && <RenameDialog chat={chat} onClose={close} />}
       {open === 'move' && <MoveDialog chat={chat} onMove={(projectId) => void changeChat(chat.id, { projectId })} onClose={close} />}
       {open === 'delete' && <Ask title={t.removeAsk} about={t.removeAbout(chat.title)} yes={t.remove} onYes={() => void deleteChat(chat)} onClose={close} />}

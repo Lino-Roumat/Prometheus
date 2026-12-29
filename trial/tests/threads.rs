@@ -1,4 +1,4 @@
-//! Threads in a project: its main chat, the work it shares out, and chats branched off from others.
+//! Conversations of a project: the work they share out, and chats branched off from others.
 
 mod common;
 use common::game::*;
@@ -10,34 +10,40 @@ use std::time::Duration;
 const FREE: &str = "openrouter::google/gemma-4-31b:free";
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_project_has_one_main_chat_with_its_name() {
+async fn the_conversations_of_a_project_are_equal() {
     let g = Game::new().await;
-    let thread = g.with(QWEN, false, "What makes a good title?").await;
-    let main = g.main("Hello").await;
-    g.t.done(&main).await;
-    assert_eq!(g.main("And again").await, main);
-    g.t.done(&main).await;
-    g.t.done(&thread).await;
-    let c = g.t.chat(&main).await["chat"].clone();
-    assert_eq!((&c["title"], &c["main"], &c["last"]), (&json!("Video game"), &json!(true), &json!("done")));
-    assert_eq!(g.t.chat(&thread).await["chat"]["main"], false);
-
+    let mut both = vec![];
+    for words in ["What makes a good title?", "Hello"] {
+        // each question on the page of the project begins one of its own
+        let chat = g.with(QWEN, false, words).await;
+        g.t.done(&chat).await;
+        both.push(chat);
+    }
+    assert_ne!(both[0], both[1]);
     g.t.call("save_project", json!({ "id": g.project, "name": "Space game" })).await;
-    assert_eq!(g.t.chat(&main).await["chat"]["title"], "Space game");
     let other = g.t.call("save_project", json!({ "name": "Other" })).await;
-    assert_eq!(g.t.code("change_chat", json!({ "id": main, "projectId": other["id"] })).await, "bad_request");
-    g.t.call("delete_project", json!({ "id": g.project })).await;
-    assert_eq!(g.t.code("chat", json!({ "id": main })).await, "not_found");
+    for chat in &both {
+        let c = g.t.chat(chat).await["chat"].clone();
+        assert!(c["title"] != "Space game" && c["title"] != "Video game" && c["parent"].is_null(), "{c}");
+        // each can start threads and tell the others
+        let offered = g.t.world.state.questions("strata").last().unwrap()["tools"].to_string();
+        assert!(offered.contains("start_threads") && offered.contains("tell_conversations"), "{offered}");
+        g.t.call("change_chat", json!({ "id": chat, "title": "Mine", "archived": true })).await;
+        g.t.call("change_chat", json!({ "id": chat, "archived": false, "projectId": other["id"] })).await;
+        assert_eq!(g.t.chat(chat).await["chat"]["projectId"], other["id"]);
+        g.t.call("delete_chat", json!({ "id": chat })).await;
+    }
+    assert!(g.chats().await.is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn work_is_shared_out_after_a_yes_and_comes_back() {
     let g = Game::new().await;
     let jobs = [("Act one", "Write this: The hero leaves home."), ("Act two", "Write this: The hero is betrayed."), ("Music", "Write this: Drums.")];
-    let main = g.main("My game is about a lighthouse").await;
+    let main = g.say("My game is about a lighthouse").await;
     g.t.done(&main).await;
     let notes = g.t.call("add_file", json!({ "name": "notes.txt", "mime": "text/plain", "size": 23, "text": "The hero is called Ada." })).await;
-    let asked = json!({ "projectId": g.project, "main": true, "text": give(&jobs), "files": [notes["id"]], "model": QWEN, "effort": "off" });
+    let asked = json!({ "chatId": main, "text": give(&jobs), "files": [notes["id"]], "model": QWEN, "effort": "off" });
     g.t.call("ask", asked).await;
     let m = g.t.until(&main, |m, _| asking(m).is_some()).await;
     let shown = &asking(&m).unwrap()["shown"];
@@ -69,7 +75,7 @@ async fn work_is_shared_out_after_a_yes_and_comes_back() {
     assert!(learned.iter().all(|q| !q.to_string().contains("Write this: The hero") || q.to_string().contains("start_threads")), "{learned:?}");
 
     // it is brought once, and the next question only gets what is short
-    g.main("Thanks").await;
+    g.say("Thanks").await;
     let all = g.answered(&main, 4).await;
     assert_eq!(all[6]["brings"], json!([]));
 }
@@ -78,7 +84,7 @@ async fn work_is_shared_out_after_a_yes_and_comes_back() {
 async fn what_is_too_much_at_once_can_follow() {
     let g = Game::new().await;
     let names: Vec<String> = (1..=10).map(|n| format!("Chapter {n}")).collect();
-    let main = g.main(&give(&names.iter().map(|n| (n.as_str(), "Write this: Words.")).collect::<Vec<_>>())).await;
+    let main = g.say(&give(&names.iter().map(|n| (n.as_str(), "Write this: Words.")).collect::<Vec<_>>())).await;
     let m = g.t.until(&main, |m, _| asking(m).is_some()).await;
     let shown = &asking(&m).unwrap()["shown"];
     assert_eq!(shown["threads"].as_array().unwrap().len(), 8);
@@ -105,7 +111,7 @@ async fn a_thread_can_be_given_more_to_do() {
     g.answered(&main, 2).await;
     let first = g.id("Act one").await;
     // it is there already, so nobody is asked
-    g.main(&give(&[("act one", "Write this: The hero takes a boat.")])).await;
+    g.say(&give(&[("act one", "Write this: The hero takes a boat.")])).await;
     let all = g.answered(&main, 4).await;
     assert_eq!(all[6]["brings"][0]["thread"], json!(first));
     assert!(all[7]["body"].as_str().unwrap().contains("The hero takes a boat."));
@@ -130,7 +136,7 @@ async fn the_person_goes_first_and_hears_what_is_done() {
     let third = json!(g.id("Act three").await);
     let now = g.t.call("start", json!({})).await;
     assert!(now["busy"].as_array().unwrap().contains(&third) && now["waiting"] == json!([third]), "{now}");
-    g.main("How far are you?").await;
+    g.say("How far are you?").await;
     let all = g.answered(&main, 2).await;
     assert_eq!(all[2]["brings"].as_array().unwrap().len(), 1);
     let read = all[3]["body"].as_str().unwrap();
@@ -171,7 +177,7 @@ async fn a_deleted_thread_is_not_waited_for() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_deleted_project_is_quiet_and_not_waited_for() {
     let g = Game::new().await;
-    // its main chat and its threads all go while they work
+    // all of it goes while it works
     let main = g.share(&[("Act one", "slowly"), ("Act two", "slowly")], json!({ "yes": true })).await;
     g.t.done(&main).await;
     g.id("Act two").await;
@@ -197,21 +203,6 @@ async fn a_deleted_project_is_quiet_and_not_waited_for() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_new_main_chat_leaves_the_old_one_as_a_thread() {
-    let g = Game::new().await;
-    let old = g.share(&[("Act one", "slowly")], json!({ "yes": true })).await;
-    g.t.done(&old).await;
-    g.t.call("end_main", json!({ "id": g.project, "title": "Main chat until today" })).await;
-    let c = g.t.chat(&old).await["chat"].clone();
-    assert_eq!((&c["title"], &c["main"], &c["projectId"]), (&json!("Main chat until today"), &json!(false), &json!(g.project)));
-    let new = g.main("Hello").await;
-    assert_ne!(new, old);
-    // what the old one asked for still comes back to it
-    let all = g.answered(&old, 2).await;
-    assert_eq!(all[2]["brings"][0]["name"], "Act one");
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn a_thread_that_failed_comes_later() {
     let g = Game::new().await;
     let main = g.share(&[("Act one", "break"), ("Act two", "Write this: The end.")], json!({ "yes": true })).await;
@@ -220,7 +211,7 @@ async fn a_thread_that_failed_comes_later() {
     let missing: Vec<&Value> = brings.iter().filter(|b| b["answer"].is_null()).collect();
     assert_eq!((brings.len(), &missing[0]["name"]), (2, &json!("Act one")));
     assert!(all[3]["body"].as_str().unwrap().contains("did not finish"));
-    // the person says it another way in the thread, and what comes of it goes to the main chat as well
+    // the person says it another way in the thread, and what comes of it goes back as well
     let act = g.id("Act one").await;
     g.t.ask(Some(&act), QWEN, "Write this: A start.").await;
     let all = g.answered(&main, 3).await;
@@ -234,13 +225,12 @@ async fn conversations_read_each_other_and_nothing_local_goes_online() {
     let old = g.with(QWEN, false, "Write this: The villain is a [1] robot.").await;
     g.t.done(&old).await;
     g.t.call("change_chat", json!({ "id": old, "title": "The villain" })).await;
-    // also without a main chat
     let other = g.with(QWEN, false, "Use: search_conversations {\"name\":\"The villain\"}").await;
     assert_eq!(g.t.done(&other).await["steps"][0]["state"], "done");
     // its name holds the same word until the model finds a better one, and then "villain" could be either
     g.t.call("delete_chat", json!({ "id": other })).await;
 
-    let main = g.main("Use: search_conversations {\"name\":\"villain\"}").await;
+    let main = g.say("Use: search_conversations {\"name\":\"villain\"}").await;
     let m = g.t.done(&main).await;
     assert_eq!(m["steps"][0]["shown"], json!({ "words": "", "name": "The villain", "chat": old }));
     assert!(m["body"].as_str().unwrap().contains("The villain is a [1] robot."));
@@ -251,7 +241,7 @@ async fn conversations_read_each_other_and_nothing_local_goes_online() {
     let asked = g.t.world.state.asked.lock().unwrap().iter().rfind(|(app, _)| app == "online").unwrap().1.clone();
     assert!(!asked["tools"].to_string().contains("The villain"), "{asked}");
     let threads = asked["messages"].to_string();
-    assert!(!threads.contains("The threads of this project"), "{threads}");
+    assert!(!threads.contains("The threads you started"), "{threads}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1,25 +1,29 @@
-//! The main chat tells other conversations something, such as a decision that changed. Nothing starts by that: an
-//! answer that is being written there takes it in, and a quiet conversation hears it with the next question.
+//! A conversation tells others something, such as a decision that changed. Nothing starts by that: an answer that is
+//! being written there takes it in, and a quiet conversation hears it with the next question. Two answers that are
+//! written at the same time could go on telling each other things, so what one hears on the way it can pass on once.
 
 use super::asks::Deed;
 use super::by_name;
 use crate::chat::Answers;
 use crate::models::Place;
 use crate::problem::Result;
-use crate::store::Chat;
+use crate::store::{Chat, StepState};
 use crate::tools::{At, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
+const NAME: &str = "tell_conversations";
 /// How long it may be, in letters. Every one of them pays for it.
 const LONG: usize = 600;
+/// When a name fits none of them, it hears the newest ones.
+const NAMED: usize = 12;
 /// What small models write instead of leaving out the names.
 const ALL: [&str; 5] = ["all", "everyone", "all of them", "all conversations", "all threads"];
 
 pub struct Tell {
     pub all: Answers,
     pub project: String,
-    /// The main chat, which tells.
+    /// The chat that tells.
     pub chat: String,
     pub cloud: bool,
 }
@@ -42,7 +46,7 @@ impl Tell {
 
     fn find(&self, names: &[String]) -> Result<Found> {
         let store = &self.all.store;
-        let known = store.threads(&self.project, &self.chat, self.cloud)?;
+        let known = store.conversations(&self.project, &self.chat, self.cloud)?;
         let (mut to, mut unknown) = (vec![], vec![]);
         for n in names {
             match by_name(known.clone(), n) {
@@ -53,7 +57,7 @@ impl Tell {
         }
         if names.is_empty() {
             // also those that this model may not read
-            to = store.threads(&self.project, &self.chat, false)?;
+            to = store.conversations(&self.project, &self.chat, false)?;
         }
         let (away, to) = to.into_iter().partition(|c| self.online(c));
         Ok(Found { to, away, unknown, known })
@@ -73,7 +77,16 @@ impl Tell {
         Ok(if reply.yes { Ok(Some(to.into_iter().map(|c| c.id).collect())) } else { Err(Outcome::refused(&reply, shown)) })
     }
 
+    /// This answer was told something while it was written, and it has told others something already.
+    fn goes_round(&self, answer: &str) -> Result<bool> {
+        let told = self.all.store.message(answer)?.steps.iter().any(|s| s.tool == NAME && s.state == StepState::Done);
+        Ok(told && self.all.store.heard_since(answer)?)
+    }
+
     async fn tell(&self, words: &str, names: &[String], at: &At<'_>) -> Result<Outcome> {
+        if self.goes_round(at.message_id)? {
+            return Ok(Outcome::failed("Nobody was told. You told others something already, and since then another conversation told you something. Going on like this could never end. Tell the person what is still open, so that they can decide.", Value::Null));
+        }
         let allowed = match self.ask(words, names, at).await? {
             Ok(allowed) => allowed,
             Err(refused) => return Ok(refused),
@@ -92,14 +105,15 @@ impl Tell {
             }
             if !later.is_empty() {
                 said.push(format!("Told, for the next question there: {}.", named(&later)));
-                said.push("What those already made stays as it is. To change it, give the work to that conversation with start_threads, under its name.".into());
+                said.push("That is all it takes when they only had to know it. What they already made stays as it is: only when the person wants that changed now, give the work to that conversation with start_threads, under its name.".into());
             }
         }
         if !away.is_empty() {
             said.push(format!("Not told, because a model online answers there and what you write stays on this PC: {}.", named(&away)));
         }
         if !unknown.is_empty() {
-            said.push(format!("There is no conversation called {}.", unknown.join(", ")));
+            let names: Vec<String> = known.iter().rev().take(NAMED).map(|c| format!("\"{}\"", c.title)).collect();
+            said.push(format!("There is no conversation called {}. These are there: {}.", unknown.join(", "), names.join(", ")));
         }
         let shown = json!({ "message": words, "names": to.iter().filter(|c| known.iter().any(|k| k.id == c.id)).map(|c| &c.title).collect::<Vec<_>>(), "count": to.len() });
         Ok(match (to.is_empty(), said.is_empty()) {
@@ -114,7 +128,7 @@ impl Tell {
 impl Tool for Tell {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
-            name: "tell_conversations",
+            name: NAME,
             about: "Tells other conversations of this project a decision or a change that matters for them. Use it when the person changes something that others build on, or asks you to tell them. It starts no work. Leave out names to tell all of them.".into(),
             inputs: json!({ "type": "object", "properties": {
                 "message": { "type": "string", "description": "What is so now, in one or two sentences that make sense on their own." },

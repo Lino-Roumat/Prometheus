@@ -71,7 +71,7 @@ impl Look {
             .map(|(n, excerpt)| {
                 let c = &all[*n];
                 let project = projects.iter().find(|p| Some(&p.id) == c.project_id.as_ref());
-                let place = project.map_or(String::new(), |p| if c.main { format!("main conversation of the project {}", p.name) } else { format!("project {}", p.name) });
+                let place = project.map_or(String::new(), |p| format!("project {}", p.name));
                 let notes = vec![place, day(c.updated_at), when(c.id == me.chat, "this one"), when(c.pinned, "pinned"), when(away(c), "archived")];
                 line(&names[*n], notes) + &when(!excerpt.is_empty(), &format!(": {}", excerpt.replace('\n', " ")))
             })

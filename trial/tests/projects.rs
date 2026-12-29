@@ -162,7 +162,7 @@ async fn everything_in_a_project_goes_with_it_and_nothing_else() {
     t.call("add_project_file", json!({ "id": other, "file": shared })).await;
 
     let (main, _) = {
-        let v = t.call("ask", json!({ "projectId": p, "main": true, "text": "seaweed", "model": GEMMA, "effort": "off" })).await;
+        let v = t.call("ask", json!({ "projectId": p, "text": "seaweed", "model": GEMMA, "effort": "off" })).await;
         let id = v["chat"]["id"].as_str().unwrap().to_string();
         (id.clone(), t.done(&id).await)
     };

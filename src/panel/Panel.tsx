@@ -13,7 +13,6 @@ import { text } from '../text'
 import type { FileInfo } from '../types'
 import { Button, IconButton, Pick } from '../ui/parts'
 import { useKnownSources } from '../web/state'
-import { nameOf } from '../threads/state'
 import { useAsked } from './home'
 import { ChangeNote } from './ChangeBar'
 import { CodeView } from './CodeView'
@@ -43,7 +42,7 @@ function Head({ title, hint = title, children }: { title: string; hint?: string;
 /** Says that this version came from another conversation, and leads there. */
 function From({ chat: id }: { chat?: string | null }) {
   const chat = useApp((s) => (id && id !== s.open?.chat.id ? s.chats.find((c) => c.id === id) : undefined))
-  return chat && <div className="panel-note"><span>{text.links.from(nameOf(chat))}</span><Button onClick={() => void openChat(chat.id)}>{text.links.toChat}</Button></div>
+  return chat && <div className="panel-note"><span>{text.links.from(chat.title)}</span><Button onClick={() => void openChat(chat.id)}>{text.links.toChat}</Button></div>
 }
 
 /** Code, a document or a web page that a model wrote. */

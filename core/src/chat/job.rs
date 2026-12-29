@@ -230,7 +230,7 @@ impl Job {
             tools.retain(|t| t.deed() == Deed::Looked);
             return Ok(Plan::Answer(tools));
         }
-        tools.extend(threads::telling(&self.all, &chat, &self.model)?);
+        tools.extend(threads::telling(&self.all, &chat, &self.model, &history)?);
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort, &history)?;
         let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
         // told to make the enemies of a game faster, a small model changed things in Prometheus instead

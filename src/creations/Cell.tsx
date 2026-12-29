@@ -3,7 +3,6 @@ import { ICONS, titleOf, whatIs } from '../panel/Card'
 import { projectOf } from '../projects/state'
 import { openChat, useApp } from '../store'
 import { text } from '../text'
-import { nameOf } from '../threads/state'
 import { Icon, type IconName } from '../ui/Icon'
 import { usePopup } from '../ui/Popup'
 import { IconButton } from '../ui/parts'
@@ -25,7 +24,7 @@ export function Cell({ c, project, onMark }: { c: Creation; project?: string; on
       <button type="button" className="creation" aria-label={name} onClick={open}>
         <span className="tile plain"><Icon name={ICONS[c.item.kind]} /></span>
         <b>{name}</b>
-        <span className="muted">{!project && home ? home.name : chat && (project ? nameOf(chat) : chat.title)}</span>
+        <span className="muted">{!project && home ? home.name : chat?.title}</span>
         <small>
           <span>{[whatIs(c.item), t.versions(c.item.versions.length), c.inFiles && t.inFiles].filter(Boolean).join(', ')}</span>
           <span>{c.pinned && <Icon name="pin" size={14} />}{text.projects.when(c.at)}</span>

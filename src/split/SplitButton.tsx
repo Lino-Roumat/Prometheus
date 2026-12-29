@@ -5,7 +5,6 @@ import { useApp } from '../store'
 import { text } from '../text'
 import type { Thread } from '../threads/order'
 import { depthOf, Kind, StandNote, useTree } from '../threads/Threads'
-import { nameOf } from '../threads/state'
 import type { Chat } from '../types'
 import { IconButton, Popover } from '../ui/parts'
 import { MOST, openBeside } from './state'
@@ -23,7 +22,7 @@ function Choices({ close }: { close: () => void }) {
   const others = recent(chats).filter((c) => !there.includes(c.id) && (!project || c.projectId !== project.id)).slice(0, OTHERS)
   const item = (c: Chat, x?: Thread) => (
     <button key={c.id} type="button" className="item" style={x && depthOf(x.depth)} disabled={there.includes(c.id)} onClick={() => { close(); void openBeside(c.id) }}>
-      {x && <Kind chat={c} />}<span>{x ? nameOf(c) : c.title}</span>{x?.stand && <StandNote stand={x.stand} />}
+      {x && <Kind chat={c} />}<span>{c.title}</span>{x?.stand && <StandNote stand={x.stand} />}
     </button>
   )
   return (

@@ -12,6 +12,9 @@ const back = (page: Page) => page.getByRole('group', { name: /threads? came back
 /** Who came back, once the line is opened. */
 const names = (page: Page) => back(page).locator('header b')
 
+/** How the pretend model names every conversation. */
+const NAME = 'Softer water waves'
+
 /** The words that let the pretend model share out these jobs. */
 const give = (...jobs: [string, string][]) => `Use: start_threads ${JSON.stringify({ threads: jobs.map(([name, job]) => ({ name, job })) })}`
 
@@ -23,18 +26,17 @@ async function game(page: Page) {
   await expect(page.getByRole('heading', { name: 'Video game', level: 1 })).toBeVisible()
 }
 
-test('the main chat proposes threads, the person starts them, and their results come back', async ({ page, open }) => {
+test('a conversation proposes threads, the person starts them, and their results come back', async ({ page, open }) => {
   await open('strata')
   await game(page)
   await ask(page, give(['Act one', 'Write this: The hero leaves home.'], ['Act two', 'slowly'], ['Music', 'Write this: Drums.']))
-  await expect(page.locator('.topbar-title')).toHaveText('Video gameMain chat')
   await expect(card(page).getByRole('heading')).toHaveText('Start these 3 threads?')
-  await expect(tree(page)).toHaveText(['Main chat'])
+  await expect(tree(page)).toHaveCount(1)
   await card(page).getByRole('button', { name: 'What Act one should do' }).click()
   await expect(card(page).getByText('Write this: The hero leaves home.')).toBeVisible()
   await card(page).getByRole('checkbox', { name: 'Include Music' }).uncheck()
   await card(page).getByRole('button', { name: 'Start 2 threads' }).click()
-  await expect(tree(page)).toHaveText(['Main chat', 'Act one', 'Act two'])
+  await expect(tree(page)).toHaveText([/./, 'Act one', 'Act two'])
   await expect(started(page).getByRole('button', { name: /^Act/ })).toHaveCount(2)
   await expect(back(page)).toHaveText('2 threads came back', { timeout: 15_000 })
   await expect(answer(page)).toContainText('The hero leaves home.')
@@ -45,15 +47,16 @@ test('the main chat proposes threads, the person starts them, and their results 
   await unfold(back(page))
   await expect(names(page)).toHaveText(['“Act one” gave its result to this conversation', '“Act two” gave its result to this conversation'])
 
+  await expect(page.locator('.topbar-title')).toHaveText(`Video game${NAME}`)
   await toPage(page)
   await expect(page.getByRole('heading', { name: 'Video game', level: 1 })).toBeVisible()
-  await expect(threads(page).getByRole('listitem')).toHaveText([/^Main chat/, 'Act oneDone', 'Act twoDone'])
+  await expect(threads(page).getByRole('listitem')).toHaveText([/^Softer water waves/, 'Act oneDone', 'Act twoDone'])
   await threads(page).getByRole('button', { name: /^Act one/ }).click()
   await expect(page.locator('.topbar-title')).toHaveText('Video gameAct one')
   // its job was not said by the person, so it stays closed
-  const job = page.getByRole('group', { name: 'Job from the main chat' })
+  const job = page.getByRole('group', { name: 'Job from “Softer water waves”' })
   await expect(job).not.toContainText('Write this')
-  await expect(await unfold(job)).toContainText('The main chat gave this thread its job')
+  await expect(await unfold(job)).toContainText('“Softer water waves” gave this conversation a job')
   await expect(job.locator('.bubble')).toHaveText('Write this: The hero leaves home.')
   await expect(answer(page)).toContainText('The hero leaves home.')
 
@@ -66,7 +69,7 @@ test('the main chat proposes threads, the person starts them, and their results 
   await side(page).getByRole('button', { name: 'Hide the conversations in Video game' }).click()
   await expect(tree(page)).toHaveCount(0)
   await side(page).getByRole('button', { name: 'Show the conversations in Video game' }).click()
-  await tree(page).filter({ hasText: 'Main chat' }).click()
+  await tree(page).filter({ hasText: NAME }).click()
   await expect(back(page)).toHaveText('2 threads came back')
 })
 
@@ -80,7 +83,7 @@ test('a thread shares out its own job, after a yes, and everything is one tree',
   await started(page).getByRole('button', { name: /^Act one/ }).click()
   await expect(card(page).getByRole('heading')).toHaveText('Start these 2 threads?')
   await card(page).getByRole('button', { name: 'Start 2 threads' }).click()
-  await expect(tree(page)).toHaveText(['Main chat', 'Act one', 'The storm', 'The letter', 'Act two'])
+  await expect(tree(page)).toHaveText([/./, 'Act one', 'The storm', 'The letter', 'Act two'])
   const left = async (name: string) => (await tree(page).filter({ hasText: name }).locator('span').first().boundingBox())!.x
   expect(await left('The storm')).toBeGreaterThan(await left('Act one'))
   await expect(back(page)).toBeVisible({ timeout: 15_000 })
@@ -91,13 +94,13 @@ test('a thread shares out its own job, after a yes, and everything is one tree',
   await expect(page.locator('.topbar-title')).toHaveText('Video gameThe storm')
   await expect(page.locator('.question')).toContainText('Job from “Act one”')
 
-  // the main chat hears of it only through the thread it started
-  await tree(page).filter({ hasText: 'Main chat' }).click()
+  // the conversation at the top hears of it only through the thread it started
+  await tree(page).first().click()
   await expect(back(page)).toBeVisible({ timeout: 20_000 })
   await unfold(back(page))
   await expect(names(page)).toHaveText([/^“Act one”/, /^“Act two”/])
   await toPage(page)
-  await expect(threads(page).getByRole('listitem')).toHaveText([/^Main chat/, 'Act oneDone', 'The stormDone', 'The letterDone', 'Act twoDone'], { timeout: 15_000 })
+  await expect(threads(page).getByRole('listitem')).toHaveText([/^Softer water waves/, 'Act oneDone', 'The stormDone', 'The letterDone', 'Act twoDone'], { timeout: 15_000 })
 })
 
 test('threads are refused in the person’s words, and stopped and gone on with together', async ({ page, open }) => {
@@ -108,7 +111,7 @@ test('threads are refused in the person’s words, and stopped and gone on with 
   await box(page).fill('Two acts, please')
   await box(page).press('Enter')
   await expect(answer(page)).toContainText('They said: Two acts, please')
-  await expect(tree(page)).toHaveText(['Main chat'])
+  await expect(tree(page)).toHaveCount(1)
 
   await ask(page, give(['Act one', 'slowly'], ['Act two', 'slowly']))
   await card(page).getByRole('button', { name: 'Start 2 threads' }).click()
@@ -140,33 +143,61 @@ test('a branch goes its own way from any answer', async ({ page, open }) => {
   await expect(page.getByRole('note')).toHaveCount(0)
 })
 
-test('a conversation of one’s own, its branch, and a new main chat', async ({ page, open }) => {
+test('every question on the page of a project begins a conversation, and all of them are equal', async ({ page, open }) => {
   await open('strata')
   await game(page)
-  await box(page).fill('not sent')
-  await threads(page).getByRole('button', { name: 'New conversation' }).click()
-  await expect(page.locator('.topbar-title')).toHaveText('Video gameNew conversation')
-  await expect(box(page)).toHaveValue('')
-  await ask(page, 'Write this: A thread of my own.')
-  await expect(answer(page)).toContainText('A thread of my own.')
-  await expect(page.locator('.topbar-title')).toHaveText('Video gameSofter water waves')
+  await expect(page.getByText('They can start threads for larger work, and ask and tell each other things.')).toBeVisible()
+  await expect(box(page)).toHaveAttribute('placeholder', 'Start a new conversation')
+  await ask(page, 'Write this: The first one.')
+  await expect(answer(page)).toContainText('The first one.')
+  await expect(page.locator('.topbar-title')).toHaveText(`Video game${NAME}`)
   await answer(page).hover()
   await answer(page).getByRole('button', { name: 'Branch from here' }).click()
   await expect(page.getByRole('note')).toBeVisible()
   await toPage(page)
   await expect(threads(page).getByRole('listitem')).toHaveCount(2)
   await expect(threads(page).getByRole('img', { name: 'Branch' })).toHaveCount(1)
-  await expect(box(page)).toHaveValue('not sent')
+  await expect(page.getByText('They can start threads for larger work')).toHaveCount(0)
 
+  await box(page).fill('A second one')
+  await side(page).getByRole('button', { name: 'New chat' }).click()
+  await expect(box(page)).toHaveValue('')
+  await side(page).getByRole('button', { name: 'Video game', exact: true }).click()
+  await expect(box(page)).toHaveValue('A second one')
   await box(page).press('Enter')
-  await expect(answer(page)).toContainText('not sent')
+  await expect(answer(page)).toContainText('A second one')
   await toPage(page)
-  await page.getByRole('button', { name: 'Options for Video game' }).click()
-  await page.getByRole('button', { name: 'New main chat' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Begin' }).click()
   await expect(threads(page).getByRole('listitem')).toHaveCount(3)
-  await threads(page).getByRole('button', { name: /^Main chat until/ }).click()
-  await expect(answer(page)).toContainText('not sent')
+  await expect(box(page)).toHaveValue('')
+  // the first one is renamed, pinned and deleted like any other
+  await threads(page).getByRole('button', { name: `Options for ${NAME}` }).last().click()
+  for (const what of ['Rename', 'Pin', 'Move to a project', 'Archive', 'Delete']) await expect(page.getByRole('button', { name: what, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(threads(page).getByRole('listitem')).toHaveCount(2)
+})
+
+test('one conversation asks another one, and both show it', async ({ page, open }) => {
+  await open('strata')
+  await game(page)
+  await ask(page, 'Write this: The hero has a red scarf.')
+  await expect(page.locator('.topbar-title')).toHaveText(`Video game${NAME}`)
+  await tree(page).first().dblclick()
+  await side(page).getByRole('textbox', { name: 'Chat name' }).fill('Hero looks')
+  await side(page).getByRole('textbox', { name: 'Chat name' }).press('Enter')
+  await toPage(page)
+  await ask(page, give(['Hero looks', 'Which colour is the scarf? Write this: It is red.']))
+  await expect(back(page)).toHaveText('A thread came back', { timeout: 15_000 })
+  await expect(answer(page)).toContainText('It is red.')
+  await expect(page.locator('.topbar-title')).toHaveText(`Video game${NAME}`)
+  await toPage(page)
+  await expect(threads(page).getByRole('listitem')).toHaveCount(2)
+  // it stands beside the one that asked, not below it
+  const left = async (name: string) => (await threads(page).getByRole('listitem').filter({ hasText: name }).locator('span').first().boundingBox())!.x
+  expect(await left('Hero looks')).toBe(await left(NAME))
+  await threads(page).getByRole('button', { name: /^Hero looks/ }).first().click()
+  const job = page.getByRole('group', { name: `Job from “${NAME}”` })
+  await expect(await unfold(job)).toContainText(`“${NAME}” gave this conversation a job`)
 })
 
 test('one sidebar on the right, which stays closed and opens again as the person left it', async ({ page, open }) => {
@@ -184,13 +215,13 @@ test('one sidebar on the right, which stays closed and opens again as the person
   await panel.getByRole('button', { name: 'Project', exact: true }).click()
   await page.reload()
   await side(page).getByRole('button', { name: 'Video game', exact: true }).click()
-  await threads(page).getByRole('button', { name: /^Main chat/ }).click()
+  await threads(page).getByRole('button', { name: /^Softer water waves/ }).click()
   await expect(panel.getByRole('heading', { name: 'Instructions' })).toBeVisible()
   await panel.getByRole('button', { name: 'Close the panel' }).click()
   await expect(panel).toHaveCount(0)
   await page.reload()
   await side(page).getByRole('button', { name: 'Video game', exact: true }).click()
-  await threads(page).getByRole('button', { name: /^Main chat/ }).click()
+  await threads(page).getByRole('button', { name: /^Softer water waves/ }).click()
   await expect(answer(page)).toBeVisible()
   await expect(panel).toHaveCount(0)
 

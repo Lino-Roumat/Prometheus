@@ -14,7 +14,7 @@ async function game(page: Page) {
   await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click()
 }
 
-test('a thread asks the main chat, which decides, and both show it', async ({ page, open }) => {
+test('a thread asks the conversation that started it, which decides, and both show it', async ({ page, open }) => {
   await open('strata')
   await game(page)
   await ask(page, give(['Act one', wonders('What is the hero called? Write this: Her name is Kai.')], ['Act two', 'slowly']))
@@ -26,17 +26,17 @@ test('a thread asks the main chat, which decides, and both show it', async ({ pa
   await expect(page.getByRole('group', { name: /threads? came back/ })).toBeVisible({ timeout: 15_000 })
   await wondering.getByRole('button', { name: /^Open: “Act one”/ }).click()
   await expect(page.locator('.topbar-title')).toHaveText('Video gameAct one')
-  const asked = page.getByRole('group', { name: 'Asked the main chat', exact: true })
+  const asked = page.getByRole('group', { name: 'Asked “Softer water waves”', exact: true })
   await unfold(asked)
   await expect(asked).toContainText('What is the hero called?')
   await expect(asked).not.toContainText('The answer comes here by itself.')
-  await expect(await unfold(page.getByRole('group', { name: 'Answer from the main chat' }))).toContainText('Her name is Kai.')
+  await expect(await unfold(page.getByRole('group', { name: 'Answer from “Softer water waves”' }))).toContainText('Her name is Kai.')
   // the one beside it was told
   await tree(page, 'Act two').click()
-  await expect(await unfold(page.getByRole('group', { name: 'Told by the main chat' }))).toContainText('The decision: Her name is Kai.')
+  await expect(await unfold(page.getByRole('group', { name: 'Told by “Softer water waves”' }))).toContainText('The decision: Her name is Kai.')
 })
 
-test('a thread waits while the main chat asks the person, and goes on after a click', async ({ page, open }) => {
+test('a thread waits while the conversation above asks the person, and goes on after a click', async ({ page, open }) => {
   await open('strata')
   await game(page)
   const card = JSON.stringify({ questions: [{ question: 'What is she called?', choices: ['Kai', 'Ada'] }] })
@@ -45,18 +45,17 @@ test('a thread waits while the main chat asks the person, and goes on after a cl
   await expect(page.getByRole('button', { name: 'Kai' })).toBeVisible()
   await expect(started(page).getByRole('button', { name: /^Act one/ })).toContainText('Waits for an answer')
   await tree(page, 'Act one').click()
-  await expect(await unfold(page.getByRole('group', { name: 'Asked the main chat and waits for the answer' }))).toContainText('The answer comes here by itself.')
-  await tree(page, 'Main chat').click()
+  await expect(await unfold(page.getByRole('group', { name: /^Asked “.+” and waits for the answer$/ }))).toContainText('The answer comes here by itself.')
+  await tree(page, 'Use: start_threads').click()
   await page.getByRole('button', { name: 'Kai' }).click()
   await expect(page.getByRole('group', { name: /threads? came back/ })).toBeVisible({ timeout: 15_000 })
   await tree(page, 'Act one').click()
-  await expect(await unfold(page.getByRole('group', { name: 'Answer from the main chat' }))).toContainText('What is she called? Kai')
+  await expect(await unfold(page.getByRole('group', { name: 'Answer from “Softer water waves”' }))).toContainText('What is she called? Kai')
 })
 
-test('the main chat tells a conversation of a change, and it shows with the next question there', async ({ page, open }) => {
+test('one conversation tells another of a change, and it shows with the next question there', async ({ page, open }) => {
   await open('strata')
   await game(page)
-  await page.getByRole('button', { name: 'New conversation', exact: true }).first().click()
   await ask(page, 'Write this: The hero is red.')
   await expect(answer(page)).toContainText('The hero is red.')
   await page.locator('.topbar-title').getByRole('button', { name: 'Video game' }).click()
@@ -66,8 +65,8 @@ test('the main chat tells a conversation of a change, and it shows with the next
   await expect(page.getByText('The hero is green now.')).toHaveCount(0)
   await ask(page, 'Write this: Paint.')
   await expect(answer(page)).toContainText('Paint.')
-  const told = page.getByRole('group', { name: 'Told by the main chat' })
+  const told = page.getByRole('group', { name: 'Told by “Softer water waves”' })
   await expect(await unfold(told)).toContainText('The hero is green now.')
-  await told.getByRole('button', { name: 'Open: The main chat told this conversation' }).click()
-  await expect(page.locator('.topbar-title')).toHaveText('Video gameMain chat')
+  await told.getByRole('button', { name: 'Open: “Softer water waves” told this conversation' }).click()
+  await expect(page.locator('.topbar-title')).toHaveText('Video gameSofter water waves')
 })

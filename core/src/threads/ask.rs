@@ -141,7 +141,7 @@ impl Answers {
         let Some(model) = asks.model.as_deref().and_then(|m| self.hub.model(m).ok()) else { return Ok(()) };
         let stays = decision.is_some_and(|d| super::stays_here(d, model.place == Place::Cloud));
         let words = decision.filter(|_| !stays).map(|d| cut(d.body.trim(), DECISION)).unwrap_or_default();
-        let brings = [Brought { thread: above.id.clone(), name: told::name(&above.title, above.main).into(), answer: decision.map(|d| d.id.clone()) }];
+        let brings = [Brought { thread: above.id.clone(), name: above.title.clone(), answer: decision.map(|d| d.id.clone()) }];
         let new = NewAnswer { model: &model, effort: &thread.effort, web: thread.web };
         let id = self.store.ask(&thread.id, &NewQuestion { body: &words, written_by: Some(REPLY), brings: &brings, ..NewQuestion::default() }, &new)?;
         self.begin(thread.id.clone(), id, model, thread.effort.clone());

@@ -16,9 +16,6 @@ pub(crate) struct Ask {
     chat_id: Option<String>,
     /// Where the new chat goes.
     project_id: Option<String>,
-    /// It goes to the main chat of the project, which begins with the first question.
-    #[serde(default)]
-    main: bool,
     text: String,
     #[serde(default)]
     files: Vec<String>,
@@ -130,11 +127,7 @@ impl App {
         let model = self.hub.model(&a.model)?;
         self.check_pictures(&model, &a.files)?;
         let new = NewAnswer { model: &model, effort: &a.effort, web: a.web };
-        let there = match (&a.chat_id, &a.project_id) {
-            (None, Some(project)) if a.main => self.store.main_chat(project)?,
-            _ => a.chat_id,
-        };
-        let project = match (&there, &a.project_id) {
+        let project = match (&a.chat_id, &a.project_id) {
             (Some(chat), _) => self.store.chat(chat)?.project_id,
             (None, new) => new.clone(),
         };
@@ -145,7 +138,7 @@ impl App {
         let said = Some(crate::skills::rest(text, skill.as_ref())).filter(|r| !r.is_empty()).unwrap_or(text);
         let title = first_title(said, file.as_ref().map(|f| f.info.name.as_str()));
         let question = NewQuestion { desktop_draft: a.desktop_draft.as_deref(), body: text, files: &a.files, skill: skill.as_ref(), ..NewQuestion::default() };
-        let (chat, id) = match there {
+        let (chat, id) = match a.chat_id {
             Some(chat) => {
                 self.answers.check_free(&chat)?;
                 self.store.name_branch(&chat, &title)?;
@@ -153,10 +146,6 @@ impl App {
                 let brings = self.answers.brings(&chat, false)?;
                 let id = self.store.ask(&chat, &NewQuestion { brings: &brings, ..question }, &new)?;
                 (chat, id)
-            }
-            None if a.main => {
-                let project = self.store.project(a.project_id.as_deref().unwrap_or_default())?;
-                self.store.start_chat(&NewChat { title: &project.name, named: true, project: Some(&project.id), main: true }, &question, &new)?
             }
             None => self.store.start_chat(&NewChat { title: &title, project: a.project_id.as_deref(), ..NewChat::default() }, &question, &new)?,
         };

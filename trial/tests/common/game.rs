@@ -2,11 +2,14 @@
 
 use super::{Trial, PATIENCE, QWEN};
 use serde_json::{json, Value};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 pub struct Game {
     pub t: Trial,
     pub project: String,
+    /// The conversation that `say` goes on in.
+    here: Mutex<Option<String>>,
 }
 
 pub fn asking(m: &Value) -> Option<&Value> {
@@ -23,22 +26,28 @@ impl Game {
     pub async fn new() -> Game {
         let t = Trial::new(&["strata"]).await;
         let project = t.call("save_project", json!({ "name": "Video game" })).await["id"].as_str().unwrap().to_string();
-        Game { t, project }
+        Game { t, project, here: Mutex::new(None) }
     }
 
-    /// Asks in the main chat. Returns its id.
-    pub async fn main(&self, words: &str) -> String {
+    /// Asks in one conversation, which begins with the first question. Returns its id.
+    pub async fn say(&self, words: &str) -> String {
         self.with(QWEN, true, words).await
     }
 
-    pub async fn with(&self, model: &str, main: bool, words: &str) -> String {
-        let v = self.t.call("ask", json!({ "projectId": self.project, "main": main, "text": words, "model": model, "effort": "off" })).await;
-        v["chat"]["id"].as_str().unwrap().into()
+    /// `here` in that same conversation, otherwise in a new one.
+    pub async fn with(&self, model: &str, here: bool, words: &str) -> String {
+        let there = self.here.lock().unwrap().clone().filter(|_| here);
+        let v = self.t.call("ask", json!({ "chatId": there, "projectId": self.project, "text": words, "model": model, "effort": "off" })).await;
+        let id = v["chat"]["id"].as_str().unwrap().to_string();
+        if here {
+            *self.here.lock().unwrap() = Some(id.clone());
+        }
+        id
     }
 
     /// Shares out jobs and answers the question about them.
     pub async fn share(&self, jobs: &[(&str, &str)], reply: Value) -> String {
-        let main = self.main(&give(jobs)).await;
+        let main = self.say(&give(jobs)).await;
         self.answer(&main, reply).await;
         main
     }
@@ -69,7 +78,7 @@ impl Game {
         self.thread(name).await["id"].as_str().unwrap().into()
     }
 
-    /// Waits until the main chat has answered this many questions, and gives back all its messages.
+    /// Waits until this conversation has answered this many questions, and gives back all its messages.
     pub async fn answered(&self, main: &str, times: usize) -> Vec<Value> {
         let since = Instant::now();
         while since.elapsed() < PATIENCE {

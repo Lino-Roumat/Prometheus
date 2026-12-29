@@ -23,7 +23,7 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
   // what the person folded or unfolded stays that way
   const [folds, setFolds] = useState<Record<string, boolean>>({})
   const pinned = projects.filter((p) => p.pinned).sort(byName)
-  const pinnedChats = chats.filter((c) => c.pinned && !c.main)
+  const pinnedChats = chats.filter((c) => c.pinned)
   const recent = entries(chats, projects)
   const project = (p: Project) => <ProjectRow key={p.id} project={p} open={folds[p.id]} onOpen={(open) => setFolds({ ...folds, [p.id]: open })} onMenu={projectMenu.open} />
   return (

@@ -178,21 +178,21 @@ async fn the_button_ends_a_review_also_for_another_try_and_in_a_branch() {
 async fn a_thread_that_did_a_review_can_do_the_job_the_person_allowed() {
     let b = Boat::new().await;
     let job = r#"The title should be larger. Use: write_file {"path":"new.js","text":"made"}"#;
-    let mut main = String::new();
+    let mut main: Option<String> = None;
     for (n, job) in ["Audit this project", job].into_iter().enumerate() {
-        let v = b.t.call("ask", json!({"projectId":b.project, "main":true, "model":QWEN, "effort":"off", "text":give(&[("Boat check", job)])})).await;
-        main = v["chat"]["id"].as_str().unwrap().into();
-        let m = b.t.until(&main, |m, _| asking(m).is_some()).await;
+        let v = b.t.call("ask", json!({"chatId":main, "projectId":b.project, "model":QWEN, "effort":"off", "text":give(&[("Boat check", job)])})).await;
+        let chat = main.insert(v["chat"]["id"].as_str().unwrap().into()).clone();
+        let m = b.t.until(&chat, |m, _| asking(m).is_some()).await;
         b.t.call("reply", json!({"id":asking(&m).unwrap()["id"],"yes":true})).await;
         // the question, its answer, the results and what is said about them
         common::wait_for("the results", async || {
-            let c = b.t.chat(&main).await;
+            let c = b.t.chat(&chat).await;
             c["messages"].as_array().unwrap().len() == 4 * (n + 1) && c["running"].is_null()
         }).await;
         assert_eq!(b.at.join("new.js").exists(), n == 1);
     }
     assert_eq!(b.read("new.js"), "made");
-    assert_eq!(b.t.chat(&main).await["readOnly"], false);
+    assert_eq!(b.t.chat(&main.unwrap()).await["readOnly"], false);
 }
 
 /// Whatever the person chose about conversations: only they let one that looks around change things.
@@ -200,17 +200,18 @@ async fn a_thread_that_did_a_review_can_do_the_job_the_person_allowed() {
 async fn a_thread_that_did_a_review_asks_before_it_changes_things() {
     let b = Boat::new().await;
     b.t.call("set", json!({"key":"askFirst", "value":"never"})).await;
-    let mut main = String::new();
+    let mut main: Option<String> = None;
     for (n, job) in ["Audit this project", "Audit this project again"].into_iter().enumerate() {
-        let v = b.t.call("ask", json!({"projectId":b.project, "main":true, "model":QWEN, "effort":"off", "text":give(&[("Boat check", job)])})).await;
-        main = v["chat"]["id"].as_str().unwrap().into();
+        let v = b.t.call("ask", json!({"chatId":main, "projectId":b.project, "model":QWEN, "effort":"off", "text":give(&[("Boat check", job)])})).await;
+        let chat = main.insert(v["chat"]["id"].as_str().unwrap().into()).clone();
         common::wait_for("the results", async || {
-            let c = b.t.chat(&main).await;
+            let c = b.t.chat(&chat).await;
             c["messages"].as_array().unwrap().len() == 4 * (n + 1) && c["running"].is_null()
         }).await;
     }
     let job = r#"The title should be larger. Use: write_file {"path":"new.js","text":"made"}"#;
-    b.t.call("ask", json!({"projectId":b.project, "main":true, "model":QWEN, "effort":"off", "text":give(&[("Boat check", job)])})).await;
+    b.t.call("ask", json!({"chatId":main, "projectId":b.project, "model":QWEN, "effort":"off", "text":give(&[("Boat check", job)])})).await;
+    let main = main.unwrap();
     let m = b.t.until(&main, |m, _| asking(m).is_some()).await;
     b.t.call("reply", json!({"id":asking(&m).unwrap()["id"],"yes":false})).await;
     b.t.done(&main).await;
