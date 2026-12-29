@@ -18,12 +18,13 @@ function From({ chat }: { chat: Chat }) {
 
 /** Where a conversation of a project starts. */
 function NewConversation({ project: p }: { project: Project }) {
+  const across = useApp((s) => s.settings.lookAcross !== false)
   return (
     <div className="home">
       <p className="from-project"><Picture icon={p.icon} colour={p.colour} />{p.name}</p>
       <h1>{text.threads.newTitle}</h1>
       <Composer key={p.id} projectId={p.id} placeholder={text.threads.newPlaceholder} />
-      <p className="muted">{text.threads.newAbout}</p>
+      <p className="muted">{across ? text.threads.newAbout : text.memory.acrossOff}</p>
     </div>
   )
 }

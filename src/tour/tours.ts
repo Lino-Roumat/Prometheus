@@ -3,7 +3,6 @@
 import type { ComponentType } from 'react'
 import type { View } from '../store'
 import { text } from '../text'
-import { OneFile } from './share'
 
 const t = text.tour
 
@@ -24,7 +23,7 @@ export interface Tour {
 }
 
 export const tours: Tour[] = [
+  { version: '1.38.0', stops: [{ words: t.recall, go: 'settings', at: 'recall' }] },
   { version: '1.37.2', stops: [{ words: t.receipt, go: 'settings', at: 'github' }] },
   { version: '1.37.1', stops: [{ words: t.backups, go: 'settings', at: 'backup' }] },
-  { version: '1.37.0', stops: [{ words: t.checkGame, picture: OneFile }] },
 ]

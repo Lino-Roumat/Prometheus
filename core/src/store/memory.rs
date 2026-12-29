@@ -152,9 +152,15 @@ impl Store {
 
     /// What counts in a chat of this project, or in a chat without one. Newest first.
     pub fn facts_for(&self, project_id: Option<&str>) -> Result<Vec<Memory>> {
+        // A project fact learned from a chat must not provide a second route around
+        // sharing or archiving. Keep manually managed facts independent of chat history.
+        let across = project_id.is_some() && self.looks_across()?;
         let db = self.db();
-        let mut q = db.prepare(&format!("SELECT {COLUMNS} FROM memories WHERE project_id IS NULL OR project_id = ?1 ORDER BY learned_at DESC, rowid DESC"))?;
-        let rows = q.query_map([project_id], read)?.collect::<rusqlite::Result<_>>()?;
+        let mut q = db.prepare_cached(&format!("SELECT {COLUMNS} FROM memories
+            WHERE project_id IS NULL OR (project_id = ?1 AND (by_person = 1 OR (?2 AND EXISTS (
+                SELECT 1 FROM chats c WHERE c.id = memories.chat_id AND c.archived = 0 AND c.project_id = ?1
+            )))) ORDER BY learned_at DESC, rowid DESC"))?;
+        let rows = q.query_map(params![project_id, across], read)?.collect::<rusqlite::Result<_>>()?;
         Ok(rows)
     }
 
@@ -233,7 +239,11 @@ impl Store {
         let mut db = self.db();
         let tx = db.transaction()?;
         for q in questions {
-            tx.execute("UPDATE messages SET learned = 1 WHERE id = ?1", [q])?;
+            // A concurrent answer or a settings change may have settled this request.
+            let claimed = tx.execute("UPDATE messages SET learned = 1 WHERE id = ?1 AND learned = 0", [q])?;
+            if claimed == 0 && !lessons.is_empty() {
+                return Ok(false);
+            }
         }
         let (chat, project): (String, Option<String>) =
             tx.query_row("SELECT c.id, c.project_id FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ?1", [answer_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
@@ -245,13 +255,17 @@ impl Store {
                     if *kind == Kind::Project && project_id.is_none() {
                         continue;
                     }
-                    let m = Memory { id: new_id(), kind: *kind, project_id, text: tidy(text)?, chat_id: Some(chat.clone()), by_person: false, learned_at: now() };
+                    let text = tidy(text)?;
+                    if tx.query_row("SELECT EXISTS(SELECT 1 FROM memories WHERE project_id IS ?1 AND kind = ?2 AND text = ?3 COLLATE NOCASE)", params![project_id, kind, text], |r| r.get::<_, bool>(0))? {
+                        continue;
+                    }
+                    let m = Memory { id: new_id(), kind: *kind, project_id, text, chat_id: Some(chat.clone()), by_person: false, learned_at: now() };
                     insert(&tx, &m)?;
                     ("saved", m.id, m.project_id, None)
                 }
                 Lesson::Change { old, .. } | Lesson::Forget { old } => {
                     // the person may have changed it while the model was reading
-                    let Some(is) = find(&tx, &old.id)?.filter(|m| m.text == old.text) else { continue };
+                    let Some(is) = find(&tx, &old.id)?.filter(|m| m == old && (m.project_id.is_none() || m.project_id == project)) else { continue };
                     settle(&tx, &is.id)?;
                     let act = if let Lesson::Change { text, .. } = l {
                         tx.execute(
@@ -295,4 +309,34 @@ impl Store {
         tx.commit()?;
         Ok(())
     }
+}
+
+#[test]
+fn failed_receipts_roll_back_the_fact_and_the_claim() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("memory.db")).unwrap();
+    store.db().execute_batch("INSERT INTO chats(id,title,effort,created_at,updated_at) VALUES ('c','Chat','off',1,1);
+        INSERT INTO messages(id,chat_id,parent_id,role,body,state,created_at) VALUES
+        ('q','c',NULL,'user','Remember my boat','done',1),('a','c','q','assistant','','running',2),
+        ('q2','c','a','user','Forget my boat','done',3),('a2','c','q2','assistant','','running',4);").unwrap();
+    let fail = "CREATE TRIGGER stop_receipt BEFORE INSERT ON memory_steps BEGIN SELECT RAISE(ABORT,'full'); END;";
+    let save = [Lesson::Save { kind: Kind::You, text: "You own a boat.".into() }];
+    store.db().execute_batch(fail).unwrap();
+    let claim = ["q".to_string()];
+    assert!(store.learn("a", &claim, &save).is_err());
+    assert!(store.memories().unwrap().is_empty());
+    assert!(step_of(&store.db(), "a").unwrap().is_none());
+    store.db().execute_batch("DROP TRIGGER stop_receipt").unwrap();
+    assert!(store.learn("a", &claim, &save).unwrap());
+    assert!(!store.learn("a", &claim, &save).unwrap());
+    let saved = store.memories().unwrap();
+    let forget = [Lesson::Forget { old: saved[0].clone() }];
+    store.db().execute_batch(fail).unwrap();
+    let second = ["q2".to_string()];
+    assert!(store.learn("a2", &second, &forget).is_err());
+    assert_eq!(store.memories().unwrap(), saved);
+    assert!(step_of(&store.db(), "a2").unwrap().is_none());
+    store.db().execute_batch("DROP TRIGGER stop_receipt").unwrap();
+    assert!(store.learn("a2", &second, &forget).unwrap());
+    assert!(store.memories().unwrap().is_empty());
 }

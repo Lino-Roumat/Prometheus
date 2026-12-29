@@ -28,7 +28,3 @@ dialog.share { width: min(38rem, calc(100vw - 32px)); max-width: none; }
 .share-keys { justify-content: space-between; }
 .share-keys > button { flex: none; }
 [data-on='phone'] .share-keys { flex-direction: column; align-items: flex-start; }
-.tour-file { display: flex; align-items: center; justify-content: center; gap: 24px; }
-.tour-file > span { width: 17rem; border-radius: 8px; overflow: hidden; }
-.tour-file > div { width: 10rem; padding: 24px 12px; border: 1px solid var(--line2); border-radius: 8px; background: var(--card); display: grid; justify-items: center; gap: 6px; }
-.tour-file small { color: var(--mu); }

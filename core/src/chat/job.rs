@@ -36,6 +36,11 @@ pub struct Desk {
     pub turn: Option<gate::Turn>,
 }
 
+enum Plan {
+    Answer(Tools),
+    Memory(&'static str, bool),
+}
+
 impl Job {
     pub fn phase(&self, phase: Phase) {
         let behind = {
@@ -55,6 +60,7 @@ impl Job {
     pub async fn run(mut self, stop: CancellationToken, draft: &Mutex<Draft>) {
         let started = Instant::now();
         let mut tools = vec![];
+        let mut receipt = None;
         let offered = tokio::select! {
             biased;
             _ = stop.cancelled() => None,
@@ -63,7 +69,12 @@ impl Job {
         let end = match offered {
             None => None,
             Some(Err(p)) => Some(Err(p)),
-            Some(Ok(offered)) => {
+            Some(Ok(Plan::Memory(text, changed))) => {
+                held(draft).body = text.into();
+                receipt = Some(changed);
+                None
+            }
+            Some(Ok(Plan::Answer(offered))) => {
                 tools = offered;
                 tokio::select! {
                     biased;
@@ -81,6 +92,7 @@ impl Job {
             (!d.best.trim().is_empty(), d.answer().to_string(), d.thinking.clone(), d.thinking_ms, d.usage.clone())
         };
         let (state, mut problem, written) = match end {
+            None if receipt.is_some() => (State::Done, None, None),
             None => (if self.all.closing.load(Ordering::SeqCst) { State::Interrupted } else { State::Stopped }, None, None),
             // Max had an answer already when something went wrong
             Some(Err(_)) if best => (State::Done, Some(Problem::new("max_early")), None),
@@ -103,6 +115,9 @@ impl Job {
         if let Err(p) = self.all.store.finish(&self.answer, &finish) {
             (self.all.tell)(Event::Problem { problem: p });
         } else if state == State::Done && problem.is_none() {
+            if receipt == Some(true) {
+                (self.all.tell)(Event::Memory { chat_id: self.chat.clone(), message_id: self.answer.clone() });
+            }
             match self.all.store.drop_earlier(&self.chat) {
                 Ok(gone) => self.all.let_go(gone),
                 Err(problem) => (self.all.tell)(Event::Problem { problem }),
@@ -178,13 +193,19 @@ impl Job {
         Ok(Desk { route, key, turn: Some(turn) })
     }
 
-    async fn offered(&mut self) -> Result<Tools> {
+    async fn offered(&mut self) -> Result<Plan> {
         let history = self.all.store.messages_before(&self.answer)?;
         let chat = self.all.store.chat(&self.chat)?;
         self.review = super::review::requested(&history, chat.project_id.is_some());
+        let direct = history.last().filter(|q| !self.review && self.model.place == Place::Local
+            && q.is_from_person() && !q.copied && q.files.is_empty() && q.skill.is_none());
+        if let Some((q, forget)) = direct.and_then(|q| super::after::request(&q.body).map(|forget| (q, forget))) {
+            let (text, changed) = self.explicit(q, &chat, forget).await?;
+            return Ok(Plan::Memory(text, changed));
+        }
         threads::find::before(&self.all.store, &chat, &self.answer, &history, &self.model)?;
         if !self.model.tools || self.all.no_tools.lock().unwrap().contains(&self.model.key) {
-            return Ok(vec![]);
+            return Ok(Plan::Answer(vec![]));
         }
         let (mut tools, github) = self.all.toolbox.offered(&chat, &self.model)?;
         let files = files::offered(&self.all, &chat, &self.model, self.review).await?;
@@ -195,14 +216,14 @@ impl Job {
             tools.retain(|t| super::review::allowed(t.spec().name));
             tools.extend(self.skills(&tools)?);
             tools.retain(|t| super::review::allowed(t.spec().name));
-            return Ok(tools);
+            return Ok(Plan::Answer(tools));
         }
         let cards = cards::offered(&self.all, &self.answer)?;
         if self.all.store.task_of(&self.answer)?.is_some_and(|q| q.written_by.as_deref() == Some(QUESTIONS)) {
             // it only decides something for its threads
             tools.extend(cards.into_iter().chain(files));
             tools.retain(|t| t.deed() == Deed::Looked);
-            return Ok(tools);
+            return Ok(Plan::Answer(tools));
         }
         tools.extend(threads::telling(&self.all, &chat, &self.model)?);
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort, &history)?;
@@ -215,7 +236,7 @@ impl Job {
         if self.is_max() || !(game || folder) {
             tools.extend([github, cards, files, threads, inside].into_iter().flatten());
             tools.extend(self.skills(&tools)?);
-            return Ok(tools);
+            return Ok(Plan::Answer(tools));
         }
         let (quiz, ask): (Tools, Tools) = cards.into_iter().partition(|t| t.spec().name == cards::QUIZ);
         let wants_repo = history.last().is_some_and(|q| q.role == "user" && q.written_by.is_none()
@@ -246,7 +267,7 @@ impl Job {
         if !small {
             tools.extend(self.skills(&tools)?);
         }
-        Ok(tools)
+        Ok(Plan::Answer(tools))
     }
 
     fn skills(&self, tools: &Tools) -> Result<Tools> {

@@ -7,11 +7,11 @@ use crate::problem::Result;
 use crate::store::{Kind, Memory, Store};
 use crate::tools::Tools;
 
-const SAVES: &str = "\n\nLasting facts about the person are saved to memory by themselves after your answer. If the person asks you to remember or forget something, just confirm it in a few words.";
+const SAVES: &str = "\n\nPrometheus checks for lasting facts after your answer. Never claim to have saved or forgotten anything. Only the app can confirm a memory change.";
 const CANNOT_SAVE: &str = "\n\nYou cannot save anything to memory in this chat. If the person asks you to remember something for other chats, say that Prometheus only saves it in chats with local models, or by hand on its Memory page.";
 
 /// The same for a model that can do it with a tool, see `inside/add.rs`.
-const ASK_TO_SAVE: &str = "\n\nNothing is saved to memory by itself in this chat. Only when the person asks you to remember something for other chats, save it with add_to_prometheus.";
+const ASK_TO_SAVE: &str = "\n\nNothing is saved to memory by itself in this chat. Only when the person asks you to remember something for other chats, save it with add_to_prometheus. Only confirm a save or removal after the tool reports success.";
 
 /// Adds the facts to the instructions. Returns how many did not fit.
 pub fn add(system: &mut String, store: &Store, project_id: Option<&str>, model: &Model, memory: Option<u64>, tools: &Tools) -> Result<i64> {
@@ -36,12 +36,14 @@ pub fn add(system: &mut String, store: &Store, project_id: Option<&str>, model: 
 
 pub fn newest_that_fit(mut facts: Vec<Memory>, room: u64) -> Vec<Memory> {
     let mut used = 0;
-    let fitting = facts.iter().take_while(|m| {
-        used += tokens(&m.text);
-        used <= room
+    facts.retain(|m| {
+        let cost = tokens(&m.text);
+        if cost > room - used {
+            return false;
+        }
+        used += cost;
+        true
     });
-    let n = fitting.count();
-    facts.truncate(n);
     facts
 }
 
@@ -66,6 +68,17 @@ mod tests {
 
     fn fact(n: usize, kind: Kind) -> Memory {
         Memory { id: n.to_string(), kind, project_id: None, text: format!("Fact number {n} is here."), chat_id: None, by_person: true, learned_at: 0 }
+    }
+
+    #[test]
+    fn a_large_fact_does_not_hide_smaller_ones() {
+        let small = fact(1, Kind::Project);
+        let mut big = fact(2, Kind::You);
+        big.text = "wide ".repeat(100);
+        let cost = tokens(&small.text);
+        assert_eq!(newest_that_fit(vec![big.clone(), small.clone()], cost).as_slice(), std::slice::from_ref(&small));
+        assert_eq!(newest_that_fit(vec![fact(3, Kind::You), big, small.clone()], cost * 2), [fact(3, Kind::You), small]);
+        assert!(newest_that_fit(vec![fact(1, Kind::You)], 0).is_empty());
     }
 
     #[test]

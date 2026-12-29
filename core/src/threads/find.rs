@@ -135,6 +135,10 @@ pub(crate) fn before(store: &Store, chat: &Chat, answer: &str, history: &[Messag
         taken < room
     });
     let given: Vec<&Spot> = still.flat_map(|m| &m.spots).collect();
+    let scope = Scope { project, but: &chat.id, online };
+    if let Some(spots) = super::decisions::select(store, &scope, history, &given, PASSAGES)? {
+        return store.set_found(answer, &spots);
+    }
     let told = |p: &Passage| given.iter().any(|s| s.message == p.said.message && s.from < p.at.end && p.at.start < s.to);
     // When this chat spoke of the same itself, that counts. Two chats that do the same kind of work use the same words,
     // and the facts of one are wrong in the other. Only what the person said elsewhere since then may change it.
@@ -149,7 +153,7 @@ pub(crate) fn before(store: &Store, chat: &Chat, answer: &str, history: &[Messag
     let known = |p: &Passage| told(p) || here(p);
     // a job comes with what the person said to the chat that gave it
     let said = |s: &Said| question.said.iter().any(|t| t.trim() == s.body.trim());
-    let found = search(store, &Scope { project, but: &chat.id, online }, &about, &Way { passages: PASSAGES, letters: LETTERS, sure: true }, said, known)?;
+    let found = search(store, &scope, &about, &Way { passages: PASSAGES, letters: LETTERS, sure: true }, said, known)?;
     store.set_found(answer, &found.iter().map(Passage::spot).collect::<Vec<_>>())
 }
 

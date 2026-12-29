@@ -196,7 +196,7 @@ fn the_newest_decision_comes_first_and_the_same_words_come_once() {
     for (title, said) in [("One", "Character A is blue."), ("Two", "Character A is blue."), ("Three", "Make Character A green instead.")] {
         w.talk(title, &[(said, "Done.")], Place::Local);
     }
-    assert_eq!(words(&w.along("What color is Character A?", Place::Local)), ["Make Character A green instead.", "Character A is blue."]);
+    assert_eq!(words(&w.along("What color is Character A?", Place::Local)), ["Make Character A green instead."], "the old choice must not compete with the correction");
 }
 
 #[test]

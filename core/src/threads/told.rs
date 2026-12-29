@@ -94,7 +94,9 @@ pub fn passages(all: &[Passage]) -> String {
             Some(asked) if !asked.trim().is_empty() && !looks_secret(asked) => format!("an answer to \"{}\"", cut_short(asked)),
             _ => "an answer".to_string(),
         };
-        format!("- \"{}\", {}, {who}: \"{}\"", name(&p.said.title, p.said.main), day(p.said.at), p.words())
+        // An automatic title can repeat the whole original, including a superseded choice.
+        let title = if p.at.start > 0 || p.at.end < p.said.body.len() { "Project conversation" } else { name(&p.said.title, p.said.main) };
+        format!("- \"{title}\", {}, {who}: \"{}\"", day(p.said.at), p.words())
     };
     all.iter().map(line).collect::<Vec<_>>().join("\n")
 }
@@ -110,7 +112,7 @@ pub fn found(all: &[Passage]) -> String {
     if all.is_empty() {
         return String::new();
     }
-    format!("[Found in other conversations of this project, for the question below. Newest first. Use what fits, and say nothing about it when it does not fit.\n{}]\n\n", passages(all))
+    format!("[Found in other conversations of this project, for the question below. Newest first. Prefer later corrections by the person. If several games fit, ask which one. Use what fits, and say nothing about it when it does not fit.\n{}]\n\n", passages(all))
 }
 
 fn open(asked: &str) -> String {

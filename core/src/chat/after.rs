@@ -43,6 +43,11 @@ impl Job {
             let look = learn::Lookout { route, key, effort: self.model.effort("off"), project: project.as_ref().map(|p| p.name.as_str()) };
             // one at a time, because small models mix up what stands in two questions
             for (id, words) in recent {
+                // An interrupted direct request must never run silently on a later turn.
+                if request(&words).is_some() {
+                    store.learn(&self.answer, &[id], &[])?;
+                    continue;
+                }
                 let known = store.facts_for(project.as_ref().map(|p| p.id.as_str()))?;
                 let Some(lessons) = look.read(&words, known).await else { break };
                 if store.learn(&self.answer, &[id], &lessons)? {
@@ -56,6 +61,52 @@ impl Job {
             // the chat was deleted meanwhile
             Err(p) if p.code == "not_found" => {}
             Err(problem) => (self.all.tell)(Event::Problem { problem }),
+        }
+    }
+}
+
+/// Standalone requests only. Leave questions, quoted instructions and other work to the chat.
+pub(super) fn request(words: &str) -> Option<bool> {
+    if words.len() > 1200 || words.contains(['?', '\n', '`']) {
+        return None;
+    }
+    let lower = words.trim().to_lowercase();
+    let command = lower.strip_prefix("please ").unwrap_or(&lower);
+    if [" and then ", " and tell ", " and write ", " et puis ", " et dis "].iter().any(|s| command.contains(s)) {
+        return None;
+    }
+    if ["forget that ", "forget my ", "forget: ", "forget about ", "oublie que ", "oublie mon ", "oublie ma "].iter().any(|s| command.starts_with(s)) {
+        return Some(true);
+    }
+    ["remember that ", "remember my ", "remember: ", "remember this: ", "save to memory: ", "retiens que ", "souviens-toi que ", "mémorise "]
+        .iter().any(|s| command.starts_with(s)).then_some(false)
+}
+
+impl Job {
+    /// Use the same guarded local extractor, but wait for its transaction rather than
+    /// streaming a guessed acknowledgement. No later automatic pass for this request.
+    pub(super) async fn explicit(&self, q: &crate::store::Message, chat: &crate::store::Chat, forget: bool) -> Result<(&'static str, bool)> {
+        use crate::store::Lesson;
+        let store = &self.all.store;
+        if !store.memory_on()? {
+            return Ok(("Memory is off. Nothing was changed.", false));
+        }
+        let unchanged = ("No change confirmed. Check Memory in Settings.", false);
+        if !store.unlearned(&self.answer)?.iter().any(|(id, _)| id == &q.id) {
+            return Ok(unchanged);
+        }
+        let desk = self.sit_down().await?;
+        let project = chat.project_id.as_deref().map(|id| store.project(id)).transpose()?;
+        let look = learn::Lookout { route: &desk.route, key: desk.key, effort: self.model.effort("off"), project: project.as_ref().map(|p| p.name.as_str()) };
+        let mut lessons = look.read(&q.body, store.facts_for(chat.project_id.as_deref())?).await.unwrap_or_default();
+        lessons.retain(|l| matches!(l, Lesson::Forget { .. }) == forget);
+        if store.chat(&self.chat)?.project_id != chat.project_id {
+            lessons.clear();
+        }
+        if store.learn(&self.answer, std::slice::from_ref(&q.id), &lessons)? {
+            Ok((if forget { "Removed from memory." } else { "Saved to memory." }, true))
+        } else {
+            Ok(unchanged)
         }
     }
 }

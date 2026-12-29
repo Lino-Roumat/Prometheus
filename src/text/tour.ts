@@ -12,8 +12,7 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  recall: ['Pick up a project in another chat', 'Ask which colours you chose for your characters, even in French. Open the source under the answer to check the original conversation.'],
   receipt: ['Check what reached GitHub', 'If a submission loses its reply, choose Check GitHub in the project on your PC. Review the branch, pull request and local edits before deciding what to do next.'],
   backups: ['Retry a missed backup', 'Open Manage backups to see which manual copies still need the original drive. Reconnect it and retry the copy without making another snapshot.'],
-  checkGame: ['Check a game before sharing', 'The share window now lists more files and sites a game may need. Try the saved file with the internet turned off before sending it.'],
-  game: 'Coin Hop.html',
 } as const

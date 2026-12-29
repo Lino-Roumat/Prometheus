@@ -132,7 +132,7 @@ async fn the_person_can_turn_it_off() {
     assert_eq!(g.t.done(&b).await["found"], json!([]));
     let asked = sent(&g.t, "strata");
     assert!(!asked["messages"].to_string().contains("is blue"));
-    assert!(tool(&asked, "search_conversations").is_some(), "it can still look when it wants to");
+    assert!(tool(&asked, "search_conversations").is_none());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -225,4 +225,88 @@ async fn a_conversation_trusts_its_own_words_first() {
     let broken = "“Flowchart” doesn’t work. It says: Unexpected coins in tier 20.";
     assert!(!found(None, broken).await.is_empty());
     assert_eq!(found(None, &format!("{broken}\n\n```part Only “Flowchart”\n```")).await, Vec::<String>::new());
+}
+
+const COLOURS: &str = "What color are the characters?";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn project_decisions_cross_wording_but_not_project_boundaries() {
+    let g = Game::new().await;
+    let a = g.with(QWEN, false, FACT).await;
+    g.t.done(&a).await;
+    for unrelated in ["The logo is brown.", "Should Character A be yellow?", "The heroes need a soundtrack."] {
+        let c = g.with(QWEN, false, unrelated).await;
+        g.t.done(&c).await;
+    }
+    let other = g.t.call("save_project", json!({ "name": "Second game" })).await;
+    let foreign = g.t.call("ask", json!({ "projectId": other["id"], "text": "Character A is pink.", "model": QWEN, "effort": "off" })).await;
+    g.t.done(foreign["chat"]["id"].as_str().unwrap()).await;
+    for words in [
+        "What colors are Character A and Character B?",
+        COLOURS,
+        "What hues did we pick for our heroes?",
+        "De quelle couleur sont les personnages ?",
+        "Remind me of the palette for Character A and Character B.",
+    ] {
+        let b = g.with(QWEN, false, words).await;
+        let m = g.t.done(&b).await;
+        let read = question(&sent(&g.t, "strata"));
+        assert_eq!(m["found"].as_array().unwrap().len(), 1, "{read}");
+        assert_eq!(m["found"][0]["chatId"], *a);
+        assert!(read.contains("Character A is blue") && read.contains("Character B is red"), "{read}");
+        assert!(!["pink", "yellow", "brown", "soundtrack"].iter().any(|w| read.contains(w)), "{read}");
+    }
+    let c = g.with(QWEN, false, "What color is Character C?").await;
+    assert_eq!(g.t.done(&c).await["found"], json!([]));
+    let change = g.with(QWEN, false, "Correction: Character A is now green.").await;
+    g.t.done(&change).await;
+    let b = g.with(QWEN, false, COLOURS).await;
+    let m = g.t.done(&b).await;
+    let read = question(&sent(&g.t, "strata"));
+    assert_eq!(m["found"].as_array().unwrap().len(), 2, "{read}");
+    assert_eq!(m["found"][0]["chatId"], *change);
+    assert!(read.contains("now green") && read.contains("Character B is red") && !read.contains("is blue"), "{read}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn archived_decisions_leave_both_replayed_and_new_questions() {
+    let g = Game::new().await;
+    let a = g.with(QWEN, false, FACT).await;
+    g.t.done(&a).await;
+    let b = g.with(QWEN, false, ASK).await;
+    g.t.done(&b).await;
+    assert!(question(&sent(&g.t, "strata")).contains("is blue"));
+    g.t.call("change_chat", json!({ "id": a, "archived": true })).await;
+    g.t.ask(Some(&b), QWEN, "Say more. Write this: Well.").await;
+    g.t.done(&b).await;
+    assert!(!sent(&g.t, "strata")["messages"].to_string().contains("is blue"));
+    let c = g.with(QWEN, false, COLOURS).await;
+    assert_eq!(g.t.done(&c).await["found"], json!([]));
+    g.t.call("change_chat", json!({ "id": a, "archived": false })).await;
+    g.t.connect_online().await;
+    let online = g.with(FREE, false, COLOURS).await;
+    assert_eq!(g.t.done(&online).await["found"], json!([]));
+    assert!(!sent(&g.t, "online").to_string().contains("is blue"));
+    g.t.call("set", json!({ "key": "lookAcross", "value": false })).await;
+    let local = g.with(QWEN, false, COLOURS).await;
+    assert_eq!(g.t.done(&local).await["found"], json!([]));
+    assert!(tool(&sent(&g.t, "strata"), "search_conversations").is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn separate_games_require_a_choice_not_a_correction() {
+    let g = Game::new().await;
+    for text in ["Game Forest: Character A is yellow.", "Game Ocean: Character A is blue."] {
+        let a = g.with(QWEN, false, text).await;
+        g.t.done(&a).await;
+    }
+    let b = g.with(QWEN, false, COLOURS).await;
+    g.t.done(&b).await;
+    let read = question(&sent(&g.t, "strata"));
+    assert!(read.contains("Game Ocean") && read.contains("Game Forest") && read.contains("ask which one"), "{read}");
+    assert!(!read.contains("yellow") && !read.contains("blue"), "{read}");
+    let c = g.with(QWEN, false, "What color is Character A in Forest?").await;
+    g.t.done(&c).await;
+    let picked = question(&sent(&g.t, "strata"));
+    assert!(picked.contains("yellow") && !picked.contains("blue"), "{picked}");
 }

@@ -85,3 +85,51 @@ pub fn add(turns: &mut [Turn], p: &Project, files: Files, memory: Option<u64>, a
     turns[last].pictures.extend(pictures);
     left
 }
+
+/// Synthetic inputs only. Run with --show-output for timings. Set PROMETHEUS_BENCH_MODEL
+/// to an installed local Ollama model to include provider-reported prefill, never inferred
+/// from end-to-end latency. The normal suite runs entirely offline.
+#[tokio::test]
+async fn project_file_costs() {
+    use crate::chat::gate::Gate;
+    use crate::store::{NewFile, ProjectChange};
+    use std::time::Instant;
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("cost.db")).unwrap();
+    let gate = Gate::default();
+    let model = std::env::var("PROMETHEUS_BENCH_MODEL").ok().filter(|s| !s.is_empty());
+    for count in [0, 5, 50] {
+        let mut p = store.new_project(&ProjectChange { name: Some(format!("Test {count}")), ..ProjectChange::default() }).unwrap();
+        for n in 0..count {
+            let text = format!("Note {n}. {}", "A short synthetic line. ".repeat(5));
+            let f = store.add_file(NewFile { name: format!("{n}.txt"), mime: "text/plain".into(), size: text.len() as i64, text: Some(text), data: None, zip: None, follows: false }).unwrap();
+            p = store.add_project_file(&p.id, &f.id).unwrap();
+        }
+        let start = Instant::now();
+        let _turn = gate.enter("local", "same", 1, None, || {}).await;
+        let queued = start.elapsed().as_micros();
+        let start = Instant::now();
+        let texts: Vec<_> = p.files.iter().map(|f| store.file(&f.id).unwrap()).collect();
+        let read = start.elapsed().as_micros();
+        let start = Instant::now();
+        let whole = parts::whole(&texts);
+        let converted = start.elapsed().as_micros();
+        let start = Instant::now();
+        let mut turns = [Turn::new("system", ""), Turn::new("user", "How many notes?")];
+        add(&mut turns, &p, Files { texts, whole, ..Files::default() }, Some(8192), "How many notes?");
+        let assembled = start.elapsed().as_micros();
+        let bytes = turns[0].text.len();
+        assert_eq!(turns[0].text.matches("<file name=").count(), count);
+        println!("files={count} bytes={bytes} queue_us={queued} read_us={read} conversion_us={converted} assembly_us={assembled}");
+        if let Some(name) = &model {
+            use serde_json::{json, Value};
+            let messages: Vec<_> = turns.iter().map(|t| json!({"role":t.role, "content":t.text})).collect();
+            let client = reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+            let result: Value = client.post("http://127.0.0.1:11434/api/chat")
+                .json(&json!({"model":name, "messages":messages, "stream":false, "options":{"num_ctx":8192,"num_predict":1}}))
+                .send().await.unwrap().error_for_status().unwrap().json().await.unwrap();
+            println!("files={count} prefill_ns={}", result["prompt_eval_duration"].as_u64().unwrap());
+        }
+    }
+}
