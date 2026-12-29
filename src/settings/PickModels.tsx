@@ -15,7 +15,14 @@ export function PickModels({ source, onKey, onClose }: { source: Source; onKey: 
   const [words, setWords] = useState('')
   const [free, setFree] = useState(source.kind === 'openrouter')
   const [asking, setAsking] = useState(false)
-  useEffect(() => void call<Model[]>('offered', { id: source.id }).then(setAll, (e) => setProblem(asProblem(e))), [source.id])
+  useEffect(() => {
+    const show = (offered: Model[]) => {
+      setAll(offered)
+      // the core has looked again at what the chosen ones can do
+      void lookForModels()
+    }
+    call<Model[]>('offered', { id: source.id }).then(show, (e) => setProblem(asProblem(e)))
+  }, [source.id])
 
   const chosen = new Set(source.models.map((m) => m.id))
   const toggle = async (m: Model) => {

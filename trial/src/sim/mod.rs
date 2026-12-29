@@ -8,10 +8,12 @@ mod lmstudio;
 mod max;
 mod ollama;
 mod online;
+mod openai;
 mod runner;
 mod script;
 mod shop;
 mod strata;
+mod vllm;
 mod web;
 mod tool;
 mod yard;
@@ -88,7 +90,7 @@ impl State {
 pub struct World {
     pub state: Shared,
     pub addresses: Addresses,
-    /// Plays OpenRouter, OpenAI and Grok.
+    /// Plays OpenRouter, and under `/openai` and `/vllm` those two.
     pub online: String,
     /// Only there when it was asked for: it needs git.
     pub github: Option<Arc<GitHub>>,
@@ -136,7 +138,7 @@ impl World {
             web: serve(web::routes(s())).await + "/mcp/free",
             github: GitHub::site(&site),
         };
-        let online = serve(online::routes(s())).await;
+        let online = serve(online::routes(s()).nest("/openai", openai::routes(s())).nest("/vllm", vllm::routes(s()))).await;
         World { shop: Arc::new(Shop(open.contains(&"update"))), state, addresses, online, github, _closed: closed.into_inner().unwrap() }
     }
 }

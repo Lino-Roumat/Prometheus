@@ -29,14 +29,16 @@ impl Ollama {
         m.tools = can.is_empty() || can.contains(&"tools");
         m.loaded = loaded;
         if can.contains(&"thinking") {
-            let levels: Vec<&str> = about.pointer("/thinking/values").and_then(Value::as_array).into_iter().flatten().map(|v| match v {
+            let told = about.pointer("/thinking/values").and_then(Value::as_array);
+            let levels: Vec<&str> = told.into_iter().flatten().map(|v| match v {
                 Value::Bool(true) => "on",
                 Value::Bool(false) => "off",
                 v => v.as_str().unwrap_or(""),
             }).collect();
             m.top = top_effort(levels.iter().copied());
             m.efforts = match known_efforts(levels) {
-                e if !e.is_empty() => e,
+                // with a single value there is nothing to choose
+                e if !e.is_empty() || told.is_some_and(|t| !t.is_empty()) => e,
                 _ if id.contains("gpt-oss") => efforts(&["low", "medium", "high"]),
                 _ => efforts(&["off", "on"]),
             };

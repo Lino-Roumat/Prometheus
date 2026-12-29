@@ -3,6 +3,7 @@
 pub mod http;
 mod ollama;
 mod openai;
+mod responses;
 mod think;
 mod tools;
 
@@ -33,8 +34,10 @@ pub enum Dialect {
     OpenAi,
     /// The same, with OpenRouter's own way of setting the reasoning effort.
     OpenRouter,
-    /// The same, with llama.cpp's own way of turning thinking off.
+    /// The same, with the way llama.cpp and vLLM turn thinking off.
     LlamaCpp,
+    /// OpenAI's newer way. In the common one its models take no tools once they think.
+    Responses,
     /// Ollama's own way, the only one where it accepts a thinking level.
     Ollama,
 }
@@ -74,7 +77,7 @@ pub struct Request {
     pub key: Option<String>,
     pub model: String,
     pub turns: Vec<Turn>,
-    /// "off", "on", "low", "medium" or "high". None when the model has no such choice.
+    /// "off", "on", or a level such as "low". None when the model has no such choice.
     pub effort: Option<String>,
     /// The size of the model's memory, for servers that must be told.
     pub memory: Option<u64>,
@@ -131,6 +134,7 @@ impl Clock {
 pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<Ended> {
     let done = match r.dialect {
         Dialect::Ollama => ollama::stream(r, on).await,
+        Dialect::Responses => responses::stream(r, on).await,
         _ => openai::stream(r, on).await,
     };
     done.map_err(|p| tools::explain(p, !r.tools.is_empty()).hide(r.key.as_deref()))
