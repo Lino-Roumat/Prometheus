@@ -215,10 +215,12 @@ impl Store {
         Ok(self.db().query_row("SELECT chat_id FROM messages WHERE id = ?1", [answer_of(creation)], |r| r.get(0)).optional()?)
     }
 
-    /// Whether a model on this PC wrote in the chat of a creation, or changed it elsewhere.
+    /// Whether a model on this PC wrote in the chat of a creation, or changed it elsewhere. A linked file of a project
+    /// goes by its own id, see `copyOf` in `src/creations/state.ts`.
     pub fn made_locally(&self, creation: &str) -> Result<bool> {
         let sql = "SELECT EXISTS (SELECT 1 FROM messages h JOIN messages m ON m.chat_id = h.chat_id WHERE h.id = ?1 AND m.place = 'local')
-            OR EXISTS (SELECT 1 FROM links WHERE creation_id = ?2 AND act = 'changed' AND local)";
+            OR EXISTS (SELECT 1 FROM links WHERE creation_id = ?2 AND act = 'changed' AND local)
+            OR EXISTS (SELECT 1 FROM made_files WHERE file_id = ?1 AND local)";
         Ok(self.db().query_row(sql, [answer_of(creation), creation], |r| r.get(0))?)
     }
 

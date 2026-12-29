@@ -2,6 +2,7 @@
 //! themselves in the answers, see src/panel/find.ts.
 
 use super::links::{self, Version};
+use super::made::{self, MadeFile, FILE};
 use super::Store;
 use crate::problem::{Problem, Result};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
@@ -78,6 +79,8 @@ pub struct Makers {
     pub revision: String,
     pub chats: Vec<ChatMakers>,
     pub marked: Vec<Marked>,
+    /// The files of projects that a model wrote. All of them come with the first part.
+    pub files: Vec<MadeFile>,
     /// Where to go on, when there is more.
     pub next: Option<usize>,
 }
@@ -98,7 +101,7 @@ fn known(tx: &Transaction, id: &str) -> Result<()> {
 
 /// Where this is kept. A file of a project that runs is no part of any answer, so it has a place of its own.
 fn place(id: &str) -> (&'static str, &'static str, &str) {
-    id.strip_prefix("file/").map_or(("kept", "creation_id", id), |file| ("file_kept", "file_id", file))
+    id.strip_prefix(FILE).map_or(("kept", "creation_id", id), |file| ("file_kept", "file_id", file))
 }
 
 /// A connection-local revision, rolled back with the write. Streaming tokens, drafts and
@@ -106,12 +109,14 @@ fn place(id: &str) -> (&'static str, &'static str, &str) {
 pub(super) fn watch(db: &Connection) -> Result<()> {
     db.execute_batch("CREATE TEMP TABLE maker_revision (value INTEGER NOT NULL);
         INSERT INTO maker_revision VALUES (0);")?;
-    for table in ["chats", "creations", "links"] {
+    for table in ["chats", "creations", "links", "made_files"] {
         for event in ["INSERT", "UPDATE", "DELETE"] {
             db.execute_batch(&format!("CREATE TEMP TRIGGER makers_{table}_{event} AFTER {event} ON main.{table}
                 BEGIN UPDATE maker_revision SET value = value + 1; END;"))?;
         }
     }
+    db.execute_batch("CREATE TEMP TRIGGER makers_files_UPDATE AFTER UPDATE ON main.files WHEN EXISTS (SELECT 1 FROM main.made_files WHERE file_id = NEW.id)
+        BEGIN UPDATE maker_revision SET value = value + 1; END;")?;
     Ok(())
 }
 
@@ -162,6 +167,9 @@ impl Store {
     }
 
     pub fn mark_creation(&self, id: &str, m: &CreationMark) -> Result<()> {
+        if let Some(file) = id.strip_prefix(FILE) {
+            return made::mark(&self.db(), file, m);
+        }
         let mut db = self.db();
         let tx = db.transaction()?;
         known(&tx, id)?;
@@ -174,11 +182,11 @@ impl Store {
     }
 
     pub fn creations(&self) -> Result<Vec<Saved>> {
-        let marks = Self::listed(&self.db(), "SELECT id, pinned, hidden, deleted FROM creations ORDER BY id")?;
+        let marks = Self::listed(&self.db(), &format!("SELECT id, pinned, hidden, deleted FROM creations UNION ALL {} ORDER BY id", made::MARKED))?;
         marks.into_iter().map(|mark| Ok(Saved { kept: self.kept(&mark.id)?, mark })).collect()
     }
 
-    fn listed(db: &Connection, which: &str) -> Result<Vec<Marked>> {
+    pub(super) fn listed(db: &Connection, which: &str) -> Result<Vec<Marked>> {
         let mut q = db.prepare(which)?;
         let all = q.query_map([], |r| Ok(Marked { id: r.get(0)?, pinned: r.get(1)?, hidden: r.get(2)?, deleted: r.get(3)? }))?.collect::<rusqlite::Result<_>>()?;
         Ok(all)
@@ -227,7 +235,8 @@ impl Store {
         }
         drop((line, steps));
         if from == 0 {
-            out.marked = Self::listed(&db, "SELECT id, pinned, hidden, deleted FROM creations WHERE pinned OR hidden OR deleted")?;
+            out.marked = Self::listed(&db, &format!("SELECT * FROM (SELECT id, pinned, hidden, deleted FROM creations UNION ALL {}) WHERE pinned OR hidden OR deleted", made::MARKED))?;
+            out.files = made::listed(&db, project)?;
         }
         db.commit()?;
         Ok(out)

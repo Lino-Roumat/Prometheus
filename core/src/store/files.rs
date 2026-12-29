@@ -28,6 +28,9 @@ pub struct FileInfo {
     /// Where it came from, when it was not from the person's PC.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub link: Option<Link>,
+    /// A model wrote it, so it is a craft too.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub made: bool,
 }
 
 fn is_none(n: &i64) -> bool {
@@ -100,10 +103,10 @@ impl Store {
     }
 
     pub fn file(&self, id: &str) -> Result<StoredFile> {
-        let sql = format!("SELECT f.id, f.name, f.kind, f.size, f.mime, f.text, f.data, f.changed_at, (SELECT count(*) FROM file_versions WHERE file_id = f.id), {} FROM files f LEFT JOIN links l ON l.file_id = f.id WHERE f.id = ?1", links::COLUMNS);
+        let sql = format!("SELECT f.id, f.name, f.kind, f.size, f.mime, f.text, f.data, f.changed_at, (SELECT count(*) FROM file_versions WHERE file_id = f.id), EXISTS (SELECT 1 FROM made_files WHERE file_id = f.id), {} FROM files f LEFT JOIN links l ON l.file_id = f.id WHERE f.id = ?1", links::COLUMNS);
         let mut file = self.db().query_row(&sql, [id], |r| {
             Ok(StoredFile {
-                info: FileInfo { id: r.get(0)?, name: r.get(1)?, kind: r.get(2)?, size: r.get(3)?, inside: None, changed_at: r.get(7)?, versions: r.get(8)?, link: links::read(r, 9)? },
+                info: FileInfo { id: r.get(0)?, name: r.get(1)?, kind: r.get(2)?, size: r.get(3)?, inside: None, changed_at: r.get(7)?, versions: r.get(8)?, made: r.get(9)?, link: links::read(r, 10)? },
                 mime: r.get(4)?,
                 text: r.get(5)?,
                 data: r.get(6)?,
@@ -141,11 +144,11 @@ impl Store {
 const ABOUT: &str = "f.id, f.name, f.kind, f.size,
     CASE f.mime WHEN 'application/zip' THEN json_array_length(f.text, '$.files') END,
     CASE f.mime WHEN 'application/zip' THEN json_array_length(f.text, '$.left') + json_array_length(f.text, '$.secret') END,
-    (SELECT count(*) FROM file_versions v WHERE v.file_id = f.id), f.changed_at";
+    (SELECT count(*) FROM file_versions v WHERE v.file_id = f.id), f.changed_at, EXISTS (SELECT 1 FROM made_files k WHERE k.file_id = f.id)";
 
 fn info(r: &Row) -> rusqlite::Result<FileInfo> {
     let (read, left): (Option<i64>, Option<i64>) = (r.get(4)?, r.get(5)?);
-    Ok(FileInfo { id: r.get(0)?, name: r.get(1)?, kind: r.get(2)?, size: r.get(3)?, inside: read.zip(left).map(|(read, left)| (read, read + left)), versions: r.get(6)?, changed_at: r.get(7)?, link: links::read(r, 8)? })
+    Ok(FileInfo { id: r.get(0)?, name: r.get(1)?, kind: r.get(2)?, size: r.get(3)?, inside: read.zip(left).map(|(read, left)| (read, read + left)), versions: r.get(6)?, changed_at: r.get(7)?, made: r.get(8)?, link: links::read(r, 9)? })
 }
 
 pub(super) fn of_message(db: &Connection, message_id: &str) -> Result<Vec<FileInfo>> {

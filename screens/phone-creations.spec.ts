@@ -38,7 +38,7 @@ test('a creation goes on from the PC to the phone', async ({ page: pc, add }) =>
   await expect(inside(phone).getByText('1 days')).toBeVisible()
   await saved
 
-  await pc.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Creations' }).click()
+  await pc.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
   await pc.getByRole('button', { name: 'Habit tracker', exact: true }).click()
   await inside(pc).getByRole('button', { name: 'Done today' }).click()
   await expect(inside(pc).getByText('2 days')).toBeVisible()
@@ -46,7 +46,7 @@ test('a creation goes on from the PC to the phone', async ({ page: pc, add }) =>
   await back(phone)
   await make(phone, DIAGRAM)
   await back(phone)
-  await menu(phone, 'Creations')
+  await menu(phone, 'Crafts')
   await expect(phone.getByRole('listitem')).toHaveText([/^Flowchart/, /^Habit tracker/])
   await button(phone, 'Habit tracker').tap()
   await expect(inside(phone).getByText('2 days')).toBeVisible()

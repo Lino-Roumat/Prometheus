@@ -18,7 +18,7 @@ async function saved(page: Page): Promise<{ name: string; text: string }> {
 
 test('a game that is shared runs from its one file, with everything in it', async ({ page, open, browser }, info) => {
   await open('')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Creations' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
   await page.getByRole('button', { name: 'Make a game' }).click()
   await page.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Jumping game' }).click()
   await expect(inside(page).getByRole('button', { name: 'Start', exact: true })).toBeVisible()

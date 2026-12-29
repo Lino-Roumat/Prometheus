@@ -31,12 +31,13 @@ function useWhere() {
 
 function useCreationRows(here: string | null): { rows: Row[]; looking: boolean } {
   const chats = useApp((s) => s.chats)
-  const { all, looking } = useCreations('', true)
+  const projects = useApp((s) => s.projects)
+  const { all, looking } = useCreations()
   const where = useWhere()
   const row = (c: Creation): Row => {
     const chat = chats.find((x) => x.id === c.chatId)
-    const about = [whatIs(c.item), where(chat, here), chat && (chat.main && chat.projectId !== here ? undefined : nameOf(chat))].filter(Boolean).join(', ')
-    return { id: c.item.id, icon: ICONS[c.item.kind], name: titleOf(c.item), about, at: c.at, projectId: chat?.projectId ?? null, link: () => call<FileInfo>('link_creation', copyOf(c)) }
+    const about = [whatIs(c.item), c.inFiles ? c.inFiles !== here && projects.find((p) => p.id === c.inFiles)?.name : where(chat, here), chat && (chat.main && chat.projectId !== here ? undefined : nameOf(chat))].filter(Boolean).join(', ')
+    return { id: c.item.id, icon: ICONS[c.item.kind], name: titleOf(c.item), about, at: c.at, projectId: c.inFiles ?? chat?.projectId ?? null, link: () => call<FileInfo>('link_creation', copyOf(c)) }
   }
   return { rows: all.map(row), looking }
 }

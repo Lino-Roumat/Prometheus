@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
-const KINDS: [&str; 8] = ["conversations", "projects", "creations", "skills", "memory", "settings", "models", "connectors"];
+const KINDS: [&str; 8] = ["conversations", "projects", "crafts", "skills", "memory", "settings", "models", "connectors"];
 /// The most conversations in one list.
 const MOST: usize = 60;
 /// What is longer than this is not repeated with every later question, in letters.
@@ -154,13 +154,13 @@ impl Look {
         let lines: Vec<String> = found
             .iter()
             .take(MOST)
-            .map(|n| line(&names[*n], vec![all[*n].kind.to_lowercase(), format!("made in \"{}\"", title(&all[*n].chat_id)), day(all[*n].at), when(all[*n].pinned, "pinned"), when(all[*n].archived, "archived")]))
+            .map(|n| line(&names[*n], vec![all[*n].kind.to_lowercase(), when(!title(&all[*n].chat_id).is_empty(), &format!("made in \"{}\"", title(&all[*n].chat_id))), when(all[*n].project_id.is_some(), "also a project file"), day(all[*n].at), when(all[*n].pinned, "pinned"), when(all[*n].archived, "archived")]))
             .collect();
         let shown = match found[..] {
-            [n] => json!({ "names": [all[n].name], "go": { "chat": all[n].chat_id } }),
+            [n] => json!({ "names": [all[n].name], "go": all[n].way() }),
             _ => json!({ "count": found.len(), "go": { "view": "creations" } }),
         };
-        Ok((if lines.is_empty() { "There is no such creation.".into() } else { lines.join("\n") }, shown))
+        Ok((if lines.is_empty() { "There is no such craft.".into() } else { lines.join("\n") }, shown))
     }
 
     fn memory(&self, words: &str) -> Did {
@@ -290,7 +290,7 @@ impl Tool for Look {
         let did = match kind(&inputs, &KINDS) {
             Some("conversations") => self.conversations(words, at.room),
             Some("projects") => self.projects(words),
-            Some("creations") => self.creations(words).await,
+            Some("crafts") => self.creations(words).await,
             Some("skills") => self.0.show_skills(words),
             Some("memory") => self.memory(words),
             Some("settings") => self.settings(),

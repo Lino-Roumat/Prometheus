@@ -4,10 +4,12 @@ import { when } from './projects'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-type What = 'conversation' | 'project' | 'creation' | 'file' | 'skill' | 'memory' | 'setting' | 'model' | 'connector'
+type What = 'conversation' | 'project' | 'craft' | 'creation' | 'file' | 'skill' | 'memory' | 'setting' | 'model' | 'connector'
 /** What there is one of, and several. */
 const NAMES: Record<What, [string, string]> = {
-  conversation: ['chat', 'chats'], project: ['project', 'projects'], creation: ['creation', 'creations'], file: ['file', 'files'], skill: ['skill', 'skills'],
+  conversation: ['chat', 'chats'], project: ['project', 'projects'], craft: ['craft', 'crafts'],
+  // the name of a craft in answers from before 1.42
+  creation: ['craft', 'crafts'], file: ['file', 'files'], skill: ['skill', 'skills'],
   memory: ['thing it remembers', 'things it remembers'], setting: ['setting', 'settings'], model: ['model', 'models'], connector: ['connector', 'connectors'],
 }
 const names = (what: string, n: number) => NAMES[what as What]?.[n === 1 ? 0 : 1] ?? ''
@@ -30,13 +32,13 @@ export const inside = {
 
   /** Beside Nano and in the list of steps, while it works. */
   now: {
-    look: (what: string) => ({ conversations: 'Looking at your chats', projects: 'Looking at your projects', creations: 'Looking at your creations', skills: 'Looking at your skills', memory: 'Looking at what it remembers', settings: 'Looking at your settings', models: 'Looking at your models', connectors: 'Looking at your connectors' })[what] ?? 'Looking around in Prometheus',
+    look: (what: string) => ({ conversations: 'Looking at your chats', projects: 'Looking at your projects', crafts: 'Looking at your crafts', creations: 'Looking at your crafts', skills: 'Looking at your skills', memory: 'Looking at what it remembers', settings: 'Looking at your settings', models: 'Looking at your models', connectors: 'Looking at your connectors' })[what] ?? 'Looking around in Prometheus',
     add: 'Adding it',
     change: 'Changing it',
     remove: 'Tidying up',
     update: 'Looking for a new version',
   },
-  looked: (what: string) => ({ conversations: 'Looked at your chats', projects: 'Looked at your projects', creations: 'Looked at your creations', skills: 'Looked at your skills', memory: 'Looked at what it remembers', settings: 'Looked at your settings', models: 'Looked at your models', connectors: 'Looked at your connectors' })[what] ?? 'Looked around in Prometheus',
+  looked: (what: string) => ({ conversations: 'Looked at your chats', projects: 'Looked at your projects', crafts: 'Looked at your crafts', creations: 'Looked at your crafts', skills: 'Looked at your skills', memory: 'Looked at what it remembers', settings: 'Looked at your settings', models: 'Looked at your models', connectors: 'Looked at your connectors' })[what] ?? 'Looked around in Prometheus',
   notDone: 'Could not do it',
   refused: 'You said no, so nothing was changed',
   same: 'It was like that already',
@@ -77,9 +79,9 @@ export const inside = {
         : ({
             conversation: `Gone for good, with everything made in ${it}. ${is} in any daily or pre-update backups made while it existed.`,
             project: `Gone for good, with all chats in ${it}, everything made in them, the files, the instructions and what was remembered about ${it}. A folder on your PC and a repository on GitHub stay as they are.`,
-            creation: `Out of every list for good. The answer that made ${it} stays in its chat.`,
+            craft: `Out of every list for good. The answer that made ${it} stays in its chat, and a project keeps its file.`,
             skill: n === 1 ? 'One you made yourself is gone for good. Any other you can get again.' : 'Those you made yourself are gone for good. The others you can get again.',
-            file: `The project will no longer have ${it}. The original on your PC is not touched.`,
+            file: `The project will no longer have ${it}. What you added yourself is still on your PC. What Prometheus wrote there leaves your crafts too.`,
             memory: 'Prometheus will no longer know this. You can still take it back below the answer.',
             connector: 'The sign-in or key is removed from this PC. Your chats stay.',
           })[what] ?? ''

@@ -18,7 +18,7 @@ const t = text.did
 function iconOf(s: Step): IconName {
   const how = field(s, 'how')
   if (how) return how === 'delete' ? 'bin' : 'box'
-  return ({ conversation: 'speech', project: 'projects', creation: 'creations', file: 'file', skill: 'cap', memory: 'save', update: 'save' } as Record<string, IconName>)[field(s, 'what') ?? ''] ?? 'gear'
+  return ({ conversation: 'speech', project: 'projects', creation: 'creations', craft: 'creations', file: 'file', skill: 'cap', memory: 'save', update: 'save' } as Record<string, IconName>)[field(s, 'what') ?? ''] ?? 'gear'
 }
 
 /** For the version this step got, as long as it waits. */

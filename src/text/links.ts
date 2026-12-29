@@ -4,13 +4,13 @@ export const links = {
   /** The button in the message box. */
   add: 'Add to your message',
   files: ['Add files', 'Pictures, PDFs, code or zips'],
-  creation: ['Link a creation', 'Something a model made for you'],
+  creation: ['Link a craft', 'Something a model made for you'],
   chat: ['Link a conversation', 'The model reads all of it'],
   pick: {
-    creation: ['Link a creation', 'From any project, or from none. The model gets it as it is now.'] as const,
+    creation: ['Link a craft', 'From any project, or from none. The model gets it as it is now.'] as const,
     chat: ['Link a conversation', 'From any project, or from none. The model gets it as it is now.'] as const,
   },
-  find: { creation: 'Find a creation', chat: 'Find a conversation' },
+  find: { creation: 'Find a craft', chat: 'Find a conversation' },
   here: (project: string) => `In ${project}`,
   elsewhere: 'Everywhere else',
   looking: 'Looking through your conversations',

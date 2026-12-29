@@ -15,9 +15,10 @@ export const archive = {
   chat: 'This chat is in the archive. When you write in it, it comes back to your list.',
   project: 'This project is in the archive.',
   inProject: 'The project of this chat is in the archive.',
-  groups: { chats: 'Chats', projects: 'Projects', creations: 'Creations' },
+  groups: { chats: 'Chats', projects: 'Projects', creations: 'Crafts' },
   empty: 'Nothing in the archive',
-  emptyAbout: 'Choose Archive in the menu of a chat, a project or a creation to put it away here.',
-  removeCreation: 'Delete this creation?',
+  emptyAbout: 'Choose Archive in the menu of a chat, a project or a craft to put it away here.',
+  removeCreation: 'Delete this craft?',
   removeCreationAbout: (name: string) => `“${name}” leaves this list, and what was kept in it is gone for good. The answer that made it stays in its chat.`,
+  removeInFilesAbout: (name: string) => `“${name}” leaves this list. The file stays in its project.`,
 }

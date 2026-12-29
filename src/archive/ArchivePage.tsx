@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { openCreation } from '../panel/state'
 import { ICONS, titleOf, whatIs } from '../panel/Card'
-import { useCreations } from '../creations/state'
+import { openMade, useCreations } from '../creations/state'
 import { Picture } from '../projects/Picture'
 import { byName, deleteProject } from '../projects/state'
 import { deleteChat } from '../sidebar/change'
@@ -62,8 +61,8 @@ export function ArchivePage() {
     }))],
     [t.groups.creations, made.map((c) => ({
       id: c.item.id, name: titleOf(c.item), about: [whatIs(c.item), own.when(c.at)].join(', '), icon: <Icon name={ICONS[c.item.kind]} />,
-      open: () => void openCreation(c.chatId, c.item.versions.at(-1)!.ref), back: () => void mark(c.item.id, { hidden: false }),
-      remove: { title: t.removeCreation, about: t.removeCreationAbout(titleOf(c.item)), do: () => void mark(c.item.id, { deleted: true }) },
+      open: () => openMade(c), back: () => void mark(c.item.id, { hidden: false }),
+      remove: { title: t.removeCreation, about: (c.inFiles ? t.removeInFilesAbout : t.removeCreationAbout)(titleOf(c.item)), do: () => void mark(c.item.id, { deleted: true }) },
     }))],
   ]
   return (

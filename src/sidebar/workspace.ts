@@ -35,7 +35,7 @@ export function scopeFor({ kind, project, date, from, to }: Filters, now = new D
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const tokens = (s: string) => fold(s).match(/[\p{L}\p{N}]+/gu) ?? []
 
-interface Made { id: string; chatId: string; title: string; archived: boolean; updatedAt: number; ref: string; content: string }
+interface Made { id: string; chatId: string; inFiles?: string; title: string; archived: boolean; updatedAt: number; ref: string; content: string }
 
 /** Keep only the newest version for each result. Build once per open search and revision,
  * never put the contents into navigation state. */
@@ -53,8 +53,8 @@ export function matchCreations(index: ReturnType<typeof indexCreations>, words: 
   if (!terms.length) return hits
   // Tokens contain letters and numbers only. Match whole words except for the final prefix.
   const patterns = terms.map((term, i) => new RegExp('(?:^|[^\\p{L}\\p{N}])(' + term + ')' + (i + 1 === terms.length ? '' : '(?![\\p{L}\\p{N}])'), 'u'))
-  for (const { meta, content, title, body } of index) {
-    const projectId = projects.get(meta.chatId)
+  for (const { meta: { inFiles, ...meta }, content, title, body } of index) {
+    const projectId = inFiles ?? projects.get(meta.chatId)
     if (projectId === undefined || (scope.projectId && scope.projectId !== projectId)) continue
     if (scope.after !== null && meta.updatedAt < scope.after || scope.before !== null && meta.updatedAt >= scope.before) continue
     let at = -1

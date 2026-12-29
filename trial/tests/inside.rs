@@ -178,7 +178,7 @@ async fn a_project_goes_with_its_main_conversation() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn creations_are_found_by_the_screen() {
+async fn crafts_are_found_by_the_screen() {
     let i = Inside::new().await;
     let made = i.talked("code").await;
     let answer = i.0.done(&made).await["id"].as_str().unwrap().to_string();
@@ -199,7 +199,7 @@ async fn creations_are_found_by_the_screen() {
         }
         panic!("nothing happened")
     };
-    let chat = i.0.ask(None, QWEN, &format!("Use: look_in_prometheus {}", json!({ "what": "creations" }))).await;
+    let chat = i.0.ask(None, QWEN, &format!("Use: look_in_prometheus {}", json!({ "what": "crafts" }))).await;
     let m = screen(&chat).await;
     assert!(m["body"].as_str().unwrap().contains("- \"water.glsl\" (document, made in"), "{m}");
 

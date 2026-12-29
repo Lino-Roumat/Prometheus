@@ -1,7 +1,7 @@
 //! Puts a file of the project in front of the person, and gives the model its words when it doesn't have them. To look
 //! something up for itself, a model has `read.rs`.
 
-use super::made::MADE;
+use super::made::{CRAFTS, MADE};
 use super::{shown, Found, Shelf, HINT};
 use crate::agent::ROUNDS;
 use crate::tools::{At, Deed, Outcome, Tool, ToolSpec};
@@ -24,7 +24,7 @@ impl Tool for Show {
     }
 
     fn hint(&self) -> String {
-        if self.0.made.is_empty() { HINT.into() } else { format!("{HINT} {MADE}") }
+        if self.0.made.is_empty() { HINT.into() } else { format!("{HINT} {MADE} {CRAFTS}") }
     }
 
     /// Stands for all of the tools here. A page is changed one place at a time, so a job takes as many as in a folder.

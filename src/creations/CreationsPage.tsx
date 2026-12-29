@@ -12,8 +12,8 @@ import { useCreations } from './state'
 import './creations.css'
 
 const t = text.creations
-type Group = 'all' | Exclude<Kind, 'code'>
-const GROUPS: Exclude<Kind, 'code'>[] = ['web', 'diagram', 'document']
+type Group = 'all' | Kind
+const GROUPS: Kind[] = ['web', 'diagram', 'document', 'code']
 
 export function CreationsPage() {
   const { all, archived, looking, mark } = useCreations()

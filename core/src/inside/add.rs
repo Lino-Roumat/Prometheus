@@ -18,6 +18,18 @@ const KINDS: [&str; 5] = ["conversation", "project", "file", "skill", "memory"];
 const MOST: usize = 8;
 const REMEMBERED: &str = "It is remembered.";
 
+/// How people ask for a file in a project, in the languages Prometheus is used in most. Anybody else's words only
+/// cost the model a second call.
+const SAVING: [&str; 21] = [
+    "save", "add", "file", "project", "enregistr", "sauveg", "ajout", "fichier", "projet", "speicher", "hinzu", "datei", "projekt", "guarda", "añad", "archivo", "proyecto", "salva", "aggiung", "progetto", "arquivo",
+];
+const UNASKED: &str = "Nothing was added. The person did not ask for a file in the project. Write all of it into your answer, in a code block that begins with ``` and the language: they see it there, and it is kept by itself. Only if they did ask to save it in the project, call this again.";
+
+fn asks_to_save(question: &str) -> bool {
+    let said = question.to_lowercase();
+    said.split(|c: char| !c.is_alphanumeric()).any(|w| SAVING.iter().any(|s| w.starts_with(s)))
+}
+
 pub struct Add(pub Arc<Inside>);
 
 fn word<'a>(inputs: &'a Value, name: &str) -> &'a str {
@@ -94,26 +106,34 @@ impl Add {
         Ok((format!("The project \"{}\" is there. This conversation is not in it, unless the person wants to move it.", p.name), Back::NewProject { id: p.id, now }.into(shown)))
     }
 
-    /// Everything the model wrote in its last answer, for "save that in the project".
-    fn last_answer(&self, message: &str) -> Result<String, String> {
+    /// Everything the model wrote in its last answer, for "save that in the project". When `name` says that it is
+    /// about the page or the code in there, only that.
+    fn last_answer(&self, message: &str, name: &str) -> Result<String, String> {
         let all = self.0.store().history(message, self.0.cloud()).map_err(broke)?;
         let n = all.iter().rposition(|m| m.role == "assistant" && !m.body.trim().is_empty()).ok_or("There is no earlier answer here. Write the words into \"text\".")?;
-        Ok(told::result(&all[..=n], usize::MAX))
+        Ok(told::file_in(&all[n].body, name).unwrap_or_else(|| told::result(&all[..=n], usize::MAX)))
     }
 
     fn file(&self, inputs: &Value, shown: &Value, at: &At<'_>) -> Did {
         let (me, store) = (&self.0, self.0.store());
         let project = me.project(word(inputs, "project"))?;
+        // a small model puts any page it is asked for into the project, however the words above say not to
+        let all = store.history(at.message_id, me.cloud()).map_err(broke)?;
+        let asked = all.iter().rfind(|m| m.role == "user").is_some_and(|q| asks_to_save(&q.body));
+        if !asked && !me.doubted.swap(true, Ordering::Relaxed) {
+            return Err(UNASKED.into());
+        }
         let said = word(inputs, "text");
         let words = match said.to_lowercase().trim_matches(['.', '"']) {
             "" => return Err("Give all the words of the file in \"text\", or \"last answer\" for what you answered before this.".into()),
-            "last answer" | "the last answer" | "previous answer" | "your last answer" => self.last_answer(at.message_id)?,
+            "last answer" | "the last answer" | "previous answer" | "your last answer" => self.last_answer(at.message_id, word(inputs, "name"))?,
             _ => said.into(),
         };
         let name = free_name(word(inputs, "name"), &project.files);
         let new = NewFile { name: name.clone(), mime: "text/plain".into(), size: words.len() as i64, text: Some(words), data: None, zip: None, follows: false };
         let file = store.add_file(new).map_err(broke)?;
         store.add_project_file(&project.id, &file.id).map_err(broke)?;
+        store.made_file(&file.id, &me.chat, !me.cloud()).map_err(broke)?;
         let shown = with(shown, json!({ "names": [name], "place": project.name, "go": { "project": project.id, "file": file.id } }));
         Ok((format!("\"{name}\" is one of the files of the project \"{}\" now. Every conversation there can use it from its next question on.", project.name), Back::NewFile { project: project.id, file: file.id }.into(shown)))
     }
@@ -185,7 +205,7 @@ impl Tool for Add {
         let or = |words: &str| if own { String::new() } else { words.to_string() };
         ToolSpec {
             name: super::ADD,
-            about: format!("Makes something new in Prometheus when the person asks for it. conversation: a new one in their list, which is answered there by itself. project: an empty one. file: a text file every conversation of a project can use. skill: a way of doing one kind of task that the person wants to keep, such as when they say \"save this as a skill\". They see it first and save it themselves.{}", or(" memory: a fact to remember in every conversation.")),
+            about: format!("Makes something new in Prometheus when the person asks for it. conversation: a new one in their list, which is answered there by itself. project: an empty one. file: a text file in a project, only when the person asks to save it there. Otherwise write it in your answer. skill: a way of doing one kind of task that the person wants to keep, such as when they say \"save this as a skill\". They see it first and save it themselves.{}", or(" memory: a fact to remember in every conversation.")),
             inputs: json!({ "type": "object", "properties": {
                 "what": { "type": "string", "enum": if own { &KINDS[..4] } else { &KINDS[..] } },
                 "name": { "type": "string", "description": format!("What it is called.{}", or(" Leave out for memory.")) },
@@ -229,6 +249,16 @@ impl Tool for Add {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_words_about_saving_ask_for_a_file() {
+        for asked in ["Save that in the project", "add a todo.md", "Mets ça dans le projet", "Ajoute-le aux fichiers", "Speichere das"] {
+            assert!(asks_to_save(asked), "{asked}");
+        }
+        for not in ["Make a small web page about my garden", "Create a python script", "Fais une page web", "yes"] {
+            assert!(!asks_to_save(not), "{not}");
+        }
+    }
 
     #[test]
     fn files_get_a_name_of_their_own() {
