@@ -41,7 +41,7 @@ export function Share({ item, code, page, title, can, onClose }: { item: Item; c
       <header><div><h2>{t.open}</h2><p className="muted">{t.about}</p></div><IconButton icon="close" label={text.close} onClick={onClose} /></header>
       <section>
         <h3>{t.file}</h3>
-        <p>{t.fileAbout} {!sites.length && t.offline}</p>
+        <p>{t.fileAbout} {!sites.length && !files.length && t.offline}</p>
         {sites.length > 0 && <p className="cannot">{t.sites(sites)}</p>}
         {files.length > 0 && <p className="cannot">{t.files(files)}</p>}
         <div className="share-row">

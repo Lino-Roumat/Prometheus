@@ -1,4 +1,4 @@
-// A page as one file that runs anywhere, also without internet. In Prometheus the app brings the libraries a page counts
+// Bundle the libraries a page needs. In Prometheus the app brings the libraries a page counts
 // on, and outside nobody would.
 
 import { withLibraries } from '../panel/libraries'
@@ -44,14 +44,44 @@ export const whole = async (page: string): Promise<string> => (/"(?:game-kit|rea
 
 /** What a page still fetches from somewhere: sites on the internet, and files that would have to lie beside it. */
 export function fetched(page: string): { sites: string[]; files: string[] } {
-  const { html } = withLibraries(page)
-  const all = [
-    ...html.matchAll(/<(?:script|img|audio|video|source|iframe)\b[^>]*?\bsrc\s*=\s*["']?([^"'\s>]+)/gi),
-    ...html.matchAll(/<link\b[^>]*?\bhref\s*=\s*["']?([^"'\s>]+)/gi),
+  const modules: string[] = []
+  const { html } = withLibraries(page, (address) => modules.push(address))
+  const candidates: string[] = []
+  for (const [tag] of html.matchAll(/<(?:img|source|link)\b[^>]*>/gi)) {
+    const set = /\s(?:image)?srcset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag)
+    if (!set) continue
+    // A data URL can contain commas. Read through the first space, then skip the descriptor.
+    const value = set[1] ?? set[2] ?? set[3] ?? ''
+    let rest = value
+    while (rest) {
+      const match = /^[\s,]*([^\s,]\S*)/.exec(rest)
+      if (!match) break
+      const url = match[1]!
+      candidates.push(url.replace(/,+$/, ''))
+      rest = rest.slice(match[0].length)
+      if (!url.endsWith(',')) rest = rest.slice((rest.indexOf(',') + 1) || rest.length)
+    }
+  }
+  const attributes = [...html.matchAll(/<(?:script|img|audio|video|source|iframe|link)\b[^>]*?\s(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)]
+    .map(([, double, single, bare]) => double ?? single ?? bare ?? '')
+  const references = [
     ...html.matchAll(/\burl\(\s*["']?([^"')\s]+)/gi),
     ...html.matchAll(/\.src\s*=\s*["'`]([^"'`\s]+)/g),
-    ...html.matchAll(/\b(?:fetch|import|Audio|load\.\w+)\(\s*(?:["'`][\w -]*["'`]\s*,\s*)?["'`]([^"'`\s]+\.\w+[^"'`\s]*|https?:[^"'`\s]+)["'`]/g),
-  ].map((m) => m[1]!).filter((a) => !/^(?:data|blob|about|javascript|mailto):|^#|\$\{/i.test(a))
-  const sites = all.filter((a) => /^(?:https?:)?\/\//i.test(a)).map((a) => new URL(a, 'https://x').hostname.replace(/^www\./, ''))
-  return { sites: [...new Set(sites)], files: [...new Set(all.filter((a) => !/^(?:https?:)?\/\//i.test(a)))] }
+    ...html.matchAll(/\bimport\s*\(\s*`([^`]+)`/g),
+    ...html.matchAll(/\b(?:fetch|Audio|load\.\w+)\(\s*(?:["'`][\w -]*["'`]\s*,\s*)?["'`]([^"'`\s]+\.\w+[^"'`\s]*|https?:[^"'`\s]+)["'`]/g),
+  ].map((m) => m[1]!)
+  const all = attributes.concat(references, candidates, modules).map((a) => a.trim()).filter((a) => !/^(?:data|blob|about|javascript|mailto):|^#|\$\{/i.test(a))
+  const sites = new Set<string>(), files = new Set<string>()
+  for (const address of all) {
+    if (/^(?:https?:|\/\/)/i.test(address)) {
+      try {
+        sites.add(new URL(address.startsWith('//') ? 'https:' + address : address).hostname.replace(/^www\./, ''))
+        continue
+      } catch {
+        // Keep malformed references visible without breaking the share dialog.
+      }
+    }
+    if (address) files.add(address)
+  }
+  return { sites: [...sites], files: [...files] }
 }

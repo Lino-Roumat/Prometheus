@@ -112,7 +112,7 @@ export const makesSounds = (page: string) =>
 export const touchesKeys = (page: string) => /(?<![.\w$])touchKeys\(/.test(page) && !own('touchKeys').test(page)
 
 /** The page without the addresses of libraries, and the marks in front of it that bring them in. */
-export function withLibraries(html: string): { marks: string; html: string } {
+export function withLibraries(html: string, missing?: (address: string) => void): { marks: string; html: string } {
   const load = new Set<string>()
   const wanted: Record<string, { is: string; names: string[] }> = {}
   let named: Record<string, string> = {}
@@ -127,8 +127,11 @@ export function withLibraries(html: string): { marks: string; html: string } {
   const read = (code: string) => {
     for (const { from, names } of importsOf(code)) {
       const folder = Object.keys(named).filter((n) => n.endsWith('/') && from.startsWith(n)).sort((a, b) => b.length - a.length)[0]
-      const known = take(named[from] ?? (folder ? named[folder] + from.slice(folder.length) : from)) ?? take(from)
+      const mapped = Object.hasOwn(named, from) ? named[from] : folder ? named[folder] + from.slice(folder.length) : from
+      const address = typeof mapped === 'string' ? mapped : from
+      const known = take(address) ?? take(from)
       if (known) (wanted[from] ??= { is: known.is, names: [] }).names.push(...names)
+      else missing?.(address)
     }
   }
   html = html.replace(/<script\b[^>]*\btype\s*=\s*["']?importmap["']?[^>]*>([\s\S]*?)<\/script\s*>/gi, (tag, map: string) => {
