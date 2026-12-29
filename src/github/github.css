@@ -45,3 +45,6 @@
 .repo-work details p { margin: .25rem 0; color: var(--mu); user-select: text; }
 .repo-work .repo-warning { color: var(--bad); }
 .repo-response summary { cursor: pointer; color: var(--mu); font-size: .875rem; }
+
+.push-recovery { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.push-recovery .link { text-align: left; }

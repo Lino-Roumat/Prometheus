@@ -9,6 +9,7 @@ export interface RepoOffer {
 
 /** How a project's folder stands. Without a repository only `found`: the one it seems to be a copy of. */
 export interface RepoState {
+  pending?: { branch: string; tip: string; attempt?: string }
   branch?: string | null
   changed?: number
   unsent?: number

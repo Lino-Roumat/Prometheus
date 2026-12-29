@@ -12,7 +12,7 @@ export function GitHubSettings() {
   const [open, setOpen] = useState<'connect' | 'repositories' | 'disconnect' | null>(null)
   const close = () => setOpen(null)
   return (
-    <Row name={t.name} about={github?.login ? t.onAbout(github.login) : t.offAbout}>
+    <Row tour="github" name={t.name} about={github?.login ? t.onAbout(github.login) : t.offAbout}>
       {github && !github.login && <Button onClick={() => setOpen('connect')}>{t.connect}</Button>}
       {github?.login && <Button onClick={() => setOpen('repositories')}>{t.repositories}</Button>}
       {github?.login && <Button kind="danger" onClick={() => setOpen('disconnect')}>{t.disconnect}</Button>}

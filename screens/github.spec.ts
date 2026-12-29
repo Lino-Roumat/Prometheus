@@ -81,3 +81,30 @@ test('a project works on a repository, and the person decides what is sent', asy
   await section(page).getByRole('button', { name: 'Use it here' }).click()
   await expect(section(page).getByRole('button', { name: 'Get the latest' })).toBeVisible()
 })
+
+test('checking an interrupted push shows remote and local evidence and can be dismissed', async ({ page, open }) => {
+  await open('strata,github')
+  const pending = { branch: 'prometheus/review', tip: 'a'.repeat(40) }
+  let resolved = false
+  await page.route('**/api/call/repo_state', route => route.fulfill({ json: { branch: 'main', pending: resolved ? undefined : pending } }))
+  await page.route('**/api/call/inspect_push', route => route.fulfill({ json: {
+    attempt: pending, state: 'missing', other: ['renamed'], local: { changed: 1, unsent: 0 }, paths: ['notes.md'],
+    pull: { number: 9, state: 'closed', branch: 'renamed', contains: true, url: 'https://github.com/lino/boat/pull/9' },
+  } }))
+  await page.route('**/api/call/resolve_push', route => {
+    resolved = true
+    return route.fulfill({ json: {} })
+  })
+  await boat(page)
+  const panel = section(page)
+  const check = panel.getByRole('button', { name: 'Check GitHub' })
+  await check.click()
+  await expect(panel).toContainText('#9 · Closed · renamed')
+  await panel.getByText(/Local edits \(up to/).click()
+  await expect(panel.getByText('notes.md')).toBeVisible()
+  await panel.getByRole('button', { name: 'Close', exact: true }).click()
+  expect(resolved).toBe(false)
+  await check.click()
+  await panel.getByRole('button', { name: 'End this check' }).click()
+  await expect(check).toHaveCount(0)
+})

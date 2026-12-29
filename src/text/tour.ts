@@ -12,8 +12,8 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  receipt: ['Check what reached GitHub', 'If a submission loses its reply, choose Check GitHub in the project on your PC. Review the branch, pull request and local edits before deciding what to do next.'],
   backups: ['Retry a missed backup', 'Open Manage backups to see which manual copies still need the original drive. Reconnect it and retry the copy without making another snapshot.'],
   checkGame: ['Check a game before sharing', 'The share window now lists more files and sites a game may need. Try the saved file with the internet turned off before sending it.'],
-  share: ['Give your game to others', 'Press the share button above a game. Check the listed files and sites before sharing the saved game. Five short steps show how to put it online for free.'],
   game: 'Coin Hop.html',
 } as const
