@@ -31,7 +31,7 @@ use crate::tools::{At, Outcome, Tools};
 use names::{one_of, plain};
 use serde_json::{json, Value};
 use std::collections::HashSet;
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::Arc;
 
 /// Said once for all four, where the model learns how to answer. Try any change on a real small model.
@@ -55,6 +55,8 @@ struct Inside {
     effort: String,
     /// The conversations this answer began.
     begun: AtomicUsize,
+    /// It was told once that nobody asked for this file in a project.
+    doubted: AtomicBool,
 }
 
 /// None for work that a model gave out: only the person says what happens to their app.
@@ -64,7 +66,7 @@ pub(crate) fn offered(all: &Answers, chat: &Chat, model: &Model, effort: &str, a
     if !model.tools || asked.is_none_or(|q| [Some(JOB), Some(ASKED), Some(QUESTIONS), Some(REPLY)].contains(&q.written_by.as_deref())) {
         return Ok(vec![]);
     }
-    let me = Arc::new(Inside { all: all.clone(), chat: chat.id.clone(), project: chat.project_id.clone(), model: model.clone(), effort: effort.into(), begun: AtomicUsize::default() });
+    let me = Arc::new(Inside { all: all.clone(), chat: chat.id.clone(), project: chat.project_id.clone(), model: model.clone(), effort: effort.into(), begun: AtomicUsize::default(), doubted: AtomicBool::default() });
     Ok(vec![Arc::new(look::Look(me.clone())), Arc::new(add::Add(me.clone())), Arc::new(change::Change(me.clone())), Arc::new(remove::Remove(me))])
 }
 

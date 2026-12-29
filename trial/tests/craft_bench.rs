@@ -61,7 +61,7 @@ async fn answer(t: &Trial, project: &str, model: &str, text: &str) -> Value {
 }
 
 fn did(m: &Value) -> Want {
-    let used = |name: &str| m["steps"].as_array().unwrap().iter().any(|s| s["tool"] == name);
+    let used = |name: &str| m["steps"].as_array().unwrap().iter().any(|s| s["tool"] == name && s["state"] != "failed");
     if used("add_to_prometheus") {
         Saved
     } else if used("look_in_prometheus") {
@@ -85,7 +85,7 @@ async fn crafts_and_project_files_stay_apart() {
     t.call("set", json!({ "key": "memory", "value": false })).await;
     // BENCH_ONLY=web,python tries those with one of these words
     let only = std::env::var("BENCH_ONLY").unwrap_or_default();
-    let mut good = 0;
+    let (mut good, mut tried) = (0, 0);
     for (want, text) in ASKS.into_iter().filter(|a| only.split(',').any(|o| a.1.contains(o))) {
         let since = Instant::now();
         // each in a project of its own, or a file of the one before would be there
@@ -93,10 +93,11 @@ async fn crafts_and_project_files_stay_apart() {
         let m = answer(&t, &project, &model, text).await;
         let ok = did(&m) == want && m["problem"].is_null();
         good += usize::from(ok);
+        tried += 1;
         t.call("delete_project", json!({ "id": project })).await;
         let steps = m["steps"].as_array().unwrap().iter().map(|s| format!("{} {}", s["tool"].as_str().unwrap(), s["shown"])).collect::<Vec<_>>().join(" ");
         let body = if m["problem"].is_null() { m["body"].as_str().unwrap().to_string() } else { m["problem"].to_string() }.replace('\n', " ");
         println!("{} {want:?} {}s · {text}\n    {}\n    {}", if ok { "ok  " } else { "MISS" }, since.elapsed().as_secs(), steps.chars().take(300).collect::<String>(), body.chars().take(220).collect::<String>());
     }
-    println!("{good} of {}", ASKS.len());
+    println!("{good} of {tried}");
 }

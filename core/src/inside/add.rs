@@ -18,6 +18,18 @@ const KINDS: [&str; 5] = ["conversation", "project", "file", "skill", "memory"];
 const MOST: usize = 8;
 const REMEMBERED: &str = "It is remembered.";
 
+/// How people ask for a file in a project, in the languages Prometheus is used in most. Anybody else's words only
+/// cost the model a second call.
+const SAVING: [&str; 21] = [
+    "save", "add", "file", "project", "enregistr", "sauveg", "ajout", "fichier", "projet", "speicher", "hinzu", "datei", "projekt", "guarda", "añad", "archivo", "proyecto", "salva", "aggiung", "progetto", "arquivo",
+];
+const UNASKED: &str = "Nothing was added. The person did not ask for a file in the project. Write all of it into your answer, in a code block that begins with ``` and the language: they see it there, and it is kept by itself. Only if they did ask to save it in the project, call this again.";
+
+fn asks_to_save(question: &str) -> bool {
+    let said = question.to_lowercase();
+    said.split(|c: char| !c.is_alphanumeric()).any(|w| SAVING.iter().any(|s| w.starts_with(s)))
+}
+
 pub struct Add(pub Arc<Inside>);
 
 fn word<'a>(inputs: &'a Value, name: &str) -> &'a str {
@@ -98,6 +110,12 @@ impl Add {
     fn file(&self, inputs: &Value, shown: &Value, at: &At<'_>) -> Did {
         let (me, store) = (&self.0, self.0.store());
         let project = me.project(word(inputs, "project"))?;
+        // a small model puts any page it is asked for into the project, however the words above say not to
+        let all = store.history(at.message_id, me.cloud()).map_err(broke)?;
+        let asked = all.iter().rfind(|m| m.role == "user").is_some_and(|q| asks_to_save(&q.body));
+        if !asked && !me.doubted.swap(true, Ordering::Relaxed) {
+            return Err(UNASKED.into());
+        }
         let said = word(inputs, "text");
         let words = match said.to_lowercase().trim_matches(['.', '"']) {
             "" => return Err("Give all the words of the file in \"text\", or \"last answer\" for what you answered before this.".into()),
@@ -224,6 +242,16 @@ impl Tool for Add {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_words_about_saving_ask_for_a_file() {
+        for asked in ["Save that in the project", "add a todo.md", "Mets ça dans le projet", "Ajoute-le aux fichiers", "Speichere das"] {
+            assert!(asks_to_save(asked), "{asked}");
+        }
+        for not in ["Make a small web page about my garden", "Create a python script", "Fais une page web", "yes"] {
+            assert!(!asks_to_save(not), "{not}");
+        }
+    }
 
     #[test]
     fn files_get_a_name_of_their_own() {
