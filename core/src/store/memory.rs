@@ -233,7 +233,11 @@ impl Store {
         let mut db = self.db();
         let tx = db.transaction()?;
         for q in questions {
-            tx.execute("UPDATE messages SET learned = 1 WHERE id = ?1", [q])?;
+            // A concurrent answer or a settings change may have settled this request.
+            let claimed = tx.execute("UPDATE messages SET learned = 1 WHERE id = ?1 AND learned = 0", [q])?;
+            if claimed == 0 && !lessons.is_empty() {
+                return Ok(false);
+            }
         }
         let (chat, project): (String, Option<String>) =
             tx.query_row("SELECT c.id, c.project_id FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ?1", [answer_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
@@ -251,7 +255,7 @@ impl Store {
                 }
                 Lesson::Change { old, .. } | Lesson::Forget { old } => {
                     // the person may have changed it while the model was reading
-                    let Some(is) = find(&tx, &old.id)?.filter(|m| m.text == old.text) else { continue };
+                    let Some(is) = find(&tx, &old.id)?.filter(|m| m == old && (m.project_id.is_none() || m.project_id == project)) else { continue };
                     settle(&tx, &is.id)?;
                     let act = if let Lesson::Change { text, .. } = l {
                         tx.execute(

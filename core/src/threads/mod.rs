@@ -11,6 +11,7 @@
 
 pub(crate) mod ask;
 mod bring;
+mod decisions;
 pub(crate) mod find;
 mod give;
 #[cfg(test)]
@@ -58,7 +59,7 @@ pub(crate) fn offered(all: &Answers, chat: &Chat, model: &Model, effort: &str, h
 pub(crate) fn searching(all: &Answers, chat: &Chat, model: &Model) -> Result<Tools> {
     let Some(project) = chat.project_id.as_ref().filter(|_| model.tools) else { return Ok(vec![]) };
     let cloud = model.place == Place::Cloud;
-    if all.store.conversations(project, &chat.id, cloud)?.is_empty() {
+    if !all.store.looks_across()? || all.store.conversations(project, &chat.id, cloud)?.is_empty() {
         return Ok(vec![]);
     }
     Ok(vec![Arc::new(search::Search { all: all.clone(), project: project.clone(), chat: chat.id.clone(), cloud })])

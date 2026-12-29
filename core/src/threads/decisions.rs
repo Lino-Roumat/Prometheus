@@ -1,0 +1,123 @@
+//! Small, source-backed decisions for questions with little word overlap. Build on demand
+//! from the project's text index. No second copy of a conversation or background model.
+use super::telling::split;
+use crate::chat::looks_secret;
+use crate::problem::Result;
+use crate::store::{Message, Scope, Spot, Store};
+use regex::Regex;
+use std::collections::HashSet;
+use std::ops::Range;
+use std::sync::LazyLock;
+
+const CAST: &str = r"character* OR hero* OR personnage* OR héros OR héroïne*";
+static NAMED: LazyLock<Regex> = LazyLock::new(|| Regex::new(
+    r"(?i)\b(?:character|hero|personnage|héros|héroïne)\s+([\pL\d_-]+)\b"
+).unwrap());
+static COLOUR: LazyLock<Regex> = LazyLock::new(|| Regex::new(concat!(
+    r"(?i)\b(?:character|hero|personnage|héros|héroïne)\s+([\pL\d_-]+)\s*",
+    r"(?:(?:is|will be|should be|est|sera|devient|doit être|:|=)\s*)?",
+    r"(?:now |actually |maintenant |désormais |finalement )?",
+    r"(?:(?:dark|light|bright|deep|pale) )?",
+    r"(?:red|blue|green|purple|violet|yellow|orange|black|white|grey|gray|pink|gold|silver|teal|brown|cyan|magenta|turquoise|crimson|",
+    r"rouge|bleue?|verte?|violette|jaune|noire?|blanc|blanche|grise?|rose|dorée?|argentée?|marron)\b"
+)).unwrap());
+
+fn request(text: &str) -> bool {
+    if text.len() > 1500 || text.contains('`') {
+        return false;
+    }
+    let words = split(text);
+    let has = |set: &[&str]| words.iter().any(|(_, w)| set.contains(&w.as_str()));
+    has(&["character", "characters", "hero", "heroes", "heroine", "heroines", "personnage", "personnages", "heros"])
+        && has(&["color", "colors", "colour", "colours", "hue", "hues", "shade", "shades", "palette", "couleur", "couleurs", "teinte", "teintes"])
+        && !has(&["background", "backdrop", "logo", "menu", "font", "fond", "police", "eyes", "yeux", "hair", "cheveux"])
+}
+
+/// Keep exact byte ranges. A question, a quotation or a hypothetical is not a decision.
+fn choices(text: &str) -> Vec<(String, Range<usize>)> {
+    if text.len() > 16384 || text.contains(['`', '"', '“', '«']) || looks_secret(text) {
+        return vec![];
+    }
+    let mut out = vec![];
+    let mut offset = 0;
+    for sentence in text.split_inclusive(['.', '!', '?', '\n', ';']) {
+        let start = offset;
+        offset += sentence.len();
+        if sentence.ends_with('?') || sentence.trim_start().starts_with('>') || sentence.len() > 640 {
+            continue;
+        }
+        for c in COLOUR.captures_iter(sentence) {
+            let at = c.get(0).unwrap().range();
+            let prefix = sentence[..at.start].trim().to_lowercase();
+            if !matches!(prefix.as_str(), "" | "for the game:" | "pour le jeu :" | "correction:" | "correction :" | "actually," | "actually" | "now" | "make" | "finalement," | "le" | "la")
+                && ![" and", " et", ",", ":", " and le", " et le"].iter().any(|end| prefix.ends_with(end)) {
+                continue;
+            }
+            if split(&prefix).iter().any(|(_, w)| matches!(w.as_str(), "if" | "maybe" | "si" | "example" | "exemple" | "suppose" | "not" | "forget" | "oublie")) {
+                continue;
+            }
+            let tail = sentence[at.end..].trim_start().to_lowercase();
+            if !tail.is_empty() && !tail.starts_with(['.', ',', '!']) && !["and ", "et ", "instead", "now", "not ", "rather than "].iter().any(|s| tail.starts_with(s)) {
+                continue;
+            }
+            out.push((c[1].to_lowercase(), start + at.start..start + at.end));
+        }
+    }
+    out
+}
+
+/// None means ordinary lexical search. An empty selection means the question is covered
+/// but no matching decision can be shared. Do not fill the gap with a model's guesses.
+pub(super) fn select(store: &Store, scope: &Scope, history: &[Message], given: &[&Spot], limit: usize) -> Result<Option<Vec<Spot>>> {
+    let Some((question, earlier)) = history.split_last().filter(|(q, _)| request(&q.body)) else { return Ok(None) };
+    let names: HashSet<_> = NAMED.captures_iter(&question.body).map(|c| c[1].to_lowercase())
+        .filter(|s| !matches!(s.as_str(), "is" | "and" | "est" | "et" | "color" | "colour" | "palette")).collect();
+    let mut seen = HashSet::new();
+    let mut out = vec![];
+    let own: Vec<_> = earlier.iter().filter(|m| m.is_from_person()).rev().take(32)
+        .flat_map(|m| choices(&m.body).into_iter().map(move |(key, _)| (key, m.created_at))).collect();
+    for said in store.statements(scope, CAST)? {
+        let mut facts = choices(&said.body);
+        let all = facts.len();
+        facts.reverse();
+        facts.retain(|(key, at)| {
+            (names.is_empty() || names.contains(key)) && seen.insert(key.clone())
+                && !own.iter().any(|(name, time)| name == key && *time >= said.at)
+                && !given.iter().any(|s| s.message == said.message && s.from < at.end && at.start < s.to)
+        });
+        // Keep a short, uninterrupted list together. When one choice changes only
+        // the surviving clauses of the old message are allowed back in.
+        if facts.len() == all && all > 0 && said.body.len() <= 320 {
+            let mut rest = said.body.clone();
+            for (_, range) in &facts {
+                rest.replace_range(range.clone(), "");
+            }
+            if split(&rest).iter().all(|(_, w)| matches!(w.as_str(), "for" | "the" | "game" | "and" | "pour" | "le" | "jeu" | "et" | "la")) {
+                facts.truncate(1);
+                facts[0].1 = 0..said.body.len();
+            }
+        }
+        for (_, at) in facts {
+            out.push(Spot { message: said.message.clone(), from: at.start, to: at.end });
+            if out.len() == limit {
+                return Ok(Some(out));
+            }
+        }
+    }
+    Ok(Some(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_assertions_count() {
+        for text in ["Is Character A blue?", "Maybe Character A is red.", "If Character A is blue, try again.", "Character A is not blue.", "Character A is blue or red.", "Character A is blue today?", "A quote: « Character A is blue »"] {
+            assert!(choices(text).is_empty(), "{text}");
+        }
+        let text = "Le personnage Étoile sera rouge.";
+        assert_eq!(&text[choices(text)[0].1.clone()], "personnage Étoile sera rouge");
+        assert!(!request("What color is the menu behind the characters?"));
+    }
+}

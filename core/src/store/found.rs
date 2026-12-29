@@ -122,10 +122,24 @@ impl Store {
         Ok((all as usize, found))
     }
 
+    /// Recent original statements for a decision lookup. Keep only offsets in the answer,
+    /// so deletion, archiving and model access are checked again on every replay.
+    pub fn statements(&self, scope: &Scope, query: &str) -> Result<Vec<Said>> {
+        let db = self.db();
+        let mut q = db.prepare_cached(&format!(
+            "SELECT {SAID} JOIN words w ON w.message_id = m.id WHERE words MATCH ?5 AND {MAY}
+             AND m.role = 'user' AND (m.written_by IS NULL OR m.written_by = ?4)
+             AND m.copy_of IS NULL AND length(m.body) <= 4096
+             ORDER BY m.created_at DESC, m.rowid DESC LIMIT 64"
+        ))?;
+        let rows = q.query_map(params![scope.online, scope.project, scope.but, ASKED, query], read)?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
     /// A message whose words went along with a question of this project before. None when it may not go again: it was
     /// deleted, its chat has left the project, or a model on this PC wrote there since.
     pub fn said_at(&self, spot: &Spot, project: &str, online: bool) -> Result<Option<Said>> {
-        let sql = format!("SELECT {SAID} WHERE m.id = ?2 AND c.project_id = ?3 AND NOT (?1 AND EXISTS (SELECT 1 FROM messages WHERE chat_id = c.id AND place = 'local'))");
+        let sql = format!("SELECT {SAID} WHERE m.id = ?2 AND c.project_id = ?3 AND c.archived = 0 AND NOT (?1 AND EXISTS (SELECT 1 FROM messages WHERE chat_id = c.id AND place = 'local'))");
         Ok(self.db().prepare_cached(&sql)?.query_row(params![online, spot.message, project], read).optional()?)
     }
 

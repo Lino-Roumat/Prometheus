@@ -56,6 +56,9 @@ impl Search {
 
     fn look(&self, words: &str, name: &str, room: usize) -> Result<Outcome> {
         let shown = json!({ "words": words, "name": name });
+        if !self.all.store.looks_across()? {
+            return Ok(Outcome::failed("Looking in other conversations is off.", shown));
+        }
         let all = self.others()?;
         if all.is_empty() {
             return Ok(Outcome::done("There is no other conversation in this project that you can read.", shown));

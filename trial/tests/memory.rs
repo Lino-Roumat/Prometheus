@@ -218,3 +218,33 @@ async fn a_small_model_gets_the_newest_facts_and_the_rest_is_said() {
     let id = t.ask(None, GEMMA, "hello").await;
     assert_eq!(t.done(&id).await["factsLeft"], 0);
 }
+
+#[tokio::test]
+async fn explicit_receipts_wait_for_a_real_change() {
+    let t = Trial::new(&["ollama"]).await;
+    let chat = t.ask(None, GEMMA, "Remember that I live in Lyon. ponder Learn this: you: You live in Lyon.").await;
+    wait_for("the look", async || !t.world.state.learned_from().is_empty()).await;
+    assert_eq!(told(&t), 0);
+    assert!(facts(&t).await.is_empty());
+    assert!(!t.chat(&chat).await.to_string().contains("Saved to memory."));
+    let answer = t.done(&chat).await;
+    assert_eq!(answer["body"], "Saved to memory.");
+    assert_eq!(answer["memory"]["act"], "saved");
+    assert_eq!(facts(&t).await, ["You live in Lyon."]);
+    t.ask(Some(&chat), GEMMA, "Forget that I live in Paris. Learn this: you: You live in Paris.").await;
+    let no = t.done(&chat).await;
+    assert!(no["body"].as_str().unwrap().contains("No change"));
+    assert_eq!(no["memory"], Value::Null);
+    assert_eq!(facts(&t).await, ["You live in Lyon."]);
+    t.ask(Some(&chat), GEMMA, "Forget that I live in Lyon. Learn this: forget: You live in Lyon.").await;
+    let removed = t.done(&chat).await;
+    assert_eq!(removed["body"], "Removed from memory.");
+    assert_eq!(removed["memory"]["act"], "forgot");
+    assert!(facts(&t).await.is_empty());
+    assert_eq!(told(&t), 2);
+    t.call("set", json!({ "key": "memory", "value": false })).await;
+    let id = t.ask(None, GEMMA, "Remember my cat. Learn this: you: You have a cat.").await;
+    assert!(t.done(&id).await["body"].as_str().unwrap().contains("off"));
+    assert!(facts(&t).await.is_empty());
+    assert_eq!(told(&t), 2);
+}

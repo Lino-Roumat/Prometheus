@@ -18,7 +18,7 @@ export const memory = {
   /** Beside Nano, for a moment. */
   now: (s: MemoryStep) => (s.act === 'forgot' ? 'Removing from memory' : 'Saving to memory'),
   undo: 'Undo',
-  left: (n: number) => `There is more in memory than this model can read at once, so the ${n === 1 ? 'oldest fact was' : `${n} oldest facts were`} left out of this answer.`,
+  left: (n: number) => `There is more in memory than this model can read at once, so ${n === 1 ? 'one fact was' : `${n} facts were`} left out of this answer.`,
 
   // in Settings
   on: 'Remember things',
@@ -29,7 +29,7 @@ export const memory = {
   cloudOnAbout: 'On. Cloud models receive what it remembers with each question.',
   across: 'Look in other conversations',
   acrossAbout: 'In a project, a few lines that fit your question come along from its other conversations. A cloud model gets nothing from conversations a local model wrote in.',
-  acrossOff: 'Off. In a project, a model only looks in the other conversations when it decides to.',
+  acrossOff: 'Off. Project conversations are not searched for context.',
   list: 'What it remembers',
   facts: (n: number) => (n === 1 ? '1 fact' : `${n} facts`),
   open: 'Open',
