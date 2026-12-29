@@ -6,7 +6,7 @@ What gets built next in Prometheus, in which order, and by whom. Claude and Chat
 
 ## Where things stand
 
-As of 29 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3, 4 and 7. Version 1.43.0 has steps 5 and 6.
+As of 30 December 2026. Published: 1.43.0. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3, 4 and 7. Version 1.43.0 has steps 5 and 6. The next version gets steps 8 and 9.
 
 | Step | Who | State |
 | --- | --- | --- |
@@ -17,10 +17,12 @@ As of 29 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3
 | 5. See what Prometheus is doing | Claude | Done, merged in #87 |
 | 6. Choose when Prometheus asks | Claude | Done, merged in #88 |
 | 7. Your own instructions for every chat | ChatGPT | Done, merged in #83 |
-| 8. Crafts and project files, clearly apart | Claude | Done, merged in #89 |
-| 9 to 11 | Nobody yet | Not started |
+| 8. Crafts and project files, clearly apart | Claude | Done, merged in #89, not published yet |
+| 9. Projects without a main chat | Claude | Pull request #91 open |
+| 10. Watch it being built | Claude | Being built |
+| 11. A first start that leads to a first answer | Nobody yet | Not started |
 | **12. Word, Excel and PowerPoint in chat** | **ChatGPT** | **Build this now** |
-| 13 to 25 | Nobody yet | Not started |
+| 13 to 26 | Nobody yet | Not started |
 | Games, connectors, phone app | Nobody | Wait. Lino decides first what they should be |
 
 ## Working side by side
@@ -186,3 +188,4 @@ Please don't start these. Lino wants to think them through first.
 | 23. A list of shortcuts | More keys, and a page that shows them | Every shortcut is listed in the app | S |
 | 24. Drafts keep their files | Added files survive a restart | After a restart, the file is still there | M |
 | 25. Start with Windows | A switch in Settings | After signing in to Windows, the phone connects | S |
+| 26. Safer instructions box | Text from step 7 that is not saved yet is kept, and very long text gives a clear message | Leaving Settings before saving loses nothing. Text that is too long for the model says so, and doesn't blame the question | S |
