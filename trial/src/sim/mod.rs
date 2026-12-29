@@ -25,7 +25,7 @@ pub use tool::LookUp;
 use axum::Router;
 use prometheus_core::models::Addresses;
 use serde_json::Value;
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use tokio::net::TcpSocket;
 
@@ -37,6 +37,13 @@ pub struct State {
     pub asked: Mutex<Vec<(String, Value)>>,
     /// The model each app has in memory, as (app, model).
     pub loaded: Mutex<Vec<(String, String)>>,
+    /// What LM Studio was asked to load, and how much the loaded model holds.
+    pub loads: Mutex<Vec<Value>>,
+    pub holds: AtomicU64,
+    /// The most a model may hold before there is no room for it in Ollama and LM Studio. 0 is no limit.
+    pub room: AtomicU64,
+    /// LM Studio gives a model no more than this, whatever it was asked for. 0 is no limit.
+    pub gives: AtomicU64,
     /// How many answers are being written now, and the most there ever were.
     pub writing: Mutex<(usize, usize)>,
     /// How many questions held more than the model could.
@@ -55,6 +62,10 @@ impl State {
         let mut l = self.loaded.lock().unwrap();
         l.retain(|(a, _)| a != app);
         l.push((app.into(), model.into()));
+    }
+    fn no_room(&self, size: &Value) -> bool {
+        let room = self.room.load(SeqCst);
+        room > 0 && size.as_u64().is_some_and(|n| n > room)
     }
     fn unload(&self, app: &str) {
         self.loaded.lock().unwrap().retain(|(a, _)| a != app);

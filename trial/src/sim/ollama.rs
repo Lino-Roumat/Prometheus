@@ -1,7 +1,8 @@
 use super::script::{self, Line};
 use super::Shared;
 use axum::extract::State;
-use axum::response::Response;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{json, Value};
@@ -40,6 +41,9 @@ async fn generate(State(s): State<Shared>, Json(b): Json<Value>) -> Json<Value> 
 }
 
 async fn chat(State(s): State<Shared>, Json(b): Json<Value>) -> Response {
+    if s.no_room(&b["options"]["num_ctx"]) {
+        return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "model requires more system memory (21.4 GiB) than is available (9.8 GiB)" }))).into_response();
+    }
     s.load(APP, b["model"].as_str().unwrap());
     let thinks = !matches!(b["think"], Value::Null | Value::Bool(false));
     script::reply(&s, APP, b, thinks, |l| {

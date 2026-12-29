@@ -3,6 +3,7 @@
 //! "github" among the apps opens the pretend GitHub, where no repository was chosen yet.
 //! "update" among the apps has a newer Prometheus published, 99.0.0.
 //! "tool" among the apps gives the models a pretend tool, "closed" begins with running programs turned off.
+//! "small" among the apps has no room in Ollama and LM Studio for a model that holds more than 40,000.
 
 use async_trait::async_trait;
 use axum::extract::{DefaultBodyLimit, Path, State};
@@ -112,6 +113,9 @@ async fn main() {
     let dist = args.next().expect("the interface's folder");
     let apps = args.next().unwrap_or_default();
     let world = World::new(&apps.split(',').collect::<Vec<_>>()).await;
+    if apps.contains("small") {
+        world.state.room.store(40_000, Relaxed);
+    }
     if let Some(github) = &world.github {
         github.now.lock().unwrap().installed = false;
         make_skills(github);

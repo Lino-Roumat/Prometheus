@@ -12,7 +12,7 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  localMemory: ['How much local models remember', 'Settings shows how much of a chat your Strata models hold. For Ollama and LM Studio you can choose it. Larger can be slower and needs more graphics memory.'],
   search: ['Search your whole workspace', 'Find chats, messages, projects, documents, shared notes and Creations in one place. Filter by type, project or date and open a match directly.'],
   large: ['Working with more chats', 'Branching a long chat is faster. If a chat changes while Creations is loading, the list refreshes so you can still find everything you made.'],
-  recall: ['Pick up a project in another chat', 'Ask which colours you chose for your characters, even in French. Open the source under the answer to check the original conversation.'],
 } as const

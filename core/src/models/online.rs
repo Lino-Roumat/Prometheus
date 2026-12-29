@@ -65,6 +65,8 @@ fn describe(s: &Service, m: &Value) -> Option<Model> {
         efforts: reasoning(s, m, &low),
         top: None,
         memory: ["context_length", "context_window", "max_model_len"].iter().find_map(|k| m[*k].as_u64()),
+        most: None,
+        wanted: None,
         loaded: false,
         free: zero("/pricing/prompt") && zero("/pricing/completion"),
     })

@@ -14,6 +14,7 @@ const said: Record<string, Say> = {
   switch_by_hand: (app) => `${app} is running another model and can’t switch by itself. Start it with this model, then try again.`,
   stop_by_hand: (app) => `${app} was started with one model. Close its window to stop it.`,
   load_failed: (app) => `${app} could not load this model. It may need more memory than your PC has free.`,
+  no_room: (app) => `${app} does not have enough memory for this model at this size. Choose a smaller memory size for local models in Settings, or a smaller model.`,
   model_missing: () => 'This model is no longer available. Choose another one.',
   service_gone: () => 'This service is no longer connected. Choose another model.',
   no_vision: (app) => `${app} can’t look at pictures. Choose a model that can, or remove the picture.`,
@@ -187,4 +188,4 @@ export function explain(p: Problem): { text: string; detail: string | null } {
 export const canGoOn = (p: Problem) => ['step_limit', 'in_circles'].includes(p.code)
 
 /** Problems that are solved in Settings. */
-export const inSettings = (p: Problem) => ['key_refused', 'service_gone', 'no_credit', 'fence', 'github_not_connected', 'github_signed_out'].includes(p.code)
+export const inSettings = (p: Problem) => ['key_refused', 'no_room', 'service_gone', 'no_credit', 'fence', 'github_not_connected', 'github_signed_out'].includes(p.code)

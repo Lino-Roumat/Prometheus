@@ -14,6 +14,7 @@ import { MemorySettings } from '../memory/MemorySettings'
 import { WebSettings } from '../web/WebSettings'
 import { onPhone } from '../phone/on'
 import { ThisPhone } from '../phone/ThisPhone'
+import { LocalMemorySize } from './LocalMemory'
 import { PhoneSettings } from './Phones'
 import { Recovery } from './Recovery'
 import { Updates } from './Updates'
@@ -114,7 +115,7 @@ export function SettingsPage() {
       {onPhone
         ? <Section part="look" name={text.phone.settings.title} about={text.phone.settings.about}><ThisPhone /><Look /></Section>
         : <Section part="look" name={t.look} about={t.lookAbout}><Look /></Section>}
-      <Section part="models" name={t.models} about={t.modelsAbout}><Sources /><NewChats /></Section>
+      <Section part="models" name={t.models} about={t.modelsAbout}><Sources /><LocalMemorySize /><NewChats /></Section>
       <Section part="web" name={text.web.title} about={text.web.about}><WebSettings /></Section>
       <Section part="memory" name={text.memory.title} about={text.memory.about}><MemorySettings /></Section>
       <Section part="programs" name={text.agent.programs.title} about={text.agent.programs.about}><ProgramSettings /></Section>

@@ -101,7 +101,7 @@ test('settings are kept', async ({ page, open }) => {
   await open('strata')
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('group', { name: 'Theme' }).last().getByRole('button', { name: 'Dark' }).click()
-  await page.getByRole('button', { name: 'Large' }).click()
+  await page.getByRole('group', { name: 'Text size' }).last().getByRole('button', { name: 'Large' }).click()
   await page.getByRole('switch', { name: 'Animate Nano' }).click()
   const look = () => page.evaluate(() => ({ ...document.documentElement.dataset }))
   await expect.poll(look).toEqual({ theme: 'dark', size: 'large', still: 'true' })

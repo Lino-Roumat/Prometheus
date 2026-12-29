@@ -47,7 +47,7 @@ const TRIES: usize = 8;
 const PATIENCE: usize = 4;
 /// A model app that breaks down once in an hour of work gets another chance.
 const REST: Duration = Duration::from_secs(5);
-const BROKEN: [&str; 6] = ["connection_lost", "unreachable", "server_error", "not_running", "timed_out", "load_failed"];
+const BROKEN: [&str; 7] = ["connection_lost", "unreachable", "server_error", "not_running", "timed_out", "load_failed", "no_room"];
 /// A message longer than this is never only small talk.
 const SHORT: usize = 80;
 

@@ -7,10 +7,12 @@ mod llamacpp;
 mod lmstudio;
 mod ollama;
 mod online;
+mod size;
 mod strata;
 
 pub use hub::{Hub, Source, Status};
 pub use online::{Preset, PRESETS};
+pub use size::{or_no_room, Size};
 
 use crate::github::Site;
 use crate::problem::{Problem, Result};
@@ -51,6 +53,13 @@ pub struct Model {
     pub top: Option<String>,
     /// How much text it can hold at once, in tokens. None when the app does not say.
     pub memory: Option<u64>,
+    /// The most it could hold, for an app that is told how much to use.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub most: Option<u64>,
+    /// How much the person wants it to hold, never more than `most`. None when they did not choose: then a model
+    /// that somebody loaded in its app stays as it is.
+    #[serde(skip)]
+    pub wanted: Option<u64>,
     pub loaded: bool,
     #[serde(default)]
     pub free: bool,
@@ -133,9 +142,8 @@ impl Default for Addresses {
 const GLANCE: Duration = Duration::from_millis(2500);
 /// Loading a very large model from a slow disk.
 const LOADING: Duration = Duration::from_secs(900);
-/// Local models can hold far more than fits on a graphics card, and the apps' own defaults are often
-/// very small. This is a middle way that holds about 40 pages.
-const LOCAL_MEMORY: u64 = 16_384;
+/// What a local model holds until the person chooses another size, see `size.rs`.
+const LOCAL_MEMORY: u64 = Size::Normal.tokens();
 
 fn yes() -> bool {
     true
@@ -176,6 +184,8 @@ impl Model {
             efforts: vec![],
             top: None,
             memory: None,
+            most: None,
+            wanted: None,
             loaded: false,
             free: true,
         }
