@@ -145,8 +145,11 @@ export const en = {
     low: ['Low', 'A quick think first'],
     medium: ['Medium', 'Good for most questions'],
     high: ['High', 'Slower, for hard problems'],
+    xhigh: ['X-High', 'Thinks the longest'],
     max: ['Max', 'Up to 40 rounds, can take hours'],
   },
+  /** Under a level that can't be chosen. */
+  noEffort: { model: 'This model doesn’t have it', cloud: 'Only for models on this PC' },
 
   place: { local: 'Local', cloud: 'Cloud' },
 
@@ -263,7 +266,7 @@ export const en = {
     model: 'Model for new chats',
     modelAbout: 'You can change it in any chat.',
     effort: 'Reasoning effort for new chats',
-    effortAbout: 'Higher takes longer and suits harder problems.',
+    effortAbout: 'Higher takes longer and suits harder problems. A model without this level uses the closest one it has.',
     data: 'Your data',
     dataAbout: 'Your workspace stays on this PC. You can keep a second backup elsewhere.',
     copies: 'Local copies',

@@ -30,7 +30,7 @@ async fn it_tries_again_and_takes_the_best() {
     assert!(m["steps"].as_array().unwrap().iter().all(|s| s["state"] == "done" && s["totalMs"].is_number()));
 
     let asked = t.world.state.questions("strata");
-    assert!(asked.iter().filter(|b| b["reasoning_effort"].is_string()).all(|b| b["reasoning_effort"] == "high" || b["max_tokens"] == 400), "as hard as it can");
+    assert!(asked.iter().filter(|b| b["reasoning_effort"].is_string()).all(|b| b["reasoning_effort"] == "xhigh" || b["max_tokens"] == 400), "as hard as it can");
     // nobody hears about these steps later, neither this model nor another one
     t.call("ask", json!({ "chatId": id, "text": "And then?", "model": QWEN, "effort": "off" })).await;
     t.done(&id).await;

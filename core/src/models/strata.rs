@@ -17,6 +17,36 @@ pub struct Strata {
     pub addresses: Vec<String>,
 }
 
+/// The levels each family really has, as Strata's own menu shows them (0.2.45, `app/host/server/effort-word.mjs` and
+/// the file of each family). It does not tell them to other apps, and quietly takes another one for a level that a
+/// model lacks. The start of a model's name comes first, then its levels, then the one above those that Max uses.
+const LEVELS: &[(&[&str], &[&str], Option<&str>)] = &[
+    (&["qwen4-35b"], &["off", "low", "high", "xhigh"], Some("xhigh")),
+    // Mistral 5 Nano
+    (&["nemochonk"], &["off", "low", "high"], Some("max")),
+    // it always thinks
+    (&["muse-glimmer", "glimmer"], &["low", "medium", "high", "xhigh"], Some("xhigh")),
+    // any level only turns its thinking on
+    (&["ling-3.2-air"], &["off", "high"], None),
+    (&["hy4.1-flash"], &["off", "low", "high"], Some("max")),
+    (&["hy4-flash"], &["off", "high"], Some("max")),
+    (&["deepseek-v4.1-flash", "deepseek41", "inkling-2-mini"], &["off", "low", "medium", "high"], Some("max")),
+];
+
+/// `names` are what is known of the model, the surest first: its own name, then its family.
+fn set_levels(m: &mut Model, names: &[Option<&str>]) {
+    let family = names.iter().flatten().find_map(|n| {
+        let n = n.to_lowercase();
+        LEVELS.iter().find(|(starts, ..)| starts.iter().any(|s| n.starts_with(s)))
+    });
+    let (levels, top) = family.map_or((&["off", "low", "medium", "high"][..], None), |(_, levels, top)| (*levels, *top));
+    // the smallest files of Hy4.1 come with a template that only knows on and off
+    let id = m.id.to_lowercase();
+    let two = id.starts_with("hy4.1-flash") && ["gsq-rco", "gsq_rco", "iq2_m", "iq3_xxs", "iq3_s", "iq4_xs"].iter().any(|w| id.contains(w));
+    m.efforts = efforts(if two { &["off", "high"] } else { levels });
+    m.top = top.filter(|_| !two).map(String::from);
+}
+
 enum Server {
     Desktop(String),
     Terminal(String),
@@ -54,7 +84,7 @@ impl Strata {
                 let running = list(state, "/instances").iter().find(|i| i["model"] == *id && i["status"] == "ready");
                 let mut out = Model::local(self, id, &own.or(official).unwrap_or_else(|| short_name(m["model_name"].as_str().unwrap_or(id))));
                 out.vision = running.map_or(known.is_some_and(|(_, s)| s["images"] == true), |i| i["vision"] == true);
-                out.efforts = efforts(&["off", "low", "medium", "high"]);
+                set_levels(&mut out, &[Some(id), m["base_family"].as_str(), known.and_then(|(f, _)| f["family"].as_str())]);
                 out.memory = running.and_then(|i| i["context"].as_u64()).or(m["context"].as_u64()).filter(|n| *n > 0);
                 out.loaded = running.is_some();
                 Some(out)
@@ -69,7 +99,7 @@ impl Strata {
             .filter_map(|m| {
                 let mut out = Model::local(self, m["id"].as_str()?, &short_name(m["id"].as_str()?));
                 out.vision = list(m, "/architecture/input_modalities").iter().any(|x| x == "image");
-                out.efforts = efforts(&["off", "low", "medium", "high"]);
+                set_levels(&mut out, &[m["id"].as_str()]);
                 out.memory = ["/context_length", "/meta/n_ctx", "/max_model_len"].iter().find_map(|p| m.pointer(p)?.as_u64());
                 out.loaded = m.pointer("/status/value").is_none_or(|s| s != "unloaded");
                 Some(out)
@@ -170,5 +200,35 @@ impl App for Strata {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn levels(id: &str, family: Option<&str>) -> (String, Option<String>) {
+        let mut m = Model::local(&Strata { addresses: vec![] }, id, id);
+        set_levels(&mut m, &[Some(id), family]);
+        (m.efforts.join(" "), m.top)
+    }
+
+    #[test]
+    fn each_family_has_its_own_levels() {
+        for (id, family, has, top) in [
+            ("qwen4-35b-a3b-compact", None, "off low high xhigh", Some("xhigh")),
+            // the person's own file is known by the family it is built on
+            ("my-own-qwen", Some("qwen4-35b-a3b"), "off low high xhigh", Some("xhigh")),
+            ("NemoChonk-Ultra", None, "off low high", Some("max")),
+            ("glimmer-q4", None, "low medium high xhigh", Some("xhigh")),
+            ("ling-3.2-air-sq-96", None, "off high", None),
+            ("hy4.1-flash-q4_k_m", Some("hy4-flash"), "off low high", Some("max")),
+            ("hy4.1-flash-iq2_m", Some("hy4-flash"), "off high", None),
+            ("hy4-flash-sq-64", Some("hy4-flash"), "off high", Some("max")),
+            ("inkling-2-mini-sq-20", None, "off low medium high", Some("max")),
+            ("something-new", None, "off low medium high", None),
+        ] {
+            assert_eq!(levels(id, family), (has.to_string(), top.map(String::from)), "{id}");
+        }
     }
 }

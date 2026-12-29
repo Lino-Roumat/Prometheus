@@ -35,11 +35,11 @@ export function CopyButton({ value, label, words }: { value: string; label: stri
   )
 }
 
-export function Pick<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
+export function Pick<T extends string>({ label, value, options, off, onPick }: { label: string; value: T; options: [T, string][]; /** Shown, but can't be chosen. */ off?: T[]; onPick: (v: T) => void }) {
   return (
     <div className="pick" role="group" aria-label={label}>
       {options.map(([v, name]) => (
-        <button key={v} type="button" aria-pressed={v === value} onClick={() => onPick(v)}>{name}</button>
+        <button key={v} type="button" aria-pressed={v === value} disabled={off?.includes(v)} onClick={() => onPick(v)}>{name}</button>
       ))}
     </div>
   )

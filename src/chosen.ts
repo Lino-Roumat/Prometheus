@@ -36,7 +36,20 @@ export const webOn = (s: State): boolean => asked(s)?.web ?? s.newWeb ?? s.setti
  *  can do. Online that would use up the free requests of a day, or cost what forty answers cost. */
 export const offered = (m: Model): Effort[] => (m.place === 'local' ? [...(m.efforts.length ? m.efforts : ['off' as const]), 'max'] : m.efforts)
 
-/** The closest effort a model offers, the same way the core decides it. */
+/** Every level there is, lowest first. */
+export const SCALE: Effort[] = ['off', 'low', 'medium', 'high', 'xhigh', 'max']
+
+/** The whole scale for a model, so that a level it lacks is seen to be missing. On stands only where a model has it. */
+export function scale(m: Model): { effort: Effort; missing: 'model' | 'cloud' | null }[] {
+  const has = offered(m)
+  const all: Effort[] = has.includes('on') ? ['off', 'on', ...SCALE.slice(1)] : SCALE
+  return all.map((effort) => ({ effort, missing: has.includes(effort) ? null : effort === 'max' ? 'cloud' : 'model' }))
+}
+
+/** Thinking without a level counts as medium. */
+const rank = (e: Effort) => (e === 'on' ? 2 : SCALE.indexOf(e))
+
+/** The closest effort a model offers, the same way the core decides it: of two that are equally close, the higher one. */
 export function nearestEffort(m: Model, wanted: Effort): Effort | null {
   const e = m.efforts
   if (wanted === 'max' && m.place === 'local') return 'max'
@@ -44,7 +57,9 @@ export function nearestEffort(m: Model, wanted: Effort): Effort | null {
   if (e.includes(wanted)) return wanted
   if (wanted === 'max') return e[e.length - 1]!
   if (wanted === 'off') return e[0]!
-  return e.includes('on') ? 'on' : e.includes('medium') ? 'medium' : e[e.length - 1]!
+  if (e.includes('on')) return 'on'
+  const far = (x: Effort) => Math.abs(rank(x) - rank(wanted))
+  return e.filter((x) => x !== 'off').reduce((best, x) => (far(x) <= far(best) ? x : best))
 }
 
 export async function choose(change: { model?: string; effort?: Effort; web?: boolean }) {

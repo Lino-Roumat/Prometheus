@@ -104,6 +104,22 @@ async fn an_online_service_needs_a_good_key_and_shows_chosen_models() {
 }
 
 #[tokio::test]
+async fn strata_is_asked_for_a_level_the_model_has() {
+    let t = Trial::new(&["strata"]).await;
+    let all = t.call("sources", json!({})).await;
+    let models = &source(&all, "strata")["models"];
+    assert_eq!(models[0]["efforts"], json!(["off", "low", "high", "xhigh"]));
+    assert_eq!(models[1]["efforts"], json!(["off", "low", "medium", "high"]));
+    for (wanted, gets) in [("medium", "high"), ("xhigh", "xhigh"), ("off", "none")] {
+        let v = t.call("ask", json!({ "text": format!("think {wanted}"), "model": QWEN, "effort": wanted })).await;
+        t.done(v["chat"]["id"].as_str().unwrap()).await;
+        let asked = t.world.state.questions("strata");
+        let ours = asked.iter().find(|b| b["messages"].to_string().contains(&format!("think {wanted}"))).unwrap();
+        assert_eq!(ours["reasoning_effort"], gets, "{wanted}");
+    }
+}
+
+#[tokio::test]
 async fn an_effort_the_model_refuses_is_left_out() {
     let t = Trial::new(&[]).await;
     t.connect_online().await;
