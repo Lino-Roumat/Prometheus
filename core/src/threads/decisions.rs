@@ -86,11 +86,11 @@ pub(super) fn select(store: &Store, scope: &Scope, history: &[Message], given: &
             return None;
         }
         let game = GAME.captures(&said.body).map(|c| (c[1].trim().to_lowercase(), c.get(0).unwrap().end()));
-        Some((said.message, said.body, facts, game))
+        Some((said.message, said.body, said.at, facts, game))
     }).collect();
     let mut labels = HashSet::new();
     let mut games = Vec::new();
-    for (id, _, _, game) in &candidates {
+    for (id, _, _, _, game) in &candidates {
         if let Some((name, end)) = game.as_ref().filter(|(name, _)| labels.insert(name.clone())) {
             games.push((name.clone(), Spot { message: id.clone(), from: 0, to: *end }));
         }
@@ -105,7 +105,7 @@ pub(super) fn select(store: &Store, scope: &Scope, history: &[Message], given: &
         return Ok(Some(games.iter().take(limit).map(|(_, spot)| spot.clone()).collect()));
     }
     let selected = matches.first().map(|(name, _)| name.clone());
-    for (message, body, mut facts, game) in candidates {
+    for (message, body, created, mut facts, game) in candidates {
         if selected.as_ref().is_some_and(|wanted| game.as_ref().is_none_or(|(name, _)| name != wanted)) {
             continue;
         }
@@ -113,7 +113,7 @@ pub(super) fn select(store: &Store, scope: &Scope, history: &[Message], given: &
         facts.reverse();
         facts.retain(|(key, at)| {
             (names.is_empty() || names.contains(key)) && seen.insert(key.clone())
-                && !own.iter().any(|(name, time)| name == key && *time >= said.at)
+                && !own.iter().any(|(name, time)| name == key && *time >= created)
                 && !given.iter().any(|s| s.message == message && s.from < at.end && at.start < s.to)
         });
         // Keep a short, uninterrupted list together. When one choice changes only
