@@ -30,7 +30,7 @@ const OPEN: &str = "Nobody could answer your question. Choose what fits best you
 
 const NOT_ONLINE: &str = "(This was written by a model on the person's PC, and you run online, so you may not read it.)";
 
-/// What the first conversation of a project was called until 1.42, and is still called in projects from then. That says
+/// What the first conversation of a project was called until 1.43, and is still called in projects from then. That says
 /// nothing about what is in it.
 pub const MAIN: &str = "Main chat";
 

@@ -105,7 +105,7 @@ impl Store {
             }
             tx.execute("DELETE FROM settings WHERE key = 'back'", [])?;
         }
-        // until 1.42 the page of a project had a box for its main chat, and what was typed there is under the project
+        // until 1.43 the page of a project had a box for its main chat, and what was typed there is under the project
         let old: Vec<String> = tx.prepare("SELECT id FROM projects WHERE ?1 || id IN (SELECT key FROM settings)")?
             .query_map([&prefix], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         for project in old {

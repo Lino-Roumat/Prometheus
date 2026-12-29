@@ -18,7 +18,7 @@ export const same = (a: Where, b: Where) => a.view === b.view && a.id === b.id
 export async function lead(to: Where) {
   if (to.view === 'chat') await openChat(to.id!)
   else if (to.view === 'project') openProject(to.id!)
-  // until 1.42 a new conversation of a project had a page of its own
+  // until 1.43 a new conversation of a project had a page of its own
   else if (to.view === 'home' && to.id) openProject(to.id)
   else goTo(to.view)
 }

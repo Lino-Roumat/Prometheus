@@ -170,7 +170,7 @@ async fn a_model_looks_for_words_or_reads_one_conversation() {
     assert!(tool(&sent(&g.t, "strata"), "search_conversations").is_none(), "there is nothing to look in yet");
     let a = g.with(QWEN, false, "Let us plan the heroes").await;
     g.t.done(&a).await;
-    // what the first conversation of a project was called until 1.42
+    // what the first conversation of a project was called until 1.43
     g.t.call("change_chat", json!({ "id": a, "title": "Main chat" })).await;
     // the fact is in the middle, and the last answer is about something else
     for q in [FACT, "How high can they jump?", "Write this: They jump two blocks high."] {

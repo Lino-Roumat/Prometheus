@@ -271,8 +271,9 @@ async fn a_linked_creation_goes_with_the_question() {
 async fn a_linked_conversation_is_read_as_it_was() {
     let d = Dock::new().await;
     let (main, _) = d.new_one("Write this: The storm comes on Friday.").await;
+    d.t.call("change_chat", json!({ "id": main, "title": "The storm" })).await;
     let file = d.t.call("link_chat", json!({ "id": main })).await;
-    assert_eq!((&file["name"], &file["link"]["chat"], &file["link"]["local"]), (&json!("Ship"), &json!(main), &json!(true)));
+    assert_eq!((&file["name"], &file["link"]["chat"], &file["link"]["local"]), (&json!("The storm"), &json!(main), &json!(true)));
     d.on(&main, "Write this: No, on Sunday.").await;
     let (chat, _) = d.ask(json!({ "files": [file["id"]] }), QWEN, "When is the storm?").await;
     let said = last_words(&d.asked("strata"));

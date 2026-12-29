@@ -79,7 +79,7 @@
 .to-project > span:not(.tile) { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
 .to-project b { font-weight: 500; overflow-wrap: anywhere; }
 .to-project small, .to-project > svg { color: var(--mu); }
-.aside-title { display: flex; align-items: center; justify-content: space-between; }
+.aside-title { min-height: 2.5rem; display: flex; align-items: center; justify-content: space-between; }
 .about p { padding-right: 8px; line-height: 1.6; }
 .about .words { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .about .folder-path { overflow-wrap: anywhere; user-select: text; }

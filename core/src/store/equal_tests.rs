@@ -3,13 +3,14 @@
 use super::{Store, UPGRADES};
 use rusqlite::{params, Connection};
 
-/// A project as 1.42 kept it: the main chat gave a job to one thread, twice, and that one to another.
+/// A project as 1.43 kept it: the main chat gave a job to one thread, twice, and that one to another.
 fn old(path: &std::path::Path) {
     let db = Connection::open(path).unwrap();
-    for sql in &UPGRADES[..UPGRADES.len() - 1] {
+    let then = UPGRADES.iter().position(|sql| sql.contains("no main chat any more")).unwrap();
+    for sql in &UPGRADES[..then] {
         db.execute_batch(sql).unwrap();
     }
-    db.pragma_update(None, "user_version", UPGRADES.len() as i64 - 1).unwrap();
+    db.pragma_update(None, "user_version", then as i64).unwrap();
     db.execute_batch("INSERT INTO projects (id, name, about, instructions, icon, colour, pinned, created_at, updated_at) VALUES ('p', 'Harbour', '', '', 'boat', 'blue', 0, 1, 1), ('q', 'Forest', '', '', 'tree', 'green', 0, 1, 1)").unwrap();
     for (id, title, project, main) in [("main", "Harbour", "p", 1), ("other", "Forest", "q", 1), ("act", "Act one", "p", 0), ("scene", "Storm", "p", 0), ("mine", "Colours", "p", 0)] {
         db.execute("INSERT INTO chats (id, title, effort, created_at, updated_at, project_id, main, head) VALUES (?1, ?2, 'off', 1, 2, ?3, ?4, ?1 || ' answer')", params![id, title, project, main]).unwrap();

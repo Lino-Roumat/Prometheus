@@ -12,7 +12,7 @@ export async function branch(messageId: string) {
   await refreshChats()
 }
 
-/** The chat that gave the job a message belongs to, while that exists. Jobs from before 1.43 don't say, and most of
+/** The chat that gave the job a message belongs to, while that exists. Jobs from before 1.44 don't say, and most of
  *  those came from the chat that began the thread. */
 export function giverOf(s: State, m: Message): Chat | undefined {
   const all = seen(m.chatId)?.messages ?? []

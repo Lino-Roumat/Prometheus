@@ -24,7 +24,7 @@ async fn home_project_and_chat_drafts_are_private_and_follow_deletion() {
     let project = t.call("save_project", json!({"name":"Boat"})).await;
     let p = project["id"].as_str().unwrap();
     let side = format!("new:{p}");
-    // until 1.42 the page of a project had a box for its main chat, and its words are under the project
+    // until 1.43 the page of a project had a box for its main chat, and its words are under the project
     let opened = t.call("ask", json!({"model":QWEN,"effort":"off","text":"hello","projectId":p})).await;
     let id = opened["chat"]["id"].as_str().unwrap();
     t.done(id).await;
