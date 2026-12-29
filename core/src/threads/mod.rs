@@ -1,6 +1,7 @@
 //! Work that is shared out inside a project. A chat gives jobs to threads, each a chat of its own with a memory
 //! of its own, and what they find comes back to it. Most of this happens in the main chat, but a thread can do
-//! the same. The person sees the list before anything starts.
+//! the same. Unless the person chose otherwise, they see the list before a new thread starts.
+//! - `asks.rs`: when the person is asked before anything of this happens.
 //! - `give.rs`: the tool that shares work out.
 //! - `ask.rs`: a thread asks the chat that gave it its job, and what is decided there comes back to it.
 //! - `tell.rs`: the tool with which the main chat tells others of a change.
@@ -10,6 +11,7 @@
 //! - `told.rs`: what models are told of all this.
 
 pub(crate) mod ask;
+pub(crate) mod asks;
 mod bring;
 mod decisions;
 pub(crate) mod find;

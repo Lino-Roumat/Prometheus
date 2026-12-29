@@ -53,7 +53,8 @@ async fn only_the_person_can_set_instructions_for_every_chat() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_conversation_begins_and_is_answered_by_itself() {
     let i = Inside::new().await;
-    let (chat, step) = i.does("add_to_prometheus", json!({ "what": "conversation", "name": "Boat trip", "text": "Write this: Pack light." })).await;
+    let (chat, step) = i.asks("add_to_prometheus", json!({ "what": "conversation", "name": "Boat trip", "text": "Write this: Pack light." })).await;
+    let step = i.reply(&chat, &step, json!({ "yes": true })).await;
     let id = step["shown"]["go"]["chat"].as_str().unwrap().to_string();
     let m = i.0.done(&id).await;
     assert_eq!(m["body"], "Pack light.");
@@ -69,7 +70,8 @@ async fn a_conversation_begins_and_is_answered_by_itself() {
     // the person has gone on with it, so it stays
     assert_eq!(i.0.code("undo_step", json!({ "id": step["id"] })).await, "undo_late");
 
-    let (_, step) = i.does("add_to_prometheus", json!({ "what": "conversation", "text": "Say something slowly" })).await;
+    let (chat, step) = i.asks("add_to_prometheus", json!({ "what": "conversation", "text": "Say something slowly" })).await;
+    let step = i.reply(&chat, &step, json!({ "yes": true })).await;
     let id = step["shown"]["go"]["chat"].clone();
     i.undo(&step).await;
     assert_eq!(i.0.code("chat", json!({ "id": id })).await, "not_found");

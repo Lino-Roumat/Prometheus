@@ -45,6 +45,10 @@ test('it changes a setting at once, and Undo takes that back', async ({ page, op
 test('it starts a chat and makes a project, with the way there', async ({ page, open }) => {
   await open('strata')
   await ask(page, use('add_to', { what: 'project', name: 'Garden', text: 'Short lists.' }) + ' then ' + `add_to_prometheus ${JSON.stringify({ what: 'conversation', name: 'Tulips', text: 'Write this: Plant them in October.', project: 'Garden' })}`)
+  const card = page.getByRole('region', { name: 'Needs your approval' })
+  await expect(card).toContainText('Start this chat?')
+  for (const words of ['Tulips', 'Garden', 'Plant them in October.']) await expect(card).toContainText(words)
+  await card.getByRole('button', { name: 'Start it' }).click()
   await expect(did(page)).toContainText('Made a project')
   await expect(did(page)).toContainText('Started a chat')
   await expect(did(page).locator('> div')).toHaveCount(2)

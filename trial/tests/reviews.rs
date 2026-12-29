@@ -194,3 +194,25 @@ async fn a_thread_that_did_a_review_can_do_the_job_the_person_allowed() {
     assert_eq!(b.read("new.js"), "made");
     assert_eq!(b.t.chat(&main).await["readOnly"], false);
 }
+
+/// Whatever the person chose about conversations: only they let one that looks around change things.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thread_that_did_a_review_asks_before_it_changes_things() {
+    let b = Boat::new().await;
+    b.t.call("set", json!({"key":"askFirst", "value":"never"})).await;
+    let mut main = String::new();
+    for (n, job) in ["Audit this project", "Audit this project again"].into_iter().enumerate() {
+        let v = b.t.call("ask", json!({"projectId":b.project, "main":true, "model":QWEN, "effort":"off", "text":give(&[("Boat check", job)])})).await;
+        main = v["chat"]["id"].as_str().unwrap().into();
+        common::wait_for("the results", async || {
+            let c = b.t.chat(&main).await;
+            c["messages"].as_array().unwrap().len() == 4 * (n + 1) && c["running"].is_null()
+        }).await;
+    }
+    let job = r#"The title should be larger. Use: write_file {"path":"new.js","text":"made"}"#;
+    b.t.call("ask", json!({"projectId":b.project, "main":true, "model":QWEN, "effort":"off", "text":give(&[("Boat check", job)])})).await;
+    let m = b.t.until(&main, |m, _| asking(m).is_some()).await;
+    b.t.call("reply", json!({"id":asking(&m).unwrap()["id"],"yes":false})).await;
+    b.t.done(&main).await;
+    assert!(!b.at.join("new.js").exists());
+}

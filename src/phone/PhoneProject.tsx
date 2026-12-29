@@ -13,6 +13,7 @@ import { Threads } from '../threads/Threads'
 export function PhoneProject() {
   const p = useApp((s) => projectOf(s, s.projectId))
   const begun = useApp((s) => !!mainOf(s, s.projectId))
+  const free = useApp((s) => s.settings.askFirst === 'never')
   const file = useApp((s) => p?.files.find((f) => f.id === s.fileId))
   if (!p) return null
   if (file) return <FilePage project={p} file={file} />
@@ -21,7 +22,7 @@ export function PhoneProject() {
       <AwayProject project={p} />
       <div className="phone-page phone-project" key={p.id}>
         <ProjectName project={p} />
-        {!begun && <p className="muted main-about">{text.threads.mainAbout}</p>}
+        {!begun && <p className="muted main-about">{text.threads.mainAbout(free)}</p>}
         <Threads project={p} />
         <Apps project={p} />
         <Made project={p} />

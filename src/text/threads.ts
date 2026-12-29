@@ -16,7 +16,8 @@ export const threads = {
   none: 'Nothing yet. Ask in the message box to begin the main chat, or start a new conversation about something else.',
   all: (n: number) => `Show all ${n}`,
   main: 'Main chat',
-  mainAbout: 'This is the main chat of the project. When something has several parts, Prometheus can share the work out to threads. You see the list first, and nothing starts without your yes. A thread that misses a decision asks here, and what you change here can be passed on to the others.',
+  /** `free` when new threads start without a yes. */
+  mainAbout: (free: boolean) => `This is the main chat of the project. When something has several parts, Prometheus can share the work out to threads. ${free ? 'They start right away, because you chose never to be asked.' : 'You see the list first, and no new thread starts without your yes.'} A thread that misses a decision asks here, and what you change here can be passed on to the others.`,
   mainPlaceholder: 'What do you want to make?',
   mainAsk: 'Ask in the main chat',
   mainNeeds: 'The main chat needs you',

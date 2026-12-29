@@ -5,6 +5,7 @@ import { SCALE, usualModel } from '../chosen'
 import { attempt, goTo, saveSetting, useApp } from '../store'
 import { text } from '../text'
 import { takeTour } from '../tour/state'
+import type { AskFirst } from '../types'
 import { Icon } from '../ui/Icon'
 import { ProgramSettings } from '../agent/Programs'
 import { GitHubSettings } from '../github/GitHubSettings'
@@ -57,6 +58,16 @@ function NewChats() {
         <Pick label={t.effort} value={settings.effort ?? 'medium'} options={SCALE.map((e) => [e, text.efforts[e][0]!])} onPick={(effort) => void saveSetting({ effort })} />
       </Row>
     </>
+  )
+}
+
+/** What a model may do with chats before the person says yes. */
+function Asking() {
+  const { askFirst = 'create_and_delete' } = useApp((s) => s.settings)
+  return (
+    <Row name={t.askFirst} about={t.askFirstAbout[askFirst]}>
+      <Pick label={t.askFirst} value={askFirst} options={Object.entries(t.askFirstNames) as [AskFirst, string][]} onPick={(askFirst) => void saveSetting({ askFirst })} />
+    </Row>
   )
 }
 
@@ -121,6 +132,7 @@ export function SettingsPage() {
       <Section part="instructions" name={t.instructions} about={t.instructionsAbout}><Instructions /></Section>
       <Section part="web" name={text.web.title} about={text.web.about}><WebSettings /></Section>
       <Section part="memory" name={text.memory.title} about={text.memory.about}><MemorySettings /></Section>
+      <Section part="asking" name={t.asking} about={t.askingAbout}><Asking /></Section>
       <Section part="programs" name={text.agent.programs.title} about={text.agent.programs.about}><ProgramSettings /></Section>
       <Section part="connectors" name={text.github.connectors} about={text.github.connectorsAbout}><GitHubSettings /></Section>
       {!onPhone && <Section part="phones" name={text.phone.onPc.title} about={text.phone.onPc.about}><PhoneSettings /></Section>}

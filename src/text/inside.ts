@@ -16,9 +16,9 @@ const names = (what: string, n: number) => NAMES[what as What]?.[n === 1 ? 0 : 1
 
 const settings: Record<string, string> = {
   theme: 'Theme', text_size: 'Text size', animation: 'Animate Nano', show_work: 'Show work while answering', show_versions: 'Show version history', effort_for_new_conversations: 'Effort for new chats',
-  web_search_in_new_conversations: 'Web search in new chats', memory: 'Memory', memory_for_cloud_models: 'Memory for cloud models', look_in_other_conversations: 'Look in other conversations', automatic_updates: 'Automatic updates', model_for_new_conversations: 'Model for new chats',
+  web_search_in_new_conversations: 'Web search in new chats', memory: 'Memory', memory_for_cloud_models: 'Memory for cloud models', look_in_other_conversations: 'Look in other conversations', automatic_updates: 'Automatic updates', ask_before_changing_conversations: 'Ask before changing chats', model_for_new_conversations: 'Model for new chats',
 }
-const values: Record<string, string> = { on: 'On', off: 'Off', light: 'Light', dark: 'Dark', windows: 'Same as Windows', small: 'Small', medium: 'Medium', large: 'Large', low: 'Low', high: 'High', xhigh: 'X-High', max: 'Max' }
+const values: Record<string, string> = { on: 'On', off: 'Off', light: 'Light', dark: 'Dark', windows: 'Same as Windows', small: 'Small', medium: 'Medium', large: 'Large', low: 'Low', high: 'High', xhigh: 'X-High', max: 'Max', never: 'Never', create_and_delete: 'Creating and deleting', always: 'Always' }
 
 export const inside = {
   label: 'What was done in Prometheus',
@@ -105,6 +105,21 @@ export const inside = {
     autoWhy: 'Prometheus will download new versions and can install them the next time it opens.',
     autoYes: 'Turn on',
     autoNo: 'Keep off',
+    newChat: 'Start this chat?',
+    newChatWhy: 'It is answered right away, and stays in your list.',
+    newChatYes: 'Start it',
+    notNow: 'Not now',
+    chatName: 'Name',
+    project: 'Project',
+    tell: (n: number) => (n === 1 ? 'Write to this chat?' : `Write to these ${n} chats?`),
+    tellWhy: 'The message goes along with your next question there, or right away when an answer is being written.',
+    tellYes: 'Send',
+    tellTo: 'To',
+    tellWhat: 'Message',
+    askLess: 'Ask you less often?',
+    askLessWhy: (to: string) => (to === 'never' ? 'Models could then create, delete and write to chats without your yes. A deleted chat is gone for good, except from your backups.' : 'Models could then write to chats that are already there without your yes. Creating and deleting would still need it.'),
+    askLessYes: 'Ask less',
+    askLessNo: 'Keep asking',
     memoryCloud: 'Let cloud models read what Prometheus remembers?',
     memoryCloudWhy: 'What it remembers about you then goes to the online service of a cloud model with each question. Until now it stayed on your PC.',
     memoryCloudYes: 'Allow',

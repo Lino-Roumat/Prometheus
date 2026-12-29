@@ -1,6 +1,7 @@
 //! The main chat tells other conversations something, such as a decision that changed. Nothing starts by that: an
 //! answer that is being written there takes it in, and a quiet conversation hears it with the next question.
 
+use super::asks::Deed;
 use super::by_name;
 use crate::chat::Answers;
 use crate::models::Place;
@@ -23,13 +24,23 @@ pub struct Tell {
     pub cloud: bool,
 }
 
+/// Who hears it, and who doesn't.
+struct Found {
+    to: Vec<Chat>,
+    /// A model online answers there, and what this one writes stays here.
+    away: Vec<Chat>,
+    unknown: Vec<String>,
+    /// All that this model may know of.
+    known: Vec<Chat>,
+}
+
 impl Tell {
     /// Those a model on this PC may not write to, because a model online answers there.
     fn online(&self, c: &Chat) -> bool {
         !self.cloud && c.model.as_deref().and_then(|m| self.all.hub.model(m).ok()).is_some_and(|m| m.place == Place::Cloud)
     }
 
-    fn tell(&self, words: &str, names: &[String], answer: &str) -> Result<Outcome> {
+    fn find(&self, names: &[String]) -> Result<Found> {
         let store = &self.all.store;
         let known = store.threads(&self.project, &self.chat, self.cloud)?;
         let (mut to, mut unknown) = (vec![], vec![]);
@@ -44,11 +55,37 @@ impl Tell {
             // also those that this model may not read
             to = store.threads(&self.project, &self.chat, false)?;
         }
-        let (away, to): (Vec<Chat>, Vec<Chat>) = to.into_iter().partition(|c| self.online(c));
+        let (away, to) = to.into_iter().partition(|c| self.online(c));
+        Ok(Found { to, away, unknown, known })
+    }
+
+    /// The person sees who would hear it, also those that this model may not know of. Returns the ones they said yes to,
+    /// or None when nobody had to be asked.
+    async fn ask(&self, words: &str, names: &[String], at: &At<'_>) -> Result<std::result::Result<Option<Vec<String>>, Outcome>> {
+        let to = self.find(names)?.to;
+        if to.is_empty() || !self.all.store.asks()?.before(Deed::Message) {
+            return Ok(Ok(None));
+        }
+        let shown = json!({ "message": words, "names": [] });
+        let mut question = shown.clone();
+        question["ask"] = json!({ "what": "tell", "names": to.iter().map(|c| &c.title).collect::<Vec<_>>() });
+        let reply = at.ask(question).await;
+        Ok(if reply.yes { Ok(Some(to.into_iter().map(|c| c.id).collect())) } else { Err(Outcome::refused(&reply, shown)) })
+    }
+
+    async fn tell(&self, words: &str, names: &[String], at: &At<'_>) -> Result<Outcome> {
+        let allowed = match self.ask(words, names, at).await? {
+            Ok(allowed) => allowed,
+            Err(refused) => return Ok(refused),
+        };
+        let store = &self.all.store;
+        // looked up again, because something may have gone or come while it asked
+        let Found { mut to, away, unknown, known } = self.find(names)?;
+        to.retain(|c| allowed.as_ref().is_none_or(|a| a.contains(&c.id)));
         let named = |all: &[Chat]| all.iter().filter(|c| known.iter().any(|k| k.id == c.id)).map(|c| format!("\"{}\"", c.title)).collect::<Vec<_>>().join(", ");
         let mut said = vec![];
         if !to.is_empty() {
-            store.tell(&to.iter().map(|c| c.id.clone()).collect::<Vec<_>>(), answer, words, true)?;
+            store.tell(&to.iter().map(|c| c.id.clone()).collect::<Vec<_>>(), at.message_id, words, true)?;
             let (now, later): (Vec<Chat>, Vec<Chat>) = to.iter().cloned().partition(|c| self.all.unsettled(c));
             if !now.is_empty() {
                 said.push(format!("Told, and put into the work that is under way: {}.", named(&now)));
@@ -105,6 +142,6 @@ impl Tool for Tell {
         let names: Vec<String> = names.into_iter().filter(|n| !n.trim().is_empty()).collect();
         let all = names.iter().any(|n| ALL.contains(&n.trim().to_lowercase().as_str()));
         let words: String = words.chars().take(LONG).collect();
-        self.tell(&words, if all { &[] } else { &names }, at.message_id).unwrap_or_else(|p| Outcome::failed(format!("Nobody could be told ({}).", p.code), Value::Null))
+        self.tell(&words, if all { &[] } else { &names }, at).await.unwrap_or_else(|p| Outcome::failed(format!("Nobody could be told ({}).", p.code), Value::Null))
     }
 }

@@ -5,7 +5,7 @@ use super::{broke, finish, kind, with, Did, Inside};
 use crate::chat::first_title;
 use crate::events::Event;
 use crate::store::{new_id, now, FileInfo, Kind, Memory, NewAnswer, NewChat, NewFile, NewQuestion, ProjectChange, ASKED};
-use crate::threads::told;
+use crate::threads::{asks::Deed, told};
 use crate::tools::{At, Next, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -51,9 +51,16 @@ impl Add {
             Ok(m) => m,
             Err(said) => return Ok(Err(said)),
         };
-        me.may_leave(&model, &with(shown, json!({ "text": text })), at).await?;
         if me.begun.fetch_add(1, Ordering::Relaxed) >= MOST {
             return Ok(Err(format!("{MOST} conversations at once is the most. Say that more can follow.")));
+        }
+        let first = with(shown, json!({ "text": text }));
+        if me.leaves(&model) {
+            // it shows the first message too, so one question is enough
+            me.may_leave(&model, &first, at).await?;
+        } else if me.store().asks().map_or(true, |a| a.before(Deed::Create)) {
+            let place = project.as_deref().and_then(|id| me.store().project(id).ok()).map(|p| p.name);
+            me.asks(json!({ "what": "new_chat", "model": model.name, "project": place }), &first, at).await?;
         }
         let begin = || {
             let store = me.store();

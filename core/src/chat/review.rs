@@ -19,13 +19,18 @@ pub fn requested(history: &[Message], project: bool) -> bool {
         match wishes::wish(&m.body, project) {
             Wish::Review => return true,
             Wish::Change => return false,
-            // The person said yes to each job, and a chat that only reads gives none.
+            // The person said yes to a job that ends it (`ends`), and a chat that only reads gives none.
             Wish::Neither if m.written_by.as_deref() == Some(JOB) && !continuation(&m.body) => return false,
             Wish::Neither if m.written_by.is_none() && wishes::agrees(&m.body) && offered(&history[..n]) => return false,
             Wish::Neither => {}
         }
     }
     false
+}
+
+/// Whether this job would let a chat change things that only reads until now.
+pub fn ends(history: &[Message], job: &str) -> bool {
+    requested(history, true) && wishes::wish(job, true) != Wish::Review && !continuation(job)
 }
 
 /// Answers to cards, the results of threads and what those ask say nothing about it.

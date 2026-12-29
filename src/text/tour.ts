@@ -17,5 +17,5 @@ export const tour = {
   calmer: ['A calmer chat', 'Files show up when you ask for them or an answer changes them. The rest is one click away. With this switch you can hide old versions too.'],
   instructions: ['Your own instructions for every chat', 'Write here how Prometheus should answer you. It counts in every chat from your next question on.'],
   localMemory: ['How much local models remember', 'Settings shows how much of a chat your Strata models hold. For Ollama and LM Studio you can choose it. Larger can be slower and needs more graphics memory.'],
-  search: ['Search your whole workspace', 'Find chats, messages, projects, documents, shared notes and Crafts in one place. Filter by type, project or date and open a match directly.'],
+  search: ['Search your whole workspace', 'Find chats, messages, projects, documents, shared notes and Creations in one place. Filter by type, project or date and open a match directly.'],
 } as const
