@@ -65,7 +65,7 @@ function NewChats() {
 function Asking() {
   const { askFirst = 'create_and_delete' } = useApp((s) => s.settings)
   return (
-    <Row name={t.askFirst} about={t.askFirstAbout[askFirst]}>
+    <Row name={t.askFirst} about={t.askFirstAbout[askFirst]} tour="asking">
       <Pick label={t.askFirst} value={askFirst} options={Object.entries(t.askFirstNames) as [AskFirst, string][]} onPick={(askFirst) => void saveSetting({ askFirst })} />
     </Row>
   )

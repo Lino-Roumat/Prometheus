@@ -3,6 +3,7 @@
 import type { ComponentType } from 'react'
 import type { View } from '../store'
 import { text } from '../text'
+import { Doing } from './doing'
 
 const t = text.tour
 
@@ -24,6 +25,13 @@ export interface Tour {
 
 export const tours: Tour[] = [
   {
+    version: '1.43.0',
+    stops: [
+      { words: t.asking, go: 'settings', at: 'asking' },
+      { words: t.doing, picture: Doing },
+    ],
+  },
+  {
     version: '1.42.0',
     stops: [
       { words: t.goBack, go: 'settings', at: 'backup' },
@@ -33,5 +41,4 @@ export const tours: Tour[] = [
     ],
   },
   { version: '1.41.0', stops: [{ words: t.localMemory, go: 'settings', at: 'local-memory' }] },
-  { version: '1.40.0', stops: [{ words: t.search, at: 'search' }] },
 ]
