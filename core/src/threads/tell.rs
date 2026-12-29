@@ -105,7 +105,7 @@ impl Tell {
             }
             if !later.is_empty() {
                 said.push(format!("Told, for the next question there: {}.", named(&later)));
-                said.push("What those already made stays as it is. To change it, give the work to that conversation with start_threads, under its name.".into());
+                said.push("That is all it takes when they only had to know it. What they already made stays as it is: only when the person wants that changed now, give the work to that conversation with start_threads, under its name.".into());
             }
         }
         if !away.is_empty() {

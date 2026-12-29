@@ -37,6 +37,17 @@ const GIVEN_ASKS: &str = " The person sees that list and decides, and if they sa
 /// Small models would rather guess than ask, and a guess costs the work of every thread.
 const UNKNOWN: &str = " This project is new and says nothing yet about what it is. When the person wants work on something of theirs and doesn't say what it is about, start nothing and write no draft: ask them first, with ask_person.";
 
+/// Whether a question has this title in it. One word alone, such as "Music", means the conversation only in quotes.
+fn calls(question: &str, title: &str) -> bool {
+    let (question, title) = (question.to_lowercase(), title.trim().to_lowercase());
+    let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    let one = !title.contains(char::is_whitespace);
+    !title.is_empty() && question.match_indices(&title).any(|(at, _)| {
+        let (before, after) = (question[..at].chars().next_back(), question[at + title.len()..].chars().next());
+        if one { before.is_some_and(|c| "\"'“„«‘".contains(c)) && !word(after) } else { !word(before) && !word(after) }
+    })
+}
+
 pub struct Give {
     pub all: Answers,
     /// The chat that gives the work.
@@ -262,6 +273,17 @@ impl Tool for Give {
         format!("{words}{}{first}", if self.free() { "" } else { asks })
     }
 
+    /// The person calls a conversation by its name, but doesn't say that it is one. A small model takes it for a
+    /// thing. `trial/src/sim/script.rs` knows this.
+    fn about(&self, question: &str) -> Option<String> {
+        let (may, _) = self.there().ok()?;
+        let named: Vec<String> = may.iter().rev().filter(|c| calls(question, &c.title)).take(3).map(|c| format!("\"{}\"", c.title)).collect();
+        let (first, more) = (named.first()?, named.len() > 1);
+        let (are, that) = if more { ("are other conversations", "their names") } else { ("is another conversation", "that name") };
+        let all = if more { named.join(", ") } else { first.clone() };
+        Some(format!("({all} {are} of this project. Only to have work done or a question answered there, call start_threads with {that}.)"))
+    }
+
     async fn run(&self, inputs: Value, at: &At<'_>) -> Outcome {
         let (mut lines, never) = match self.lines(&inputs) {
             Ok(l) => l,
@@ -324,5 +346,15 @@ mod tests {
         assert_eq!(jobs(&json!({ "threads": { "name": "One", "job": "x" } })).len(), 1);
         assert_eq!(jobs(&json!({ "name": "One", "job": "x" })).len(), 1);
         assert!(jobs(&json!({ "threads": "soon" })).is_empty() && jobs(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn a_question_that_names_a_conversation() {
+        for q in ["Give The map this to do", "Let the map draw it.", "ask \"the map\": how big?"] {
+            assert!(calls(q, "The map"), "{q}");
+        }
+        assert!(!calls("Open the maps", "The map") && !calls("Bathe mapless", "The map") && !calls("anything", " "));
+        // one word is mostly just that word
+        assert!(calls("Ask \"Music\" for drums", "Music") && !calls("Make music for the game", "Music"));
     }
 }

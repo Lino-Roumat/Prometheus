@@ -43,6 +43,9 @@ async fn one_conversation_asks_another_and_the_answer_comes_back() {
     let asked = read(&g, "Which colour is the scarf? Write this: Red.");
     assert!(asked.iter().any(|q| q.contains("Another conversation of this project asks this one") && q.contains("The hero has a red scarf.")), "{asked:?}");
     assert!(asked.iter().all(|q| !q.contains("This chat is a thread")), "{asked:?}");
+    // a small model would take the name for a thing, so the question says what it is
+    let read_first = read(&g, "hero looks");
+    assert!(read_first.iter().any(|q| q.contains("is another conversation of this project. Only to have work done")), "{read_first:?}");
 
     // and the other way round, now that nobody waits any more
     g.t.ask(Some(&hero), QWEN, &give(&[("The map", "How big is it? Write this: Small.")])).await;

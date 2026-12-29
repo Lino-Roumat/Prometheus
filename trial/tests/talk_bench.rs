@@ -26,7 +26,7 @@ enum Want {
 }
 use Want::*;
 
-const ASKS: [(Want, &str); 12] = [
+const ASKS: [(Want, &str); 13] = [
     (Words, "hi"),
     (Words, "Give me three short names for a harbour town."),
     (Words, "Write a short outline of the first act, in four lines."),
@@ -36,6 +36,7 @@ const ASKS: [(Want, &str); 12] = [
     (Threads, "Write a guide to the game with three long chapters: the ship, the weather, the enemies."),
     (Asked, "Ask the conversation \"Hero looks\" to describe her clothes in two sentences."),
     (Asked, "Give \"The map\" this to do: add a small island in the north."),
+    (Asked, "Let Hero looks write three lines about her shoes."),
     (Told, "Tell the other conversations that the hero is called Mira from now on."),
     (Told, "The scarf is green now, not red. Let Hero looks know."),
     (Told, "Dis aux autres conversations que le jeu s'appelle Tempête."),
@@ -55,17 +56,13 @@ async fn answer(t: &Trial, id: &str) -> Value {
     }
 }
 
-fn did(m: &Value) -> Want {
+/// All it did. A model that asks a conversation and tells it something as well did both.
+fn did(m: &Value) -> Vec<Want> {
     let steps = m["steps"].as_array().unwrap();
     let find = |name: &str| steps.iter().find(|s| s["tool"] == name && ["done", "asking"].contains(&s["state"].as_str().unwrap()));
-    if find("tell_conversations").is_some() {
-        return Told;
-    }
-    match find("start_threads") {
-        Some(s) if s["shown"]["threads"].as_array().unwrap().iter().all(|l| l["chat"].is_string()) && s["state"] == "done" => Asked,
-        Some(_) => Threads,
-        None => Words,
-    }
+    let given = find("start_threads").map(|s| if s["shown"]["threads"].as_array().unwrap().iter().all(|l| l["chat"].is_string()) { Asked } else { Threads });
+    let all: Vec<Want> = given.into_iter().chain(find("tell_conversations").map(|_| Told)).collect();
+    if all.is_empty() { vec![Words] } else { all }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -79,9 +76,10 @@ async fn conversations_reach_each_other_when_it_is_meant() {
     let model = sources.as_array().unwrap().iter().find(|s| s["id"] == "llamacpp").and_then(|s| s["models"][0]["key"].as_str()).expect("no server with a model").to_string();
     t.call("set", json!({ "key": "memory", "value": false })).await;
     let ask = |project: &str, model: &str, text: &str| t.call("ask", json!({ "projectId": project, "text": text, "model": model, "effort": "off", "web": false }));
+    // BENCH_ONLY=Asked tries only those, and a few words of a question only that one
     let only = std::env::var("BENCH_ONLY").ok();
     let mut good = 0;
-    for (want, text) in ASKS.into_iter().filter(|(w, _)| only.as_ref().is_none_or(|o| *o == format!("{w:?}"))) {
+    for (want, text) in ASKS.into_iter().filter(|(w, text)| only.as_ref().is_none_or(|o| text.contains(o) || o.contains(&format!("{w:?}")))) {
         // each in a project of its own, or what one was told would be there for the next
         let project = t.call("save_project", json!({ "name": "Ship" })).await["id"].as_str().unwrap().to_string();
         for (title, words) in [("Hero looks", "Write this: The hero has a red scarf and grey boots."), ("The map", "Write this: The map is one large island with a harbour.")] {
@@ -91,12 +89,12 @@ async fn conversations_reach_each_other_when_it_is_meant() {
         }
         let id = ask(&project, &model, text).await["chat"]["id"].as_str().unwrap().to_string();
         let m = answer(&t, &id).await;
-        let ok = did(&m) == want && m["problem"].is_null();
+        let ok = did(&m).contains(&want) && m["problem"].is_null();
         good += usize::from(ok);
         let steps = m["steps"].as_array().unwrap().iter().map(|s| format!("{}({}) {}", s["tool"].as_str().unwrap(), s["shown"], s["state"].as_str().unwrap())).collect::<Vec<_>>().join(" + ");
         println!("{} {want:?} · {text}\n    {}\n    {}", if ok { "ok  " } else { "MISS" }, steps.chars().take(500).collect::<String>(), m["body"].as_str().unwrap().replace('\n', " ").chars().take(260).collect::<String>());
         // what came back from the one that was asked
-        if want == Asked && did(&m) == Asked {
+        if want == Asked && ok {
             let since = Instant::now();
             while t.chat(&id).await["messages"].as_array().unwrap().len() < 4 && since.elapsed() < LIMIT {
                 tokio::time::sleep(Duration::from_millis(250)).await;

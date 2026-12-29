@@ -13,7 +13,7 @@ use std::sync::LazyLock;
 const JOB: &str = "This chat is a thread: it does one job of a larger piece of work in the project. The job was written by another chat of the project, and your last answer goes back there as the result, so it must hold everything on its own, in about one page unless the job needs more. When something is left open, choose what fits best and say in one line what you chose. Do only this job. Other threads do the other parts.";
 
 /// The same for a conversation that was there before, and that another one asks for something.
-const ASKED: &str = "Another conversation of this project asks this one for the following. Your last answer goes back there as the result, and nobody there reads the rest of this chat, so it must hold everything on its own, in about one page at most unless more is asked for. Go by what was said here before. When something is left open, choose what fits best and say in one line what you chose. Do only this.";
+const ASKED: &str = "Another conversation of this project asks this one for the following. Answer it right here in plain words, as short as it can be, and make a file or a web page only when that is asked for. Your last answer goes back there as the result, and nobody there reads the rest of this chat, so it must make sense on its own. Go by what was said here before. When something is left open, choose what fits best and say in one line what you chose. Do only this.";
 
 const TOGETHER: &str = "Now answer what I asked for before, with these results brought together. Don't repeat all of it, because I can open each thread: give me the whole picture, the decisions that matter, and where the parts don't fit each other. End with what you suggest to do next.";
 
