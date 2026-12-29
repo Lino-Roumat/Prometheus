@@ -4,7 +4,7 @@ import type { Elsewhere, Held, Link, Told, Wanted } from './links/types'
 import type { Skill } from './skills/types'
 
 export type Place = 'local' | 'cloud'
-export type Effort = 'off' | 'on' | 'low' | 'medium' | 'high' | 'max'
+export type Effort = 'off' | 'on' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 export interface Problem {
   code: string

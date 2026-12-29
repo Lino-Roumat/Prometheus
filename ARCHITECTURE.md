@@ -184,6 +184,7 @@
   - The web view asks an address on the phone itself, and the line passes that on to the PC. It can reach nothing else (`Seal.kt`), which is one more wall around the pages of models.
   - The one page that the app brings along is `src/phone/start.tsx`, for when there is no PC to show. The words that Android itself shows are in `android/app/src/main/res/values/words.xml`.
 - **Local means this PC.** Anything else is cloud, even another computer at home.
+- **A thinking level is shown as it really works.** Levels a model lacks are grey (`scale` in `src/chosen.ts`), and a chat that wants one of those gets the closest level, by the same rule in `Model::effort` and `nearestEffort`. Strata does not tell other apps its levels, so `LEVELS` in `core/src/models/strata.rs` repeats those of its own menu. Look there when Strata gets a new model.
 - **Another model app is one new file** in `core/src/models/`, plus a pretend one in `trial/src/sim/`.
 - **No file over 400 lines.** The checks fail beyond that: split it.
 - **Colours, sizes and shared parts** are in `src/ui/`. Use those before making new ones.

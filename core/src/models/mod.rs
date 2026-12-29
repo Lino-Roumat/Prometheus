@@ -46,7 +46,7 @@ pub struct Model {
     pub tools: bool,
     /// The reasoning efforts it offers, lowest first. Empty when there is nothing to choose.
     pub efforts: Vec<String>,
-    /// A level above those, for Max. None when the highest of them is all it has.
+    /// What Max uses. None when that is the highest of those.
     #[serde(skip)]
     pub top: Option<String>,
     /// How much text it can hold at once, in tokens. None when the app does not say.
@@ -145,18 +145,23 @@ fn efforts(levels: &[&str]) -> Vec<String> {
     levels.iter().map(|s| s.to_string()).collect()
 }
 
+/// How far up an effort is. Thinking without a level counts as medium.
+fn rank(effort: &str) -> usize {
+    ["off", "low", "medium", "high", "xhigh"].iter().position(|e| *e == effort).unwrap_or(2)
+}
+
 /// Keeps the efforts Prometheus offers, in order.
 fn known_efforts<'a>(offered: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     let offered: Vec<&str> = offered.into_iter().map(|e| if e == "none" { "off" } else { e }).collect();
-    let mut kept = efforts(&["off", "on", "low", "medium", "high"]);
+    let mut kept = efforts(&["off", "on", "low", "medium", "high", "xhigh"]);
     kept.retain(|e| offered.contains(&e.as_str()));
-    if kept.iter().any(|e| e == "low" || e == "medium" || e == "high") {
+    if kept.iter().any(|e| e != "off" && e != "on") {
         kept.retain(|e| e != "on");
     }
     if kept.len() > 1 { kept } else { vec![] }
 }
 
-/// The highest level an app offers beyond "high", which only Max uses.
+/// The highest level an app offers beyond "high", for Max.
 fn top_effort<'a>(offered: impl IntoIterator<Item = &'a str>) -> Option<String> {
     let offered: Vec<&str> = offered.into_iter().collect();
     ["max", "xhigh"].into_iter().find(|e| offered.contains(e)).map(String::from)
@@ -181,7 +186,7 @@ impl Model {
         }
     }
 
-    /// The closest effort this model really offers.
+    /// The closest effort this model really offers. Of two that are equally close it is the higher one.
     pub fn effort(&self, wanted: &str) -> Option<String> {
         if self.efforts.is_empty() {
             return None;
@@ -192,8 +197,10 @@ impl Model {
             "max" => self.top.as_ref().or(self.efforts.last()).map_or("on", String::as_str),
             "off" => self.efforts[0].as_str(),
             _ if has("on") => "on",
-            _ if has("medium") => "medium",
-            _ => self.efforts.last().map(String::as_str).unwrap_or("off"),
+            w => {
+                let far = |e: &&String| rank(e).abs_diff(rank(w));
+                self.efforts.iter().rev().filter(|e| *e != "off").min_by_key(far).map_or("off", String::as_str)
+            }
         };
         Some(pick.into())
     }
@@ -226,6 +233,7 @@ mod tests {
     #[test]
     fn efforts_match_what_the_model_offers() {
         assert_eq!(known_efforts(["max", "high", "low", "none"]), ["off", "low", "high"]);
+        assert_eq!(known_efforts(["xhigh", "low", "none"]), ["off", "low", "xhigh"]);
         assert_eq!(known_efforts(["on", "off"]), ["off", "on"]);
         assert!(known_efforts(["on"]).is_empty());
         let mut m: Model = serde_json::from_value(serde_json::json!({
@@ -242,5 +250,26 @@ mod tests {
         assert_eq!(m.effort("off").as_deref(), Some("low"));
         m.efforts.clear();
         assert_eq!(m.effort("high"), None);
+    }
+
+    /// The same as in src/chosen.test.ts: the screen shows what is really asked for.
+    #[test]
+    fn a_missing_effort_becomes_the_closest_one() {
+        let mut m: Model = serde_json::from_value(serde_json::json!({
+            "key": "a::b", "id": "b", "name": "b", "source": "a", "sourceName": "A", "place": "local",
+            "vision": false, "efforts": [], "memory": null, "loaded": false }))
+        .unwrap();
+        for (has, wanted, gets) in [
+            ("off low high xhigh", "medium", "high"),
+            ("off low high xhigh", "on", "high"),
+            ("off low medium high", "xhigh", "high"),
+            ("off low medium high", "on", "medium"),
+            ("off high", "low", "high"),
+            ("low medium high xhigh", "off", "low"),
+            ("off on", "xhigh", "on"),
+        ] {
+            m.efforts = has.split(' ').map(String::from).collect();
+            assert_eq!(m.effort(wanted).as_deref(), Some(gets), "{wanted} of {has}");
+        }
     }
 }

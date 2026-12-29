@@ -14,7 +14,9 @@ test('models: found, searched, starred, and remembered for new chats', async ({ 
   await expect(answer(page)).toContainText('You said: hello')
   // it can't think before it answers, but it can still go over a question many times
   await page.getByRole('button', { name: 'Reasoning effort' }).click()
-  await expect(page.getByRole('region', { name: 'Reasoning effort' }).getByRole('button')).toHaveText([/^Off/, /^Max/])
+  const levels = page.getByRole('region', { name: 'Reasoning effort' }).getByRole('button')
+  await expect(levels.and(page.locator(':enabled'))).toHaveText([/^Off/, /^Max/])
+  await expect(levels.and(page.locator(':disabled'))).toHaveText([/^Low/, /^Medium/, /^High/, /^X-High/])
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'New chat' }).click()
   await expect(page.getByRole('button', { name: 'Choose a model' })).toContainText('Mistral Small')
@@ -27,6 +29,22 @@ test('the reasoning effort is chosen in the message box', async ({ page, open })
   await ask(page, 'hello')
   await expect(answer(page).getByText('Worked for')).toBeVisible()
   await expect(answer(page).getByRole('button', { name: /Worked for/ })).toHaveCount(0)
+})
+
+test('levels that a model lacks are grey, and the closest one is chosen', async ({ page, open }) => {
+  await open('strata')
+  // new chats start on Medium, which Qwen 4 does not have
+  const button = page.getByRole('button', { name: 'Reasoning effort' })
+  await expect(button).toContainText('High')
+  await button.click()
+  await expect(page.getByRole('button', { name: /^Medium/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Medium/ })).toContainText('This model doesn’t have it')
+  await page.getByRole('button', { name: /^X-High/ }).click()
+  await expect(button).toContainText('X-High')
+  await ask(page, 'hello')
+  await expect(answer(page)).toContainText('You said: hello')
+  await pickModel(page, 'Gemma 4 12B')
+  await expect(button).toHaveText('High')
 })
 
 test('an online service is connected with a key, and only chosen models are listed', async ({ page, open }) => {

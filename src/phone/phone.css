@@ -12,6 +12,7 @@
 [data-on='phone'] .button { height: auto; justify-content: center; }
 [data-on='phone'] .chip .icon-button { min-width: 0; min-height: 0; width: 1.75rem; height: 1.75rem; }
 [data-on='phone'] .link { min-height: 44px; }
+[data-on='phone'] .pick { flex-wrap: wrap; gap: 0; }
 [data-on='phone'] .pick button { flex: 1; height: 44px; padding: 0 .375rem; text-align: center; }
 [data-on='phone'] .switch { position: relative; }
 [data-on='phone'] .switch::after { content: ''; position: absolute; inset: -8px 0; }

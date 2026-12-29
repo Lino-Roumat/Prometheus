@@ -16,7 +16,7 @@ const KINDS: [&str; 9] = ["conversation", "project", "creation", "skill", "memor
 const FIELDS: [&str; 19] = ["name", "pinned", "project", "model", "effort", "web_search", "about", "instructions", "add_to_instructions", "icon", "colour", "main_conversation", "text", "favourite", "in_list", "connected", "running", "on", "by_itself"];
 const ICONS: [&str; 16] = ["cube", "code", "speech", "case", "star", "heart", "leaf", "music", "rocket", "pad", "chart", "camera", "bulb", "cup", "flask", "globe"];
 const COLOURS: [&str; 6] = ["red", "amber", "green", "blue", "violet", "grey"];
-const EFFORTS: [&str; 6] = ["off", "on", "low", "medium", "high", "max"];
+const EFFORTS: [&str; 7] = ["off", "on", "low", "medium", "high", "xhigh", "max"];
 
 pub struct Change(pub Arc<Inside>);
 

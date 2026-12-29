@@ -1,11 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ModelList } from '../chat/ModelMenu'
 import { call, shell } from '../host'
-import { usualModel } from '../chosen'
+import { SCALE, usualModel } from '../chosen'
 import { attempt, goTo, saveSetting, useApp } from '../store'
 import { text } from '../text'
 import { takeTour } from '../tour/state'
-import type { Effort } from '../types'
 import { Icon } from '../ui/Icon'
 import { ProgramSettings } from '../agent/Programs'
 import { GitHubSettings } from '../github/GitHubSettings'
@@ -45,7 +44,6 @@ function NewChats() {
   const settings = useApp((s) => s.settings)
   const model = useApp(usualModel)
   const name = model && (settings.aliases?.[model.key] || model.name)
-  const efforts: Effort[] = ['off', 'low', 'medium', 'high', 'max']
   return (
     <>
       <Row name={t.model} about={t.modelAbout}>
@@ -54,7 +52,7 @@ function NewChats() {
         </Popover>
       </Row>
       <Row name={t.effort} about={t.effortAbout}>
-        <Pick label={t.effort} value={settings.effort ?? 'medium'} options={efforts.map((e) => [e, text.efforts[e][0]!])} onPick={(effort) => void saveSetting({ effort })} />
+        <Pick label={t.effort} value={settings.effort ?? 'medium'} options={SCALE.map((e) => [e, text.efforts[e][0]!])} onPick={(effort) => void saveSetting({ effort })} />
       </Row>
     </>
   )

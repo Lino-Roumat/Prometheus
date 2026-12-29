@@ -134,7 +134,7 @@ test('the enter key makes a new line, and nothing opens the keyboard by itself',
   await expect(box(phone)).toHaveValue('one\ntwo')
   await phone.getByRole('button', { name: 'Choose a model and how long it thinks' }).tap()
   await expect(dialog(phone).getByRole('textbox', { name: 'Find a model' })).not.toBeFocused()
-  await dialog(phone).getByRole('button', { name: 'High' }).tap()
+  await dialog(phone).getByRole('button', { name: 'High', exact: true }).tap()
   await dialog(phone).getByRole('button', { name: 'Gemma 4 12B', exact: false }).first().tap()
   await expect(dialog(phone)).toHaveCount(0)
   await expect(phone.getByRole('button', { name: 'Choose a model and how long it thinks' })).toContainText('Gemma 4 12B')

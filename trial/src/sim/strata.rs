@@ -31,8 +31,8 @@ async fn native(State(s): State<Shared>) -> Json<Value> {
     Json(json!({
         "installed": { "models": ids.iter().map(|id| json!({ "model": id, "ready": true, "context": 8192 })).collect::<Vec<_>>() },
         "catalog": { "families": [
-            { "title": "Qwen 4", "sizes": [{ "id": "qwen4-35b", "model": "35B" }] },
-            { "title": "Gemma 4", "sizes": [{ "id": "gemma4-12b", "model": "12B", "images": true }] },
+            { "family": "qwen4-35b-a3b", "title": "Qwen 4", "sizes": [{ "id": "qwen4-35b", "model": "35B" }] },
+            { "family": "gemma4", "title": "Gemma 4", "sizes": [{ "id": "gemma4-12b", "model": "12B", "images": true }] },
         ] },
         "instances": running,
         "jobs": if failed { json!([{ "id": "j1", "state": "failed", "error": "Not enough memory for this model" }]) } else { json!([]) },

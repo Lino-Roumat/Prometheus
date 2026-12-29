@@ -109,6 +109,7 @@
 .effort-menu { width: 19rem; }
 .effort-menu .item b { width: 4rem; }
 .effort-menu .item small { flex: 1; }
+.effort-menu .item:disabled { background: none; }
 .empty { padding: 1rem; display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
 
 /* An answer that was not finished, with the one from before still there. */
