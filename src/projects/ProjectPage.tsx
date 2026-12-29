@@ -43,6 +43,7 @@ export function MainBox({ project: p }: { project: Project }) {
 export function ProjectPage() {
   const p = useApp((s) => projectOf(s, s.projectId))
   const begun = useApp((s) => !!mainOf(s, s.projectId))
+  const free = useApp((s) => s.settings.askFirst === 'never')
   const file = useApp((s) => p?.files.find((f) => f.id === s.fileId))
   if (!p) return null
   if (file) return <FilePage project={p} file={file} />
@@ -53,7 +54,7 @@ export function ProjectPage() {
         <ProjectName project={p} />
         <div className="project-ask">
           <MainBox project={p} />
-          {!begun && <p className="muted">{text.threads.mainAbout}</p>}
+          {!begun && <p className="muted">{text.threads.mainAbout(free)}</p>}
         </div>
         <div className="project-parts">
           <div><Threads key={p.id} project={p} /><Apps key={`apps:${p.id}`} project={p} /><Made key={`made:${p.id}`} project={p} /></div>

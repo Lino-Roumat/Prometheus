@@ -2,6 +2,7 @@
 
 use super::names::bare;
 use crate::problem::Result;
+use crate::threads::asks;
 use crate::store::Store;
 use serde_json::{json, Value};
 
@@ -26,8 +27,10 @@ const fn switch(name: &'static str, key: &'static str, usual: &'static str, part
 pub const MODEL: &str = "model_for_new_conversations";
 /// Turning this on lets what Prometheus remembers leave the PC.
 pub const CLOUD: &str = "memory_for_cloud_models";
+/// Fewer questions let a model do more by itself.
+pub const ASKS: &str = "ask_before_changing_conversations";
 
-pub const ALL: [Setting; 11] = [
+pub const ALL: [Setting; 12] = [
     choice("theme", "theme", &["light", "dark", "windows"], "windows", "look"),
     choice("text_size", "size", &["small", "medium", "large"], "medium", "look"),
     switch("animation", "animate", "on", "look"),
@@ -38,6 +41,7 @@ pub const ALL: [Setting; 11] = [
     switch("memory", "memory", "on", "memory"),
     switch(CLOUD, "memoryCloud", "off", "memory"),
     switch("look_in_other_conversations", "lookAcross", "on", "memory"),
+    choice(ASKS, asks::KEY, &asks::CHOICES, asks::USUAL, "asking"),
     switch("automatic_updates", "updates", "on", "about"),
 ];
 
@@ -60,6 +64,7 @@ pub fn find(name: &str) -> Option<&'static Setting> {
             _ if wanted.contains("update") => by("automatic_updates"),
             _ if wanted.contains("other") && wanted.contains("conversation") => by("look_in_other_conversations"),
             _ if wanted.contains("memory") => by("memory"),
+            _ if ["ask", "confirm", "approv", "permission"].iter().any(|w| wanted.contains(w)) => by(ASKS),
             _ => None,
         }
     })
@@ -118,11 +123,11 @@ mod tests {
 
     #[test]
     fn settings_are_found_by_what_people_call_them() {
-        for (said, name) in [("theme", "theme"), ("dark mode", "theme"), ("Text size", "text_size"), ("web search", "web_search_in_new_conversations"), ("memoryCloud", CLOUD), ("memory", "memory")] {
+        for (said, name) in [("theme", "theme"), ("dark mode", "theme"), ("Text size", "text_size"), ("web search", "web_search_in_new_conversations"), ("memoryCloud", CLOUD), ("memory", "memory"), ("confirmations", ASKS), ("when Prometheus asks", ASKS)] {
             assert_eq!(find(said).map(|s| s.name), Some(name), "{said}");
         }
         assert!(find("volume").is_none());
-        for (to, name) in [(json!("Dark"), Some("theme")), (json!("large"), Some("text_size")), (json!("medium"), None), (json!("pink"), None), (json!(true), None)] {
+        for (to, name) in [(json!("Dark"), Some("theme")), (json!("large"), Some("text_size")), (json!("never"), Some(ASKS)), (json!("medium"), None), (json!("pink"), None), (json!(true), None)] {
             assert_eq!(only(&to).map(|s| s.name), name, "{to}");
         }
         assert_eq!(find("theme").unwrap().read(&json!("Dark")).unwrap().1, "dark");

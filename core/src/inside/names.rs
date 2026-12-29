@@ -34,6 +34,12 @@ pub fn listed<T>(all: &[T], of: impl Fn(&T) -> (&String, &String)) -> Vec<String
         .collect()
 }
 
+/// Whether this is really its name, or its mark, and not only close to it.
+pub fn is_named(id: &str, title: &str, said: &str) -> bool {
+    let said = plain(said);
+    said == plain(title) || said == mark(id) || said == format!("{} {}", plain(title), mark(id))
+}
+
 /// The ones this name fits best: those with exactly this name when there are any, otherwise those that hold it.
 pub(crate) fn fitting<T>(all: &[T], name: &str, of: impl Fn(&T) -> (&String, &String)) -> Vec<usize> {
     let wanted = plain(name);
@@ -126,6 +132,7 @@ mod tests {
         let all = [("11112222", "Hello"), ("33334444", "hello")];
         let said = find(&all, "Hello").unwrap_err();
         assert!(said.contains("\"Hello #2222\", \"hello #4444\""), "{said}");
+        assert!(is_named("33334444", "hello", "“Hello #4444”") && is_named("33334444", "hello", "hello") && !is_named("33334444", "hello", "Hello #2222") && !is_named("33334444", "hello there", "hello"));
         assert_eq!((find(&all, "hello #4444").unwrap(), find(&all, "#2222").unwrap()), ("33334444".into(), "11112222".into()));
     }
 }

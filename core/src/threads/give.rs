@@ -1,12 +1,13 @@
-//! Sharing work out. The model writes the list, the person starts it.
+//! Sharing work out. The model writes the list, and the person starts it, unless they chose not to be asked.
 
+use super::asks::{Asks, Deed};
 use super::by_name;
 use crate::cards;
-use crate::chat::{cut, Answers};
+use crate::chat::{cut, review, Answers};
 use crate::events::Event;
 use crate::models::{Model, Place};
-use crate::problem::Result;
-use crate::store::{Chat, Message, NewAnswer, NewChat, NewQuestion, ANSWERS, JOB, QUESTIONS, REPLY, RESULTS};
+use crate::problem::{Problem, Result};
+use crate::store::{Chat, Message, NewAnswer, NewChat, NewQuestion, StepState, ANSWERS, JOB, QUESTIONS, REPLY, RESULTS};
 use crate::tools::{At, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -16,17 +17,24 @@ use serde_json::{json, Value};
 /// says that it started them all the same.
 const MOST: usize = 8;
 const NAME: usize = 60;
+/// What the tool is called.
+const NAME_OF: &str = "start_threads";
 /// How many of the person's last questions go along with a job, and how much of each, in letters.
 const SAID: usize = 3;
 const LONG: usize = 2000;
+/// The jobs a chat may give without a question since the person last wrote there. Results come back by themselves and
+/// can lead to more work, so without this it could go on for ever.
+const ALONE: usize = 24;
 
-const HINT: &str = "This is the main chat of the project: here the person says what they want, and larger work is done in threads. When they want something made of several parts, such as acts, chapters, pages, topics or options to compare, don't write those parts here, not even as a first draft. Call start_threads right away with one thread for each part, all in one call: the person sees that list and decides. The same when they ask for threads or agents. Questions, small talk and single pieces of work you answer yourself, right here.";
+const HINT: &str = "This is the main chat of the project: here the person says what they want, and larger work is done in threads. When they want something made of several parts, such as acts, chapters, pages, topics or options to compare, don't write those parts here, not even as a first draft. Call start_threads right away with one thread for each part, all in one call: {then}. The same when they ask for threads or agents. Questions, small talk and single pieces of work you answer yourself, right here.";
 
 /// For a thread the person started.
-const OWN: &str = "The work of this chat you do yourself, right here, also when it has a few parts, such as a plan, an outline or a scene. But when the person wants several long texts, such as the chapters of a guide or a book, don't write those here: call start_threads right away with one thread for each text, all in one call. The same when the person asks for threads or agents. They see that list and decide, and if they say no, you do all of it here.";
+const OWN: &str = "The work of this chat you do yourself, right here, also when it has a few parts, such as a plan, an outline or a scene. But when the person wants several long texts, such as the chapters of a guide or a book, don't write those here: call start_threads right away with one thread for each text, all in one call. The same when the person asks for threads or agents.";
+const OWN_ASKS: &str = " They see that list and decide, and if they say no, you do all of it here.";
 
 /// For a thread that was given a job. That was already cut to size, and while it waits for a yes, everyone waits.
-const GIVEN: &str = "Do all of the job of this chat yourself, right here, also when it has several parts. The threads the person asked for before are at work already, and this chat is one of them. Call start_threads only when the job itself says in so many words to use threads or agents, or the person does so after it: then one thread for each part, all in one call. The person sees that list and decides, and if they say no, you do all of it here.";
+const GIVEN: &str = "Do all of the job of this chat yourself, right here, also when it has several parts. The threads the person asked for before are at work already, and this chat is one of them. Call start_threads only when the job itself says in so many words to use threads or agents, or the person does so after it: then one thread for each part, all in one call.";
+const GIVEN_ASKS: &str = " The person sees that list and decides, and if they say no, you do all of it here.";
 
 /// Small models would rather guess than ask, and a guess costs the work of every thread.
 const UNKNOWN: &str = " This project is new and says nothing yet about what it is. When the person wants work on something of theirs and doesn't say what it is about, start nothing and write no draft: ask them first, with ask_person.";
@@ -94,6 +102,11 @@ impl Give {
         let said = !p.about.is_empty() || !p.instructions.is_empty() || !p.files.is_empty() || p.folder.is_some() || p.repo.is_some();
         // the question and the answer to it that is being written
         Ok(!said && self.all.store.messages(&self.chat.id)?.len() <= 2)
+    }
+
+    /// Nothing asks before a thread begins, so the model isn't told that it does.
+    fn free(&self) -> bool {
+        self.all.store.asks().is_ok_and(|a| a == Asks::Never)
     }
 
     /// The threads that may get more to do. For a thread only its own, or two could wait for each other.
@@ -164,14 +177,48 @@ impl Give {
         Ok(chat)
     }
 
-    fn start(&self, lines: &mut [Line], picked: &[usize], answer: &str) -> Result<()> {
+    /// More is to come in the thread that is there for this, so a new one has to do it.
+    fn is_busy(&self, line: &Line) -> bool {
+        line.chat.as_ref().is_some_and(|c| self.all.store.chat(c).is_ok_and(|c| self.all.unsettled(&c)))
+    }
+
+    /// How many jobs were given here since the person last wrote, or since this thread got its own.
+    fn alone(&self, answer: &str) -> Result<usize> {
+        let before = self.all.store.history(answer, false)?;
+        let since = before.iter().rposition(|m| m.is_from_person() || m.written_by.as_deref() == Some(JOB)).unwrap_or(0);
+        let now = self.all.store.message(answer)?;
+        let given = before[since..].iter().chain([&now]).flat_map(|m| &m.steps).filter(|s| s.tool == NAME_OF && s.state == StepState::Done);
+        Ok(given.map(|s| s.shown["threads"].as_array().map_or(0, Vec::len)).sum())
+    }
+
+    /// Whether the person sees the list first. One question is enough for a list with old and new threads in it.
+    fn asks(&self, lines: &[Line], answer: &str) -> Result<bool> {
+        let new = lines.iter().any(|l| l.chat.is_none() || self.is_busy(l));
+        let deed = if new { Deed::Create } else { Deed::Message };
+        for l in lines {
+            // only the person lets a thread that was to look around change things
+            if let Some(there) = &l.chat {
+                if review::ends(&self.all.store.messages(there)?, &l.job) {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(self.all.store.asks()?.before(deed) || self.alone(answer)? + lines.len() > ALONE)
+    }
+
+    /// `asked` when the person saw the list. Without that, a thread that is busy by now can't become a new one where
+    /// new ones need a yes.
+    fn start(&self, lines: &mut [Line], picked: &[usize], answer: &str, asked: bool) -> Result<()> {
         let _one = self.all.one.lock().unwrap_or_else(|e| e.into_inner());
+        if !asked && self.all.store.asks()?.before(Deed::Create) && picked.iter().any(|n| self.is_busy(&lines[*n])) {
+            return Err(Problem::new("busy"));
+        }
         let web = self.all.store.chat(&self.chat.id)?.web;
         let said = self.said(answer)?;
         self.all.hold_threads(&self.chat.id, answer)?;
         for n in picked {
             // the person may have asked something in it while the list was waiting
-            if lines[*n].chat.as_ref().is_some_and(|c| self.all.store.chat(c).is_ok_and(|c| self.all.unsettled(&c))) {
+            if self.is_busy(&lines[*n]) {
                 lines[*n].chat = None;
             }
             lines[*n].chat = Some(self.begin(&lines[*n], &said, web)?);
@@ -184,8 +231,8 @@ impl Give {
 impl Tool for Give {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
-            name: "start_threads",
-            about: "Shares work out: starts one thread for each job. Threads work by themselves and their results come back to this chat. A thread knows the project's instructions and files and what the person last said here. It can open and change what was made in this chat, by its name, but it sees nothing else of your answers. The person sees the list first and can say no.".into(),
+            name: NAME_OF,
+            about: format!("Shares work out: starts one thread for each job. Threads work by themselves and their results come back to this chat. A thread knows the project's instructions and files and what the person last said here. It can open and change what was made in this chat, by its name, but it sees nothing else of your answers. {}", if self.free() { "They begin at once." } else { "The person sees the list first and can say no." }),
             inputs: json!({ "type": "object", "properties": { "threads": { "type": "array", "items": { "type": "object", "properties": {
                 "name": { "type": "string", "description": "Two to five words. The name of a thread that is already there gives that one more to do." },
                 "job": { "type": "string", "description": "Everything it needs: what to do, what was decided here that matters for it, and what its result must hold and how long it should be. Give the job, don't do it here." }
@@ -195,10 +242,12 @@ impl Tool for Give {
 
     fn hint(&self) -> String {
         if !self.chat.main {
-            return if self.chat.parent.is_some() { GIVEN } else { OWN }.into();
+            let (words, asks) = if self.chat.parent.is_some() { (GIVEN, GIVEN_ASKS) } else { (OWN, OWN_ASKS) };
+            return format!("{words}{}", if self.free() { "" } else { asks });
         }
         let first = if self.knows_nothing().unwrap_or(false) { UNKNOWN } else { "" };
-        format!("{HINT}{first}")
+        let then = if self.free() { "they begin at once" } else { "the person sees that list and decides" };
+        format!("{}{first}", HINT.replace("{then}", then))
     }
 
     async fn run(&self, inputs: Value, at: &At<'_>) -> Outcome {
@@ -211,17 +260,22 @@ impl Tool for Give {
         }
         let over = lines.split_off(MOST.min(lines.len()));
         let shown = json!({ "threads": lines });
-        let mut question = shown.clone();
-        question["ask"] = json!({ "what": "threads" });
-        question["over"] = json!(over.iter().map(|l| &l.name).collect::<Vec<_>>());
-        let reply = at.ask(question).await;
-        if !reply.yes {
-            return Outcome::refused(&reply, shown);
+        // when that can't be found out, it asks
+        let asked = self.asks(&lines, at.message_id).unwrap_or(true);
+        let mut picked: Vec<usize> = (0..lines.len()).collect();
+        if asked {
+            let mut question = shown.clone();
+            question["ask"] = json!({ "what": "threads" });
+            question["over"] = json!(over.iter().map(|l| &l.name).collect::<Vec<_>>());
+            let reply = at.ask(question).await;
+            if !reply.yes {
+                return Outcome::refused(&reply, shown);
+            }
+            picked = reply.picked.unwrap_or(picked);
         }
-        let mut picked: Vec<usize> = reply.picked.unwrap_or_else(|| (0..lines.len()).collect());
         picked.retain(|n| *n < lines.len());
         picked.dedup();
-        if let Err(p) = self.start(&mut lines, &picked, at.message_id) {
+        if let Err(p) = self.start(&mut lines, &picked, at.message_id, asked) {
             return Outcome::failed(format!("Not everything could be started ({}). Tell the person.", p.code), json!({ "threads": lines }));
         }
         let (started, left): (Vec<_>, Vec<_>) = lines.into_iter().enumerate().partition(|(n, _)| picked.contains(n));
