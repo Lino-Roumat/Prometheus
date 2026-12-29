@@ -3,6 +3,7 @@
 mod common;
 use common::game::*;
 use common::*;
+use prometheus_core::events::Event;
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -172,6 +173,8 @@ async fn a_change_is_taken_in_while_a_thread_works() {
     assert!(m["body"].as_str().unwrap().contains("under way: \"Act one\""), "{m}");
     let m = g.t.done(&act).await;
     assert_eq!(m["body"].as_str().unwrap().matches("word60").count(), 2, "it looked at its work again");
+    let heard = |e: &Event| matches!(e, Event::Phase { chat_id, from, .. } if *chat_id == act && *from == [main.clone()]);
+    assert_eq!(g.t.events.lock().unwrap().iter().filter(|e| heard(e)).count(), 1, "the screen says whose words it reads");
     assert_eq!(g.t.chat(&act).await["messages"][0]["told"][0]["words"], "The hero is green now.");
     assert!(read(&g.t, "online", "While you worked, another conversation").len() == 1);
 }

@@ -200,6 +200,8 @@ export interface Progress {
   phase: Phase | null
   /** The chat being answered first, while waiting. */
   behind: string | null
+  /** The other chats whose words are new to the model, while it reads. */
+  from: string[]
   /** The tool the model writes a call for, with what its step will show at first, as far as that is known. */
   calling: Pick<Step, 'tool' | 'shown'> | null
 }

@@ -25,6 +25,7 @@ import { split } from './split'
 import { threads } from './threads'
 import { tour } from './tour'
 import { tryOut } from './max'
+import { reading } from './reading'
 import { recovery } from './recovery'
 import { updates } from './updates'
 import { web } from './web'
@@ -176,8 +177,9 @@ export const en = {
       waiting: 'Waiting for its turn',
       opening: 'Opening the model app',
       loading: 'Loading the model',
-      reading: 'Reading',
     },
+    /** What it reads. */
+    reads: reading,
     behind: (title: string) => `Waiting for “${title}” to finish`,
     thinking: 'Thinking',
     answering: 'Answering',

@@ -207,7 +207,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
           : <span data-live={live}>{status.words}</span>}
       </div>
       {steps && open && <Steps m={m} live={live} thinking={live && (status.words === t.thinking || isPass(runs(m)))} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
-      <ToDo m={m} live={live} />
+      <ToDo m={m} live={live} moves={!['ask', 'wait'].includes(status.mood)} />
       {live && canTake(m) && <p className="note">{text.max.hint}</p>}
       {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}
       {m.memory && <MemoryNote m={m} step={m.memory} />}

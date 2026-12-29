@@ -11,6 +11,7 @@ import { useApp } from '../store'
 import { text } from '../text'
 import type { Message, Progress, Step } from '../types'
 import type { Mood } from '../ui/Nano'
+import { reads } from './reading'
 
 const t = text.chat
 
@@ -39,6 +40,9 @@ export function useStatus(m: Message, running: Progress | null, asks: boolean): 
   const saved = useJustSaved(m.id)
   const behind = useApp((s) => s.chats.find((c) => c.id === running?.behind)?.title)
   const { items } = useFound()
+  const question = useApp((s) => s.open?.messages.find((q) => q.id === m.parentId))
+  const project = useApp((s) => s.projects.find((p) => p.id === s.open?.chat.projectId))
+  const chats = useApp((s) => s.chats)
   if (asks) return { mood: 'ask', words: text.cards.ask.label }
   if (running) {
     if (m.steps.some((s) => s.state === 'asking')) return { mood: 'ask', words: text.agent.ask.label }
@@ -50,14 +54,17 @@ export function useStatus(m: Message, running: Progress | null, asks: boolean): 
     // after a slow tool it may have to wait for its turn again
     if (now && phase !== 'waiting') return step(now)
     const last = m.steps.at(-1)
+    const read = (): Status => ({ mood: 'read', words: reads(m, question, running.from, project?.files.length ?? 0, chats) })
     if (phase === 'reading') {
+      // it wrote or thought something already, and then a message came
+      if (running.from.length) return read()
       const made = items.find((i) => i.versions.at(-1)?.live || i.changing)
       if (made) return making(made)
       if (m.body.length > (last?.bodyAt ?? 0)) return { mood: 'speak', words: t.answering }
       if (m.thinking.length > (last?.thinkingAt ?? 0)) return { mood: 'think', words: t.thinking }
     }
     if (phase === 'waiting') return { mood: 'wait', words: behind ? t.behind(behind) : t.phases.waiting }
-    return { mood: phase === 'reading' ? 'read' : 'load', words: t.phases[phase] }
+    return phase === 'reading' ? read() : { mood: 'load', words: t.phases[phase] }
   }
   if (saved && m.memory) return { mood: m.memory.act === 'forgot' ? 'remove' : 'save', words: text.memory.now(m.memory) }
   if (m.state === 'failed') return { mood: 'error', words: t.failed }

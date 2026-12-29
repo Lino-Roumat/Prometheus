@@ -31,8 +31,9 @@ pub struct Calling {
 #[derive(Serialize, Clone, Debug)]
 #[serde(tag = "type", rename_all = "lowercase", rename_all_fields = "camelCase")]
 pub enum Event {
-    /// `behind` is the chat being answered first, while waiting.
-    Phase { chat_id: String, message_id: String, phase: Phase, behind: Option<String> },
+    /// `behind` is the chat being answered first, while waiting. `from` are the other chats whose words the model gets
+    /// to read now.
+    Phase { chat_id: String, message_id: String, phase: Phase, behind: Option<String>, from: Vec<String> },
     /// New words, and where they go. A screen that missed some sees a gap and reads the chat again.
     Words { chat_id: String, message_id: String, body_at: usize, body: String, thinking_at: usize, thinking: String, thinking_ms: Option<i64> },
     /// The model writes down what it wants a tool to do, which takes long for a file. The step comes after it.

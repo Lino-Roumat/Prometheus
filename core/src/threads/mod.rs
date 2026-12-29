@@ -26,7 +26,7 @@ pub(crate) mod told;
 pub(crate) use search::SEARCH;
 pub(crate) use telling::speaks_of;
 
-use crate::chat::Answers;
+use crate::chat::{Answers, Job};
 use crate::models::{Model, Place};
 use crate::problem::Result;
 use crate::store::{Chat, Message, JOB};
@@ -79,9 +79,11 @@ pub(crate) fn telling(all: &Answers, chat: &Chat, model: &Model) -> Result<Tools
 }
 
 /// What this chat was told while it writes this answer, for the model. `end` when it thinks it is done.
-pub(crate) fn meanwhile(all: &Answers, answer: &str, model: &Model, end: bool) -> Result<Option<String>> {
-    let cloud = model.place == Place::Cloud;
-    Ok(told::meanwhile(&all.store.hear(answer, cloud, end)?, cloud, end))
+pub(crate) fn meanwhile(job: &Job, end: bool) -> Result<Option<String>> {
+    let cloud = job.model.place == Place::Cloud;
+    let notes = job.all.store.hear(&job.answer, cloud, end)?;
+    *job.hears.lock().unwrap() = notes.iter().map(|n| n.chat_id.clone()).collect();
+    Ok(told::meanwhile(&notes, cloud, end))
 }
 
 /// The words of a model as a search that finds anything near them.

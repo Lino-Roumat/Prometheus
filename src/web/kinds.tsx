@@ -29,7 +29,8 @@ const site = (s: Step) => (/\./.test(of(s).what) ? siteOf(of(s).what) : '')
 export const readPage: Kind = {
   mood: 'read',
   icon: 'web',
-  now: () => t.reading,
+  now: (s) => t.reading(site(s)),
+  reads: (s) => t.reading(site(s)),
   line: (s) => (s.state === 'failed' ? t.notRead(site(s)) : t.read(site(s))),
   more,
 }

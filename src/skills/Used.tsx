@@ -17,6 +17,7 @@ export const skillKinds: Record<string, Kind> = {
     mood: 'read',
     icon: 'cap',
     now: (s) => t.now(name(s)),
+    reads: (s) => t.now(name(s)),
     line: (s) => (s.state === 'failed' ? t.failed : field(s, 'file') ? t.file(field(s, 'file')!, name(s)) : t.used(name(s))),
   },
 }

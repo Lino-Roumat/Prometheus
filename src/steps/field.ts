@@ -13,6 +13,8 @@ export interface Kind {
   icon: IconName | ((s: Step) => IconName)
   /** The line under Nano while it runs, when it can say more than `now`. */
   doing?: (s: Step) => string
+  /** The words beside Nano while the model reads what came of it, when that has a name. */
+  reads?: (s: Step) => string | null
   /** The line once it has ended. */
   line: (s: Step) => string
   /** One line for several of them in a row, such as "Read 6 files". Without it each keeps its own. */
