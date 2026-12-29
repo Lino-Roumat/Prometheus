@@ -18,7 +18,7 @@ As of 29 December 2026. Published: 1.41.0.
 | 6. Choose when Prometheus asks | Claude | Not started |
 | 7. Your own instructions for every chat | ChatGPT | Done, merged in #83 |
 | 8 to 11 | Nobody yet | Not started |
-| **12. Word, Excel and PowerPoint in chat** | **ChatGPT** | **Only after 7 is merged** |
+| **12. Word, Excel and PowerPoint in chat** | **ChatGPT** | **Build this now** |
 | 13 to 25 | Nobody yet | Not started |
 | Games, connectors, phone app | Nobody | Wait. Lino decides first what they should be |
 
