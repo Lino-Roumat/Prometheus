@@ -88,6 +88,9 @@ test('after the restart the person is where they were', async ({ page, open }) =
   await expect(button(page, 'Restarting…')).toBeDisabled()
 
   await saved
+  // Leaving the page fails its question to the installer, and it could then still forget where the person was.
+  // An app that is gone can't write that.
+  await page.evaluate(() => { window.fetch = () => new Promise(() => {}) })
   went = { version: '99.0.0', well: true }
   await page.reload()
   await expect(left.getByRole('article')).toContainText('and hello')
