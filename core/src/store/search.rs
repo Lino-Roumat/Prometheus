@@ -1,3 +1,4 @@
+pub(crate) mod workspace;
 use super::Store;
 use crate::problem::Result;
 use rusqlite::{params, Connection};

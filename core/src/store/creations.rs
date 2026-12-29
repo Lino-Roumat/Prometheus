@@ -115,6 +115,12 @@ pub(super) fn watch(db: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Also distinguish commits made through another connection.
+pub(super) fn revision(db: &Connection) -> Result<String> {
+    Ok(db.query_row("SELECT value || ':' || data_version FROM maker_revision, pragma_data_version",
+        [], |r| r.get(0))?)
+}
+
 impl Store {
     /// What the person did in it last time. `id` is a creation, or "file/" and a file.
     pub fn kept(&self, id: &str) -> Result<BTreeMap<String, String>> {
@@ -185,9 +191,7 @@ impl Store {
     pub fn makers(&self, from: usize, project: Option<&str>) -> Result<Makers> {
         let mut connection = self.db();
         let db = connection.transaction()?;
-        // data_version also distinguishes commits from a second connection.
-        let revision = db.query_row("SELECT value || ':' || data_version FROM maker_revision, pragma_data_version",
-            [], |r| r.get(0))?;
+        let revision = revision(&db)?;
         let ids: Vec<String> = db.prepare("SELECT id FROM chats WHERE ?1 IS NULL OR project_id = ?1 ORDER BY updated_at DESC, id LIMIT ?2 OFFSET ?3")?.query_map(params![project, CHAT_BATCH as i64 + 1, from as i64], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         // Keep the active chain on the outside of the join. Otherwise SQLite
         // may scan every message in the database once per chat.

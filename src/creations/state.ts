@@ -51,14 +51,14 @@ function inChats(chats: Makers['chats']): Made[] {
   })
 }
 
-interface Known { found: Made[]; marks: Map<string, Mark> }
+interface Known { revision: string; found: Made[]; marks: Map<string, Mark> }
 /** What was found the last time, to have something to show at once. For one project, or for all under ''. */
 const before = new Map<string, Known>()
 
 function find(projectId: string, current: () => boolean) {
   return scan(
     (from) => call<Makers>('creations', { from, projectId: projectId || null }),
-    (first): Known => ({ found: [], marks: new Map(first.marked.map((m) => [m.id, m])) }),
+    (first): Known => ({ revision: first.revision, found: [], marks: new Map(first.marked.map((m) => [m.id, m])) }),
     (known, part) => {
       for (const item of inChats(part.chats)) known.found.push(item)
     },
@@ -72,6 +72,16 @@ const all = ({ found, marks }: Known): Creation[] =>
     .filter((c) => !marks.get(c.item.id)?.deleted)
     .map((c) => ({ ...c, pinned: !!marks.get(c.item.id)?.pinned, archived: !!marks.get(c.item.id)?.hidden }))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at)
+
+/** Use the same current versions, ownership and deletion rules as the Creations page. */
+export async function searchable(projectId: string, revision: string, current: () => boolean) {
+  const cached = before.get(projectId)
+  const known = cached?.revision === revision ? cached : await find(projectId, current)
+  return known && all(known).filter((c) => isShown(c.item)).map(({ item, chatId, at, archived }) => {
+    const { content, ref } = item.versions.at(-1)!
+    return { id: item.id, title: titleOf(item), chatId, updatedAt: at, archived, content, ref }
+  })
+}
 
 /** `code` for the code with a name as well. */
 export function useCreations(projectId = '', code = false) {

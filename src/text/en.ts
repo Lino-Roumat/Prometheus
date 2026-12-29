@@ -103,8 +103,18 @@ export const en = {
   },
 
   search: {
-    title: 'Search your chats',
-    placeholder: 'Search your chats',
+    title: 'Search your workspace',
+    placeholder: 'Search your chats, files and more',
+    type: 'Content type',
+    project: 'Filter by project',
+    date: 'Filter by date',
+    projects: 'All projects',
+    kinds: { all: 'All types', chat: 'Chats', message: 'Messages', project: 'Projects', document: 'Documents', note: 'Notes', creation: 'Creations' },
+    labels: { chat: 'Chat', message: 'Message', project: 'Project', document: 'Document', note: 'Note', creation: 'Creation' },
+    dates: { any: 'Any time', today: 'Today', week: 'Last 7 days', month: 'Last 30 days', range: 'Date range' },
+    from: 'From',
+    to: 'Through',
+    looking: 'Searching Creations…',
     none: 'Nothing found. Try fewer or other words.',
   },
 

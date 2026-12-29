@@ -79,9 +79,15 @@ test('after the restart the person is where they were', async ({ page, open }) =
   await page.locator('.split-menu').getByRole('button').click()
   const [left, right] = [page.locator('.pane').nth(0), page.locator('.pane').nth(1)]
   await box(page).first().fill('and another')
+  // The fake installer bypasses the real updater's wait for the restart snapshot.
+  const saved = page.waitForResponse((response) =>
+    response.url().endsWith('/api/call/set') && response.ok() &&
+    response.request().postDataJSON().key === 'back' && !!response.request().postDataJSON().value?.chat)
+
   await button(page, restart).click()
   await expect(button(page, 'Restarting…')).toBeDisabled()
 
+  await saved
   went = { version: '99.0.0', well: true }
   await page.reload()
   await expect(left.getByRole('article')).toContainText('and hello')

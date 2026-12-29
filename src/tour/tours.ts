@@ -23,7 +23,7 @@ export interface Tour {
 }
 
 export const tours: Tour[] = [
+  { version: '1.40.0', stops: [{ words: t.search, at: 'search' }] },
   { version: '1.39.0', stops: [{ words: t.large, go: 'creations', at: 'creations' }] },
   { version: '1.38.0', stops: [{ words: t.recall, go: 'settings', at: 'recall' }] },
-  { version: '1.37.2', stops: [{ words: t.receipt, go: 'settings', at: 'github' }] },
 ]
