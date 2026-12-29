@@ -88,3 +88,48 @@ async fn a_change_in_a_branch_brings_what_it_changes() {
     let told = |n: usize| asked[n]["messages"][0]["content"].as_str().unwrap().contains("<<<<<<< SEARCH\n");
     assert_eq!((told(0), told(asked.len() - 1)), (false, true));
 }
+
+/// What a model wrote into a project is a craft and a project file at once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_that_a_model_wrote_into_a_project_is_a_craft_too() {
+    let i = common::inside::Inside::new().await;
+    let project = i.project("Garden").await["id"].clone();
+    let own = i.0.call("add_file", json!({ "name": "mine.md", "mime": "text/plain", "size": 4, "text": "Mine" })).await["id"].clone();
+    i.0.call("add_project_file", json!({ "id": project, "file": own })).await;
+    // out of an answer comes only the page, and not what was said around it
+    let chat = i.talked(PAGE).await;
+    i.0.ask(Some(&chat), QWEN, &format!("Use: add_to_prometheus {}", json!({ "what": "file", "name": "clock.html", "text": "last answer", "project": "Garden" }))).await;
+    let step = i.0.done(&chat).await["steps"][0].clone();
+    let list = async |project: &Value| i.0.call("creations", json!({ "from": 0, "projectId": project })).await;
+    let found = list(&Value::Null).await;
+    let file = found["files"][0].clone();
+    assert_eq!((&file["name"], &file["content"], &file["projectId"], &file["chatId"]), (&json!("clock.html"), &json!("<p>now</p>"), &project, &json!(chat)));
+    assert_eq!(found["files"].as_array().unwrap().len(), 1, "what the person added is none");
+    let made = |p: &Value| p["files"].as_array().unwrap().iter().map(|f| f["made"] == true).collect::<Vec<_>>();
+    assert_eq!(made(&i.projects().await[0]), [false, true]);
+    let other = i.project("Sea").await["id"].clone();
+    assert_eq!((list(&project).await["files"].as_array().unwrap().len(), &list(&other).await["files"]), (1, &json!([])));
+
+    // how it is listed changes nothing in the project
+    let id = format!("file/{}", file["id"].as_str().unwrap());
+    i.0.call("creation_mark", json!({ "id": id, "hidden": true })).await;
+    let after = list(&Value::Null).await;
+    assert_eq!(after["marked"], json!([{ "id": id, "pinned": false, "hidden": true }]));
+    assert_ne!(after["revision"], found["revision"]);
+    i.0.call("creation_mark", json!({ "id": id, "hidden": false, "deleted": true })).await;
+    assert_eq!(i.projects().await[1]["files"].as_array().unwrap().len(), 2);
+    assert_eq!(i.0.code("creation_mark", json!({ "id": format!("file/{}", own.as_str().unwrap()), "pinned": true })).await, "not_found");
+
+    // a new version is news for the list
+    i.0.call("change_file", json!({ "id": file["id"], "before": "<p>now</p>", "words": "<p>later</p>" })).await;
+    let newer = list(&Value::Null).await;
+    assert_eq!(newer["files"][0]["content"], "<p>later</p>");
+    assert_ne!(newer["revision"], after["revision"]);
+    assert_eq!(i.0.code("undo_step", json!({ "id": step["id"] })).await, "undo_late");
+
+    // it belongs to the project, so it stays when the chat goes, and goes with the project
+    i.0.call("delete_chat", json!({ "id": chat })).await;
+    assert_eq!(list(&Value::Null).await["files"][0]["chatId"], Value::Null);
+    i.0.call("remove_project_file", json!({ "id": project, "file": file["id"] })).await;
+    assert_eq!(list(&Value::Null).await["files"], json!([]));
+}

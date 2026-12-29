@@ -23,4 +23,7 @@ export const files = {
   goneMade: 'No longer there',
   undo: 'Undo',
   open: (name: string) => `Open ${name}`,
+  /** Beside a file of the project that a model wrote. */
+  craft: 'Craft',
+  madeHere: 'Prometheus made this one, so it is in Crafts too',
 }

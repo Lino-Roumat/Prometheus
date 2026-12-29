@@ -98,7 +98,7 @@ test('the screen finds what models made for it', async ({ page, open }) => {
   await ask(page, 'Write this:\n```mermaid Rain\nflowchart TD\n a --> b\n```')
   await expect(answer(page).getByRole('button', { name: /^Rain/ })).toBeVisible()
   await side(page).getByRole('button', { name: 'New chat' }).click()
-  await ask(page, use('look_in', { what: 'creations' }))
+  await ask(page, use('look_in', { what: 'crafts' }))
   await expect(answer(page)).toContainText('"Rain" (diagram, made in')
 })
 
@@ -121,13 +121,13 @@ test('a chat, a project and a creation go into the archive and back', async ({ p
   await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible()
   await expect(page.locator('.project-cells')).not.toContainText('Boat')
 
-  await side(page).getByRole('button', { name: 'Creations', exact: true }).click()
+  await side(page).getByRole('button', { name: 'Crafts', exact: true }).click()
   await page.getByRole('button', { name: 'Options for Rain' }).click()
   await page.getByRole('button', { name: 'Archive', exact: true }).click()
   await page.getByRole('button', { name: 'Archive (1)' }).click()
 
   await expect(page.getByRole('region', { name: 'Projects' })).toContainText('Boat')
-  await expect(page.getByRole('region', { name: 'Creations' })).toContainText('Rain')
+  await expect(page.getByRole('region', { name: 'Crafts' })).toContainText('Rain')
   await page.getByRole('region', { name: 'Chats' }).getByRole('button', { name: /^Letters/ }).click()
   await expect(page.getByText('This chat is in the archive.')).toBeVisible()
   // writing brings it back
@@ -141,6 +141,6 @@ test('a chat, a project and a creation go into the archive and back', async ({ p
   await page.getByRole('button', { name: 'Delete Rain' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('heading', { name: 'Nothing in the archive' })).toBeVisible()
-  await side(page).getByRole('button', { name: 'Creations', exact: true }).click()
+  await side(page).getByRole('button', { name: 'Crafts', exact: true }).click()
   await expect(page.getByText('Nothing here yet')).toBeVisible()
 })

@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::Duration;
 
-const KINDS: [&str; 7] = ["conversation", "project", "creation", "file", "skill", "memory", "connector"];
+const KINDS: [&str; 7] = ["conversation", "project", "craft", "file", "skill", "memory", "connector"];
 /// The most in one list. More than this and nobody reads it.
 const MOST: usize = 50;
 
@@ -99,10 +99,10 @@ impl Remove {
                 let say = |p: Project| Line { about: json!({ "chats": chats.iter().filter(|c| c.project_id.as_ref() == Some(&p.id)).count(), "files": p.files.len() }), id: p.id, name: p.name };
                 wanted.iter().for_each(|n| add(me.project(n).map(say)));
             }
-            "creation" => {
+            "craft" => {
                 let all = me.creations(&me.chats().map_err(broke)?.0).await?;
                 for n in &wanted {
-                    match all_of("creation", &all, n, |c| (&c.id, &c.name)) {
+                    match all_of("craft", &all, n, |c| (&c.id, &c.name)) {
                         Ok(several) => several.into_iter().for_each(|c| add(Ok(Line { id: c.id.clone(), name: c.name.clone(), about: json!({ "kind": c.kind, "at": c.at }) }))),
                         Err(e) => add(Err(e)),
                     }
@@ -162,7 +162,7 @@ impl Remove {
             "conversation" => me.all.delete_chat(&line.id).await,
             "project" if away => store.change_project(&line.id, &ProjectChange { archived: Some(true), ..ProjectChange::default() }).map(drop),
             "project" => me.all.delete_project(&line.id).await,
-            "creation" => store.mark_creation(&line.id, &if away { CreationMark { hidden: Some(true), ..CreationMark::default() } } else { CreationMark { deleted: Some(true), ..CreationMark::default() } }),
+            "craft" => store.mark_creation(&line.id, &if away { CreationMark { hidden: Some(true), ..CreationMark::default() } } else { CreationMark { deleted: Some(true), ..CreationMark::default() } }),
             "file" => store.remove_project_file(line.about["in"].as_str().unwrap_or_default(), &line.id).map(drop),
             "skill" => store.delete_skill(&line.id),
             "memory" => store.delete_facts(Some(&line.id)).map(drop),
@@ -177,7 +177,7 @@ impl Tool for Remove {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "remove_from_prometheus",
-            about: "Archives or deletes conversations, projects, creations, files of a project, skills or remembered facts, or disconnects a connector. Only when the person asked for it. They see the list first and decide, so call it right away with everything they mean, and don't ask them yourself.".into(),
+            about: "Archives or deletes conversations, projects, crafts, files of a project, skills or remembered facts, or disconnects a connector. Only when the person asked for it. They see the list first and decide, so call it right away with everything they mean, and don't ask them yourself.".into(),
             inputs: json!({ "type": "object", "properties": {
                 "what": { "type": "string", "enum": KINDS },
                 "names": { "type": "array", "items": { "type": "string" }, "description": "The exact names of all of them. memory: the facts as they are, or \"everything\"." },

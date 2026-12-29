@@ -66,6 +66,59 @@ pub fn result(chat: &[Message], letters: usize) -> String {
     cut(&folded, letters)
 }
 
+/// The endings a language goes by, the ones that are written most first.
+const ENDINGS: [(&str, &[&str]); 10] = [
+    ("html", &["html", "htm"]), ("markdown", &["md", "markdown"]), ("mermaid", &["mmd", "mermaid"]), ("python", &["py"]), ("javascript", &["js", "mjs"]),
+    ("typescript", &["ts"]), ("rust", &["rs"]), ("csharp", &["cs"]), ("bash", &["sh"]), ("powershell", &["ps1"]),
+];
+
+/// Every finished block of code in an answer, with what stands behind its first mark. The same rules as `findPieces`
+/// in `src/panel/find.ts`: small models put blocks inside of a document without longer marks around it.
+fn blocks(answer: &str) -> Vec<(String, String)> {
+    let mark = |line: &str| {
+        let line = line.trim();
+        let c = line.chars().next().filter(|c| ['`', '~'].contains(c))?;
+        let n = line.chars().take_while(|x| *x == c).count();
+        let info = line[n..].trim();
+        (n >= 3 && !info.contains('`')).then(|| (c, n, info.to_lowercase()))
+    };
+    let lines: Vec<&str> = answer.lines().collect();
+    let (mut out, mut at) = (vec![], 0);
+    while at < lines.len() {
+        let Some((c, n, info)) = mark(lines[at]) else {
+            at += 1;
+            continue;
+        };
+        let nests = ["md", "markdown"].contains(&info.split(' ').next().unwrap_or_default());
+        let mut inner = false;
+        let end = (at + 1..lines.len()).find(|l| match mark(lines[*l]) {
+            Some((x, m, _)) if x != c || m < n => false,
+            Some((.., more)) if !more.is_empty() => { inner = nests; false }
+            Some(_) if inner => { inner = false; false }
+            Some(_) => true,
+            None => false,
+        });
+        let Some(end) = end else { break };
+        out.push((info, lines[at + 1..end].join("\n")));
+        at = end + 1;
+    }
+    out
+}
+
+/// The words of the file called `name` in an answer, without what stands around it. The last one with the same
+/// ending, unless one has exactly this name. None when there is no such file, or only a change to one.
+pub fn file_in(answer: &str, name: &str) -> Option<String> {
+    let ending = name.rsplit_once('.')?.1.trim().to_lowercase();
+    let mut all = blocks(answer);
+    all.retain(|(_, words)| !words.contains("<<<<<<< "));
+    let is = |info: &str| {
+        let language = info.split([' ', ':']).next().unwrap_or_default();
+        language == ending || ENDINGS.iter().any(|(l, ends)| (*l == language || ends.contains(&language)) && ends.contains(&ending.as_str()))
+    };
+    let named = all.iter().rfind(|(info, _)| info.split([' ', ':', '"', '=']).any(|w| w == name.trim().to_lowercase()));
+    named.or_else(|| all.iter().rfind(|(info, _)| is(info))).map(|(_, words)| words.clone())
+}
+
 /// What comes before a job. Small models write a job as a story now and then, and not as something to do, so the
 /// thread also hears it from the person. Or they give every thread the whole of it, so it also hears its name.
 pub fn job(name: &str, said: &[String]) -> String {
@@ -221,4 +274,26 @@ pub fn brought(store: &Store, m: &Message, cloud: bool, room: usize, job: bool) 
         out.push_str(if job { ON } else { TOGETHER });
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_taken_out_of_an_answer() {
+        let answer = "Here:\n```html Clock\n<p>now</p>\n```\nand\n```python tick.py\nprint(1)\n```\n```py\nprint(2)\n```\nHave fun.";
+        assert_eq!(file_in(answer, "clock.html").as_deref(), Some("<p>now</p>"));
+        assert_eq!(file_in(answer, "tick.py").as_deref(), Some("print(1)"), "the one with this name");
+        assert_eq!(file_in(answer, "other.PY").as_deref(), Some("print(2)"), "or the last one of its kind");
+        for whole in ["Clock", "notes.md", "a.rs", ""] {
+            assert_eq!(file_in(answer, whole), None, "{whole}");
+        }
+        // a document keeps the code that is in it
+        let plan = "```markdown Plan\n# Plan\n```js\nlet a\n```\nThe end.\n```\nDone.";
+        assert_eq!(file_in(plan, "plan.md").as_deref(), Some("# Plan\n```js\nlet a\n```\nThe end."));
+        // a change is no file, and neither is one that was not finished
+        assert_eq!(file_in("```html\n<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE\n```", "a.html"), None);
+        assert_eq!(file_in("```html\n<p>", "a.html"), None);
+    }
 }

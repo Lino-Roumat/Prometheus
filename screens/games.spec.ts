@@ -8,7 +8,7 @@ const score = (page: Page) => inside(page).locator('.kit-bar')
 
 /** One of the games to begin with, from the page of all creations. */
 async function begin(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Creations' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
   await page.getByRole('button', { name: 'Make a game' }).click()
   await dialog(page).getByRole('button', { name }).click()
   await expect(dialog(page)).toHaveCount(0)

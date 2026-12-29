@@ -22,6 +22,9 @@ const LISTED: usize = 40;
 /// A question with fewer words may not say what it is about.
 const SAYS: usize = 5;
 
+/// What the person says for these.
+pub(super) const CRAFTS: &str = "The person calls what was made crafts, and what they added themselves project files.";
+
 pub(super) const MADE: &str = "What was made in this conversation and in the others of this project is among these files. When the work is about one of them, such as a page, open it with read_project_file first and change it there. Never make it again from memory. A name with a conversation behind it, in brackets, is from that conversation: leave it alone unless the person asks for that one.";
 
 /// Those the model may know of, the ones of this chat first. Only its own would be no reason for the tools, because

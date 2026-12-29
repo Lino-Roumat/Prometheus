@@ -5,4 +5,5 @@
 .file-card .card:disabled b { font-weight: 400; color: var(--mu); }
 
 .open-file { flex: 1; min-width: 0; min-height: 2.25rem; display: flex; align-items: center; gap: 12px; }
+.open-file small { flex: none; color: var(--mu); }
 .open-file:hover span { text-decoration: underline; text-decoration-color: var(--off); text-underline-offset: 4px; }

@@ -32,7 +32,7 @@ export function Folder({ project: p }: { project: Project }) {
           <Popover className="folder-menu below" button={(b) => <IconButton icon="more" label={t.more} {...b} />}>
             {(close) => (
               <>
-                <button type="button" className="item" onClick={() => { close(); void attempt(shell('open_folder', { id: p.id })) }}><Icon name="projects" size={16} />{t.open}</button>
+                <button type="button" className="item" onClick={() => { close(); void attempt(shell('open_folder', { id: p.id })) }}><Icon name="folder" size={16} />{t.open}</button>
                 <button type="button" className="item" onClick={() => { close(); void choose() }}><Icon name="pen" size={16} />{t.change}</button>
                 <button type="button" className="item danger" onClick={() => { close(); void forget() }}><Icon name="close" size={16} />{t.forget}</button>
               </>

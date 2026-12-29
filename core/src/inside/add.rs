@@ -87,11 +87,12 @@ impl Add {
         Ok((format!("The project \"{}\" is there. This conversation is not in it, unless the person wants to move it.", p.name), Back::NewProject { id: p.id, now }.into(shown)))
     }
 
-    /// Everything the model wrote in its last answer, for "save that in the project".
-    fn last_answer(&self, message: &str) -> Result<String, String> {
+    /// Everything the model wrote in its last answer, for "save that in the project". When `name` says that it is
+    /// about the page or the code in there, only that.
+    fn last_answer(&self, message: &str, name: &str) -> Result<String, String> {
         let all = self.0.store().history(message, self.0.cloud()).map_err(broke)?;
         let n = all.iter().rposition(|m| m.role == "assistant" && !m.body.trim().is_empty()).ok_or("There is no earlier answer here. Write the words into \"text\".")?;
-        Ok(told::result(&all[..=n], usize::MAX))
+        Ok(told::file_in(&all[n].body, name).unwrap_or_else(|| told::result(&all[..=n], usize::MAX)))
     }
 
     fn file(&self, inputs: &Value, shown: &Value, at: &At<'_>) -> Did {
@@ -100,13 +101,14 @@ impl Add {
         let said = word(inputs, "text");
         let words = match said.to_lowercase().trim_matches(['.', '"']) {
             "" => return Err("Give all the words of the file in \"text\", or \"last answer\" for what you answered before this.".into()),
-            "last answer" | "the last answer" | "previous answer" | "your last answer" => self.last_answer(at.message_id)?,
+            "last answer" | "the last answer" | "previous answer" | "your last answer" => self.last_answer(at.message_id, word(inputs, "name"))?,
             _ => said.into(),
         };
         let name = free_name(word(inputs, "name"), &project.files);
         let new = NewFile { name: name.clone(), mime: "text/plain".into(), size: words.len() as i64, text: Some(words), data: None, zip: None, follows: false };
         let file = store.add_file(new).map_err(broke)?;
         store.add_project_file(&project.id, &file.id).map_err(broke)?;
+        store.made_file(&file.id, &me.chat, !me.cloud()).map_err(broke)?;
         let shown = with(shown, json!({ "names": [name], "place": project.name, "go": { "project": project.id, "file": file.id } }));
         Ok((format!("\"{name}\" is one of the files of the project \"{}\" now. Every conversation there can use it from its next question on.", project.name), Back::NewFile { project: project.id, file: file.id }.into(shown)))
     }
@@ -178,7 +180,7 @@ impl Tool for Add {
         let or = |words: &str| if own { String::new() } else { words.to_string() };
         ToolSpec {
             name: super::ADD,
-            about: format!("Makes something new in Prometheus when the person asks for it. conversation: a new one in their list, which is answered there by itself. project: an empty one. file: a text file every conversation of a project can use. skill: a way of doing one kind of task that the person wants to keep, such as when they say \"save this as a skill\". They see it first and save it themselves.{}", or(" memory: a fact to remember in every conversation.")),
+            about: format!("Makes something new in Prometheus when the person asks for it. conversation: a new one in their list, which is answered there by itself. project: an empty one. file: a text file among the files of a project, only when the person asks to save or add it there. What you make for them goes into your answer, not here: that is a craft and is kept by itself. skill: a way of doing one kind of task that the person wants to keep, such as when they say \"save this as a skill\". They see it first and save it themselves.{}", or(" memory: a fact to remember in every conversation.")),
             inputs: json!({ "type": "object", "properties": {
                 "what": { "type": "string", "enum": if own { &KINDS[..4] } else { &KINDS[..] } },
                 "name": { "type": "string", "description": format!("What it is called.{}", or(" Leave out for memory.")) },

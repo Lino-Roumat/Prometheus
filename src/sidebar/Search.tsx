@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { searchable } from '../creations/state'
 import { asProblem, call } from '../host'
+import { FILE } from '../files/item'
 import { openCreation, openFile } from '../panel/state'
 import { onPhone } from '../phone/on'
 import { openChat, openProject, reach, show, useApp } from '../store'
@@ -17,6 +18,7 @@ function visit(hit: Hit, query: string) {
   const { kind, id, projectId, chatId, messageId, title, excerpt, ref } = hit
   if (kind === 'project') return openProject(id)
   if (kind === 'document' && projectId && !chatId) return openProject(projectId, id)
+  if (kind === 'creation' && projectId && id.startsWith(FILE)) return openProject(projectId, id.slice(FILE.length))
   if (!chatId) return
   if (kind === 'creation' && ref) return void openCreation(chatId, ref)
   if (!messageId) return void openChat(chatId)
@@ -85,7 +87,9 @@ export function Search({ onClose }: { onClose: () => void }) {
         const items = await index.current.result
         if (old || !items) return
         const made = matchCreations(items, words, scope, new Map(chats.map((c) => [c.id, c.projectId])))
-        const complete = ranked([...base, ...made], words)
+        // a file of a project that a model wrote is among the documents already
+        const there = new Set(base.map((hit) => FILE + hit.id))
+        const complete = ranked([...base, ...made.filter((hit) => !there.has(hit.id))], words)
         if (submitted.current && complete[0]) go(complete[0])
         else setFound(complete)
       } catch (e) {

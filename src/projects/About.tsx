@@ -64,7 +64,7 @@ function Files({ project: p, onOpen }: { project: Project; onOpen: (file: string
       </ul>
       {reading > 0 && <p className="muted" role="status">{t.reading}</p>}
       <p className="muted">{p.files.length ? t.filesAbout : t.noFiles}</p>
-      {removing && <Ask title={t.removeFileAsk} about={t.removeFileAbout(removing.name)} yes={t.removeFileYes} onYes={() => void removeProjectFile(p.id, removing.id)} onClose={() => setRemoving(null)} />}
+      {removing && <Ask title={t.removeFileAsk} about={(removing.made ? t.removeMadeAbout : t.removeFileAbout)(removing.name)} yes={t.removeFileYes} onYes={() => void removeProjectFile(p.id, removing.id)} onClose={() => setRemoving(null)} />}
     </section>
   )
 }

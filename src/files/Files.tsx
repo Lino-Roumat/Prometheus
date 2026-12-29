@@ -23,7 +23,7 @@ const sum = (steps: Step[], name: string) => steps.reduce((all, s) => all + Numb
 /** A file in the list of its project. */
 export const FileRow = ({ file, onOpen }: { file: FileInfo; onOpen: () => void }) => (
   <button type="button" className="open-file" aria-label={t.open(file.name)} onClick={onOpen}>
-    <Icon name={iconOf(file)} /><span>{file.name}</span>{file.inside && <small>{text.inside(file.inside)}</small>}
+    <Icon name={iconOf(file)} /><span>{file.name}</span>{file.made && <small className="made-here" title={t.madeHere}>{t.craft}</small>}{file.inside && <small>{text.inside(file.inside)}</small>}
   </button>
 )
 

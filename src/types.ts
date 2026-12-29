@@ -1,8 +1,10 @@
 // The shapes the core sends. They mirror the Rust ones in core/src.
 
+import type { FileInfo } from './files/types'
 import type { Brought, Elsewhere, Held, Link, Told, Wanted } from './links/types'
 import type { Skill } from './skills/types'
 
+export type { FileInfo, ZipFiles } from './files/types'
 export type Place = 'local' | 'cloud'
 export type Effort = 'off' | 'on' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
@@ -47,27 +49,6 @@ export interface FilesLeft {
   /** The same for files added to the questions. Answers from before 1.5.3 don't say. */
   attached?: number
   pictures: number
-}
-
-export interface FileInfo {
-  id: string
-  name: string
-  kind: 'image' | 'text'
-  size: number
-  /** For a zip: how many of its files can be read, and how many there are. */
-  inside?: [number, number]
-  /** How many older versions there are, from before a model changed it. */
-  versions?: number
-  /** When its words were last changed. Other than before means that there is something new to read. */
-  changedAt?: number
-  link?: Link
-}
-
-/** What was found in a zip. Of the last two only the names are kept. */
-export interface ZipFiles {
-  files: { name: string; text: string }[]
-  left: string[]
-  secret: string[]
 }
 
 export interface Project {

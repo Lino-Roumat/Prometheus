@@ -35,10 +35,10 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::Arc;
 
 /// Said once for all four, where the model learns how to answer. Try any change on a real small model.
-const HINT: &str = "The person talks to you in Prometheus, an app on their PC that holds their conversations, projects, creations, skills, memory, settings, models and connectors. When they ask for something in the app itself, such as a new project, another theme, or tidying up old conversations, do it with the _prometheus tools instead of explaining how. Use these only for that. What can be taken back is done at once: say in one short sentence what you did.";
+const HINT: &str = "The person talks to you in Prometheus, an app on their PC that holds their conversations, projects, crafts, skills, memory, settings, models and connectors. Crafts are what you make, such as a page, a document or a code file. They are kept by themselves. Project files are what the person adds to a project, or asks you to add. When they ask for something in the app itself, such as a new project, another theme, or tidying up old conversations, do it with the _prometheus tools instead of explaining how. Use these only for that. What can be taken back is done at once: say in one short sentence what you did.";
 
 /// When a model that works in a folder needs them.
-pub(crate) const ABOUT: &str = "the app you are in: its conversations, projects, creations, skills, memory, settings, models and theme";
+pub(crate) const ABOUT: &str = "the app you are in: its conversations, projects, crafts, skills, memory, settings, models and theme";
 
 /// How the names of all four end.
 pub(crate) const NAMED: &str = "_prometheus";
@@ -89,6 +89,8 @@ fn kind(inputs: &Value, known: &[&'static str]) -> Option<&'static str> {
         "chat" | "thread" => "conversation",
         "fact" | "memorie" => "memory",
         "app" | "service" => "connector",
+        // "crafts" is what they are called now
+        "creation" | "artifact" | "artefact" => "craft",
         "prometheu" | "version" => "update",
         _ => return known.iter().find(same).copied(),
     };
@@ -168,8 +170,9 @@ impl Inside {
     /// What models made in the conversations this model may know of.
     async fn creations(&self, chats: &[Chat]) -> std::result::Result<Vec<creations::Creation>, String> {
         let all = self.all.creations.ask(&self.all.tell, creations::PATIENCE, |ask| Event::Creations { ask, project_id: None, whole: None }).await;
-        let mut all = all.ok_or_else(|| "The list of creations could not be read just now. Say so.".to_string())?;
-        all.retain(|c| chats.iter().any(|chat| chat.id == c.chat_id));
+        let mut all = all.ok_or_else(|| "The list of crafts could not be read just now. Say so.".to_string())?;
+        // a project's file outlives the chat it was asked for in, and then nobody can say whether that one stays here
+        all.retain(|c| chats.iter().any(|chat| chat.id == c.chat_id) || c.chat_id.is_empty() && !self.cloud());
         Ok(all)
     }
 

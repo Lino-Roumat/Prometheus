@@ -99,14 +99,14 @@ Effort: **S** is a few days, **M** one to two weeks, **L** more. These are rough
 
 ## Next: projects, then friends
 
-### 8. Creations and project files, clearly apart
-- **Goal:** creations are everything the AI makes. Project files are what the user adds, or asks the AI to add. Something can be both.
-- **Done when:** a page, a document and a code file made by a model are all in Creations, also when they were saved into a project. Every conversation of the project can open both.
-- **Where:** `core/src/store/creations.rs`, `src/creations/`, `core/src/files/`
+### 8. Crafts and project files, clearly apart
+- **Goal:** creations get the name Crafts. Crafts are everything the AI makes. Project files are what the user adds, or asks the AI to add. Something can be both.
+- **Done when:** a page, a document and a code file made by a model are all in Crafts, also when they were saved into a project. Every conversation of the project can open both.
+- **Where:** `core/src/store/creations.rs` and `src/creations/` (the code keeps the older name), `core/src/files/`
 - **Effort:** M
 
 ### 9. Projects without a main chat
-- **Goal:** a project is a set of equal conversations. They share instructions, files and creations, and can ask and tell each other things.
+- **Goal:** a project is a set of equal conversations. They share instructions, files and crafts, and can ask and tell each other things.
 - **Needs:** 1, 6 and 8
 - **Done when:** any conversation can start, ask and tell another one, old projects keep everything, and two conversations can't keep each other going without end.
 - **Where:** `core/src/threads/`, `src/projects/`, `src/threads/`

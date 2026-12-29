@@ -37,7 +37,7 @@ test('a change makes a new version of all of it', async ({ page, open }) => {
   await expect(page.locator('.bubble').last()).toContainText('Write all of “The Lighthouse” again')
 
   // the page of all creations has it once, with its versions
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Creations' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
   await expect(page.getByRole('listitem')).toHaveText([/^The Lighthouse.*App, 2 versions/])
 })
 

@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
-const KINDS: [&str; 9] = ["conversation", "project", "creation", "skill", "memory", "setting", "model", "connector", "update"];
+const KINDS: [&str; 9] = ["conversation", "project", "craft", "skill", "memory", "setting", "model", "connector", "update"];
 const FIELDS: [&str; 19] = ["name", "pinned", "project", "model", "effort", "web_search", "about", "instructions", "add_to_instructions", "icon", "colour", "main_conversation", "text", "favourite", "in_list", "connected", "running", "on", "by_itself"];
 const ICONS: [&str; 16] = ["cube", "code", "speech", "case", "star", "heart", "leaf", "music", "rocket", "pad", "chart", "camera", "bulb", "cup", "flask", "globe"];
 const COLOURS: [&str; 6] = ["red", "amber", "green", "blue", "violet", "grey"];
@@ -181,9 +181,9 @@ impl Change {
     async fn creation(&self, a: &Asked<'_>) -> Did {
         let me = &self.0;
         let all = me.creations(&me.chats().map_err(broke)?.0).await?;
-        let c = one_of("creation", &all, a.name, |c| (&c.id, &c.name))?;
+        let c = one_of("craft", &all, a.name, |c| (&c.id, &c.name))?;
         if a.field != "pinned" {
-            return Err("Only \"pinned\" can be changed of a creation here. What is in it changes in the conversation it was made in.".into());
+            return Err("Only \"pinned\" can be changed of a craft here. What is in it changes in the conversation it was made in.".into());
         }
         let now = CreationMark { pinned: Some(switch(a.to)?), ..CreationMark::default() };
         me.store().mark_creation(&c.id, &now).map_err(broke)?;
@@ -369,7 +369,7 @@ impl Tool for Change {
         let out = match kind(&inputs, &KINDS) {
             Some("conversation") => or_refused(self.conversation(&a, at).await),
             Some("project") => or_refused(self.project(&a, at).await),
-            Some("creation") => finish(self.creation(&a).await, shown.clone()),
+            Some("craft") => finish(self.creation(&a).await, shown.clone()),
             Some("skill") => finish(self.0.change_skill(a.name, a.field, a.to, &shown), shown.clone()),
             Some("memory") => or_refused(self.memory(&a, at).await),
             Some("setting") => self.setting(&a, at).await,
