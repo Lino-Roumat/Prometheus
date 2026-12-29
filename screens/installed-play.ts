@@ -37,7 +37,7 @@ if (process.argv[2] === 'prepare') {
   const put = (sql: string, ...values: (string | number)[]) => db.prepare(sql).run(...values)
   put("UPDATE projects SET folder = ? WHERE name = 'Kept through the update'", realpathSync(folder))
   const project = db.prepare('SELECT id FROM projects WHERE folder IS NOT NULL').get() as { id: string }
-  put("INSERT INTO chats (id, title, effort, head, created_at, updated_at, project_id, main) VALUES ('played', 'Main chat', 'off', 'offered', 1, 1, ?, 1)", project.id)
+  put("INSERT INTO chats (id, title, effort, head, created_at, updated_at, project_id) VALUES ('played', 'A boat', 'off', 'offered', 1, 1, ?)", project.id)
   put("INSERT INTO messages (id, chat_id, role, body, state, created_at) VALUES ('wanted', 'played', 'user', 'Make a boat', 'done', 1)")
   put("INSERT INTO messages (id, chat_id, parent_id, role, body, state, created_at) VALUES ('offered', 'played', 'wanted', 'assistant', 'Here it is.', 'done', 2)")
   Object.entries(apps).forEach(([id, app], n) => put("INSERT INTO steps (id, message_id, position, round, tool, inputs, state, shown, body_at, thinking_at) VALUES (?, 'offered', ?, ?, 'show_app', '{}', 'done', ?, 0, 0)", id, n, n, JSON.stringify(app)))

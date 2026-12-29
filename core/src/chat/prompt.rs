@@ -81,7 +81,8 @@ fn turn(store: &Store, m: &Message, model: &Model, is_question: bool, added: &Ad
         }
     }
     if m.written_by.as_deref() == Some(JOB) {
-        text.push_str(&told::job(&store.chat(&m.chat_id)?.title, &m.said));
+        let chat = store.chat(&m.chat_id)?;
+        text.push_str(&told::job(&chat.title, &m.said, chat.parent.is_some() || m.parent_id.is_none()));
     }
     if [Some(QUESTIONS), Some(REPLY)].contains(&m.written_by.as_deref()) {
         text.push_str(&told::between(store, m, model.place == Place::Cloud));

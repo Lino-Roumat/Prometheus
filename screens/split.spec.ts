@@ -98,7 +98,7 @@ test('three are the most, a chat from the list takes the place in use, and one t
   await expect(page.locator('.pane')).toHaveCount(0)
 })
 
-test('a thread opens beside the main chat, with one panel for what is made in either', async ({ page, open }) => {
+test('a thread opens beside the conversation that started it, with one panel for what is made in either', async ({ page, open }) => {
   await open('strata')
   await side(page).getByRole('button', { name: 'Projects', exact: true }).click()
   await page.getByRole('button', { name: 'New project' }).first().click()
@@ -108,7 +108,7 @@ test('a thread opens beside the main chat, with one panel for what is made in ei
   await ask(page, `Use: start_threads ${JSON.stringify({ threads: [{ name: 'Act one', job: 'slowly' }] })}`)
   await page.getByRole('button', { name: 'Start 1 thread' }).click()
   await page.getByRole('button', { name: 'Open Act one beside this one' }).click()
-  await expect(heads(page)).toHaveText(['Main chat', 'Act one'])
+  await expect(heads(page)).toHaveText([/^Use: start_threads/, 'Act one'])
   await expect(page.locator('.topbar-title')).toHaveText('Video game')
   // the result comes back while both are on the screen, and the person stays where they are
   await expect(pane(page, 0).getByRole('group', { name: /threads? came back/ })).toBeVisible({ timeout: 15_000 })
@@ -125,10 +125,10 @@ test('a thread opens beside the main chat, with one panel for what is made in ei
   await expect(panel).toContainText('The map')
   await panel.getByRole('button', { name: 'Close the panel' }).click()
 
-  // from the page of the project the main chat comes along
+  // on the page of the project nothing is open to put one beside
   await page.locator('.topbar-title').getByRole('button', { name: 'Video game' }).click()
   await expect(page.locator('.pane')).toHaveCount(0)
   await side(page).getByRole('button', { name: 'Options for Act one' }).click()
-  await page.getByRole('button', { name: 'Open beside the main chat' }).click()
-  await expect(heads(page)).toHaveText(['Main chat', 'Act one'])
+  await expect(page.getByRole('button', { name: 'Rename', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open beside' })).toHaveCount(0)
 })

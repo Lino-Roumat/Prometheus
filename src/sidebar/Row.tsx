@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { onPhone } from '../phone/on'
 import { openChat, useApp } from '../store'
 import { text } from '../text'
-import { nameOf } from '../threads/state'
 import { depthOf, Kind } from '../threads/Threads'
 import type { Chat } from '../types'
 import { IconButton } from '../ui/parts'
@@ -16,7 +15,7 @@ const t = text.side
 export function Row({ chat, depth }: { chat: Chat; depth?: number }) {
   const [naming, setNaming] = useState(false)
   const menu = useChatMenu(chat, () => setNaming(true))
-  const name = nameOf(chat)
+  const name = chat.title
   const current = useApp((s) => s.open?.chat.id === chat.id)
   if (naming) {
     const done = (title: string) => {
@@ -36,7 +35,7 @@ export function Row({ chat, depth }: { chat: Chat; depth?: number }) {
   }
   return (
     <div className="chat-row" data-current={current} style={depth === undefined ? undefined : depthOf(depth)} onContextMenu={menu.open}>
-      <button type="button" className="chat-link" aria-current={current ? 'page' : undefined} onClick={() => void openChat(chat.id)} onDoubleClick={() => !onPhone && !chat.main && setNaming(true)}>
+      <button type="button" className="chat-link" aria-current={current ? 'page' : undefined} onClick={() => void openChat(chat.id)} onDoubleClick={() => !onPhone && setNaming(true)}>
         {depth !== undefined && <Kind chat={chat} />}
         <span title={name}>{name}</span>
         <Busy chat={chat.id} />

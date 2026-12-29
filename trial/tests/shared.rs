@@ -32,23 +32,21 @@ fn search(inputs: Value) -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn what_was_said_in_one_conversation_goes_along_in_another() {
-    for (first, second) in [(false, false), (true, false), (false, true)] {
-        let g = Game::new().await;
-        let a = g.with(QWEN, first, FACT).await;
-        g.t.done(&a).await;
-        let b = g.with(QWEN, second, ASK).await;
-        let m = g.t.done(&b).await;
-        let read = question(&sent(&g.t, "strata"));
-        assert!(read.contains("the person: \"For the game: Character A is blue and Character B is red.\"") && read.ends_with(ASK), "{read}");
-        assert_eq!(m["found"][0]["chatId"], *a);
-        assert_eq!((&m["found"][0]["main"], m["found"].as_array().unwrap().len()), (&json!(first), 1));
+    let g = Game::new().await;
+    let a = g.with(QWEN, false, FACT).await;
+    g.t.done(&a).await;
+    let b = g.with(QWEN, false, ASK).await;
+    let m = g.t.done(&b).await;
+    let read = question(&sent(&g.t, "strata"));
+    assert!(read.contains("the person: \"For the game: Character A is blue and Character B is red.\"") && read.ends_with(ASK), "{read}");
+    assert_eq!(m["found"][0]["chatId"], *a);
+    assert_eq!(m["found"].as_array().unwrap().len(), 1);
 
-        // nothing fits a greeting, and one that is there already is not told again
-        g.with(QWEN, false, "hi").await;
-        let hi = g.chats().await.into_iter().find(|c| c["title"] == "hi").unwrap()["id"].as_str().unwrap().to_string();
-        assert_eq!(g.t.done(&hi).await["found"], json!([]));
-        assert!(question(&sent(&g.t, "strata")).ends_with("hi") && !question(&sent(&g.t, "strata")).contains("Character"));
-    }
+    // nothing fits a greeting, and one that is there already is not told again
+    g.with(QWEN, false, "hi").await;
+    let hi = g.chats().await.into_iter().find(|c| c["title"] == "hi").unwrap()["id"].as_str().unwrap().to_string();
+    assert_eq!(g.t.done(&hi).await["found"], json!([]));
+    assert!(question(&sent(&g.t, "strata")).ends_with("hi") && !question(&sent(&g.t, "strata")).contains("Character"));
 }
 
 /// Whose words the screen says are read, each time the model of this chat begins to read.
@@ -170,8 +168,10 @@ async fn a_model_looks_for_words_or_reads_one_conversation() {
     let empty = g.with(QWEN, false, "hello").await;
     g.t.done(&empty).await;
     assert!(tool(&sent(&g.t, "strata"), "search_conversations").is_none(), "there is nothing to look in yet");
-    let a = g.main("Let us plan the heroes").await;
+    let a = g.with(QWEN, false, "Let us plan the heroes").await;
     g.t.done(&a).await;
+    // what the first conversation of a project was called until 1.42
+    g.t.call("change_chat", json!({ "id": a, "title": "Main chat" })).await;
     // the fact is in the middle, and the last answer is about something else
     for q in [FACT, "How high can they jump?", "Write this: They jump two blocks high."] {
         g.t.ask(Some(&a), QWEN, q).await;
@@ -216,7 +216,7 @@ async fn threads_get_it_and_branches_do_not_find_themselves() {
     g.t.ask(Some(&branch), QWEN, ASK).await;
     assert_eq!(g.t.done(&branch).await["found"], json!([]));
     // from outside, the two are one
-    let main = g.main(&give(&[("Paint", "Draw Character A and Character B")])).await;
+    let main = g.say(&give(&[("Paint", "Draw Character A and Character B")])).await;
     g.answer(&main, json!({ "yes": true })).await;
     let thread = g.id("Paint").await;
     assert_eq!(g.t.done(&thread).await["found"].as_array().unwrap().len(), 1, "{}", question(&sent(&g.t, "strata")));

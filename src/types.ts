@@ -24,12 +24,12 @@ export interface Chat {
   projectId: string | null
   /** The model may search the web. */
   web: boolean
-  /** The main chat of its project. */
-  main: boolean
   /** The chat it was branched off from, while that exists. */
   branchOf: string | null
-  /** The chat that first gave it a job, while that exists. */
+  /** The chat that began it with a job, while that exists. */
   parent: string | null
+  /** The chat that waits for what it does now, or did last. Any conversation of a project can be asked by another one. */
+  worksFor: string | null
   /** It gave out jobs itself and has not heard of all of them, so its last answer is not its last word. */
   waits: boolean
   /** Its last answer ended with a question to the chat that gave it its job. */
@@ -61,13 +61,6 @@ export interface FileInfo {
   /** When its words were last changed. Other than before means that there is something new to read. */
   changedAt?: number
   link?: Link
-}
-
-/** What was found in a zip. Of the last two only the names are kept. */
-export interface ZipFiles {
-  files: { name: string; text: string }[]
-  left: string[]
-  secret: string[]
 }
 
 export interface Project {
@@ -178,9 +171,11 @@ export interface Message {
   earlier: string | null
   /** It came along when this chat was branched off. */
   copied: boolean
-  /** Who wrote a question when it was not the person: the main chat gave a job, Prometheus brings results, or a model
+  /** Who wrote a question when it was not the person: another chat gave a job, Prometheus brings results, or a model
    *  began this chat because the person asked for it in another one. */
   writtenBy: 'job' | 'results' | 'asked' | 'answers' | 'questions' | 'reply' | null
+  /** The chat that gave this job, while that exists. */
+  givenBy: string | null
   /** The threads whose results come with this question, or who asks and who replies. */
   brings: Brought[]
   /** The skill whose command begins this question. */

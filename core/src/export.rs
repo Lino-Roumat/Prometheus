@@ -2,7 +2,7 @@
 
 use crate::cards;
 use crate::problem::{Problem, Result};
-use crate::store::{Kind, Memory, Message, Origin, Project, Store, JOB, QUESTIONS, REPLY};
+use crate::store::{Chat, Kind, Memory, Message, Origin, Project, Store, JOB, QUESTIONS, REPLY};
 use crate::web;
 use serde_json::json;
 use std::collections::HashSet;
@@ -35,12 +35,12 @@ fn file_name(wanted: &str, ending: &str, used: &mut HashSet<String>) -> String {
 }
 
 /// `giver` is what the chat is called that gave this one a job.
-fn page(title: &str, giver: &str, messages: &[Message]) -> String {
+fn page(title: &str, chats: &[Chat], messages: &[Message]) -> String {
     let mut out = format!("# {title}\n");
     let mut known = vec![];
     for m in messages {
         let who = match m.written_by.as_deref() {
-            Some(JOB) => giver,
+            Some(JOB) => chats.iter().find(|c| m.given_by.as_ref() == Some(&c.id)).map_or("Another conversation", |c| &c.title),
             Some(_) => "Prometheus",
             None if m.role == "user" => "You",
             None => m.model_name.as_deref().unwrap_or("Answer"),
@@ -107,8 +107,7 @@ fn write_all(store: &Store, to: &mut File) -> Result<usize> {
     let mut all = vec![];
     let chats = store.chats()?;
     for chat in &chats {
-        let giver = chats.iter().find(|c| chat.parent.as_ref() == Some(&c.id)).filter(|c| !c.main).map_or("The main chat", |c| &c.title);
-        add(format!("Chats/{}", file_name(&chat.title, ".md", &mut pages)), page(&chat.title, giver, &store.messages(&chat.id)?).as_bytes())?;
+        add(format!("Chats/{}", file_name(&chat.title, ".md", &mut pages)), page(&chat.title, &chats, &store.messages(&chat.id)?).as_bytes())?;
         let messages = store.all_messages(&chat.id)?;
         attached.extend(messages.iter().flat_map(|m| m.files.clone()));
         all.push(json!({ "chat": chat, "messages": messages }));

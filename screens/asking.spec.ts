@@ -47,15 +47,13 @@ test('the choice in Settings decides whether a new chat waits for a yes', async 
   await pressed(page, 'Always')
 })
 
-test('with Always, the main chat shows what it would write and to whom', async ({ page, open }) => {
+test('with Always, a conversation shows what it would write and to whom', async ({ page, open }) => {
   await open('strata')
   await choose(page, 'Always')
   await side(page).getByRole('button', { name: 'Projects', exact: true }).click()
   await page.getByRole('button', { name: 'New project' }).first().click()
   await page.getByRole('dialog').getByLabel('Name').fill('Video game')
   await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click()
-  await expect(page.getByText('no new thread starts without your yes')).toBeVisible()
-  await page.getByRole('button', { name: 'New conversation', exact: true }).first().click()
   await ask(page, 'Write this: The hero is red.')
   await expect(answer(page)).toContainText('The hero is red.')
   await side(page).getByRole('button', { name: /^Video game/ }).first().click()

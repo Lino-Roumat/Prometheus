@@ -2,11 +2,18 @@ import { useEffect, useState } from 'react'
 import { call } from '../host'
 import { attempt } from '../store'
 import { text } from '../text'
-import type { FileInfo, ZipFiles } from '../types'
+import type { FileInfo } from '../types'
 import { Icon } from '../ui/Icon'
 import { Button } from '../ui/parts'
 import { Group, Row } from './rows'
 import { Words } from './Words'
+
+/** What was found in a zip. Of the last two only the names are kept. */
+interface ZipFiles {
+  files: { name: string; text: string }[]
+  left: string[]
+  secret: string[]
+}
 
 const t = text.panel.zip
 const nameOf = (path: string) => path.split('/').pop()!

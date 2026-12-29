@@ -8,7 +8,6 @@ import { projectOf } from '../projects/state'
 import { Busy } from '../sidebar/Busy'
 import { Beside, useApp } from '../store'
 import { text } from '../text'
-import { nameOf } from '../threads/state'
 import { IconButton } from '../ui/parts'
 import { closeBeside, turnTo } from './state'
 import './split.css'
@@ -18,7 +17,7 @@ function Head({ id }: { id: string }) {
   const chat = useApp((s) => s.open?.chat)
   const project = useApp((s) => projectOf(s, chat?.projectId))
   if (!chat) return null
-  const name = nameOf(chat)
+  const name = chat.title
   return (
     <header>
       {project && <Picture icon={project.icon} colour={project.colour} />}

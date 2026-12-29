@@ -114,7 +114,7 @@ async fn a_question_goes_with_everything_after_it() {
 #[tokio::test(flavor = "multi_thread")]
 async fn threads_of_a_deleted_question_stop_and_stay() {
     let g = Game::new().await;
-    let main = g.main("Hello").await;
+    let main = g.say("Hello").await;
     g.t.done(&main).await;
     g.share(&[("Act one", "write slowly")], json!({ "yes": true })).await;
     let thread = g.id("Act one").await;
@@ -125,12 +125,12 @@ async fn threads_of_a_deleted_question_stop_and_stay() {
     assert_eq!((v["messages"].as_array().unwrap().len(), &v["chat"]["waits"]), (2, &json!(false)));
     assert_eq!(g.t.done(&thread).await["state"], "stopped");
     let job = g.t.chat(&thread).await["messages"][0]["id"].clone();
-    assert_eq!(g.t.code("delete_message", json!({ "id": job })).await, "bad_request", "the main chat wrote that");
+    assert_eq!(g.t.code("delete_message", json!({ "id": job })).await, "bad_request", "another chat wrote that");
 
-    // finishing it brings nothing to the main chat, which knows nothing of it
+    // finishing it brings nothing to the chat that gave it, which knows nothing of it
     g.t.call("again", json!({ "messageId": g.t.done(&thread).await["id"], "model": QWEN, "effort": "off" })).await;
     assert_eq!(g.t.done(&thread).await["state"], "done");
-    g.main("Anything new?").await;
+    g.say("Anything new?").await;
     assert_eq!(g.answered(&main, 2).await[2]["brings"], json!([]));
 }
 
@@ -144,7 +144,7 @@ async fn what_a_deleted_question_brought_comes_again() {
     let (one, two) = (g.id("Act one").await, g.id("Act two").await);
     g.t.done(&one).await;
     g.t.until(&two, |m, _| asking(m).is_some()).await;
-    g.main("How far are you?").await;
+    g.say("How far are you?").await;
     let all = g.answered(&main, 2).await;
     assert_eq!(all[2]["brings"][0]["thread"], json!(one));
     g.t.call("delete_message", json!({ "id": all[2]["id"] })).await;
@@ -153,12 +153,12 @@ async fn what_a_deleted_question_brought_comes_again() {
 
     // meanwhile the thread wrote a better result, which is the one that counts
     let last = g.t.done(&one).await;
-    g.main("And now?").await;
+    g.say("And now?").await;
     let all = g.answered(&main, 2).await;
     assert_eq!(all[2]["brings"][0]["answer"], last["id"]);
     g.t.call("again", json!({ "messageId": last["id"], "model": QWEN, "effort": "off" })).await;
     g.t.done(&one).await;
-    g.main("Once more").await;
+    g.say("Once more").await;
     let all = g.answered(&main, 3).await;
     let read = g.t.world.state.questions("strata").iter().rfind(|q| q["messages"].to_string().contains("Once more")).unwrap()["messages"].to_string();
     assert!(!read.contains("This thread was deleted") && read.contains("The hero leaves home."), "{read}");
@@ -171,9 +171,9 @@ async fn a_thread_that_changed_files_goes_on_and_keeps_its_way_back() {
     let folder = tempfile::tempdir().unwrap();
     std::fs::write(folder.path().join("story.txt"), "Once").unwrap();
     let job = format!("Use: run {}", json!({ "command": "echo x > one.txt; sleep 9", "why": "waits" }));
-    let main = g.main(&give(&[("Act one", &job)])).await;
+    let main = g.say(&give(&[("Act one", &job)])).await;
     g.t.until(&main, |m, _| asking(m).is_some()).await;
-    // with a folder, the main chat would first have to get its tools for threads
+    // with a folder, it would first have to get its tools for threads
     g.t.app.set_folder(&g.project, folder.path()).unwrap();
     g.answer(&main, json!({ "yes": true })).await;
     let thread = g.id("Act one").await;

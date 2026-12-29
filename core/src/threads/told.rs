@@ -12,6 +12,9 @@ use std::sync::LazyLock;
 /// For a thread that was given a job.
 const JOB: &str = "This chat is a thread: it does one job of a larger piece of work in the project. The job was written by another chat of the project, and your last answer goes back there as the result, so it must hold everything on its own, in about one page unless the job needs more. When something is left open, choose what fits best and say in one line what you chose. Do only this job. Other threads do the other parts.";
 
+/// The same for a conversation that was there before, and that another one asks for something.
+const ASKED: &str = "Another conversation of this project asks this one for the following. Your last answer goes back there as the result, and nobody there reads the rest of this chat, so it must hold everything on its own, in about one page at most unless more is asked for. Go by what was said here before. When something is left open, choose what fits best and say in one line what you chose. Do only this.";
+
 const TOGETHER: &str = "Now answer what I asked for before, with these results brought together. Don't repeat all of it, because I can open each thread: give me the whole picture, the decisions that matter, and where the parts don't fit each other. End with what you suggest to do next.";
 
 /// The same for a thread that shared out the job it was given itself.
@@ -27,7 +30,8 @@ const OPEN: &str = "Nobody could answer your question. Choose what fits best you
 
 const NOT_ONLINE: &str = "(This was written by a model on the person's PC, and you run online, so you may not read it.)";
 
-/// What the main chat of a project is called.
+/// What the first conversation of a project was called until 1.42, and is still called in projects from then. That says
+/// nothing about what is in it.
 pub const MAIN: &str = "Main chat";
 
 /// How much of a result stays in the conversation once it was dealt with, in letters.
@@ -67,11 +71,13 @@ pub fn result(chat: &[Message], letters: usize) -> String {
 }
 
 /// What comes before a job. Small models write a job as a story now and then, and not as something to do, so the
-/// thread also hears it from the person. Or they give every thread the whole of it, so it also hears its name.
-pub fn job(name: &str, said: &[String]) -> String {
+/// thread also hears it from the person. Or they give every thread the whole of it, so it also hears its name. `own`
+/// when the chat is a thread, and not one that was there before. `trial/src/sim/script.rs` knows how this ends.
+pub fn job(name: &str, said: &[String], own: bool) -> String {
     let said: String = said.iter().map(|s| format!("<said>\n{s}\n</said>\n")).collect();
     let said = if said.is_empty() { said } else { format!("[What the person said before, so that you know what your job is a part of:]\n{said}\n") };
-    format!("[{JOB}]\n\n{said}Your part of it is \"{name}\", and only this one:\n")
+    let (about, yours) = if own { (JOB, "Your part of it is") } else { (ASKED, "This is for") };
+    format!("[{about}]\n\n{said}{yours} \"{name}\", and only this one:\n")
 }
 
 /// The day something was said, where the person is.
@@ -79,11 +85,6 @@ pub fn day(ms: i64) -> String {
     let at = time::OffsetDateTime::from_unix_timestamp(ms / 1000).unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
     let here = time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC);
     at.to_offset(here).date().to_string()
-}
-
-/// The name models know a chat by. The main chat has the name of the project, which says nothing.
-pub fn name(title: &str, main: bool) -> &str {
-    if main { MAIN } else { title }
 }
 
 /// What was said elsewhere, a line for each.
@@ -95,7 +96,7 @@ pub fn passages(all: &[Passage]) -> String {
             _ => "an answer".to_string(),
         };
         // An automatic title can repeat the whole original, including a superseded choice.
-        let title = if p.at.start > 0 || p.at.end < p.said.body.len() { "Project conversation" } else { name(&p.said.title, p.said.main) };
+        let title = if p.at.start > 0 || p.at.end < p.said.body.len() { "Project conversation" } else { &p.said.title };
         format!("- \"{title}\", {}, {who}: \"{}\"", day(p.said.at), p.words())
     };
     all.iter().map(line).collect::<Vec<_>>().join("\n")
@@ -146,7 +147,7 @@ pub fn decided(asked: &str, answer: &str) -> String {
 /// What other chats told this one, a line for each. Only the last ones count.
 fn notes(all: &[Note], cloud: bool) -> Option<String> {
     let may: Vec<&Note> = all.iter().filter(|n| !(cloud && n.local)).collect();
-    let line = |n: &&Note| format!("- \"{}\", {}: {}", name(&n.title, n.main), day(n.created_at), n.words);
+    let line = |n: &&Note| format!("- \"{}\", {}: {}", n.title, day(n.created_at), n.words);
     let lines: Vec<String> = may[may.len().saturating_sub(NOTES)..].iter().map(line).collect();
     Some(lines.join("\n")).filter(|l| !l.is_empty())
 }
@@ -162,19 +163,21 @@ pub fn meanwhile(all: &[Note], cloud: bool, end: bool) -> Option<String> {
     notes(all, cloud).map(|lines| format!("While you worked, another conversation of this project told you:\n{lines}\n\n{then}"))
 }
 
-/// How far each thread is, for the main chat, and what the person asked in it since the last answer here. Another chat
-/// only hears of its own.
+/// How far the threads of this chat are, and what the person asked in them since the last answer here. The names of the
+/// other conversations are not told: that would change with each of them, and a local model would read the question
+/// before this one again. `trial/src/sim/script.rs` knows how this begins.
 pub fn list(store: &Store, chat: &Chat, cloud: bool, since: Option<i64>) -> Result<String> {
-    let mut all = store.threads(chat.project_id.as_deref().unwrap_or_default(), &chat.id, cloud)?;
-    if !chat.main {
-        let own = store.given(&chat.id, false)?;
-        all.retain(|c| own.iter().any(|o| o.id == c.id));
+    let own: Vec<String> = store.given(&chat.id, false)?.into_iter().map(|c| c.id).collect();
+    if own.is_empty() {
+        return Ok(String::new());
     }
+    let mut all = store.conversations(chat.project_id.as_deref().unwrap_or_default(), &chat.id, cloud)?;
+    all.retain(|c| own.contains(&c.id));
     if all.is_empty() {
         return Ok(String::new());
     }
     let mut news = std::collections::HashMap::new();
-    let mut changed: Vec<&Chat> = all.iter().filter(|c| chat.main && since.is_some_and(|s| c.updated_at > s)).collect();
+    let mut changed: Vec<&Chat> = all.iter().filter(|c| since.is_some_and(|s| c.updated_at > s)).collect();
     changed.sort_by_key(|c| std::cmp::Reverse(c.updated_at));
     for c in changed.into_iter().take(NEWS) {
         let asked = store.last_asked(&c.id, since.unwrap_or_default())?.filter(|q| !looks_secret(q));
@@ -193,8 +196,7 @@ pub fn list(store: &Store, chat: &Chat, cloud: bool, since: Option<i64>) -> Resu
             format!("\"{}\" ({now}{})", c.title, news.get(&c.id).map_or("", |n| n))
         })
         .collect();
-    let whose = if chat.main { "of this project" } else { "you started" };
-    Ok(format!("[The threads {whose} now: {}]\n\n", lines.join(", ")))
+    Ok(format!("[The threads you started now: {}]\n\n", lines.join(", ")))
 }
 
 /// The results that come with a question. `room` is for all of them together, in letters, and `job` is set when

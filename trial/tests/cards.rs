@@ -188,7 +188,7 @@ async fn only_the_chat_of_the_person_asks_and_threads_hear_the_answers() {
     let t = Trial::new(&["strata"]).await;
     let p = t.call("save_project", json!({ "name": "Trip" })).await;
     let ask = r#"Use: ask_person {"questions":[{"question":"Where to?","choices":["Lisbon","Porto"]}]} then start_threads {"threads":[{"name":"Food","job":"Find food"}]}"#;
-    let v = t.call("ask", json!({ "projectId": p["id"], "main": true, "text": ask, "model": QWEN, "effort": "off" })).await;
+    let v = t.call("ask", json!({ "projectId": p["id"], "text": ask, "model": QWEN, "effort": "off" })).await;
     let id = v["chat"]["id"].as_str().unwrap().to_string();
     let step = asking(&t, &id).await;
     click(&t, &step, 0, json!({ "picked": [0] })).await;

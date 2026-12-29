@@ -57,7 +57,7 @@ impl Add {
             let named = !word(inputs, "name").is_empty();
             let new = NewAnswer { model: &model, effort: &me.effort, web: store.chat(&me.chat)?.web };
             let question = NewQuestion { body: text, written_by: Some(ASKED), ..NewQuestion::default() };
-            let (id, answer) = store.start_chat(&NewChat { title: &title, named, project: project.as_deref(), main: false }, &question, &new)?;
+            let (id, answer) = store.start_chat(&NewChat { title: &title, named, project: project.as_deref() }, &question, &new)?;
             let chat = store.chat(&id)?;
             (me.all.tell)(Event::Chat { chat: chat.clone() });
             me.all.begin(id.clone(), answer, model.clone(), me.effort.clone());

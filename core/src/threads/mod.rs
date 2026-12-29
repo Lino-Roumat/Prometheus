@@ -1,10 +1,14 @@
 //! Work that is shared out inside a project. A chat gives jobs to threads, each a chat of its own with a memory
-//! of its own, and what they find comes back to it. Most of this happens in the main chat, but a thread can do
-//! the same. Unless the person chose otherwise, they see the list before a new thread starts.
+//! of its own, and what they find comes back to it. All conversations of a project are equal: each can start threads,
+//! ask another one for something, and tell the others of a change. Unless the person chose otherwise, they see the
+//! list before a new thread starts.
+//! Nothing here can go on for ever. No chat gets a job from one that waits for it, nobody waits more than `DEEPEST`
+//! deep, only so many jobs are given without a word from the person, and an answer that is told something while it is
+//! written may pass on one more thing at most.
 //! - `asks.rs`: when the person is asked before anything of this happens.
 //! - `give.rs`: the tool that shares work out.
 //! - `ask.rs`: a thread asks the chat that gave it its job, and what is decided there comes back to it.
-//! - `tell.rs`: the tool with which the main chat tells others of a change.
+//! - `tell.rs`: the tool that tells other conversations of a change.
 //! - `search.rs`: the tool that looks in the other conversations.
 //! - `find.rs`: what was said there and fits a question, also without the tool. `telling.rs`: the words it goes by.
 //! - `bring.rs`: results on their way back, and stopping or going on.
@@ -37,7 +41,7 @@ use std::sync::Arc;
 /// out is nothing it should think of by itself.
 pub(crate) const ABOUT: &str = "threads or agents that do parts of the work in conversations of their own";
 
-/// A thread this far below the first chat does its work itself.
+/// A chat that so many others wait for, each for the next, does its work itself.
 const DEEPEST: usize = 3;
 
 /// A job that is to be shared out again says so with one of these. They are the same in most languages.
@@ -46,14 +50,19 @@ const AGAIN: [&str; 2] = ["thread", "agent"];
 /// Giving work to other chats of the project. A job was cut to size already, so it is done right there, unless it says
 /// otherwise: small models read "use threads" in what the person asked for, and would start them in every thread.
 pub(crate) fn offered(all: &Answers, chat: &Chat, model: &Model, effort: &str, history: &[Message]) -> Result<Tools> {
-    if chat.project_id.is_none() || !model.tools || !chat.main && all.store.depth(&chat.id)? >= DEEPEST {
+    if chat.project_id.is_none() || !model.tools || all.store.depth(&chat.id)? >= DEEPEST {
         return Ok(vec![]);
     }
-    let asked = history.iter().rfind(|m| m.is_from_person() || m.written_by.as_deref() == Some(JOB));
-    if asked.is_some_and(|m| !m.is_from_person() && !AGAIN.iter().any(|w| m.body.to_lowercase().contains(w))) {
+    let job = on_job(history);
+    if job.is_some_and(|m| !AGAIN.iter().any(|w| m.body.to_lowercase().contains(w))) {
         return Ok(vec![]);
     }
-    Ok(vec![Arc::new(give::Give { all: all.clone(), chat: chat.clone(), model: model.clone(), effort: effort.into() })])
+    Ok(vec![Arc::new(give::Give { all: all.clone(), chat: chat.clone(), model: model.clone(), effort: effort.into(), on_job: job.is_some() })])
+}
+
+/// The job this chat is on. None when the person was the last one to ask for something.
+fn on_job(history: &[Message]) -> Option<&Message> {
+    history.iter().rfind(|m| m.is_from_person() || m.written_by.as_deref() == Some(JOB)).filter(|m| !m.is_from_person())
 }
 
 /// Looking in the other chats of the project, as soon as there is one. Every chat in it gets this at once, also one
@@ -67,12 +76,12 @@ pub(crate) fn searching(all: &Answers, chat: &Chat, model: &Model) -> Result<Too
     Ok(vec![Arc::new(search::Search { all: all.clone(), project: project.clone(), chat: chat.id.clone(), cloud })])
 }
 
-/// Telling the other chats of the project something, for its main chat. Between any two of them it would be hard to
-/// follow, and they could keep each other going.
-pub(crate) fn telling(all: &Answers, chat: &Chat, model: &Model) -> Result<Tools> {
-    let Some(project) = chat.project_id.as_ref().filter(|_| model.tools && chat.main) else { return Ok(vec![]) };
+/// Telling the other chats of the project something. One that is on a job has its answer for that, and the chat that
+/// gets it can tell the others.
+pub(crate) fn telling(all: &Answers, chat: &Chat, model: &Model, history: &[Message]) -> Result<Tools> {
+    let Some(project) = chat.project_id.as_ref().filter(|_| model.tools && on_job(history).is_none()) else { return Ok(vec![]) };
     let cloud = model.place == Place::Cloud;
-    if all.store.threads(project, &chat.id, cloud)?.is_empty() {
+    if all.store.conversations(project, &chat.id, cloud)?.is_empty() {
         return Ok(vec![]);
     }
     Ok(vec![Arc::new(tell::Tell { all: all.clone(), project: project.clone(), chat: chat.id.clone(), cloud })])

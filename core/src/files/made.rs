@@ -13,7 +13,7 @@ use crate::inside::Back;
 use crate::models::{Model, Place};
 use crate::problem::Result;
 use crate::store::{Act, Chat, Copy, Store};
-use crate::threads::{speaks_of, told};
+use crate::threads::speaks_of;
 use crate::tools::{At, Outcome};
 use serde_json::{json, Value};
 
@@ -42,8 +42,7 @@ pub(super) async fn in_project(all: &Answers, chat: &Chat, project: &str, cloud:
         }
         // many are only called "Flowchart", and two chats that do the same kind of work choose the same names
         if c.chat_id != chat.id && (!c.named || names.iter().filter(|n| **n == plain(&c.name)).count() > 1) {
-            let from = all.store.chat(&c.chat_id)?;
-            c.name = format!("{} ({})", c.name, told::name(&from.title, from.main));
+            c.name = format!("{} ({})", c.name, all.store.chat(&c.chat_id)?.title);
         }
         out.push(c);
     }

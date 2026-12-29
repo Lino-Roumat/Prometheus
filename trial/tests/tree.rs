@@ -21,7 +21,7 @@ async fn a_thread_shares_out_its_own_job() {
     g.answer(&one, json!({ "yes": true })).await;
     g.t.until(&one, |m, _| m["state"] == "done").await;
 
-    // the thread puts its scenes together, and only then the main chat hears of it, once
+    // the thread puts its scenes together, and only then the chat above hears of it, once
     let all = g.answered(&main, 2).await;
     let act = g.t.chat(&one).await["messages"].as_array().unwrap().clone();
     assert_eq!((act.len(), &act[2]["writtenBy"], act[2]["brings"].as_array().unwrap().len()), (4, &json!("results"), 2));
@@ -31,7 +31,7 @@ async fn a_thread_shares_out_its_own_job() {
     assert!(all[3]["body"].as_str().unwrap().contains("Now answer what I asked for before"));
     let storm = g.thread("Storm").await;
     assert_eq!((&storm["parent"], &g.thread("Act one").await["waits"]), (&json!(one), &json!(false)));
-    // the scene also hears what the person said in the main chat
+    // the scene also hears what the person said at the top
     let told = g.t.world.state.questions("strata").iter().map(|q| q["messages"].to_string()).find(|q| q.contains("Waves hit the tower.") && q.contains("This chat is a thread")).unwrap();
     assert!(told.contains("<said>"), "{told}");
 }

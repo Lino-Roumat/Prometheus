@@ -52,13 +52,6 @@ struct SeeChange {
     path: String,
 }
 
-/// The main chat of a project becomes a thread with this name.
-#[derive(Deserialize)]
-struct EndMain {
-    id: String,
-    title: String,
-}
-
 #[derive(Deserialize)]
 struct ProjectFile {
     id: String,
@@ -182,10 +175,6 @@ impl App {
             "delete_project" => {
                 self.answers.delete_project(&given::<Id>(args)?.id).await?;
                 Ok(Value::Null)
-            }
-            "end_main" => {
-                let e: EndMain = given(args)?;
-                answer(store.end_main(&e.id, &e.title)?)
             }
             "forget_folder" => self.move_to(&given::<Id>(args)?.id, None),
             "undo_changes" => {

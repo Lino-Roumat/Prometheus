@@ -5,7 +5,7 @@ import type { Chat, OpenChat } from '../types'
 import { canOpenBeside, closeBeside, openBeside, turnTo } from './state'
 
 vi.mock('../host', () => ({ call: vi.fn(), asProblem: (e: unknown) => e }))
-const chat = (id: string, more: Partial<Chat> = {}) => ({ id, main: false, projectId: null, ...more }) as Chat
+const chat = (id: string, more: Partial<Chat> = {}) => ({ id, projectId: null, ...more }) as Chat
 const open = (id: string): OpenChat => ({ chat: get().chats.find((c) => c.id === id) ?? chat(id), messages: [], running: null, versions: [] })
 const ids = () => onScreen().map((o) => o.chat.id)
 const inUse = () => get().open?.chat.id
@@ -13,7 +13,7 @@ const inUse = () => get().open?.chat.id
 beforeEach(() => {
   vi.mocked(call).mockImplementation(((_: string, { id }: { id: string }) => Promise.resolve(open(id))) as typeof call)
   goTo('home')
-  set({ split: [], chats: [chat('main', { main: true, projectId: 'p' }), chat('act', { projectId: 'p' }), ...['a', 'b', 'c', 'd'].map((id) => chat(id))] })
+  set({ split: [], chats: [chat('plan', { projectId: 'p' }), chat('act', { projectId: 'p' }), ...['a', 'b', 'c', 'd'].map((id) => chat(id))] })
 })
 
 test('a chat opens to the right of the one in use, and three are the most', async () => {
@@ -58,13 +58,8 @@ test('a split screen waits while the person looks at a page', async () => {
   expect(ids()).toEqual(['c'])
 })
 
-test('from the page of a project a thread opens beside its main chat', async () => {
+test('on the page of a project nothing is open yet, so there is nothing to open one beside', async () => {
   show(open('a'))
-  await openBeside('main')
-  await openBeside('b')
   openProject('p')
-  expect(canOpenBeside(get(), chat('main', { main: true, projectId: 'p' }))).toBe(false)
-  expect(canOpenBeside(get(), chat('act', { projectId: 'p' }))).toBe(true)
-  await openBeside('act')
-  expect([ids(), inUse(), get().view]).toEqual([['main', 'act'], 'act', 'chat'])
+  expect(canOpenBeside(get(), chat('act', { projectId: 'p' }))).toBe(false)
 })

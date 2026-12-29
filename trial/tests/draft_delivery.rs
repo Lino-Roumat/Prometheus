@@ -19,26 +19,27 @@ async fn edits_between_commit_and_reply_survive_reopening_the_database() {
 }
 
 #[tokio::test]
-async fn main_side_home_and_chat_drafts_are_private_and_follow_deletion() {
+async fn home_project_and_chat_drafts_are_private_and_follow_deletion() {
     let mut t = Trial::new(&["strata"]).await;
     let project = t.call("save_project", json!({"name":"Boat"})).await;
     let p = project["id"].as_str().unwrap();
     let side = format!("new:{p}");
+    // until 1.42 the page of a project had a box for its main chat, and its words are under the project
     let opened = t.call("ask", json!({"model":QWEN,"effort":"off","text":"hello","projectId":p})).await;
     let id = opened["chat"]["id"].as_str().unwrap();
     t.done(id).await;
-    let changes = json!({"new":{"words":"  private draft\n"},(p):{"words":"main"},(&side):{"words":"side"},(id):{"words":"next"}});
+    let changes = json!({"new":{"words":"  private draft\n"},(p):{"words":"old"},(&side):{"words":"side"},(id):{"words":"next"}});
     t.call("save_drafts", changes.clone()).await;
     assert!(!t.call("start", json!({})).await.to_string().contains("private draft"));
     assert!(t.try_call("save_drafts", json!({"new":{"words":"bad","files":["path"]}})).await.is_err());
     t.app.close().await;
     t.app = open(t.folder.path(), &t.world, &t.events);
     assert_eq!(t.call("recover_drafts", json!({"desktop":true})).await["words"],
-        json!({"new":"  private draft\n",(p):"main",(&side):"side",(id):"next"}));
+        json!({"new":"  private draft\n",(&side):"old\n\nside",(id):"next"}));
     t.call("delete_chat", json!({"id":id})).await;
     let recovered = t.call("recover_drafts", json!({"desktop":true})).await;
     assert!(recovered["words"].get(id).is_none());
-    assert_eq!(recovered["words"][p], "main");
+    assert_eq!(recovered["words"][&side], "old\n\nside");
     t.call("delete_project", json!({"id":p})).await;
     t.call("save_drafts", changes).await; // a delayed write from before deletion
     assert_eq!(t.call("recover_drafts", json!({"desktop":true})).await["words"], json!({"new":"  private draft\n"}));

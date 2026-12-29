@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 const KINDS: [&str; 9] = ["conversation", "project", "creation", "skill", "memory", "setting", "model", "connector", "update"];
-const FIELDS: [&str; 19] = ["name", "pinned", "project", "model", "effort", "web_search", "about", "instructions", "add_to_instructions", "icon", "colour", "main_conversation", "text", "favourite", "in_list", "connected", "running", "on", "by_itself"];
+const FIELDS: [&str; 18] = ["name", "pinned", "project", "model", "effort", "web_search", "about", "instructions", "add_to_instructions", "icon", "colour", "text", "favourite", "in_list", "connected", "running", "on", "by_itself"];
 const ICONS: [&str; 16] = ["cube", "code", "speech", "case", "star", "heart", "leaf", "music", "rocket", "pad", "chart", "camera", "bulb", "cup", "flask", "globe"];
 const COLOURS: [&str; 6] = ["red", "amber", "green", "blue", "violet", "grey"];
 const EFFORTS: [&str; 7] = ["off", "on", "low", "medium", "high", "xhigh", "max"];
@@ -73,8 +73,7 @@ fn to_project(p: &Project, a: &Asked<'_>) -> Result<ProjectChange, String> {
         "pinned" => change.pinned = Some(switch(a.to)?),
         "icon" => change.icon = Some(choice(a.to, &ICONS)?),
         "colour" => change.colour = Some(choice(a.to, &COLOURS)?),
-        "main_conversation" => {}
-        _ => return Err(wrong_field("project", "name, about, instructions, add_to_instructions, pinned, icon, colour or main_conversation")),
+        _ => return Err(wrong_field("project", "name, about, instructions, add_to_instructions, pinned, icon or colour")),
     }
     Ok(change)
 }
@@ -99,12 +98,10 @@ impl Change {
         let read = async {
             match a.field {
                 "name" if readable.is_empty() => return Err("Give the new name in \"to\".".to_string()),
-                "name" if chat.main => return Err("The main conversation has the name of its project. Change that one.".into()),
                 "name" => change.title = Some(readable.clone()),
                 "pinned" => change.pinned = Some(switch(a.to)?),
                 "web_search" => change.web = Some(switch(a.to)?),
                 "effort" => change.effort = Some(choice(a.to, &EFFORTS)?),
-                "project" if chat.main => return Err("The main conversation stays in its project.".into()),
                 "project" => {
                     let none = ["", "none", "no project"].contains(&plain(&readable).as_str());
                     let p = if none { None } else { Some(me.project(&readable)?) };
@@ -162,12 +159,6 @@ impl Change {
             };
         }
         let save = || {
-            if a.field == "main_conversation" {
-                let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
-                store.end_main(&p.id, &format!("Main chat until {} {}", now.day(), now.month()))?;
-                let shown = with(a.shown, json!({ "names": [p.name], "go": { "project": p.id } }));
-                return Ok(("The next question on the project's page begins a new main conversation. The old one stays in the project.".into(), shown));
-            }
             let before = project_as(&p, &change);
             let now = project_as(&store.change_project(&p.id, &change)?, &change);
             if before == now {
@@ -350,7 +341,7 @@ impl Tool for Change {
             inputs: json!({ "type": "object", "properties": {
                 "what": { "type": "string", "enum": KINDS },
                 "name": { "type": "string", "description": "Which one. Leave out for this conversation or its project. setting: its name, such as theme, text_size or memory. memory: the fact as it is. update: leave out." },
-                "field": { "type": "string", "enum": FIELDS, "description": "What to change of it. Leave out for a setting. conversation: name, pinned, project, model, effort, web_search. project: name, pinned, about, instructions, add_to_instructions, icon, colour, main_conversation. memory: text. skill: on, by_itself. model: favourite, name, in_list. connector, such as GitHub: connected, running." },
+                "field": { "type": "string", "enum": FIELDS, "description": "What to change of it. Leave out for a setting. conversation: name, pinned, project, model, effort, web_search. project: name, pinned, about, instructions, add_to_instructions, icon, colour. memory: text. skill: on, by_itself. model: favourite, name, in_list. connector, such as GitHub: connected, running." },
                 "to": { "type": "string", "description": "The new value, such as dark, true or a name. project: \"none\" takes a conversation out of it. update: newest." }
             }, "required": ["what", "to"] }),
         }

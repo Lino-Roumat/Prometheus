@@ -23,9 +23,7 @@ pub struct Search {
 impl Search {
     /// The conversations it can read, the first one made first.
     fn others(&self) -> Result<Vec<Chat>> {
-        let mut all = self.all.store.conversations(&self.project, &self.chat, self.cloud)?;
-        all.iter_mut().filter(|c| c.main).for_each(|c| c.title = told::MAIN.into());
-        Ok(all)
+        self.all.store.conversations(&self.project, &self.chat, self.cloud)
     }
 
     /// How far it is, for the model.
@@ -71,7 +69,7 @@ impl Search {
             let scope = Scope { project: &self.project, but: &self.chat, online: self.cloud };
             let found = find::asked(&self.all.store, &scope, words, one.as_ref().map(|c| c.id.as_str()))?;
             if !found.is_empty() {
-                let mut names: Vec<&str> = found.iter().map(|p| told::name(&p.said.title, p.said.main)).collect();
+                let mut names: Vec<&str> = found.iter().map(|p| p.said.title.as_str()).collect();
                 names.dedup();
                 let shown = match &one {
                     Some(c) => json!({ "words": words, "name": c.title, "chat": c.id }),

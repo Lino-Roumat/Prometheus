@@ -8,6 +8,7 @@ import { openChat, reach, show, useApp } from '../store'
 import { text } from '../text'
 import type { Message } from '../types'
 import { Icon } from '../ui/Icon'
+import { giverOf } from './state'
 import './threads.css'
 
 const t = text.threads.between
@@ -52,7 +53,7 @@ export function Closed({ line, why, all = [], children }: { line: string; why: s
   )
 }
 
-const nameOf = (main: boolean, title: string) => (main ? t.main : t.named(title))
+const nameOf = (title: string | undefined) => (title ? t.named(title) : t.other)
 
 /** Threads that could not go on by themselves. The answer below decides for them. */
 export function Wondering({ m }: { m: Message }) {
@@ -65,7 +66,7 @@ export function Wondering({ m }: { m: Message }) {
 export function Decided({ m }: { m: Message }) {
   const by = m.brings[0]
   const above = useApp((s) => s.chats.find((c) => c.id === by?.thread))
-  const who = nameOf(above?.main ?? true, above?.title ?? by?.name ?? '')
+  const who = nameOf(above?.title ?? by?.name)
   if (!m.body) return <Closed line={t.nobody} why={t.nobodyWhy} />
   return <Closed line={t.decided(who)} why={t.decidedWhy} all={[{ key: m.id, who: t.answeredHere(who), words: m.body, chat: by?.thread ?? '' }]} />
 }
@@ -73,18 +74,18 @@ export function Decided({ m }: { m: Message }) {
 /** What this chat was told since its last question. */
 export function Told({ m }: { m: Message }) {
   if (!m.told.length) return null
-  const all = m.told.map((x) => ({ key: x.messageId + x.words, who: t.toldHere(nameOf(x.main, x.title)), words: x.words, chat: x.chatId }))
-  const [first, ...others] = [...new Set(m.told.map((x) => nameOf(x.main, x.title)))]
+  const all = m.told.map((x) => ({ key: x.messageId + x.words, who: t.toldHere(nameOf(x.title)), words: x.words, chat: x.chatId }))
+  const [first, ...others] = [...new Set(m.told.map((x) => nameOf(x.title)))]
   return <Closed line={t.told(others.length ? null : first!)} why={t.toldWhy} all={all} />
 }
 
 /** An answer that ended with a question to the chat above. */
 export function Asked({ m, last }: { m: Message; last: boolean }) {
-  const above = useApp((s) => s.chats.find((c) => c.id === s.chats.find((x) => x.id === m.chatId)?.parent))
+  const above = useApp((s) => giverOf(s, m))
   const waits = useApp((s) => !!s.chats.find((c) => c.id === m.chatId)?.asks) && last
   const all = m.steps.filter((s) => s.tool === 'ask_coordinator' && s.state === 'done')
   if (!all.length) return null
-  const who = nameOf(above?.main ?? true, above?.title ?? '')
+  const who = nameOf(above?.title)
   return (
     <Closed
       line={waits ? t.askedWaits(who) : t.asked(who)} why={waits ? t.askedWaitsWhy : t.askedWhy}
@@ -106,7 +107,7 @@ export function Found({ m }: { m: Message }) {
   const there = m.found.filter((f) => chats.some((c) => c.id === f.chatId))
   if (!there.length) return null
   const all = there.map((f, n) => {
-    const name = nameOf(f.main, chats.find((c) => c.id === f.chatId)!.title)
+    const name = t.named(chats.find((c) => c.id === f.chatId)!.title)
     return {
       key: `${f.messageId} ${n}`, who: f.byPerson ? t.youIn(name) : t.answerIn(name), words: f.excerpt.trim(), chat: f.chatId,
       onOpen: () => void reach(f.chatId, (open) => show(open, { ...f, query: '' })),

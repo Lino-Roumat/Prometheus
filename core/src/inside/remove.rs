@@ -79,9 +79,7 @@ impl Remove {
         };
         match what {
             "conversation" => {
-                let say = |c: Chat| {
-                    if c.main { Err(format!("\"{}\" is the main conversation of a project, which stays with it.", c.title)) } else { Ok(Line { about: json!({ "at": c.updated_at }), id: c.id, name: c.title }) }
-                };
+                let say = |c: Chat| Ok(Line { about: json!({ "at": c.updated_at }), id: c.id, name: c.title });
                 for n in &wanted {
                     match me.chat(n) {
                         // nobody looks over it, so a name that is only close isn't enough

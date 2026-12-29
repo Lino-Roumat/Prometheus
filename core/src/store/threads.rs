@@ -1,5 +1,5 @@
-//! What the chats of a project are to each other: its main chat, the jobs that chats gave to threads, and
-//! chats that were branched off from others.
+//! What the chats of a project are to each other: the jobs that chats gave to threads, and chats that were branched
+//! off from others.
 
 use super::{chats, messages, new_id, now, search, skills, Chat, Message, State, Store};
 use crate::problem::{Problem, Result};
@@ -34,29 +34,15 @@ pub(super) fn set_brought(db: &Connection, giver: &str, brings: &[Brought]) -> R
     Ok(())
 }
 
+/// The chat that gave this job. A branch has a copy of the question.
+pub(super) fn given_by(db: &Connection, question: &str) -> Result<Option<String>> {
+    let sql = "SELECT main_id FROM jobs WHERE question = (SELECT coalesce(copy_of, id) FROM messages WHERE id = ?1)";
+    Ok(db.prepare_cached(sql)?.query_row([question], |r| r.get(0)).optional()?)
+}
+
 impl Store {
-    pub fn main_chat(&self, project: &str) -> Result<Option<String>> {
-        Ok(self.db().query_row("SELECT id FROM chats WHERE project_id = ?1 AND main = 1", [project], |r| r.get(0)).optional()?)
-    }
-
-    /// The main chat becomes a thread like the others, so that the next question begins a new one.
-    /// `title` tells it from that.
-    pub fn end_main(&self, project: &str, title: &str) -> Result<()> {
-        let Some(id) = self.main_chat(project)? else { return Ok(()) };
-        let mut db = self.db();
-        let tx = db.transaction()?;
-        tx.execute("UPDATE chats SET main = 0, title = ?2 WHERE id = ?1", params![id, title])?;
-        search::index_title(&tx, &id, title)?;
-        Ok(tx.commit()?)
-    }
-
-    /// The other chats of a project, the first one made first. Its main chat is not one of them.
-    pub fn threads(&self, project: &str, but: &str, online: bool) -> Result<Vec<Chat>> {
-        Ok(self.conversations(project, but, online)?.into_iter().filter(|c| !c.main).collect())
-    }
-
-    /// The same with its main chat. Those that were put away are not among them, and neither are those that a local
-    /// model wrote in when it is for a model online.
+    /// The other chats of a project, the first one made first. Those that were put away are not among them, and neither
+    /// are those that a local model wrote in when it is for a model online.
     pub fn conversations(&self, project: &str, but: &str, online: bool) -> Result<Vec<Chat>> {
         let db = self.db();
         let mut q = db.prepare(&format!("SELECT {} FROM chats WHERE project_id = ?1 AND archived = 0 AND id <> ?2
@@ -65,8 +51,13 @@ impl Store {
         Ok(all)
     }
 
-    pub fn add_job(&self, giver: &str, thread: &str) -> Result<()> {
-        self.db().execute("INSERT INTO jobs (id, main_id, thread_id, created_at) VALUES (?1, ?2, ?3, ?4)", params![new_id(), giver, thread, now()])?;
+    /// The thread gets this job and works on it in `answer`. When it has nothing else in it, it began with that.
+    pub fn add_job(&self, giver: &str, thread: &str, answer: &str) -> Result<()> {
+        self.db().execute(
+            "INSERT INTO jobs (id, main_id, thread_id, created_at, question, began)
+             SELECT ?1, ?2, ?3, ?4, q.id, q.parent_id IS NULL FROM messages a JOIN messages q ON q.id = a.parent_id WHERE a.id = ?5",
+            params![new_id(), giver, thread, now(), answer],
+        )?;
         Ok(())
     }
 
@@ -124,22 +115,32 @@ impl Store {
         Ok(all)
     }
 
-    /// How many chats are above this one, each of which gave a job to the next.
+    /// How many chats wait for this one, each for the next.
     pub fn depth(&self, thread: &str) -> Result<usize> {
         let sql = "WITH RECURSIVE up (id, n) AS (
                      SELECT ?1, 0
-                     UNION SELECT (SELECT main_id FROM jobs WHERE thread_id = up.id ORDER BY rowid LIMIT 1), n + 1 FROM up WHERE up.id IS NOT NULL AND n < 20)
-                   SELECT max(n) - 1 FROM up";
+                     UNION SELECT j.main_id, n + 1 FROM up JOIN jobs j ON j.thread_id = up.id WHERE j.brought = 0 AND n < 20)
+                   SELECT max(n) FROM up";
         Ok(self.db().query_row(sql, [thread], |r| r.get::<_, i64>(0))? as usize)
     }
 
     /// Nobody waits for this thread any more, and what it gave out goes to the chat it had its own job from.
     pub(super) fn forget_jobs(tx: &Connection, thread: &str) -> Result<()> {
-        let parent: Option<String> = tx.query_row("SELECT main_id FROM jobs WHERE thread_id = ?1 ORDER BY rowid LIMIT 1", [thread], |r| r.get(0)).optional()?;
+        let parent: Option<String> = tx.query_row("SELECT main_id FROM jobs WHERE thread_id = ?1 AND began = 1", [thread], |r| r.get(0)).optional()?;
+        tx.execute("DELETE FROM jobs WHERE thread_id = ?1", [thread])?;
         if let Some(parent) = parent {
             tx.execute("UPDATE jobs SET main_id = ?2 WHERE main_id = ?1", [thread, &parent])?;
+            // it may have given that one something to do as well, and no chat waits for itself
+            tx.execute("DELETE FROM jobs WHERE main_id = thread_id", [])?;
+            tx.execute(
+                "UPDATE jobs SET brought = 1 WHERE main_id = ?1 AND brought = 0 AND ?1 IN (
+                   WITH RECURSIVE below (thread) AS (
+                     SELECT j.thread_id FROM jobs j WHERE j.main_id = jobs.thread_id AND j.brought = 0
+                     UNION SELECT j.thread_id FROM jobs j JOIN below ON j.main_id = below.thread WHERE j.brought = 0)
+                   SELECT thread FROM below)",
+                [&parent],
+            )?;
         }
-        tx.execute("DELETE FROM jobs WHERE thread_id = ?1", [thread])?;
         Ok(())
     }
 
