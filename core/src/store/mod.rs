@@ -9,6 +9,7 @@ mod files;
 mod found;
 mod gone;
 mod links;
+mod made;
 mod memory;
 mod messages;
 mod notes;
@@ -49,7 +50,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Each entry upgrades the data by one version. Only ever add to the end.
-const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.sql"), include_str!("memory.sql"), include_str!("steps.sql"), include_str!("web.sql"), include_str!("agent.sql"), include_str!("github.sql"), include_str!("usage.sql"), include_str!("creations.sql"), include_str!("threads.sql"), include_str!("archive.sql"), include_str!("files.sql"), include_str!("links.sql"), include_str!("skills.sql"), include_str!("allows.sql"), include_str!("found.sql"), include_str!("notes.sql"), include_str!("shots.sql"), include_str!("catalog.sql"), include_str!("equal.sql")];
+const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.sql"), include_str!("memory.sql"), include_str!("steps.sql"), include_str!("web.sql"), include_str!("agent.sql"), include_str!("github.sql"), include_str!("usage.sql"), include_str!("creations.sql"), include_str!("threads.sql"), include_str!("archive.sql"), include_str!("files.sql"), include_str!("links.sql"), include_str!("skills.sql"), include_str!("allows.sql"), include_str!("found.sql"), include_str!("notes.sql"), include_str!("shots.sql"), include_str!("catalog.sql"), include_str!("made_files.sql"), include_str!("equal.sql")];
 
 /// Settings the app keeps for itself, such as the models last seen in a closed app.
 pub const PRIVATE: &str = "seen:";
@@ -185,6 +186,7 @@ fn validate(db: &Connection) -> Result<()> {
         "SELECT chat_id, message_id, words, urgent, heard FROM notes",
         "SELECT id, message_id, data FROM shots",
         "SELECT catalog_ids.source, catalog.body, document_text.id FROM catalog_ids, catalog, document_text",
+        "SELECT file_id, chat_id, local, deleted FROM made_files",
         "SELECT question, began FROM jobs",
     ];
     for sql in required.iter().take(have as usize) {

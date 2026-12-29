@@ -119,7 +119,7 @@ const said: Record<string, Say> = {
   git_trouble: () => 'Something went wrong with the project’s copy of the repository.',
   // what a model did in Prometheus
   undo_late: () => 'This was changed or used again since, so taking it back would undo that too. Change it yourself where it is.',
-  no_screen: () => 'The creations could not be read just now.',
+  no_screen: () => 'The crafts could not be read just now.',
   // skills
   skill_off: (name) => `/${name} is turned off. Turn it on on the Skills page.`,
   skill_stays: (name) => `/${name} was written by a model on this PC and stays here. To let online models use it, open it on the Skills page.`,

@@ -22,6 +22,8 @@ export interface State extends Pick<Start, 'chats' | 'projects' | 'skills' | 'se
   projectId: string | null
   /** The file that is open in the place of the project's page. */
   fileId: string | null
+  /** It was opened from the page of creations, so that is where "back" leads. */
+  fromCreations: boolean
   busy: string[]
   /** The ones of these that wait for their turn. */
   waiting: string[]
@@ -59,7 +61,7 @@ export interface State extends Pick<Start, 'chats' | 'projects' | 'skills' | 'se
 }
 
 let state: State = {
-  ready: false, stuck: null, view: 'home', chats: [], projects: [], skills: [], projectId: null, fileId: null, busy: [], waiting: [], asking: [], opening: false, open: null, split: [], sources: null, settings: withOwn({}), favourites: [],
+  ready: false, stuck: null, view: 'home', chats: [], projects: [], skills: [], projectId: null, fileId: null, fromCreations: false, busy: [], waiting: [], asking: [], opening: false, open: null, split: [], sources: null, settings: withOwn({}), favourites: [],
   presets: [], version: '', apps: {}, notice: null, putAway: null, newModel: null, newEffort: null, newWeb: null, justSaved: null, programs: null, github: null, downloads: {}, update: { state: 'idle', went: null }, away: false, welcome: false,
 }
 const watchers = new Set<() => void>()
@@ -366,13 +368,13 @@ export async function openChat(id: string) {
 
 export function goTo(view: Exclude<View, 'chat' | 'project'>) {
   navigation++
-  set({ view, opening: false, hit: undefined, open: null, projectId: null, fileId: null, newModel: null, newEffort: null, newWeb: null })
+  set({ view, opening: false, hit: undefined, open: null, projectId: null, fileId: null, fromCreations: false, newModel: null, newEffort: null, newWeb: null })
   if (view === 'settings') void lookForModels()
 }
 
-export function openProject(id: string, file: string | null = null) {
+export function openProject(id: string, file: string | null = null, fromCreations = false) {
   goTo('projects')
-  set({ view: 'project', projectId: id, fileId: file })
+  set({ view: 'project', projectId: id, fileId: file, fromCreations })
 }
 
 // ---- models

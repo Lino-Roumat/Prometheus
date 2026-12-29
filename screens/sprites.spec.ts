@@ -28,7 +28,7 @@ const pixels = (page: Page, name: string, spots: [number, number][]) =>
 
 test('the enemies become skeletons, and the hero gets a hat drawn by hand', async ({ page, open }) => {
   await open('')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Creations' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
   await page.getByRole('button', { name: 'Make a game' }).click()
   await page.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Seen from above' }).click()
   await expect(inside(page).getByRole('button', { name: 'Start', exact: true })).toBeVisible()

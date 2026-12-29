@@ -25,7 +25,7 @@ const heardInside = (page: Page) => inside(page).locator('body').evaluate(() => 
 test('a jump gets another sound, changed by ear, and the game plays it', async ({ page, open }) => {
   await listen(page)
   await open('')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Creations' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
   await page.getByRole('button', { name: 'Make a game' }).click()
   await page.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Jumping game' }).click()
   const start = inside(page).getByRole('button', { name: 'Start', exact: true })

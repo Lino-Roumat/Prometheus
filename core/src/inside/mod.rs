@@ -33,14 +33,14 @@ use crate::tools::{At, Outcome, Tools};
 use names::{one_of, plain};
 use serde_json::{json, Value};
 use std::collections::HashSet;
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::Arc;
 
 /// Said once for all four, where the model learns how to answer. Try any change on a real small model.
-const HINT: &str = "The person talks to you in Prometheus, an app on their PC that holds their conversations, projects, creations, skills, memory, settings, models and connectors. When they ask for something in the app itself, such as a new project, another theme, or tidying up old conversations, do it with the _prometheus tools instead of explaining how. Use these only for that. What can be taken back is done at once: say in one short sentence what you did.";
+const HINT: &str = "The person talks to you in Prometheus, an app on their PC that holds their conversations, projects, crafts, skills, memory, settings, models and connectors. Crafts are the pages, documents and code files you write in your answers. They are kept by themselves. Project files are what the person adds to a project, or asks you to save there. When they ask for something in the app itself, such as a new project, another theme, or tidying up old conversations, do it with the _prometheus tools instead of explaining how. Use these only for that. What can be taken back is done at once: say in one short sentence what you did.";
 
 /// When a model that works in a folder needs them.
-pub(crate) const ABOUT: &str = "the app you are in: its conversations, projects, creations, skills, memory, settings, models and theme";
+pub(crate) const ABOUT: &str = "the app you are in: its conversations, projects, crafts, skills, memory, settings, models and theme";
 
 /// How the names of all four end.
 pub(crate) const NAMED: &str = "_prometheus";
@@ -57,6 +57,8 @@ struct Inside {
     effort: String,
     /// The conversations this answer began.
     begun: AtomicUsize,
+    /// It was told once that nobody asked for this file in a project.
+    doubted: AtomicBool,
 }
 
 /// None for work that a model gave out: only the person says what happens to their app.
@@ -66,7 +68,7 @@ pub(crate) fn offered(all: &Answers, chat: &Chat, model: &Model, effort: &str, a
     if !model.tools || asked.is_none_or(|q| [Some(JOB), Some(ASKED), Some(QUESTIONS), Some(REPLY)].contains(&q.written_by.as_deref())) {
         return Ok(vec![]);
     }
-    let me = Arc::new(Inside { all: all.clone(), chat: chat.id.clone(), project: chat.project_id.clone(), model: model.clone(), effort: effort.into(), begun: AtomicUsize::default() });
+    let me = Arc::new(Inside { all: all.clone(), chat: chat.id.clone(), project: chat.project_id.clone(), model: model.clone(), effort: effort.into(), begun: AtomicUsize::default(), doubted: AtomicBool::default() });
     Ok(vec![Arc::new(look::Look(me.clone())), Arc::new(add::Add(me.clone())), Arc::new(change::Change(me.clone())), Arc::new(remove::Remove(me))])
 }
 
@@ -91,6 +93,8 @@ fn kind(inputs: &Value, known: &[&'static str]) -> Option<&'static str> {
         "chat" | "thread" => "conversation",
         "fact" | "memorie" => "memory",
         "app" | "service" => "connector",
+        // "crafts" is what they are called now
+        "creation" | "artifact" | "artefact" => "craft",
         "prometheu" | "version" => "update",
         _ => return known.iter().find(same).copied(),
     };
@@ -170,8 +174,9 @@ impl Inside {
     /// What models made in the conversations this model may know of.
     async fn creations(&self, chats: &[Chat]) -> std::result::Result<Vec<creations::Creation>, String> {
         let all = self.all.creations.ask(&self.all.tell, creations::PATIENCE, |ask| Event::Creations { ask, project_id: None, whole: None }).await;
-        let mut all = all.ok_or_else(|| "The list of creations could not be read just now. Say so.".to_string())?;
-        all.retain(|c| chats.iter().any(|chat| chat.id == c.chat_id));
+        let mut all = all.ok_or_else(|| "The list of crafts could not be read just now. Say so.".to_string())?;
+        // a project's file outlives the chat it was asked for in, and then nobody can say whether that one stays here
+        all.retain(|c| chats.iter().any(|chat| chat.id == c.chat_id) || c.chat_id.is_empty() && !self.cloud());
         Ok(all)
     }
 

@@ -12,7 +12,7 @@ async function make(page: Page, text: string) {
   await expect(answers).toHaveCount(before + 1)
   await expect(answers.last().getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 15_000 })
 }
-const toPage = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Creations' }).click()
+const toPage = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
 
 for (const [name, text] of Object.entries(PAGES)) {
   test(`what a page counts on is there without internet: ${name}`, async ({ page, open }) => {
@@ -95,16 +95,23 @@ test('all creations on one page', async ({ page, open }) => {
   await page.getByRole('button', { name: 'New chat' }).click()
   await expect(answer(page)).toHaveCount(0)
   await make(page, DIAGRAM.replace('graph TD', '---\ntitle: Rain\n---\ngraph TD'))
+  // code without a name is only an example
+  await make(page, `\`\`\`js\n${'x()\n'.repeat(20)}\`\`\``)
   await make(page, '```glsl water.glsl\nfloat a;\nfloat b;\n```')
   await toPage(page)
   const cells = page.getByRole('listitem')
+  await expect(cells).toHaveText([/^water\.glsl.*Code/, /^Rain.*Diagram/, /^Bars.*App/])
+  await page.getByRole('button', { name: 'Code', exact: true }).click()
+  await expect(cells).toHaveText([/^water\.glsl/])
+  await page.getByRole('button', { name: 'Options for water.glsl' }).click()
+  await page.getByRole('button', { name: 'Archive', exact: true }).click()
   await expect(cells).toHaveText([/^Rain.*Diagram/, /^Bars.*App/])
   await page.getByRole('button', { name: 'Diagrams' }).click()
   await expect(cells).toHaveText([/^Rain/])
   await page.getByRole('button', { name: 'All', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Find a creation' }).fill('bar')
+  await page.getByRole('textbox', { name: 'Find a craft' }).fill('bar')
   await expect(cells).toHaveText([/^Bars/])
-  await page.getByRole('textbox', { name: 'Find a creation' }).fill('')
+  await page.getByRole('textbox', { name: 'Find a craft' }).fill('')
 
   await page.getByRole('button', { name: 'Options for Bars' }).click()
   await page.getByRole('button', { name: 'Pin', exact: true }).click()
@@ -112,7 +119,7 @@ test('all creations on one page', async ({ page, open }) => {
   await page.getByRole('button', { name: 'Options for Rain' }).click()
   await page.getByRole('button', { name: 'Archive', exact: true }).click()
   await expect(cells).toHaveCount(1)
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('button', { name: 'Undo' }).last().click()
   await expect(cells).toHaveCount(2)
 
   // it opens large, and leads back
@@ -121,7 +128,7 @@ test('all creations on one page', async ({ page, open }) => {
   await expect(box(page)).toBeHidden()
   await panel(page).getByRole('button', { name: 'Show the chat' }).click()
   await expect(box(page)).toBeVisible()
-  await panel(page).getByRole('button', { name: 'Back to your creations' }).click()
+  await panel(page).getByRole('button', { name: 'Back to your crafts' }).click()
   await expect(cells).toHaveCount(2)
 })
 
@@ -179,7 +186,7 @@ test('the page of a project has what was made in it, and leads there and back', 
   await expect(panel(page)).toHaveCount(1)
   const health = page.locator('.topbar-title').getByRole('button', { name: 'Health' })
   await health.click()
-  const made = page.getByRole('region', { name: 'Creations' })
+  const made = page.getByRole('region', { name: 'Crafts' })
   await expect(made.getByRole('listitem')).toHaveCount(1)
   await expect(made.getByRole('listitem')).toContainText('Softer water waves')
   await made.getByRole('button', { name: 'Habit tracker', exact: true }).click()
@@ -197,4 +204,39 @@ test('the page of a project has what was made in it, and leads there and back', 
   await make(page, HABITS)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Health', exact: true }).click()
   await expect(made.getByRole('listitem')).toHaveCount(1)
+})
+
+test('what a model saves into a project is a craft and a project file', async ({ page, open }) => {
+  await open('strata')
+  const side = page.getByRole('navigation', { name: 'Main' })
+  const save = (more: object) => ask(page, `Use: add_to_prometheus ${JSON.stringify({ what: 'file', project: 'Garden', ...more })}`)
+  await ask(page, 'Use: add_to_prometheus {"what":"project","name":"Garden"}')
+  await expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible()
+  // the same as in the chat is one craft, and another one stands for itself
+  await make(page, '```html Clock\n<!doctype html>\n<p id="now">noon</p>\n```')
+  await save({ name: 'clock.html', text: 'last answer' })
+  await expect(page.getByText('Added a file to Garden')).toHaveCount(1)
+  await save({ name: 'plan.md', text: '# Plan\n\nPlant the tulips.' })
+  await expect(page.getByText('Added a file to Garden')).toHaveCount(2)
+  await toPage(page)
+  const cells = page.getByRole('listitem')
+  await expect(cells).toHaveText([/^plan\.md.*Garden.*Document, Project file/, /^Clock/])
+
+  // it opens where it is kept, and leads back
+  await cells.first().getByRole('button', { name: 'plan.md', exact: true }).click()
+  await expect(page.getByText('Plant the tulips.')).toBeVisible()
+  await page.getByRole('button', { name: 'Back to your crafts' }).click()
+  await expect(cells).toHaveCount(2)
+
+  // the project has both, and says which of its files were made here
+  await side.getByRole('button', { name: 'Projects', exact: true }).click()
+  await page.locator('.project-cells').getByRole('button', { name: /^Garden/ }).first().click()
+  const files = page.getByRole('region', { name: 'Files' })
+  await expect(files.getByRole('listitem')).toHaveText([/clock\.html.*Craft/, /plan\.md.*Craft/])
+  await files.getByRole('button', { name: 'Remove plan.md' }).click()
+  await expect(page.getByRole('dialog')).toContainText('leaves the project, and your crafts too')
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click()
+  await expect(files.getByRole('listitem')).toHaveCount(1)
+  await toPage(page)
+  await expect(cells).toHaveText([/^Clock/])
 })

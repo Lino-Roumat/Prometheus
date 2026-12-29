@@ -258,7 +258,7 @@ try {
     await saved
     page = await reopen(phone)
     await button(page, 'Open the menu').click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Creations', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Crafts', exact: true }).click()
     await button(page, 'Habit tracker').click()
     await main(page.frameLocator('iframe').getByText('1 days')).toBeVisible()
   })

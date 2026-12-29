@@ -14,6 +14,8 @@ export interface FileInfo {
   /** When its words were last changed. Other than before means that there is something new to read. */
   changedAt?: number
   link?: Link
+  /** A model wrote it, so it is a craft too. */
+  made?: boolean
 }
 
 /** What was found in a zip. Of the last two only the names are kept. */

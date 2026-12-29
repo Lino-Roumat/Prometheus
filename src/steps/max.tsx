@@ -48,7 +48,7 @@ const passIcon = (s: Step): IconName => {
   switch (field(s, 'what')) {
     case 'compare': return 'scales'
     case 'open': return 'flask'
-    case 'improve': return 'creations'
+    case 'improve': return 'wand'
     case 'check': return 'eye'
     case 'review': return 'read'
     default: return 'bulb'

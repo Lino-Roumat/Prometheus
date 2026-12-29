@@ -14,7 +14,7 @@ const chip = (page: Page) => page.locator('.composer .chip')
 const PAGE = '```html Harbour\n<!doctype html>\n<title>Harbour</title>\n<h1>The harbour</h1>\n<p>Three boats</p>\n```'
 const change = (old_text: string, new_text: string) => `Use: change_project_file ${JSON.stringify({ name: 'Harbour', old_text, new_text })}`
 
-async function plus(page: Page, what: 'creation' | 'conversation') {
+async function plus(page: Page, what: 'craft' | 'conversation') {
   await page.getByRole('button', { name: 'Add to your message' }).click()
   await page.getByRole('button', { name: `Link a ${what}` }).click()
   return page.getByRole('dialog', { name: `Link a ${what}` })
@@ -67,7 +67,7 @@ test('a conversation opens and changes the page of another one, which shows it a
   await expect(inside(page).getByText('Three boats')).toBeVisible()
   await expect(panel(page).getByRole('button', { name: 'Newer version' })).toHaveCount(0)
   // it is one creation, listed once
-  await side(page).getByRole('button', { name: 'Creations', exact: true }).click()
+  await side(page).getByRole('button', { name: 'Crafts', exact: true }).click()
   await expect(page.locator('.creations').getByRole('button', { name: 'Harbour', exact: true })).toHaveCount(1)
 })
 
@@ -75,10 +75,10 @@ test('a creation is linked from the + in a chat outside of its project', async (
   await open('strata')
   await ship(page)
   await side(page).getByRole('button', { name: 'New chat', exact: true }).click()
-  let list = await plus(page, 'creation')
-  await list.getByRole('textbox', { name: 'Find a creation' }).fill('plane')
+  let list = await plus(page, 'craft')
+  await list.getByRole('textbox', { name: 'Find a craft' }).fill('plane')
   await expect(list).toContainText('Nothing has that name.')
-  await list.getByRole('textbox', { name: 'Find a creation' }).fill('harb')
+  await list.getByRole('textbox', { name: 'Find a craft' }).fill('harb')
   await list.getByRole('button', { name: /^Harbour/ }).click()
   await expect(list).toHaveCount(0)
   await expect(chip(page)).toHaveText('Harbour')
@@ -89,7 +89,7 @@ test('a creation is linked from the + in a chat outside of its project', async (
   await expect(inside(page).getByText('Three boats')).toBeVisible()
 
   // the first one is still as it was
-  list = await plus(page, 'creation')
+  list = await plus(page, 'craft')
   await expect(list.getByRole('button', { name: /^Harbour/ })).toHaveCount(2)
   await list.getByRole('button', { name: /^Harbour ?Page, Ship/ }).click()
   await ask(page, 'hello')

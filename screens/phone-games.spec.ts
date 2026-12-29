@@ -3,7 +3,7 @@ import { expect } from './run'
 
 test('a phone begins a game, plays it by touch, and keeps its numbers', async ({ add }) => {
   const { phone } = await add('strata')
-  await menu(phone, 'Creations')
+  await menu(phone, 'Crafts')
   await phone.getByRole('button', { name: 'Make a game' }).tap()
   await phone.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Jumping game' }).tap()
   await phone.getByRole('button', { name: 'Coin Hop' }).tap()
@@ -25,7 +25,7 @@ test('a phone begins a game, plays it by touch, and keeps its numbers', async ({
 
 test('a phone draws a sprite with a finger', async ({ add }) => {
   const { phone } = await add('strata')
-  await menu(phone, 'Creations')
+  await menu(phone, 'Crafts')
   await phone.getByRole('button', { name: 'Make a game' }).tap()
   await phone.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Seen from above' }).tap()
   await phone.getByRole('button', { name: 'Lost Key' }).tap()
@@ -52,7 +52,7 @@ test('a phone draws a sprite with a finger', async ({ add }) => {
 
 test('a phone chooses a sound with a finger, and shares the game', async ({ add }) => {
   const { phone } = await add('strata')
-  await menu(phone, 'Creations')
+  await menu(phone, 'Crafts')
   await phone.getByRole('button', { name: 'Make a game' }).tap()
   await phone.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Seen from above' }).tap()
   await phone.getByRole('button', { name: 'Lost Key' }).tap()

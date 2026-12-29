@@ -17,7 +17,8 @@ As of 29 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3
 | 5. See what Prometheus is doing | Claude | Done, merged in #87 |
 | 6. Choose when Prometheus asks | Claude | Done, merged in #88 |
 | 7. Your own instructions for every chat | ChatGPT | Done, merged in #83 |
-| 8 to 11 | Nobody yet | Not started |
+| 8. Crafts and project files, clearly apart | Claude | Done, merged in #89 |
+| 9 to 11 | Nobody yet | Not started |
 | **12. Word, Excel and PowerPoint in chat** | **ChatGPT** | **Build this now** |
 | 13 to 25 | Nobody yet | Not started |
 | Games, connectors, phone app | Nobody | Wait. Lino decides first what they should be |
@@ -99,14 +100,14 @@ Effort: **S** is a few days, **M** one to two weeks, **L** more. These are rough
 
 ## Next: projects, then friends
 
-### 8. Creations and project files, clearly apart
-- **Goal:** creations are everything the AI makes. Project files are what the user adds, or asks the AI to add. Something can be both.
-- **Done when:** a page, a document and a code file made by a model are all in Creations, also when they were saved into a project. Every conversation of the project can open both.
-- **Where:** `core/src/store/creations.rs`, `src/creations/`, `core/src/files/`
+### 8. Crafts and project files, clearly apart
+- **Goal:** creations get the name Crafts. Crafts are everything the AI makes. Project files are what the user adds, or asks the AI to add. Something can be both.
+- **Done when:** a page, a document and a code file made by a model are all in Crafts, also when they were saved into a project. Every conversation of the project can open both.
+- **Where:** `core/src/store/creations.rs` and `src/creations/` (the code keeps the older name), `core/src/files/`
 - **Effort:** M
 
 ### 9. Projects without a main chat
-- **Goal:** a project is a set of equal conversations. They share instructions, files and creations, and can ask and tell each other things.
+- **Goal:** a project is a set of equal conversations. They share instructions, files and crafts, and can ask and tell each other things.
 - **Needs:** 1, 6 and 8
 - **Done when:** any conversation can start, ask and tell another one, old projects keep everything, and two conversations can't keep each other going without end.
 - **Where:** `core/src/threads/`, `src/projects/`, `src/threads/`
