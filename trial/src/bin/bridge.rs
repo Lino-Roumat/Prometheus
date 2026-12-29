@@ -234,6 +234,8 @@ async fn shell(State(b): Shared, Path(name): Path<String>, Json(args): Json<Valu
         "test_second" => reply(b.app.test_second().await),
         "saved_copies" => reply(Ok(b.app.saved_copies())),
         "check_copy" => reply(b.app.check_copy(args["selected"].as_str().map(String::from)).await),
+        // as in the installed app, except that nothing closes afterwards
+        "use_copy" => reply(b.app.use_copy(args["selected"].as_str().unwrap_or_default().into()).await.map(|()| Value::Null)),
         "choose_folder" => reply(b.app.set_folder(args["id"].as_str().unwrap(), &b.boat)),
         "download_repo" => reply(b.app.download_repo(args["id"].as_str().unwrap(), args["repo"].as_str().unwrap(), &b.boat.parent().unwrap().join("GitHub")).await),
         "open_link" => {

@@ -1,13 +1,21 @@
 const count = (n: number, item: string) => `${n.toLocaleString('en')} ${item}${n === 1 ? '' : 's'}`
 
+/** When a copy was made, from its name. */
+export function copyDate(name: string) {
+  const parts = /^prometheus-(\d{4}-\d\d-\d\d)(?:T(\d{13}))?(?:-manual|-back)?\.db$/.exec(name)
+  if (!parts) return name
+  const date = parts[2] ? new Date(Number(parts[2])) : new Date(parts[1] + 'T12:00')
+  return Number.isNaN(date.getTime()) ? name : date.toLocaleString('en', { dateStyle: 'medium', timeStyle: parts[2] ? 'medium' : undefined })
+}
+
 export const recovery = {
   title: 'Backup and recovery',
-  about: 'Make a backup or test a saved copy without replacing your data.',
+  about: 'Make a backup, test one, or go back to an earlier one.',
   open: 'Manage backups',
-  intro: 'A test opens the database in a temporary profile. Your current workspace stays in place.',
+  intro: 'Choose a backup to go back to, or test it first. A test leaves your data as it is.',
   scope: 'Copies include saved chats, desktop drafts, settings, memory, projects, file history and saved app state. PDFs and ZIPs keep extracted content only.',
   excluded: 'Back up linked folders and original files separately. Recovery leaves out Windows credentials, unsent attachments and folder undo copies.',
-  keep: 'Manual copies stay in the same folder until you remove them. Use only backups you trust.',
+  keep: 'Manual copies and copies made before going back stay in the same folder until you remove them. Use only backups you trust.',
   second: 'Second backup folder',
   secondAbout: 'Choose a private folder on another drive. Daily and new manual backups go there after the local copy succeeds. These files are unencrypted and stay until you remove them.',
   choose: 'Choose folder',
@@ -29,11 +37,17 @@ export const recovery = {
   testError: 'Could not verify this external backup. Check the drive or make another copy.',
   create: 'Back up now',
   check: 'Test recovery',
+  use: 'Use this backup',
+  useAsk: (date: string) => `Go back to the backup of ${date}?`,
+  useAbout: 'Prometheus restarts with your chats, projects and settings as they were then. What you have now is saved as a backup first, so you can return to it. Files in linked folders stay as they are.',
+  preparing: 'Checking this backup…',
+  restarting: 'Restarting with this backup…',
+  useFailed: 'Could not go back. Nothing was changed.',
   checking: 'Testing recovery…',
   loading: 'Looking for backups…',
   empty: 'No backups yet. Make a copy now to test recovery.',
   select: 'Saved backup',
-  kind: { daily: 'Daily', update: 'Before update', manual: 'Manual' },
+  kind: { daily: 'Daily', update: 'Before update', manual: 'Manual', back: 'Before going back' },
   size: (bytes: number) => bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`,
   passed: 'Database recovery passed',
   created: 'Backup saved and tested',
@@ -52,6 +66,5 @@ export const recovery = {
   missing: (n: number) => `${count(n, 'external item')} missing on this PC`,
   unchecked: (n: number) => `${count(n, 'external item')} could not be checked`,
   steps: 'Recover on a new PC',
-  how: 'With Prometheus closed, place the tested .db file in the copies folder of a fresh profile. Keep its original name. If the profile already has data, move that entire profile to a safe place first. Open Prometheus and check your projects before reconnecting folders.',
-  path: '%APPDATA%\\app.prometheus.desktop\\copies',
+  how: 'Open Manage backups on the new PC and choose Open folder. Put the .db file there and keep its original name. Then open Manage backups again, select it and choose Use this backup. Check your projects before reconnecting folders.',
 }

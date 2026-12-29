@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { asProblem, shell } from '../host'
+import { flushDrafts } from '../chat/drafts'
 import { attempt } from '../store'
 import { explain, text } from '../text'
-import { Button, Dialog, IconButton } from '../ui/parts'
+import { copyDate } from '../text/recovery'
+import { Ask, Button, Dialog, IconButton } from '../ui/parts'
+import { attached } from '../updates/restart'
 import './recovery.css'
 
 const t = text.recovery
@@ -22,13 +25,6 @@ interface Result {
   omitted: number
   included: { name: string; owner: string; versions: number; extracted: boolean }[]
   outside: { kind: keyof typeof t.external; owner: string | null; name: string; status: keyof typeof t.status }[]
-}
-
-function dateOf(name: string) {
-  const parts = /^prometheus-(\d{4}-\d\d-\d\d)(?:T(\d{13}))?(?:-manual)?\.db$/.exec(name)
-  if (!parts) return name
-  const date = parts[2] ? new Date(Number(parts[2])) : new Date(parts[1] + 'T12:00')
-  return Number.isNaN(date.getTime()) ? name : date.toLocaleString('en', { dateStyle: 'medium', timeStyle: parts[2] ? 'medium' : undefined })
 }
 
 function Report({ result: r, made }: { result: Result; made: boolean }) {
@@ -161,7 +157,8 @@ export function Recovery({ close }: { close: () => void }) {
   const [copies, list] = useState<Copy[] | null>(null)
   const [selected, select] = useState('')
   const [result, show] = useState<Result | null>(null)
-  const [busy, checking] = useState(false)
+  const [doing, say] = useState('')
+  const [asking, ask] = useState(false)
   const [made, creating] = useState(false)
   const [problem, fail] = useState('')
   useEffect(() => {
@@ -170,8 +167,9 @@ export function Recovery({ close }: { close: () => void }) {
       select(items[0]?.name ?? '')
     }).catch((e) => { list([]); fail(explain(asProblem(e)).text) })
   }, [])
+  const busy = !!doing
   async function check(name: string | null) {
-    checking(true)
+    say(t.checking)
     creating(name === null)
     show(null)
     fail('')
@@ -182,8 +180,24 @@ export function Recovery({ close }: { close: () => void }) {
       show(report)
     } catch (e) {
       const p = asProblem(e)
-      fail(p.code === 'damaged' ? t.damaged : explain(p).text)
-    } finally { checking(false) }
+      fail(`${t.failed} ${p.code === 'damaged' ? t.damaged : explain(p).text}`)
+    } finally { say('') }
+  }
+  /** The core gets the backup ready and restarts Prometheus, which then opens with it. */
+  async function goBack() {
+    show(null)
+    fail('')
+    if (attached()) return fail(explain({ code: 'update_files' }).text)
+    say(t.preparing)
+    try {
+      await flushDrafts()
+      await shell('use_copy', { selected })
+      say(t.restarting)
+    } catch (e) {
+      const p = asProblem(e)
+      fail(`${t.useFailed} ${p.code === 'damaged' ? t.damaged : explain(p).text}`)
+      say('')
+    }
   }
   return (
     <Dialog title={t.title} onClose={close} className="recovery" locked={busy}>
@@ -192,19 +206,21 @@ export function Recovery({ close }: { close: () => void }) {
       <p className="muted">{t.scope} {t.excluded}</p>
       {copies === null ? <p>{t.loading}</p> : copies.length ?
         <select aria-label={t.select} value={selected} disabled={busy} onChange={(e) => { select(e.target.value); show(null); fail('') }}>
-          {copies.map((c) => <option key={c.name} value={c.name}>{t.kind[c.kind]} · {dateOf(c.name)}{c.bytes !== null && ` · ${t.size(c.bytes)}`}</option>)}
+          {copies.map((c) => <option key={c.name} value={c.name}>{t.kind[c.kind]} · {copyDate(c.name)}{c.bytes !== null && ` · ${t.size(c.bytes)}`}</option>)}
         </select> : !problem && <p>{t.empty}</p>}
       <div className="actions">
-        <Button kind="main" disabled={!selected || busy} onClick={() => void check(selected)}>{t.check}</Button>
+        <Button kind="main" disabled={!selected || busy} onClick={() => ask(true)}>{t.use}</Button>
+        <Button disabled={!selected || busy} onClick={() => void check(selected)}>{t.check}</Button>
         <Button disabled={!copies || busy} onClick={() => void check(null)}>{t.create}</Button>
         <Button disabled={busy} onClick={() => void attempt(shell('open_copies'))}>{text.settings.openFolder}</Button>
       </div>
-      {busy && <p role="status">{t.checking}</p>}
-      {problem && <p role="alert" className="caution">{t.failed} {problem}</p>}
+      {busy && <p role="status">{doing}</p>}
+      {problem && <p role="alert" className="caution">{problem}</p>}
       {result && <Report result={result} made={made} />}
       <p className="muted">{t.keep}</p>
       <SecondFolder busy={busy} refresh={result} />
-      <details><summary>{t.steps}</summary><p>{t.how}</p><code>{t.path}</code></details>
+      <details><summary>{t.steps}</summary><p>{t.how}</p></details>
+      {asking && <Ask title={t.useAsk(copyDate(selected))} about={t.useAbout} yes={t.use} onYes={() => void goBack()} onClose={() => ask(false)} />}
     </Dialog>
   )
 }

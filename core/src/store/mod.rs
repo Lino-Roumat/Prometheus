@@ -107,6 +107,17 @@ impl Store {
         Ok(())
     }
 
+    /// Only to read what is in a copy, as it is.
+    pub(crate) fn look(path: &Path) -> Result<Store> {
+        Ok(Store { path: path.into(), db: Mutex::new(Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?) })
+    }
+
+    /// A copy made before an update remembers the version it left. Going back to it is no update that went well.
+    pub(crate) fn came_from_a_copy(&self) -> Result<()> {
+        self.db().execute("UPDATE settings SET value = json_remove(value, '$.from') WHERE key = 'back' AND json_valid(value)", [])?;
+        Ok(())
+    }
+
     fn db(&self) -> MutexGuard<'_, Connection> {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
     }

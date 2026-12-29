@@ -95,3 +95,53 @@ test('an open recovery panel notices a missed manual copy and retries its origin
   await second.getByRole('button', { name: 'Retry copy' }).click()
   await expect(second).not.toContainText(name)
 })
+
+test('a chosen backup is asked about first, and keeps what is there now', async ({ page, open }) => {
+  await open('ollama')
+  await ask(page, 'Keep these words safe')
+  await expect(answer(page)).toContainText(/\w/)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Settings').click()
+  await button('Manage backups').click()
+  const dialog = page.getByRole('dialog', { name: 'Backup and recovery' })
+  await button('Back up now').click()
+  await expect(dialog.getByRole('status')).toHaveText('Backup saved and tested')
+  const copy = await dialog.getByRole('combobox').inputValue()
+  const asked = page.getByRole('dialog', { name: /^Go back to the backup of/ })
+  const sent: string[] = []
+  page.on('request', (r) => { if (r.url().endsWith('/api/shell/use_copy')) sent.push(r.postDataJSON().selected) })
+
+  await dialog.getByRole('button', { name: 'Use this backup' }).click()
+  await expect(asked).toContainText('What you have now is saved as a backup first')
+  await asked.getByRole('button', { name: 'Cancel' }).click()
+  await expect(asked).toHaveCount(0)
+  expect(sent).toEqual([])
+
+  // a backup that is no good changes nothing
+  await page.route('**/api/shell/use_copy', (route) => route.fulfill({ status: 400, json: { code: 'damaged' } }), { times: 1 })
+  await dialog.getByRole('button', { name: 'Use this backup' }).click()
+  await asked.getByRole('button', { name: 'Use this backup' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('Could not go back. Nothing was changed. This copy is damaged or incomplete. Try another backup.')
+
+  // the real core accepts it, and the installed app would close now
+  await dialog.getByRole('button', { name: 'Use this backup' }).click()
+  await asked.getByRole('button', { name: 'Use this backup' }).click()
+  await expect(dialog.getByRole('status')).toHaveText('Restarting with this backup…')
+  await expect(dialog.getByRole('button', { name: 'Use this backup' })).toBeDisabled()
+  expect(sent).toEqual([copy, copy])
+})
+
+test('after going back the start says so, and what was there before is first in the list', async ({ page, open }) => {
+  await page.route('**/api/call/start', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...await response.json(), notice: { code: 'went_back', detail: 'prometheus-2026-03-16.db' } } })
+  })
+  await open('ollama')
+  await expect(page.getByRole('alert')).toContainText('Prometheus went back to the backup of Mar 16, 2026.')
+  await page.route('**/api/shell/saved_copies', (route) => route.fulfill({ json: [
+    { name: 'prometheus-2026-03-20T1774000000000-back.db', kind: 'back', bytes: 90000 }, { name: 'prometheus-2026-03-16.db', kind: 'daily', bytes: 90000 },
+  ] }))
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Manage backups' }).click()
+  await expect(page.getByRole('combobox', { name: 'Saved backup' }).locator('option').first()).toHaveText(/^Before going back · Mar \d+, 2026/)
+})

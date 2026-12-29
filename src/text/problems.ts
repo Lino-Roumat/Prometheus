@@ -1,6 +1,7 @@
 // What went wrong, and what to do about it. The codes come from the core.
 
 import type { Problem } from '../types'
+import { copyDate } from './recovery'
 
 type Say = (app: string) => string
 
@@ -180,6 +181,8 @@ const said: Record<string, Say> = {
 
 export function explain(p: Problem): { text: string; detail: string | null } {
   if (p.code === 'restored') return { text: `Prometheus restored your data from the backup dated ${p.detail}. Any damaged original was kept.`, detail: null }
+  if (p.code === 'went_back') return { text: `Prometheus went back to the backup of ${copyDate(p.detail ?? '')}. To return to what you had before, open Manage backups in Settings.`, detail: null }
+  if (p.code === 'go_back_failed') return { text: `Prometheus could not go back to the backup of ${copyDate(p.detail ?? '')}. Your data is unchanged.`, detail: null }
   const say = said[p.code]
   return { text: say ? say(p.app ?? 'The model app') : 'Something unexpected happened.', detail: p.detail ?? null }
 }

@@ -218,6 +218,14 @@ if (-not (Get-ChildItem "$env:APPDATA\app.prometheus.desktop\copies\*.db")) { th
 
 Close-App $run
 
+# the person goes back to an earlier backup and returns, without opening a folder
+$run = Open-App
+node screens/installed-back.ts
+if ($LASTEXITCODE -ne 0) { throw 'The app could not go back to an earlier backup and return' }
+$run = Get-Process prometheus | Select-Object -First 1
+Wait-Screen $run
+Close-App $run
+
 # damaged data that no copy can replace: the app says so, starts fresh when asked, and throws nothing away
 $data = "$env:APPDATA\app.prometheus.desktop"
 Remove-Item "$data\prometheus.db-*"

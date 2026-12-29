@@ -74,7 +74,9 @@ impl App {
     pub fn open(c: Config) -> Result<App> {
         std::fs::create_dir_all(&c.folder)?;
         let copies_dir = c.folder.join("copies");
+        let went = backup::finish(&c.folder, &copies_dir);
         let (store, notice) = backup::open_or_restore(&c.folder.join("prometheus.db"), &copies_dir)?;
+        let notice = notice.or(went);
         let store = Arc::new(store);
         skills::give(&store)?;
         let skills = skills::Skills::new(c.addresses.github.web.clone());

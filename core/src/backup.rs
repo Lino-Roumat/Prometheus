@@ -1,8 +1,10 @@
 //! The daily copy of everything, and going back to one when the data is damaged.
 
+mod back;
 mod inspect;
 mod order;
 mod external;
+pub(crate) use back::{finish, left};
 pub(crate) use external::External;
 #[cfg(test)]
 mod checks;
@@ -121,7 +123,7 @@ fn make_with(dir: &Path, day: &str, write: impl FnOnce(&Path) -> Result<()>) -> 
         part.persist_noclobber(&to).map_err(|e| e.error)?;
     }
     let for_update = |p: &PathBuf| p.file_name().is_some_and(|n| n.to_string_lossy().contains('T'));
-    let (updates, days): (Vec<_>, Vec<_>) = copies(dir).into_iter().filter(|p| !inspect::manual(p)).partition(for_update);
+    let (updates, days): (Vec<_>, Vec<_>) = copies(dir).into_iter().filter(|p| !inspect::stays(p)).partition(for_update);
     for (all, keep) in [(updates, KEEP_UPDATES), (days, KEEP)] {
         // If the clock moved backwards, keep the copy we just made.
         for old in all.iter().filter(|p| **p != to).take(all.len().saturating_sub(keep)) {

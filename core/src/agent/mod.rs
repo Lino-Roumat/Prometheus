@@ -67,7 +67,7 @@ impl Agent {
         }
         let never = never.into_iter().filter_map(|p| p.canonicalize().ok()).collect();
         let apps = Arc::new(Apps::new(store.clone(), runner.clone(), tell.clone()));
-        Agent { store, undo: Arc::new(Undo::new(data.join("undo"))), runner, screen, apps, pages: Arc::default(), failed: Arc::default(), zips: zips::Zips(data.join("zips")), never, tell }
+        Agent { store, undo: Arc::new(Undo::new(data.join("undo"))), runner, screen, apps, pages: Arc::default(), failed: Arc::default(), zips: zips::Zips { dir: data.join("zips"), copies: data.join("copies") }, never, tell }
     }
 
     /// The work of one answer in a project with a folder.
@@ -127,10 +127,13 @@ impl Agent {
     pub async fn deleted(&self, project: &str, folder: Option<String>) -> Result<()> {
         self.apps.close_of(project).await;
         self.zips.tidy(&self.store);
-        let (store, undo, tell) = (self.store.clone(), self.undo.clone(), self.tell.clone());
+        let (store, undo, tell, copies) = (self.store.clone(), self.undo.clone(), self.tell.clone(), self.zips.copies.clone());
         // copies of a big folder take a while, and nothing waits for it
         tokio::task::spawn_blocking(move || {
-            if let Err(problem) = undo.tidy(|| store.copies_in_use()) {
+            // unsure what the person can go back to: keep everything
+            let Ok(left) = crate::backup::left(&copies) else { return };
+            let used = || left.iter().chain([store.as_ref()]).map(Store::copies_in_use).collect::<Result<Vec<_>>>().map(|all| all.concat());
+            if let Err(problem) = undo.tidy(used) {
                 tell(Event::Problem { problem });
             }
         });

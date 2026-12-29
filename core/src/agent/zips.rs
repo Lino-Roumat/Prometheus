@@ -11,7 +11,11 @@ use std::path::PathBuf;
 /// The screen says the same, see src/chat/files.ts.
 const LARGEST: u64 = 210 * 1024 * 1024;
 
-pub struct Zips(pub PathBuf);
+pub struct Zips {
+    pub dir: PathBuf,
+    /// The copies of the saved data. What the person can go back to may still need a zip.
+    pub copies: PathBuf,
+}
 
 impl Zips {
     /// A zip comes in pieces, one after the other. `at` is where this one begins.
@@ -20,8 +24,8 @@ impl Zips {
         if store.file(id)?.mime != ZIP {
             return Err(Problem::new("bad_file"));
         }
-        fs::create_dir_all(&self.0)?;
-        let part = self.0.join(format!("{id}.part"));
+        fs::create_dir_all(&self.dir)?;
+        let part = self.dir.join(format!("{id}.part"));
         let mut file = OpenOptions::new().create(true).write(true).truncate(at == 0).append(false).open(&part)?;
         let piece = STANDARD.decode(piece).map_err(|_| Problem::new("bad_file"))?;
         if file.metadata()?.len() != at || at + piece.len() as u64 > LARGEST {
@@ -37,7 +41,7 @@ impl Zips {
     }
 
     fn at(&self, id: &str) -> PathBuf {
-        self.0.join(format!("{id}.zip"))
+        self.dir.join(format!("{id}.zip"))
     }
 
     /// Those a chat can see, by name, the newest first.
@@ -46,11 +50,13 @@ impl Zips {
         Ok(all.into_iter().map(|(id, name)| (name, self.at(&id))).filter(|(_, at)| at.is_file()).collect())
     }
 
-    /// Drops those whose chat or project is gone.
+    /// Drops those whose chat or project is gone, also from what the person can go back to.
     pub fn tidy(&self, store: &Store) {
-        for file in fs::read_dir(&self.0).into_iter().flatten().flatten() {
+        // unsure what is needed: keep everything
+        let Ok(left) = crate::backup::left(&self.copies) else { return };
+        for file in fs::read_dir(&self.dir).into_iter().flatten().flatten() {
             let id = file.path().file_stem().unwrap_or_default().to_string_lossy().to_string();
-            if matches!(store.has_file(&id), Ok(false)) {
+            if left.iter().chain([store]).all(|s| matches!(s.has_file(&id), Ok(false))) {
                 let _ = fs::remove_file(file.path());
             }
         }

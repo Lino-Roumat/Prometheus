@@ -191,6 +191,15 @@ async fn check_copy(calls: State<'_, Calls>, core_: State<'_, Core>, selected: O
     core(&core_)?.check_copy(selected).await
 }
 
+/// Goes back to one of the copies. The next start does it, see core/src/backup/back.rs.
+#[tauri::command]
+async fn use_copy(calls: State<'_, Calls>, app: AppHandle, core_: State<'_, Core>, selected: String) -> Result<()> {
+    let _running = calls.begin()?;
+    core(&core_)?.use_copy(selected).await?;
+    app.request_restart();
+    Ok(())
+}
+
 #[tauri::command]
 fn open_copies(app: AppHandle, core_: State<'_, Core>) -> Result<()> {
     let dir = core(&core_)?.copies_dir();
@@ -335,7 +344,7 @@ fn main() {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
                     if let Ok(core) = handle.state::<Core>().inner() {
-                        play::tidy(&handle, core).await;
+                        play::tidy(&handle, core);
                     }
                 });
                 updates::keep_looking(app.handle(), updates);
@@ -346,7 +355,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(from_the_screen(tauri::generate_handler![call, export, save_text, choose_folder, download_repo, open_folder, open_file, programs, call_back, preview, second_folder, second_status, retry_second, test_second, saved_copies, check_copy, open_copies, open_data, start_fresh, start_again, open_link, ready, minimize, maximize, close, phone::phones, play::play]))
+        .invoke_handler(from_the_screen(tauri::generate_handler![call, export, save_text, choose_folder, download_repo, open_folder, open_file, programs, call_back, preview, second_folder, second_status, retry_second, test_second, saved_copies, check_copy, use_copy, open_copies, open_data, start_fresh, start_again, open_link, ready, minimize, maximize, close, phone::phones, play::play]))
         .build(context)
         .expect("the window could not be made")
         .run(|app, event| {

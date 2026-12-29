@@ -13,12 +13,22 @@ pub(super) fn manual(path: &Path) -> bool {
     path.file_stem().is_some_and(|n| n.to_string_lossy().ends_with("-manual"))
 }
 
+/// What was there before the person went back to an earlier copy, see back.rs.
+pub(super) fn left(path: &Path) -> bool {
+    path.file_stem().is_some_and(|n| n.to_string_lossy().ends_with("-back"))
+}
+
+/// Only the person removes these.
+pub(super) fn stays(path: &Path) -> bool {
+    manual(path) || left(path)
+}
+
 fn name(path: &Path) -> &str {
     path.file_name().and_then(|n| n.to_str()).unwrap_or_default()
 }
 
 pub(super) fn entry(path: &Path) -> Value {
-    let kind = if manual(path) { "manual" } else if name(path).contains('T') { "update" } else { "daily" };
+    let kind = if manual(path) { "manual" } else if left(path) { "back" } else if name(path).contains('T') { "update" } else { "daily" };
     json!({"name":name(path),"kind":kind,"bytes":path.metadata().ok().map(|m| m.len())})
 }
 
