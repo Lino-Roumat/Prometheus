@@ -129,11 +129,10 @@ fn kept(app: &AppHandle) -> tauri::Result<PathBuf> {
 }
 
 /// Forgets what the apps of deleted projects kept. At start, when no window has it open.
-pub async fn tidy(app: &AppHandle, core: &App) {
-    let Ok(projects) = core.call("projects", json!({})).await else { return };
-    let known: Vec<&str> = projects.as_array().into_iter().flatten().filter_map(|p| p["id"].as_str()).collect();
+pub fn tidy(app: &AppHandle, core: &App) {
+    let Ok(known) = core.known_projects() else { return };
     for folder in kept(app).ok().and_then(|k| std::fs::read_dir(k).ok()).into_iter().flatten().flatten() {
-        if !known.contains(&folder.file_name().to_string_lossy().as_ref()) {
+        if !known.iter().any(|id| *id == folder.file_name().to_string_lossy()) {
             let _ = std::fs::remove_dir_all(folder.path());
         }
     }

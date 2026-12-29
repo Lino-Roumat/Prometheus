@@ -56,7 +56,7 @@ impl App {
         Err(Problem::new("update_drafts"))
     }
 
-    fn idle(&self) -> Result<()> {
+    pub(crate) fn idle(&self) -> Result<()> {
         if self.answers.busy_chats().is_empty() { Ok(()) } else { Err(Problem::new("update_busy")) }
     }
 

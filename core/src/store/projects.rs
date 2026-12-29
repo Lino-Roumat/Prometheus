@@ -102,6 +102,10 @@ impl Store {
         ids.iter().map(|id| load(&db, id)).collect()
     }
 
+    pub fn project_ids(&self) -> Result<Vec<String>> {
+        Ok(self.db().prepare("SELECT id FROM projects")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn project(&self, id: &str) -> Result<Project> {
         load(&self.db(), id)
     }

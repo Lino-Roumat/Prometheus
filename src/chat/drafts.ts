@@ -34,6 +34,9 @@ export function setCheckpoints(next?: Checkpoints) {
   writer = next
 }
 
+/** Saves what was typed last, before Prometheus closes. */
+export const flushDrafts = async () => writer?.flush()
+
 const pending = new Map<string, Draft>()
 function checkpoint(id: string, begin = false) {
   if (!writer) return
