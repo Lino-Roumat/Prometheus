@@ -241,7 +241,7 @@ function onEvent(e: CoreEvent) {
     if (open) change(open, e.messageId, open.running && { ...open.running, calling: null }, (m) => putStep(m, e.step)) // the call is written
     return
   }
-  const progress: Progress = { messageId: e.messageId, phase: e.type === 'phase' ? e.phase : null, behind: e.type === 'phase' ? e.behind : null, calling: e.type === 'calling' ? { tool: e.tool, shown: e.shown } : null }
+  const progress: Progress = { messageId: e.messageId, phase: e.type === 'phase' ? e.phase : null, behind: e.type === 'phase' ? e.behind : null, from: e.type === 'phase' ? e.from : [], calling: e.type === 'calling' ? { tool: e.tool, shown: e.shown } : null }
   latest.set(e.messageId, progress)
   if (!state.busy.includes(e.chatId)) set({ busy: [...state.busy, e.chatId] })
   const waits = e.type === 'phase' && e.phase === 'waiting'

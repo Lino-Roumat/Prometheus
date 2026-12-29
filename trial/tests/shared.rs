@@ -4,6 +4,7 @@ mod common;
 use common::boat::Boat;
 use common::game::{give, Game};
 use common::*;
+use prometheus_core::events::{Event, Phase};
 use serde_json::{json, Value};
 
 const FREE: &str = "openrouter::google/gemma-4-31b:free";
@@ -48,6 +49,34 @@ async fn what_was_said_in_one_conversation_goes_along_in_another() {
         assert_eq!(g.t.done(&hi).await["found"], json!([]));
         assert!(question(&sent(&g.t, "strata")).ends_with("hi") && !question(&sent(&g.t, "strata")).contains("Character"));
     }
+}
+
+/// Whose words the screen says are read, each time the model of this chat begins to read.
+fn told_of(t: &Trial, chat: &str) -> Vec<Vec<String>> {
+    t.events.lock().unwrap().iter().filter_map(|e| match e {
+        Event::Phase { chat_id, phase: Phase::Reading, from, .. } if chat_id == chat => Some(from.clone()),
+        _ => None,
+    }).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_screen_hears_whose_words_are_read() {
+    let g = Game::new().await;
+    let a = g.with(QWEN, false, FACT).await;
+    g.t.done(&a).await;
+    assert!(told_of(&g.t, &a).iter().all(Vec::is_empty) && !told_of(&g.t, &a).is_empty());
+    let b = g.with(QWEN, false, "What colors are Character A and Character B? leisurely Write this: Well.").await;
+    // also a screen that opens the chat meanwhile
+    wait_for("the words", async || g.t.chat(&b).await["running"]["from"] == json!([a])).await;
+    // once it writes, it has read them
+    wait_for("its first word", async || {
+        let c = g.t.chat(&b).await;
+        let wrote = c["messages"][1]["body"] != "";
+        assert!(!wrote || c["running"].is_null() || c["running"]["from"] == json!([]), "{c}");
+        wrote
+    }).await;
+    g.t.done(&b).await;
+    assert_eq!(told_of(&g.t, &b).last().unwrap(), &[a]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

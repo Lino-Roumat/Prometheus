@@ -18,7 +18,7 @@ export const web = {
   serviceAbout: (name: string) => `${name} finds and reads the pages, so it sees the words your model searches and the addresses it opens. The rest of your chat is not sent to it.`,
 
   searching: 'Searching the web',
-  reading: 'Reading a page',
+  reading: (site: string) => `Reading ${site || 'a page'}`,
   searchingFor: (words: string) => `Searching for “${words}”`,
   searched: (words: string, n: number) => `Searched for “${words}”, ${n ? count(n, 'source') : 'nothing found'}`,
   read: (site: string) => `Read ${site}`,

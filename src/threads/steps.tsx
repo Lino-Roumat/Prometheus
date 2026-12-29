@@ -24,6 +24,7 @@ export const threadKinds: Record<string, Kind> = {
     mood: 'read',
     icon: 'speech',
     now: (s) => (field(s, 'name') ? t.reading(field(s, 'name') ?? '') : t.searching(field(s, 'words') ?? '')),
+    reads: (s) => field(s, 'name') && t.reading(field(s, 'name')!),
     line: (s) => (field(s, 'name') ? (s.state === 'failed' ? t.notRead : t.read)(field(s, 'name') ?? '') : s.state === 'failed' ? t.notSearched : t.searched(field(s, 'words') ?? '')),
     more: (s) => (names(s).length ? t.in(names(s)) : null),
   },
