@@ -34,13 +34,16 @@ impl App {
     pub async fn check_copy(&self, selected: Option<String>) -> Result<Value> {
         let (live, dir) = (self.store.clone(), self.copies_dir.clone());
         let manual = selected.is_none();
-        let result = tokio::task::spawn_blocking(move || drill(live, &dir, selected)).await.map_err(|_| unavailable())??;
-        if manual {
-            if let Some(name) = result["copy"]["name"].as_str() {
-                self.external.queue(self.copies_dir.join(name));
+        let external = self.external.clone();
+        tokio::task::spawn_blocking(move || {
+            let result = drill(live, &dir, selected)?;
+            if manual {
+                if let Some(name) = result["copy"]["name"].as_str() {
+                    external.queue(dir.join(name));
+                }
             }
-        }
-        Ok(result)
+            Ok(result)
+        }).await.map_err(|_| unavailable())?
     }
 }
 
@@ -48,10 +51,11 @@ pub(super) fn drill(live: Arc<Store>, dir: &Path, selected: Option<String>) -> R
     fs::create_dir_all(dir)?;
     let work = tempfile::tempdir_in(dir)?;
     let fresh = tempfile::NamedTempFile::new_in(work.path())?.into_temp_path();
+    let target = format!("prometheus-{}T{}-manual.db", today(), now());
     let source = if let Some(key) = &selected {
         copies(dir).into_iter().find(|p| name(p) == key).ok_or_else(unavailable)?
     } else {
-        live.copy_to(&fresh)?;
+        super::order::write(dir, &target, &fresh, |path| live.copy_to(path))?;
         fresh.to_path_buf()
     };
     let staged = work.path().join("staged.db");
@@ -59,7 +63,7 @@ pub(super) fn drill(live: Arc<Store>, dir: &Path, selected: Option<String>) -> R
     let restored = recover(&staged, work.path())?;
     let mut report = summary(&restored, &live, dir.parent().ok_or_else(unavailable)?, before)?;
     let path = if selected.is_none() {
-        let to = dir.join(format!("prometheus-{}T{}-manual.db", today(), now()));
+        let to = dir.join(target);
         // Never overwrite another backup, even on a simultaneous click.
         fresh.persist_noclobber(&to).map_err(|e| e.error)?;
         to

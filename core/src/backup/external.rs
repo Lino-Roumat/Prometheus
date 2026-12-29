@@ -1,6 +1,7 @@
 //! Only a desktop folder picker can opt this PC in. A database restored on another
 //! machine must never tell it where to send private data.
-use super::{inspect, migrate, today};
+use super::{inspect, migrate, order, today};
+use std::collections::BTreeMap;
 use crate::problem::{Problem, Result};
 use crate::store::{new_id, now};
 use crate::App;
@@ -19,6 +20,8 @@ use tempfile::NamedTempFile;
 struct Verified {
     name: String,
     time: i64,
+    #[serde(default)]
+    capture: Option<order::Capture>,
     hash: [u8; 32],
 }
 
@@ -36,6 +39,14 @@ struct Destination {
     last: Option<Verified>,
     daily: Option<Fingerprint>,
     failed: bool,
+    #[serde(default)]
+    manual: BTreeMap<String, [u8; 32]>,
+    #[serde(default)]
+    marker: Option<String>,
+    #[serde(default)]
+    uncertain: bool,
+    #[serde(default)]
+    legacy_failure: Option<bool>,
 }
 
 fn unavailable() -> Problem { Problem::new("second_unavailable") }
@@ -92,7 +103,14 @@ impl Destination {
         // directory. Never create it again during an automatic copy.
         let folder = parent.join(format!("Prometheus-{}", new_id()));
         fs::create_dir(&folder)?;
-        Ok(Self { folder, last: None, daily: None, failed: false })
+        let marker = new_id();
+        let mut identity = File::create_new(folder.join(".destination"))?;
+        identity.write_all(marker.as_bytes())?;
+        identity.sync_all()?;
+        Ok(Self {
+            folder, last: None, daily: None, failed: false, manual: BTreeMap::new(),
+            marker: Some(marker), uncertain: false, legacy_failure: Some(false),
+        })
     }
 
     fn file(&self, name: &str) -> Result<PathBuf> {
@@ -107,10 +125,29 @@ impl Destination {
         Ok(path)
     }
 
+    // A replacement volume can have the same drive letter and directory name.
+    // Older destinations can prove continuity with the last verified bytes.
+    fn identify(&self) -> Result<()> {
+        if let Some(marker) = &self.marker {
+            let path = self.folder.join(".destination");
+            if regular(&path)?.len() != marker.len() as u64 || fs::read(path)? != marker.as_bytes() {
+                return Err(unavailable());
+            }
+        } else {
+            let last = self.last.as_ref().ok_or_else(unavailable)?;
+            if transfer(&self.file(&last.name)?, std::io::sink())? != last.hash { return Err(unavailable()); }
+        }
+        Ok(())
+    }
+
     /// Return false for the same unchanged daily snapshot on the hourly check.
     fn save(&mut self, data: &Path, local: &Path, write: impl FnOnce(&Path, &mut File) -> Result<[u8; 32]>) -> Result<bool> {
         let name = local.file_name().and_then(|n| n.to_str()).ok_or_else(unavailable)?;
         let to = self.file(name)?;
+        self.identify()?;
+        let capture = order::of(local);
+        let expected = self.manual.get(name);
+        let check = |hash| if expected.is_some_and(|h| *h != hash) { Err(unavailable()) } else { Ok(hash) };
         let work = tempfile::tempdir_in(data)?;
         let daily = !inspect::manual(local);
         let hash = match to.symlink_metadata() {
@@ -119,29 +156,44 @@ impl Destination {
                 if daily && self.daily.as_ref() == Some(&stamp) { return Ok(false); }
                 // A crash between publishing the file and saving status can
                 // leave a complete copy. Accept only the exact same bytes.
-                let hash = transfer(local, std::io::sink())?;
+                let hash = check(transfer(local, std::io::sink())?)?;
                 verify(&to, hash, work.path())?;
                 hash
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 let mut part = NamedTempFile::new_in(&self.folder)?;
-                let hash = write(local, part.as_file_mut())?;
+                let hash = check(write(local, part.as_file_mut())?)?;
                 part.as_file().sync_all()?;
                 verify(part.path(), hash, work.path())?;
                 self.file(name)?;
+                self.identify()?;
                 part.persist_noclobber(&to).map_err(|e| e.error)?;
                 hash
             }
             Err(e) => return Err(e.into()),
         };
         if daily { self.daily = Some(fingerprint(local, &to, name)?); }
-        self.last = Some(Verified { name: name.into(), time: now(), hash });
+        let promote = match &self.last {
+            None => true,
+            Some(old) if old.name == name && old.hash == hash => false,
+            Some(old) => match capture.as_ref().zip(old.capture.as_ref()).and_then(|(a, b)| a.newer(b)) {
+                Some(newer) => newer,
+                None => {
+                    // A fresh capture can supersede an unnumbered legacy copy.
+                    // An unnumbered late arrival cannot displace a known point.
+                    self.uncertain = true;
+                    capture.is_some() && old.capture.is_none()
+                }
+            },
+        };
+        if promote { self.last = Some(Verified { name: name.into(), time: now(), hash, capture }); }
         Ok(true)
     }
 }
 
 pub(crate) struct External {
     data: PathBuf,
+    local: std::sync::Mutex<()>,
     gate: tokio::sync::Mutex<()>,
     pending: AtomicUsize,
     // Preserve a warning even if the status file itself could not be updated.
@@ -150,14 +202,18 @@ pub(crate) struct External {
 
 impl External {
     pub fn new(data: &Path) -> Self {
-        Self { data: data.into(), gate: Default::default(), pending: AtomicUsize::new(0), write_failed: AtomicBool::new(false) }
+        Self { data: data.into(), local: Default::default(), gate: Default::default(), pending: AtomicUsize::new(0), write_failed: AtomicBool::new(false) }
     }
 
     fn config(&self) -> PathBuf { self.data.join("second-copy.json") }
 
     fn read(&self) -> Result<Option<Destination>> {
         match fs::read(self.config()) {
-            Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+            Ok(bytes) => {
+                let mut value: Option<Destination> = serde_json::from_slice(&bytes)?;
+                if let Some(d) = &mut value { d.legacy_failure.get_or_insert(d.failed); }
+                Ok(value)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e.into()),
         }
@@ -178,18 +234,51 @@ impl External {
         let display = folder.strip_prefix(r"\\?\").unwrap_or(&folder);
         let display = display.strip_prefix(r"UNC\").map(|p| format!(r"\\{p}")).unwrap_or_else(|| display.into());
         Ok(json!({
-            "folder": display, "busy": busy, "failed": d.failed || self.write_failed.load(Ordering::Acquire),
-            "last": d.last.map(|v| json!({"name":v.name, "time":v.time}))
+            "folder": display, "busy": busy, "failed": d.failed || !d.manual.is_empty() || d.legacy_failure == Some(true) || self.write_failed.load(Ordering::Acquire),
+            "missed": d.manual.keys().collect::<Vec<_>>(), "legacy": d.legacy_failure,
+            "uncertain": d.uncertain || d.last.as_ref().is_some_and(|v| v.capture.is_none()),
+            "last": d.last.map(|v| json!({"name":v.name, "time":v.time, "captured":v.capture.map(|c| c.time)}))
         }))
+    }
+
+    // Commit the intent before returning the local report. A process exit
+    // while the external worker is queued must leave a retryable request.
+    fn remember(&self, path: &Path) -> Result<()> {
+        let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(unavailable)?;
+        let hash = transfer(path, std::io::sink())?;
+        let _lock = self.local.lock().unwrap();
+        let Some(mut d) = self.read()? else { return Ok(()) };
+        d.manual.entry(name.into()).or_insert(hash);
+        self.store(Some(&d))
     }
 
     fn send(&self, path: &Path) -> Result<()> {
         let Some(mut d) = self.read()? else { return Ok(()) };
+        let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(unavailable)?;
+        let manual = inspect::manual(path);
+        if manual && !d.manual.contains_key(name) { return Err(unavailable()); }
         let result = d.save(&self.data, path, |p, out| transfer(p, out));
         if matches!(result, Ok(false)) && !d.failed { return Ok(()); }
-        d.failed = result.is_err();
+        // Merge requests made while this transfer was running.
+        let _lock = self.local.lock().unwrap();
+        let current = self.read()?.ok_or_else(unavailable)?;
+        if current.folder != d.folder { return Err(unavailable()); }
+        d.manual = current.manual;
+        if manual {
+            if result.is_ok() { d.manual.remove(name); }
+        } else {
+            d.failed = result.is_err();
+        }
         self.store(Some(&d))?;
         result.map(|_| ())
+    }
+
+    fn retry(&self, dir: &Path, name: &str) -> Result<()> {
+        let d = self.read()?.ok_or_else(unavailable)?;
+        if !d.manual.contains_key(name) { return Err(unavailable()); }
+        let path = super::copies(dir).into_iter().find(|p| inspect::manual(p)
+            && p.file_name().and_then(|s| s.to_str()) == Some(name)).ok_or_else(unavailable)?;
+        self.send(&path)
     }
 
     // Never hold the live database, the daily rotation or a desktop command
@@ -197,6 +286,11 @@ impl External {
     pub fn queue(self: &Arc<Self>, path: PathBuf) {
         if !self.config().is_file() { return; }
         self.pending.fetch_add(1, Ordering::AcqRel);
+        if inspect::manual(&path) && self.remember(&path).is_err() {
+            self.write_failed.store(true, Ordering::Release);
+            self.pending.fetch_sub(1, Ordering::Release);
+            return;
+        }
         let this = self.clone();
         tokio::spawn(async move {
             let _guard = this.gate.lock().await;
@@ -218,6 +312,8 @@ impl App {
         let enabled = folder.is_some();
         tokio::task::spawn_blocking(move || {
             let d = folder.map(|p| Destination::choose(&worker.data, &p)).transpose()?;
+            let _lock = worker.local.lock().unwrap();
+            if worker.pending.load(Ordering::Acquire) > 0 { return Err(unavailable()); }
             worker.store(d.as_ref())?;
             worker.write_failed.store(false, Ordering::Release);
             Ok::<_, Problem>(())
@@ -228,6 +324,14 @@ impl App {
                 self.external.queue(self.copies_dir.join(format!("prometheus-{day}.db")));
             }
         }
+        self.second_status()
+    }
+
+    pub async fn retry_second(&self, name: String) -> Result<Value> {
+        let _guard = self.external.gate.try_lock().map_err(|_| unavailable())?;
+        let (worker, dir) = (self.external.clone(), self.copies_dir.clone());
+        tokio::task::spawn_blocking(move || worker.retry(&dir, &name)).await.map_err(|_| unavailable())??;
+        self.external.write_failed.store(false, Ordering::Release);
         self.second_status()
     }
 

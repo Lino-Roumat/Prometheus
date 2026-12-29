@@ -66,12 +66,15 @@ interface Second {
   folder: string
   busy: boolean
   failed: boolean
-  last: { name: string; time: number } | null
+  missed: string[]
+  uncertain: boolean
+  legacy: boolean
+  last: { name: string; time: number; captured: number | null } | null
 }
 
 function SecondFolder({ busy, refresh }: { busy: boolean; refresh: Result | null }) {
   const [folder, setFolder] = useState<Second | null>(null)
-  const [action, setAction] = useState<'choose' | 'test' | null>(null)
+  const [action, setAction] = useState<'choose' | 'test' | 'retry' | null>(null)
   const [error, fail] = useState('')
   const [tested, show] = useState<Result | null>(null)
   useEffect(() => {
@@ -83,9 +86,10 @@ function SecondFolder({ busy, refresh }: { busy: boolean; refresh: Result | null
         const status = await shell<Second | null>('second_status')
         if (!active) return
         setFolder(status)
-        if (status?.busy) timer = setTimeout(read, 500)
+        fail((old) => old === t.statusError ? '' : old)
+        timer = setTimeout(read, status?.busy ? 500 : 2500)
       } catch {
-        if (active) fail(t.statusError)
+        if (active) { fail(t.statusError); timer = setTimeout(read, 2500) }
       }
     }
     void read()
@@ -99,6 +103,14 @@ function SecondFolder({ busy, refresh }: { busy: boolean; refresh: Result | null
     show(null)
     try { setFolder(await shell<Second | null>('second_folder', { remove })) }
     catch { fail(t.chooseError) }
+    finally { setAction(null) }
+  }
+  async function retry(name: string) {
+    setAction('retry')
+    fail('')
+    show(null)
+    try { setFolder(await shell<Second>('retry_second', { name })) }
+    catch { fail(t.retryError) }
     finally { setAction(null) }
   }
   async function test() {
@@ -119,8 +131,18 @@ function SecondFolder({ busy, refresh }: { busy: boolean; refresh: Result | null
         {folder.last ? <>
           <span>{t.last(new Date(folder.last.time).toLocaleString('en'))}</span>
           <small>{folder.last.name}</small>
+          {folder.last.captured && <small>{t.captured(new Date(folder.last.captured).toLocaleString('en'))}</small>}
         </> : <span>{t.never}</span>}
-        {folder.busy ? <p aria-live="polite">{t.saving}</p>
+        {folder.uncertain && <p className="caution">{t.uncertain}</p>}
+        {folder.legacy && <p className="caution">{t.legacy}</p>}
+        {!!folder.missed.length && <>
+          <p className="caution">{t.missed}</p>
+          {folder.missed.map((name) => <div key={name} className="actions">
+            <small>{name}</small>
+            <Button disabled={locked} onClick={() => void retry(name)}>{t.retry}</Button>
+          </div>)}
+        </>}
+        {folder.busy || action === 'retry' ? <p aria-live="polite">{t.saving}</p>
           : folder.failed && <p className="caution" role="alert">{t.unavailable}</p>}
       </>}
       <div className="actions">
@@ -130,7 +152,7 @@ function SecondFolder({ busy, refresh }: { busy: boolean; refresh: Result | null
       </div>
       {action === 'test' && <p role="status">{t.checking}</p>}
       {error && <p role="alert" className="caution">{error}</p>}
-      {tested && <Report result={tested} made={false} />}
+      {tested && tested.copy.name === folder?.last?.name && <Report result={tested} made={false} />}
     </section>
   )
 }
