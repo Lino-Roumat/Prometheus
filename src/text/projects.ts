@@ -37,7 +37,7 @@ export const projects = {
   noInstructions: 'Tell the model what it should always know or do in this project.',
   files: 'Files',
   addFiles: 'Add files',
-  noFiles: 'Add pictures, PDFs, text, code or zips that every chat here can use. What Prometheus makes is in Crafts, and gets in here when you ask for it.',
+  noFiles: 'Add pictures, PDFs, Office files, text, code or zips that every chat here can use. What Prometheus makes is in Crafts, and gets in here when you ask for it.',
   filesAbout: 'They go to the model you choose in each chat, so a cloud model receives them too.',
   removeFile: (name: string) => `Remove ${name}`,
   removeFileAsk: 'Remove this file?',

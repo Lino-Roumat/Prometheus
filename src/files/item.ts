@@ -1,5 +1,6 @@
 // A file of the person, as the thing it holds, so that it opens the way something a model made does.
 
+import { officeType } from '../chat/decode'
 import { kindOf } from '../panel/find'
 import type { Item } from '../panel/items'
 import type { FileInfo } from '../types'
@@ -19,7 +20,7 @@ export const isFile = (item: Item) => item.id.startsWith(FILE)
 
 const isPdf = (f: Pick<FileInfo, 'name'>) => endOf(f.name) === 'pdf'
 /** What is read of it is the whole file, and not only the words in it. */
-export const isWhole = (f: FileInfo) => f.kind === 'text' && !f.inside && !isPdf(f)
+export const isWhole = (f: FileInfo) => f.kind === 'text' && !f.inside && !isPdf(f) && !officeType(f.name)
 /** The same as in core/src/files. */
 export const canChange = isWhole
 
@@ -29,6 +30,7 @@ export function whatIs(f: FileInfo): What {
   if (f.kind === 'image') return 'picture'
   if (f.inside) return 'zip'
   if (isPdf(f)) return 'pdf'
+  if (officeType(f.name)) return 'document'
   const end = endOf(f.name)
   return end === '' || end === 'txt' ? 'text' : kindOf(end, '', true)
 }

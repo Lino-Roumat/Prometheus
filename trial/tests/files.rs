@@ -268,3 +268,28 @@ async fn the_person_changes_a_file_without_a_model() {
     assert_eq!(t.code("change_file", json!({ "id": file, "before": "one\ntwo", "words": "four" })).await, "file_changed");
     assert_eq!(t.call("projects", json!({})).await[0]["files"][0]["versions"], 1);
 }
+
+#[tokio::test]
+async fn office_attachments_are_read_only_and_export_as_text() {
+    use std::io::Read;
+    let s = Shelf::new(&[]).await;
+    let documents = [
+        ("plan.docx", "wordprocessingml.document"),
+        ("costs.xlsx", "spreadsheetml.sheet"),
+        ("talk.pptx", "presentationml.presentation"),
+    ];
+    for (name, kind) in documents {
+        let mime = format!("application/vnd.openxmlformats-officedocument.{kind}");
+        s.add(json!({ "name": name, "mime": mime, "size": 92, "text": "Sea" })).await;
+        let (step, said) = s.does("change_project_file", json!({ "name": name, "text": "sand" })).await;
+        assert!(step["state"] == "failed" && said.contains("Only the words"), "{said}");
+    }
+    let to = s.t.folder.path().join("all.zip");
+    s.t.app.export(&to).await.unwrap();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(to).unwrap()).unwrap();
+    for (name, _) in documents {
+        let mut words = String::new();
+        zip.by_name(&format!("Projects/Ship/Files/{name}.txt")).unwrap().read_to_string(&mut words).unwrap();
+        assert_eq!(words, "Sea");
+    }
+}

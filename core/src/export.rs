@@ -148,8 +148,8 @@ fn write_all(store: &Store, to: &mut File) -> Result<usize> {
                 _ => f.name.clone(),
             };
             let (stem, ending) = named.rsplit_once('.').map_or((named.as_str(), String::new()), |(s, e)| (s, format!(".{e}")));
-            // the words of a PDF or a zip are kept, not the PDF or the zip
-            let ending = if file.zip.is_some() || file.text.is_some() && file.mime == "application/pdf" { format!("{ending}.txt") } else { ending };
+            // Only the words of a document or zip are kept.
+            let ending = if file.zip.is_some() || file.text.is_some() && crate::store::extracted(&file.mime) { format!("{ending}.txt") } else { ending };
             let words = file.zip.map(|z| z.page()).or(file.text);
             let data = file.data.or(words.map(String::into_bytes)).unwrap_or_default();
             add(format!("{folder}/{}", file_name(stem, &ending, &mut used)), &data)?;

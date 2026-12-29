@@ -13,7 +13,7 @@ export const recovery = {
   about: 'Make a backup, test one, or go back to an earlier one.',
   open: 'Manage backups',
   intro: 'Choose a backup to go back to, or test it first. A test leaves your data as it is.',
-  scope: 'Copies include saved chats, desktop drafts, settings, memory, projects, file history and saved app state. PDFs and ZIPs keep extracted content only.',
+  scope: 'Copies include saved chats, desktop drafts, settings, memory, projects, file history and saved app state. PDFs, Office documents and ZIPs keep extracted content only.',
   excluded: 'Back up linked folders and original files separately. Recovery leaves out Windows credentials, unsent attachments and folder undo copies.',
   keep: 'Manual copies and copies made before going back stay in the same folder until you remove them. Use only backups you trust.',
   second: 'Second backup folder',

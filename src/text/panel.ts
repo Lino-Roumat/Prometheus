@@ -26,6 +26,7 @@ export const panel = {
   changes: 'Changes',
   olderChange: 'The change before',
   newerChange: 'The change after',
+  fromOffice: 'The model reads the text and tables. Pictures and formatting are left out.',
   fromPdf: 'These are the words the model reads from this PDF.',
   zip: {
     about: 'The model gets the words of the files in this zip. The zip on your PC is not touched.',

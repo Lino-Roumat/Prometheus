@@ -296,7 +296,7 @@ export const en = {
     ].join(' '),
     openFolder: 'Open folder',
     export: 'Take everything with you',
-    exportAbout: 'Includes chats, memory, projects, your skills, saved file versions and app data. For PDFs and ZIP files, only extracted content is saved. Linked folders are excluded.',
+    exportAbout: 'Includes chats, memory, projects, your skills, saved file versions and app data. For PDFs, Office documents and ZIP files, only extracted content is saved. Linked folders are excluded.',
     exportDo: 'Export',
     exported: (n: number) => `Saved ${count(n, 'chat')}.`,
     about: 'About',

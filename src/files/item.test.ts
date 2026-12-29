@@ -25,6 +25,13 @@ test('only what is kept as it is can be changed', () => {
   expect([file('a.pdf'), file('a.zip', { inside: [1, 1] }), file('a.png', { kind: 'image' })].map(canChange)).toEqual([false, false, false])
 })
 
+test('Office files show their extracted text without offering to overwrite the original', () => {
+  for (const name of ['plan.DOCX', 'budget.xlsx', 'talk.pptx']) {
+    expect(whatIs(file(name))).toBe('document')
+    expect(canChange(file(name))).toBe(false)
+  }
+})
+
 test('a page is given the styles and scripts beside it that it names', () => {
   const page = file('index.html')
   const all = [page, file('look.css'), file('Game.js'), file('other.css'), file('notes.txt'), file('data.json')]

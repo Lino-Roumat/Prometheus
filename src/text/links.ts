@@ -3,7 +3,7 @@
 export const links = {
   /** The button in the message box. */
   add: 'Add to your message',
-  files: ['Add files', 'Pictures, PDFs, code or zips'],
+  files: ['Add files', 'Pictures, PDFs, Office files, code or zips'],
   creation: ['Link a craft', 'Something a model made for you'],
   chat: ['Link a conversation', 'The model reads all of it'],
   pick: {
