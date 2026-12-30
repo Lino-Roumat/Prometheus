@@ -24,6 +24,14 @@ export interface Tour {
 
 export const tours: Tour[] = [
   {
+    version: '1.50.0',
+    stops: [
+      { words: t.scan, go: 'home', at: 'plus' },
+      { words: t.documents, go: 'creations', at: 'creations' },
+      { words: t.moreSearch, go: 'settings', at: 'backup-search' },
+    ],
+  },
+  {
     version: '1.49.0',
     stops: [
       { words: t.cloud, go: 'settings', at: 'cloud' },
@@ -33,9 +41,5 @@ export const tours: Tour[] = [
   {
     version: '1.48.0',
     stops: [{ words: t.recovery, go: 'settings', at: 'import' }],
-  },
-  {
-    version: '1.47.0',
-    stops: [{ words: t.large, go: 'creations', at: 'creations' }],
   },
 ]
