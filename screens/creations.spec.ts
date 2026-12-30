@@ -240,3 +240,18 @@ test('what a model saves into a project is a craft and a project file', async ({
   await toPage(page)
   await expect(cells).toHaveText([/^Clock/])
 })
+
+test('archiving an original leaves its saved project copy accessible', async ({ page, open }) => {
+  await open('strata')
+  await ask(page, 'Use: add_to_prometheus {"what":"project","name":"Garden"}')
+  await expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible()
+  await make(page, '```html Clock\n<!doctype html>\n<p id="now">noon</p>\n```')
+  await ask(page, 'Use: add_to_prometheus {"what":"file","project":"Garden","name":"clock.html","text":"last answer"}')
+  await expect(page.getByText('Added a file to Garden')).toBeVisible()
+  await toPage(page)
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Options for Clock', exact: true }).click()
+  await page.getByRole('button', { name: 'Archive', exact: true }).click()
+  await page.getByRole('button', { name: 'clock.html', exact: true }).click()
+  await expect(page.frameLocator('iframe').locator('#now')).toHaveText('noon')
+})

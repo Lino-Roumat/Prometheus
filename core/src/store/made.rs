@@ -13,7 +13,8 @@ use serde::Serialize;
 pub struct MadeFile {
     pub id: String,
     pub name: String,
-    pub content: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
     pub at: i64,
     pub project_id: String,
     /// While that is still there.
@@ -24,12 +25,17 @@ pub struct MadeFile {
 pub(super) const FILE: &str = "file/";
 
 /// All of them, or those of one project.
-pub(super) fn listed(db: &Connection, project: Option<&str>) -> Result<Vec<MadeFile>> {
-    let sql = "SELECT f.id, f.name, f.text, coalesce(f.changed_at, p.created_at), p.project_id, k.chat_id
+pub(super) fn count(db: &Connection, project: Option<&str>) -> Result<usize> {
+    Ok(db.query_row("SELECT count(*) FROM made_files k JOIN project_files p ON p.file_id=k.file_id
+        JOIN files f ON f.id=k.file_id WHERE f.text IS NOT NULL AND (?1 IS NULL OR p.project_id=?1)", [project], |r| r.get::<_, i64>(0))? as usize)
+}
+
+pub(super) fn listed(db: &Connection, project: Option<&str>, page: Option<usize>) -> Result<Vec<MadeFile>> {
+    let sql = "SELECT f.id, f.name, CASE WHEN ?2 < 0 THEN f.text END, coalesce(f.changed_at, p.created_at), p.project_id, k.chat_id
         FROM made_files k JOIN files f ON f.id = k.file_id JOIN project_files p ON p.file_id = f.id
-        WHERE f.text IS NOT NULL AND (?1 IS NULL OR p.project_id = ?1) ORDER BY 4 DESC, f.id";
+        WHERE f.text IS NOT NULL AND (?1 IS NULL OR p.project_id = ?1) ORDER BY 4 DESC, f.id, p.project_id LIMIT ?2 OFFSET ?3";
     let mut q = db.prepare_cached(sql)?;
-    let all = q.query_map([project], |r| Ok(MadeFile { id: r.get(0)?, name: r.get(1)?, content: r.get(2)?, at: r.get(3)?, project_id: r.get(4)?, chat_id: r.get(5)? }))?;
+    let all = q.query_map(params![project, if page.is_some() { 64 } else { -1 }, page.unwrap_or_default() as i64], |r| Ok(MadeFile { id: r.get(0)?, name: r.get(1)?, content: r.get(2)?, at: r.get(3)?, project_id: r.get(4)?, chat_id: r.get(5)? }))?;
     Ok(all.collect::<rusqlite::Result<_>>()?)
 }
 
@@ -123,5 +129,28 @@ mod tests {
         assert!(store.made_locally("made/0").unwrap());
         // what was there before is there still, as the person left it
         assert_eq!((all.chats[0].answers[0].id.as_str(), all.marked[0].id.as_str(), all.marked[0].pinned), ("m", "m/6", true));
+    }
+
+    #[test]
+    fn summary_pages_have_unique_headers_and_no_bodies() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("pages.db")).unwrap();
+        store.db().execute_batch("INSERT INTO projects(id,name,icon,colour,created_at,updated_at) VALUES ('p','Garden','cube','green',1,1);
+            WITH RECURSIVE seq(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM seq WHERE i<129)
+            INSERT INTO files(id,name,kind,mime,text,size) SELECT 'f'||i,'file'||i,'text','text/plain','body',4 FROM seq;
+            INSERT INTO project_files SELECT 'p',id,1 FROM files;
+            INSERT INTO made_files(file_id,local) SELECT id,1 FROM files;").unwrap();
+        let mut ids = std::collections::HashSet::new();
+        let mut next = Some(0);
+        while let Some(from) = next {
+            let page = store.maker_page(from, Some("p"), true).unwrap();
+            assert!(page.files.len() <= 64);
+            for f in page.files {
+                assert!(f.content.is_none() && ids.insert(f.id));
+            }
+            next = page.next;
+        }
+        assert_eq!(ids.len(), 130);
+        assert_eq!(store.file("f129").unwrap().text.as_deref(), Some("body"));
     }
 }

@@ -105,6 +105,12 @@ async fn a_file_that_a_model_wrote_into_a_project_is_a_craft_too() {
     let file = found["files"][0].clone();
     assert_eq!((&file["name"], &file["content"], &file["projectId"], &file["chatId"]), (&json!("clock.html"), &json!("<p>now</p>"), &project, &json!(chat)));
     assert_eq!(found["files"].as_array().unwrap().len(), 1, "what the person added is none");
+    let headers = i.0.call("creations", json!({"from":0,"summary":true,"projectId":project})).await;
+    assert!(headers["files"][0].get("content").is_none());
+    assert_eq!(headers["files"][0]["id"], file["id"]);
+    let search = i.0.call("search", json!({"text":"now","scope":{"kind":"creation","projectId":project}})).await;
+    assert_eq!(search["rows"][0]["title"], "clock.html");
+    assert!(search["rows"][0]["excerpt"].as_str().unwrap().contains("now"));
     let made = |p: &Value| p["files"].as_array().unwrap().iter().map(|f| f["made"] == true).collect::<Vec<_>>();
     assert_eq!(made(&i.projects().await[0]), [false, true]);
     let other = i.project("Sea").await["id"].clone();
@@ -130,6 +136,7 @@ async fn a_file_that_a_model_wrote_into_a_project_is_a_craft_too() {
     // it belongs to the project, so it stays when the chat goes, and goes with the project
     i.0.call("delete_chat", json!({ "id": chat })).await;
     assert_eq!(list(&Value::Null).await["files"][0]["chatId"], Value::Null);
+    assert_eq!(i.0.call("file_words", json!({"id":file["id"]})).await, "<p>later</p>");
     i.0.call("remove_project_file", json!({ "id": project, "file": file["id"] })).await;
     assert_eq!(list(&Value::Null).await["files"], json!([]));
 }

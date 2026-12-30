@@ -88,6 +88,19 @@ const LIBRARY: &str = "
       AND (?4 IS NULL OR stamp>=?4) AND (?5 IS NULL OR stamp<?5)
     ORDER BY relevance, stamp DESC, source, chat";
 
+// Search saved Crafts through the existing document index. Only the matching
+// snippets cross the bridge. The screen still checks duplicate visibility.
+const SAVED: &str = "
+    SELECT 'creation', 'file/' || f.id, f.name, substr(snippet(catalog,1,'','','…',16),1,480),
+      coalesce(f.changed_at,p.created_at) AS stamp, p.project_id, k.chat_id, NULL, catalog.rank
+    FROM catalog JOIN catalog_ids i ON i.slot=catalog.rowid
+    JOIN made_files k ON k.file_id=i.source JOIN files f ON f.id=k.file_id
+    JOIN project_files p ON p.file_id=f.id
+    WHERE catalog MATCH ?1 AND ?2='creation' AND i.kind='document' AND k.deleted=0
+      AND (?3 IS NULL OR p.project_id=?3)
+      AND (?4 IS NULL OR stamp>=?4) AND (?5 IS NULL OR stamp<?5)
+    ORDER BY catalog.rank";
+
 const LIMIT: usize = 40;
 
 fn collect(db: &Connection, sql: &str, words: &str, scope: &Scope, out: &mut Vec<Hit>) -> Result<()> {
@@ -100,10 +113,19 @@ fn collect(db: &Connection, sql: &str, words: &str, scope: &Scope, out: &mut Vec
         UNION SELECT m.parent_id FROM line JOIN messages m ON m.id=line.id
         WHERE m.parent_id IS NOT NULL AND m.chat_id=?1)
         SELECT 1 FROM line WHERE id=?2 LIMIT 1")?;
+    // A message search can have many matches near the start of the same
+    // long conversation. Walk that line at most once more after its first hit.
+    let mut history = db.prepare_cached("WITH RECURSIVE line(id) AS (
+        SELECT head FROM chats WHERE id=?1 AND head IS NOT NULL
+        UNION SELECT m.parent_id FROM line JOIN messages m ON m.id=line.id
+        WHERE m.parent_id IS NOT NULL AND m.chat_id=?1)
+        SELECT id FROM line")?;
+    let mut previous = String::new();
+    let mut path: Option<HashSet<String>> = None;
     let mut seen = HashSet::new();
     for row in statement.query_map(args, read)? {
         let hit = row?;
-        if hit.kind == "document" && crate::agent::is_secret(&hit.title) { continue; }
+        if matches!(hit.kind.as_str(), "document" | "creation") && crate::agent::is_secret(&hit.title) { continue; }
         // Everything shows one result per conversation. Messages shows individual matches.
         let key = match (scope.kind.as_str(), hit.kind.as_str()) {
             ("all", "chat" | "message") => ("chat".to_owned(), hit.chat_id.clone().unwrap()),
@@ -111,7 +133,16 @@ fn collect(db: &Connection, sql: &str, words: &str, scope: &Scope, out: &mut Vec
         };
         if seen.contains(&key) { continue; }
         if let (Some(chat), Some(message)) = (&hit.chat_id, &hit.message_id) {
-            if !active.exists([chat, message])? { continue; }
+            if previous != *chat {
+                previous.clone_from(chat);
+                path = None;
+                if !active.exists([chat, message])? { continue; }
+            } else {
+                if path.is_none() {
+                    path = Some(history.query_map([chat], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?);
+                }
+                if !path.as_ref().is_some_and(|ids| ids.contains(message)) { continue; }
+            }
         }
         seen.insert(key);
         out.push(hit);
@@ -143,6 +174,9 @@ impl Store {
         let revision = super::super::creations::revision(&db)?;
         let mut rows = vec![];
         if let Some(words) = query(text) {
+            if scope.kind == "creation" {
+                collect(&db, SAVED, &words, &scope, &mut rows)?;
+            }
             if matches!(scope.kind.as_str(), "all" | "chat" | "message") {
                 collect(&db, CONVERSATIONS, &words, &scope, &mut rows)?;
             }

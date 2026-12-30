@@ -57,6 +57,7 @@ const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.s
 pub const PRIVATE: &str = "seen:";
 
 pub struct Store {
+    pub(crate) passages: crate::chat::parts::Cache,
     path: PathBuf,
     db: Mutex<Connection>,
 }
@@ -87,7 +88,7 @@ impl Store {
         // Route edits during the short interval between accepting a question and the UI receiving its chat ID.
         db.execute_batch("CREATE TEMP TABLE draft_delivery(source TEXT PRIMARY KEY, target TEXT NOT NULL)")?;
         creations::watch(&db)?;
-        let store = Store { path: path.into(), db: Mutex::new(db) };
+        let store = Store { passages: Default::default(), path: path.into(), db: Mutex::new(db) };
         store.tidy()?;
         Ok(store)
     }
@@ -96,7 +97,7 @@ impl Store {
     pub(crate) fn snapshot(&self) -> Result<Store> {
         let db = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         db.execute_batch("BEGIN")?;
-        Ok(Store { path: self.path.clone(), db: Mutex::new(db) })
+        Ok(Store { passages: Default::default(), path: self.path.clone(), db: Mutex::new(db) })
     }
 
     /// Check the snapshot without migrating it or removing unsent attachments.
@@ -111,7 +112,7 @@ impl Store {
 
     /// Only to read what is in a copy, as it is.
     pub(crate) fn look(path: &Path) -> Result<Store> {
-        Ok(Store { path: path.into(), db: Mutex::new(Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?) })
+        Ok(Store { passages: Default::default(), path: path.into(), db: Mutex::new(Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?) })
     }
 
     /// A copy made before an update remembers the version it left. Going back to it is no update that went well.

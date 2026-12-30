@@ -36,7 +36,7 @@ function useCreationRows(here: string | null): { rows: Row[]; looking: boolean }
   const row = (c: Creation): Row => {
     const chat = chats.find((x) => x.id === c.chatId)
     const about = [whatIs(c.item), c.inFiles ? c.inFiles !== here && projects.find((p) => p.id === c.inFiles)?.name : where(chat, here), chat?.title].filter(Boolean).join(', ')
-    return { id: c.item.id, icon: ICONS[c.item.kind], name: titleOf(c.item), about, at: c.at, projectId: c.inFiles ?? chat?.projectId ?? null, link: () => call<FileInfo>('link_creation', copyOf(c)) }
+    return { id: c.item.id, icon: ICONS[c.item.kind], name: titleOf(c.item), about, at: c.at, projectId: c.inFiles ?? chat?.projectId ?? null, link: async () => call<FileInfo>('link_creation', await copyOf(c)) }
   }
   return { rows: all.map(row), looking }
 }

@@ -2,6 +2,7 @@
 
 export const creations = {
   title: 'Crafts',
+  moreCrafts: 'Show more crafts',
   backTo: (project: string) => `Back to ${project}`,
   back: 'Back to your crafts',
   find: 'Find a craft',
