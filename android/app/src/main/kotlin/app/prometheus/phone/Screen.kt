@@ -213,6 +213,7 @@ class Screen : ComponentActivity() {
             "forget" -> forget()
             "look" -> look(wish.getString("paper"), wish.getBoolean("dark"))
             "open" -> outside(wish.getString("url").toUri())
+            "document" -> saver.document(wish.getString("name"), wish.getString("text"))
             "save" -> saver.text(wish.getString("name"), wish.getString("text"))
         }
     }

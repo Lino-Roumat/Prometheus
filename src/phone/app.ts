@@ -22,6 +22,7 @@ type Wish =
   /** Opens a website in the browser. */
   | { do: 'open'; url: string }
   /** Puts a text into the person's downloads. */
+  | { do: 'document'; name: string; text: string }
   | { do: 'save'; name: string; text: string }
 
 export function tellApp(wish: Wish) {

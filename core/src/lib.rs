@@ -128,3 +128,17 @@ fn keep_copies(store: Arc<Store>, dir: PathBuf, tell: Tell, checked: Arc<backup:
         }
     });
 }
+
+/// Decode a locally prepared Word or PDF export before the save dialog opens.
+pub fn document_bytes(text: &str) -> Result<Vec<u8>> {
+    use base64::Engine;
+    let invalid = || Problem::new("bad_file");
+    if text.len() > 16 * 1024 * 1024 {
+        return Err(invalid());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(text).map_err(|_| invalid())?;
+    if !bytes.starts_with(b"%PDF-") && !bytes.starts_with(b"PK\x03\x04") {
+        return Err(invalid());
+    }
+    Ok(bytes)
+}

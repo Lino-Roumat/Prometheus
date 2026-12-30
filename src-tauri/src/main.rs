@@ -74,12 +74,23 @@ async fn import_export(calls: State<'_, Calls>, app: AppHandle, core_: State<'_,
 /// Asks where to save a file from the side panel. False when the person changed their mind.
 /// The place always comes from this window, never from the screen.
 #[tauri::command]
-async fn save_text(calls: State<'_, Calls>, app: AppHandle, name: String, text: String) -> Result<bool> {
+async fn save_text(calls: State<'_, Calls>, app: AppHandle, name: String, text: String, binary: Option<bool>) -> Result<bool> {
+    let bytes = if binary == Some(true) { prometheus_core::document_bytes(&text)? } else { text.into_bytes() };
     let _running = calls.begin()?;
     let (send, chosen) = tokio::sync::oneshot::channel();
     app.dialog().file().set_file_name(name).save_file(move |p| drop(send.send(p)));
     let Some(path) = chosen.await.ok().flatten().and_then(|p| p.into_path().ok()) else { return Ok(false) };
-    std::fs::write(path, text)?;
+    if binary == Some(true) {
+        use std::io::Write;
+        let mut file = std::fs::File::create_new(&path)?;
+        if let Err(e) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
+            drop(file);
+            let _ = std::fs::remove_file(path);
+            return Err(e.into());
+        }
+    } else {
+        std::fs::write(path, bytes)?;
+    }
     Ok(true)
 }
 
