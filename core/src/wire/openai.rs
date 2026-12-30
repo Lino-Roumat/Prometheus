@@ -62,6 +62,7 @@ fn body(r: &Request) -> Value {
 async fn send(r: &Request) -> Result<reqwest::Response> {
     let client = http::client(&r.url, None)?;
     let mut b = body(r);
+    let mut transient = 0;
     loop {
         let mut q = client.post(format!("{}/chat/completions", r.url)).json(&b);
         if let Some(k) = &r.key {
@@ -70,6 +71,13 @@ async fn send(r: &Request) -> Result<reqwest::Response> {
         let reply = q.send().await.map_err(http::unreachable)?;
         if reply.status().is_success() {
             return Ok(reply);
+        }
+        // Retry only before any stream or tool action exists. This keeps retries
+        // safe while preserving partial output from a stream that later drops.
+        if matches!(reply.status().as_u16(), 408 | 425 | 429 | 500 | 502 | 503 | 504) && transient < 2 {
+            transient += 1;
+            tokio::time::sleep(std::time::Duration::from_millis(250 * (1 << (transient - 1)))).await;
+            continue;
         }
         let problem = http::refused(reply).await;
         let about_effort = problem.code == "refused"

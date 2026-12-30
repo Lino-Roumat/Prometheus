@@ -65,6 +65,7 @@ export function UsageCard({ m }: { m: Message }) {
           <small>{t.usedAbout(t.amount(input, inputGuessed), t.amount(output, outputGuessed))}</small>
         </div>}
         {either && <small>{t.estimated}</small>}
+        {m.place === 'cloud' && <small>{t.unknownPrice}</small>}
         {m.totalMs != null && <div className="usage-time"><span>{t.worked}</span><b>{t.seconds(m.totalMs)}</b></div>}
         {m.thinkingMs != null && <div className="usage-time"><span>{t.thought}</span><b>{t.seconds(m.thinkingMs)}</b></div>}
       </div>}

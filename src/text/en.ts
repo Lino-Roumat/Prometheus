@@ -231,6 +231,7 @@ export const en = {
     thought: 'Thought for',
     seconds: (ms: number) => `${(ms / 1000).toFixed(1)} s`,
     estimated: '≈ means estimated, because the model app did not say.',
+    unknownPrice: 'Price unknown — this service did not provide a verified rate.',
   },
 
   settings: {
