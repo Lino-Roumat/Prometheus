@@ -3,7 +3,7 @@
 import { call } from '../host'
 import { onPhone } from '../phone/on'
 import type { FileInfo } from '../types'
-import { decode, isPdf, problem } from './decode'
+import { decode, isPdf, officeType, problem, unsupportedOffice } from './decode'
 
 const LIMIT = 20 * 1024 * 1024
 /** For a zip that is unpacked into a folder. From a phone it takes the way through the network. */
@@ -72,8 +72,12 @@ async function sendZip(id: string, f: File) {
 }
 
 async function read(f: File, toFolder: boolean) {
-  if (isZip(f)) return zip(f, toFolder)
+  const office = officeType(f.name)
+  if (unsupportedOffice(f.name)) throw problem('office_format')
+  // Some pickers call an Office document a zip, even in a project with a folder.
+  if (!office && isZip(f)) return zip(f, toFolder)
   if (f.size > LIMIT) throw problem('file_too_big')
+  if (office) return (await import('./office')).readOffice(f, office)
   if (f.type.startsWith('image/') && f.type !== 'image/svg+xml') return picture(f)
   if (f.type === 'application/pdf' || isPdf(f.name)) return pdf(f)
   return { mime: 'text/plain', text: decode(new Uint8Array(await f.arrayBuffer())) }
@@ -81,7 +85,8 @@ async function read(f: File, toFolder: boolean) {
 
 /** With `toFolder`, the project it goes to has a folder, and a zip can be unpacked there. */
 export async function addFile(f: File, toFolder: boolean): Promise<FileInfo> {
-  const info = await call<FileInfo>('add_file', { name: f.name || 'picture.png', size: f.size, ...(await read(f, toFolder)) })
-  if (toFolder && isZip(f)) await sendZip(info.id, f)
+  const content = await read(f, toFolder)
+  const info = await call<FileInfo>('add_file', { name: f.name || 'picture.png', size: f.size, ...content })
+  if ('follows' in content && content.follows) await sendZip(info.id, f)
   return info
 }

@@ -12,7 +12,7 @@ export interface Opened {
 
 const MB = 1024 * 1024
 /** All words together. More than any model can take in, so the person should choose what matters. */
-const WORDS = 5 * MB
+export const WORDS = 5 * MB
 /** One file of words, and one PDF. Longer ones are left out. */
 const ONE = 2 * MB
 const PDF = 20 * MB
@@ -24,20 +24,22 @@ const LITTER = /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i
 const FILLED = /^(.*?\/)?(node_modules|\.git|\.gradle|\.venv|__pycache__)\//
 
 /** Null for a file that holds no words or is too long. It stops as soon as that is known. */
-async function unpack(entry: FileEntry): Promise<Uint8Array<ArrayBuffer> | null> {
+async function unpack(entry: FileEntry, remaining?: number): Promise<Uint8Array<ArrayBuffer> | null> {
   const parts: Uint8Array<ArrayBuffer>[] = []
-  const pdf = isPdf(entry.filename)
+  const pdf = remaining === undefined && isPdf(entry.filename)
+  const limit = pdf ? PDF : Math.min(ONE, remaining ?? ONE)
   let size = 0
   const sink = new WritableStream<Uint8Array<ArrayBuffer>>({
     write(part) {
       size += part.length
-      if (size > (pdf ? PDF : ONE) || (!parts.length && !pdf && !holdsWords(part))) throw problem('not_text')
+      if (size > limit || (!parts.length && !pdf && !holdsWords(part))) throw problem('not_text')
       parts.push(part)
     },
   })
   try {
     await entry.getData(sink, { checkSignature: true })
   } catch {
+    if (remaining !== undefined && size > limit) throw problem('office_full')
     // damaged, packed in a way we don't know, or stopped by us
     return null
   }
@@ -80,6 +82,37 @@ export async function openZip(zip: Blob, read: (name: string, bytes: Uint8Array<
       files.push({ name, text })
     }
     return { files, left: [...left] }
+  } finally {
+    void reader.close()
+  }
+}
+
+export type OfficePart = (name: string) => Promise<Uint8Array | undefined>
+
+/** Only inflate the XML parts the document names. Count actual bytes even for repeated references. */
+export async function officeParts(file: Blob, read: (part: OfficePart) => Promise<string>) {
+  configure({ useWebWorkers: false })
+  const reader = new ZipReader(new BlobReader(file))
+  const entries = new Map<string, FileEntry>()
+  let remaining = WORDS
+  try {
+    let count = 0
+    for await (const entry of reader.getEntriesGenerator()) {
+      if (++count > MANY) throw problem('office_full')
+      if (entry.encrypted) throw problem('office_locked')
+      if (entry.directory) continue
+      const name = entry.filename.replaceAll('\\', '/')
+      if (entries.has(name)) throw problem('office_bad')
+      entries.set(name, entry)
+    }
+    return await read(async (name) => {
+      const entry = entries.get(name)
+      if (!entry) return
+      const bytes = await unpack(entry, remaining)
+      if (!bytes) throw problem('office_bad')
+      remaining -= bytes.length
+      return bytes
+    })
   } finally {
     void reader.close()
   }

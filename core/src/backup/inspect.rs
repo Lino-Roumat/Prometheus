@@ -130,7 +130,7 @@ fn report(restored: &Path, live: &Store, data: &Path) -> Result<Value> {
     while let Some(row) = rows.next()? {
         let (id, name, mime): (String, String, String) = (row.get(0)?, row.get(1)?, row.get(2)?);
         let owner: Option<String> = row.get(3)?;
-        let extracted = mime == ZIP || mime == "application/pdf";
+        let extracted = mime == ZIP || crate::store::extracted(&mime);
         if owner.is_some() {
             included.push(json!({"name":name,"owner":owner,"extracted":extracted,"versions":row.get::<_,i64>(4)?}));
         }

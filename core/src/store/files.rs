@@ -61,6 +61,14 @@ pub struct StoredFile {
     pub zip: Option<Zip>,
 }
 
+/// The stored words of these documents are only an extract.
+pub(crate) fn extracted(mime: &str) -> bool {
+    matches!(mime, "application/pdf"
+        | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        | "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+}
+
 impl StoredFile {
     /// Its words, each with the name it has for the model. A picture has none. Of a zip these are all its files.
     pub fn texts(&self) -> Vec<(String, String)> {

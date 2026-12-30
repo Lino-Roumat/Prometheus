@@ -185,6 +185,7 @@ fn words(file: &StoredFile) -> std::result::Result<String, String> {
     match &file.text {
         _ if file.mime == ZIP => Err(format!("{name} is a zip with files in it, so it can't be changed.")),
         Some(_) if file.mime == "application/pdf" => Err(format!("{name} is a PDF, so it can't be changed. You can make a new file with the changed words instead, if the person wants that.")),
+        Some(_) if crate::store::extracted(&file.mime) => Err(format!("Only the words of {name} are kept. You can make a new file with the changed words instead, if the person wants that.")),
         Some(words) => Ok(words.replace("\r\n", "\n")),
         None => Err(format!("{name} is a picture, so it can't be changed.")),
     }

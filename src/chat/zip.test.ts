@@ -1,7 +1,7 @@
 import { BlobWriter, TextReader, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
 import { expect, test } from 'vitest'
 import { decode } from './decode'
-import { openZip } from './zip'
+import { officeParts, openZip } from './zip'
 
 type What = string | Uint8Array
 async function make(files: Record<string, What>, password?: string) {
@@ -47,4 +47,16 @@ test('a zip with a password, or one that is damaged, says so', async () => {
   const bytes = new Uint8Array(await (await make({ 'a.txt': 'The tide is high', 'b.txt': 'fine' })).arrayBuffer())
   bytes[45]! ^= 0xff
   expect(await open(new Blob([bytes]))).toEqual({ files: [{ name: 'b.txt', text: 'fine' }], left: ['a.txt'] })
+})
+
+test('the Office limit counts only requested parts and caps their combined inflated bytes', async () => {
+  const part = 'x'.repeat(2 * 1024 * 1024)
+  const zip = await make({ 'media/pic': png, 'a.xml': part, 'b.xml': part, 'c.xml': part })
+  await expect(officeParts(zip, async (read) => {
+    expect(await read('missing.xml')).toBeUndefined()
+    expect((await read('a.xml'))?.length).toBe(part.length)
+    expect((await read('b.xml'))?.length).toBe(part.length)
+    await read('c.xml')
+    return 'too much'
+  })).rejects.toEqual({ code: 'office_full' })
 })

@@ -27,6 +27,7 @@ mod zipped;
 
 pub use chats::{Chat, ChatChange, NewChat};
 pub use creations::CreationMark;
+pub(crate) use files::extracted;
 pub use files::{FileInfo, NewFile, StoredFile};
 pub use found::{Said, Scope, Source, Spot};
 pub use gone::Gone;
