@@ -98,14 +98,11 @@ fn unpack(zip: &mut Open, plan: &Plan, folder: &Folder, state: &mut State) -> Re
             continue;
         };
         folder.still(&place.name, place)?;
-        let new = !place.path.exists();
         if let Some(parent) = place.path.parent() {
             fs::create_dir_all(parent).map_err(failed)?;
         }
         let mut file = File::create(&place.path).map_err(failed)?;
-        if new {
-            state.made.insert(place.name.clone());
-        }
+        state.made.remove(&place.name);
         match io::copy(&mut entry.take(room + 1), &mut file) {
             Ok(size) if size <= room => room -= size,
             Ok(_) => {
