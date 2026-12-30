@@ -104,7 +104,8 @@ function Offer {
   $digest = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
   @{ version = $version; size = $setup.Length; commit = 'a' * 40; digest = $digest } | ConvertTo-Json | Set-Content "$at\release.json" -Encoding ascii
 }
-function Copies { @(Get-ChildItem "$env:APPDATA\app.prometheus.desktop\copies\*T*.db").Count }
+# The ones made before an update, with their time. Those of a day have none, and a new day may begin meanwhile.
+function Copies { @(Get-ChildItem "$env:APPDATA\app.prometheus.desktop\copies\*-*T*.db").Count }
 # What the app left behind says why an update stayed out: core/src/update/shelf.rs.
 function Kept {
   $shelf = "$env:LOCALAPPDATA\app.prometheus.desktop\updates"

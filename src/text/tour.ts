@@ -12,6 +12,17 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  watch: ['Watch it being built', 'See the code of a page appear while it is written. Press Preview to see what is there so far. When it is done, Prometheus shows the finished page by itself.'],
+  /** The code in the picture. */
+  boatPage: `<!doctype html>
+<title>The little boat</title>
+<style>
+  body { background: #eef6f8; }
+  .boat { width: 40%; }
+</style>
+<h1>The little boat</h1>
+<p>It leaves at noon.</p>`,
+  office: ['Word, Excel and PowerPoint', 'Add these files here, or drop them into a chat, and ask about them. Prometheus reads text and tables, but not pictures or old formats like .doc.'],
   equal: ['Projects without a main chat', 'All conversations of a project are equal now, and each can work with the others. Your old main chat is still there, as a conversation called “Main chat”.'],
   crafts: ['Creations are now Crafts', 'Here is all that Prometheus made: apps, pages, diagrams and documents, and now code files too. What it saved into a project is here as well.'],
   asking: ['Choose when Prometheus asks', 'Should it ask before it creates, deletes or writes to chats? Choose here. At first it asks for creating and deleting, and writes to chats without a question.'],
@@ -19,8 +30,4 @@ export const tour = {
   /** The steps in the picture. */
   boat: ['Read the plan', 'Draw the boat', 'Try it in the water'],
   boatFile: 'plan.pdf',
-  goBack: ['Go back to a backup', 'Under Manage backups, choose a day and press “Use this backup”. What you have now is saved first, so you can return to it.'],
-  levels: ['Thinking levels that fit the model', 'X-High is new, for models that can think even longer. The menu below a chat offers the levels a model really has and shows the others in grey.'],
-  calmer: ['A calmer chat', 'Files show up when you ask for them or an answer changes them. The rest is one click away. With this switch you can hide old versions too.'],
-  instructions: ['Your own instructions for every chat', 'Write here how Prometheus should answer you. It counts in every chat from your next question on.'],
 } as const
