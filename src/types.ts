@@ -266,6 +266,7 @@ export interface Settings {
   askFirst?: AskFirst
   /** Web search in new chats. On unless turned off. */
   web?: boolean
+  wikiFallback?: boolean
   /** New versions come by themselves. They do unless turned off. */
   updates?: boolean
   /** The newest version whose tour was shown. */
