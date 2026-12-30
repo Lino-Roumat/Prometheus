@@ -253,7 +253,8 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
     // what tools find needs room too
     let memory = if tools.is_empty() { memory } else { memory.map(|m| m / 4 * 3) };
     // before the files, which measure how much room is left
-    let facts = recall::add(&mut system.text, store, project.as_ref().map(|p| p.id.as_str()), model, memory, tools)?;
+    let topic = history.iter().rev().find(|m| m.is_from_person()).map_or("", |m| m.body.as_str());
+    let facts = recall::add(&mut system.text, store, project.as_ref().map(|p| p.id.as_str()), model, memory, tools, topic)?;
     // Both local and online chats get these before project instructions and before files are fitted.
     if let Some(serde_json::Value::String(words)) = store.setting("instructions")? {
         let words = words.trim();

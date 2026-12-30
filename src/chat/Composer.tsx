@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { asProblem, call } from '../host'
+import { goThere } from '../inside/go'
 import { ModelButton } from '../phone/ModelButton'
 import { onPhone } from '../phone/on'
 import { Plus } from '../links/Plus'
@@ -42,6 +43,8 @@ export function Composer({ chatId, projectId, placeholder }: { chatId?: string; 
   const [stays, setStays] = useState<string | null>(null)
   const opening = useApp((s) => s.opening)
   const model = useApp(chosenModel)
+  const empty = useApp(s => s.sources && !s.sources.some(source => source.models.length))
+  const settings = useApp(s => s.settings)
   const afterLocal = useApp((s) => !!chatId && s.open?.chat.id === chatId && s.open.messages.at(-1)?.place === 'local')
   const busy = useApp((s) => !!chatId && s.busy.includes(chatId))
   const inProject = useApp((s) => projectId ?? (chatId ? s.chats.find((c) => c.id === chatId)?.projectId : null) ?? null)
@@ -144,6 +147,11 @@ export function Composer({ chatId, projectId, placeholder }: { chatId?: string; 
 
   return (
     <div className="composer" data-over={over} inert={opening} aria-busy={opening}>
+      {empty && !chatId && <button className="link" type="button" onClick={() => goThere({ view: 'settings', part: 'models' })}>{text.models.setup}</button>}
+      {model?.place === 'cloud' && !busy && <details className="muted">
+        <summary>{text.box.leaves(model.sourceName)}</summary>
+        <small>{text.box.sent} {inProject && text.box.projectSent(settings.lookAcross !== false)} {text.box.factsSent(settings.memory !== false && !!settings.memoryCloud)}</small>
+      </details>}
       <ReadOnly chatId={chatId} busy={busy} onAllowed={() => area.current?.focus()} />
       {(draft.files.length > 0 || reading > 0) && (
         <div className="chips">

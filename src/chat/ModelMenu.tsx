@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { allModels, choose, chosenModel, favourite } from '../chosen'
-import { goTo, saveSetting, lookForModels, useApp } from '../store'
+import { goThere } from '../inside/go'
+import { saveSetting, lookForModels, useApp } from '../store'
 import { text } from '../text'
 import type { Model } from '../types'
 import { Icon } from '../ui/Icon'
@@ -40,7 +41,7 @@ export function ModelList({ current, onPick }: { current?: string; onPick: (m: M
       <div className="empty">
         <b>{t.empty}</b>
         <p className="muted">{t.emptyAbout}</p>
-        <Button onClick={() => goTo('settings')}>{t.openSettings}</Button>
+        <Button onClick={() => goThere({ view: 'settings', part: 'models' })}>{t.openSettings}</Button>
       </div>
     )
   }

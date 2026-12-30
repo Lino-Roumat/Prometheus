@@ -49,8 +49,12 @@ test('levels that a model lacks are grey, and the closest one is chosen', async 
 
 test('an online service is connected with a key, and only chosen models are listed', async ({ page, open }) => {
   await open('')
+  await expect(page.getByRole('button', { name: 'Set up your first model' })).toBeVisible()
   await page.getByRole('button', { name: 'Choose a model' }).click()
   await page.getByRole('button', { name: 'Open settings' }).click()
+  for (const name of ['Get Ollama', 'Get LM Studio', 'Get your first answer']) {
+    await expect(page.getByText(name, { exact: true })).toBeVisible()
+  }
   await expect(page.getByText('No model app found')).toBeVisible()
   await page.getByRole('group', { name: 'Another online service' }).getByRole('button', { name: 'Add' }).click()
   const dialog = page.getByRole('dialog')
@@ -71,6 +75,8 @@ test('an online service is connected with a key, and only chosen models are list
 
   await page.getByRole('button', { name: 'New chat' }).click()
   await expect(page.getByRole('button', { name: 'Choose a model' })).toContainText('Gemma 4 31BCloud')
+  await page.getByText('What goes to OpenRouter?').click()
+  await expect(page.getByText(/Saved memory is not added/)).toBeVisible()
   await ask(page, 'hello')
   await expect(answer(page)).toContainText('You said: hello')
 
