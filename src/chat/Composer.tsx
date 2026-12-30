@@ -18,6 +18,7 @@ import { FileChip } from './FileChip'
 import { accepted, changeDraft, drafts, useDraft, whileSending, wordsLeft, type Draft } from './drafts'
 import { discardSetup, saveSetup } from './setupDraft'
 import { useDrop } from './drop'
+import { Scan, destination } from './Scan'
 import { addFile } from './files'
 import { ModelMenu } from './ModelMenu'
 import { ReadOnly } from './ReadOnly'
@@ -78,13 +79,18 @@ export function Composer({ chatId, projectId, placeholder }: { chatId?: string; 
     goTo.current = null
   }, [draft.words])
 
+  const [page, setPage] = useState<File | null>(null)
+  const scanned = draft.files.some(f => f.kind === 'image' && /\.pdf-p\d+\.jpg$/i.test(f.name))
   const put = (info: FileInfo) => change((d) => ({ ...d, files: [...d.files, info] }))
   const attach = (files: Iterable<File>) => {
     if (get().opening) return
     for (const f of files) {
       setReading((n) => n + 1)
       addFile(f, !!folder)
-        .then(put, notify)
+        .then(put, e => {
+          if (asProblem(e).code === 'pdf_no_text') setPage(f)
+          else notify(e)
+        })
         .finally(() => setReading((n) => n - 1))
     }
   }
@@ -104,7 +110,7 @@ export function Composer({ chatId, projectId, placeholder }: { chatId?: string; 
     setSending(false)
   }
 
-  const ready = !!model && !busy && !sending && !reading && (!!draft.words.trim() || draft.files.length > 0)
+  const ready = !!model && (!scanned || model.vision) && !busy && !sending && !reading && (!!draft.words.trim() || draft.files.length > 0)
   const send = async (destination?: string, picked = false) => {
     if (get().opening) return
     if (question) return instead(question.step)
@@ -153,6 +159,8 @@ export function Composer({ chatId, projectId, placeholder }: { chatId?: string; 
         <small>{text.box.sent} {inProject && text.box.projectSent(settings.lookAcross !== false)} {text.box.factsSent(settings.memory !== false && !!settings.memoryCloud)}</small>
       </details>}
       <ReadOnly chatId={chatId} busy={busy} onAllowed={() => area.current?.focus()} />
+      {page && <Scan file={page} model={model} close={() => setPage(null)} put={put} />}
+      {scanned && <p className="muted" role="status">{destination(model)}</p>}
       {(draft.files.length > 0 || reading > 0) && (
         <div className="chips">
           {draft.files.map((f) => <FileChip key={f.id} file={f} onRemove={() => change((d) => ({ ...d, files: d.files.filter((x) => x.id !== f.id) }))} />)}
@@ -181,7 +189,7 @@ export function Composer({ chatId, projectId, placeholder }: { chatId?: string; 
       />
       <div className="box-row">
         <Plus picker={picker} chatId={chatId} projectId={inProject} onLink={put} onSkill={() => write(`/ ${draft.words.replace(/^\/\S*\s*/, '')}`.trimEnd(), 1)} />
-        <input ref={picker} type="file" multiple hidden onChange={(e) => { attach([...e.target.files!]); e.target.value = '' }} />
+        <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.dataset.page && e.target.files?.[0]) setPage(e.target.files[0]); else attach([...e.target.files!]); e.target.value = '' }} />
         <Globe />
         <span className="space" />
         {onPhone ? <ModelButton /> : <><EffortMenu /><ModelMenu /></>}
