@@ -13,7 +13,7 @@ import { shell } from '../host'
 import { onPhone } from '../phone/on'
 import { attempt } from '../store'
 import { text } from '../text'
-import { Button, CopyButton, IconButton, Pick, Popover } from '../ui/parts'
+import { Button, CopyButton, IconButton, Pick, Dialog } from '../ui/parts'
 import { titleOf } from './Card'
 import { usePanel, useVersions, type Way } from './state'
 import { ChangeBar, usePointing } from './ChangeBar'
@@ -35,6 +35,7 @@ function SaveButton({ item, content, finished }: { finished: boolean; item: Item
   }, [done])
   // false when the person closed the window without saving
   const write = async () => shell<boolean>('save_text', { name: fileName(item, titleOf(item)), text: await whole(content) })
+  const [choosing, choose] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const save = async (format?: 'pdf' | 'docx') => {
@@ -55,12 +56,13 @@ function SaveButton({ item, content, finished }: { finished: boolean; item: Item
   }
   if (finished && item.kind === 'document' && !(app && newer('1.50.0', app.version))) return <>
     <IconButton icon={done ? 'check' : 'save'} disabled={busy} label={done ? t.saved : t.save} onClick={() => void save()} />
-    <Popover title={formats.more} button={p => <IconButton icon="down" disabled={busy} label={formats.more} {...p} />}>
-      {close => <>
-        {(['docx', 'pdf'] as const).map(format =>
-          <button key={format} className="item" onClick={() => { close(); void save(format) }}>{formats[format]}</button>)}
-      </>}
-    </Popover>
+    <IconButton icon="down" disabled={busy} label={formats.more} onClick={() => choose(true)} />
+    {choosing && <Dialog title={formats.more} onClose={() => choose(false)}>
+      <h2>{formats.more}</h2>
+      {(['docx', 'pdf'] as const).map(format =>
+        <Button key={format} onClick={() => { choose(false); void save(format) }}>{formats[format]}</Button>)}
+      <Button onClick={() => choose(false)}>{text.cancel}</Button>
+    </Dialog>
     {failed && <small role="alert">{formats.failed}</small>}
   </>
   return <IconButton icon={done ? 'check' : 'save'} label={done ? t.saved : t.save} onClick={() => void save()} />
