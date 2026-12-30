@@ -45,6 +45,8 @@ pub struct Model {
     pub place: Place,
     /// It can look at pictures.
     pub vision: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vision_override: Option<bool>,
     /// It can use tools. Yes when the app does not say: a refusal is noticed when it answers.
     #[serde(default = "yes")]
     pub tools: bool,
@@ -190,6 +192,7 @@ impl Model {
             source_name: app.name().into(),
             place: Place::Local,
             vision: false,
+            vision_override: None,
             tools: true,
             efforts: vec![],
             top: None,

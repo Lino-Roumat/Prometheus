@@ -2,6 +2,8 @@
 
 pub mod http;
 mod ollama;
+mod online;
+pub(crate) mod native;
 mod openai;
 mod responses;
 mod think;
@@ -32,6 +34,8 @@ pub enum Piece {
 pub enum Dialect {
     /// The common "chat completions" way, used by nearly everyone.
     OpenAi,
+    Claude,
+    Gemini,
     /// The same, with OpenRouter's own way of setting the reasoning effort.
     OpenRouter,
     /// The same, with the way llama.cpp and vLLM turn thinking off.
@@ -92,6 +96,8 @@ pub struct Request {
 /// How a model stopped writing.
 #[derive(Debug, Default, PartialEq)]
 pub struct Ended {
+    /// Provider-reported OpenRouter charge in billionths of a credit.
+    pub credit_nanos: Option<u64>,
     /// It hit a length limit and was not finished.
     pub cut_short: bool,
     /// Prometheus ended it, because it wrote the same line without an end.
@@ -132,12 +138,19 @@ impl Clock {
 
 /// Dropping the returned future closes the connection, which is how an answer is stopped.
 pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<Ended> {
-    let done = match r.dialect {
+    let cloud = matches!(r.dialect, Dialect::OpenRouter | Dialect::Responses | Dialect::Claude | Dialect::Gemini)
+        || http::place_of(&r.url) == crate::models::Place::Cloud;
+    let done = if cloud { online::stream(r, on).await } else { once(r, on).await };
+    done.map_err(|p| tools::explain(p, !r.tools.is_empty()).hide(r.key.as_deref()))
+}
+
+async fn once(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<Ended> {
+    match r.dialect {
+        Dialect::Claude | Dialect::Gemini => native::stream(r, on).await,
         Dialect::Ollama => ollama::stream(r, on).await,
         Dialect::Responses => responses::stream(r, on).await,
         _ => openai::stream(r, on).await,
-    };
-    done.map_err(|p| tools::explain(p, !r.tools.is_empty()).hide(r.key.as_deref()))
+    }
 }
 
 /// More than a million bits of an answer, which no model writes. A broken service could go on for ever.

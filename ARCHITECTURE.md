@@ -284,3 +284,9 @@ An older version can't open data that a newer one upgraded. To go back, close Pr
 ## Comparing coding agents
 
 The [local comparison guide](scripts/agent-bench.md) covers four repeatable maintenance tasks. Keep the model and permissions fixed. The scorer compares the resulting files and records elapsed time. The scripted regression tests in `trial/tests/tools.rs` and `trial/tests/agent.rs` separately measure tool execution and file handling with simulated providers.
+
+### Online answers
+
+The wire layer retries only one unfinished inference round, before any text, thinking or tool progress. Dropping the future cancels both the request and its backoff. The two-minute inactivity limit applies only to cloud requests. Native Claude and Gemini use header credentials and the same message and picture selection as other providers. A chosen model can override picture detection without altering the provider's listing.
+
+OpenRouter usage costs are stored as integer billionths of a credit. One unknown round makes the answer unknown. The card adds the visible cloud answers in the current branch only. It cannot reconstruct charges for deleted messages or other versions.

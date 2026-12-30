@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { onPhone } from '../phone/on'
 import { useApp } from '../store'
 import type { Message } from '../types'
+import { chatPrice, credits } from './prices'
 import { text } from '../text'
 
 const t = text.usage
@@ -17,6 +18,7 @@ const Bar = ({ parts }: { parts: number[] }) => (
 /** What an answer took: its speed under the answer, the rest when the person points at it, or taps it on a phone. */
 export function UsageCard({ m }: { m: Message }) {
   const [shown, show] = useState(false)
+  const cost = useApp(s => shown && m.place === 'cloud' && s.open ? chatPrice(s.open.messages) : null)
   const id = useId()
   const card = useRef<HTMLDivElement>(null)
   const model = useApp(s => s.sources?.find(x => x.models.some(item => item.key === m.model))?.models.find(item => item.key === m.model))
@@ -65,6 +67,10 @@ export function UsageCard({ m }: { m: Message }) {
           <small>{t.usedAbout(t.amount(input, inputGuessed), t.amount(output, outputGuessed))}</small>
         </div>}
         {either && <small>{t.estimated}</small>}
+        {m.place === 'cloud' && <>
+          <div className="usage-time"><span>{t.answerCost}</span><b>{credits(m.state === 'done' ? m.usage.creditNanos : null)}</b></div>
+          <div className="usage-time"><span>{t.chatCost}</span><b>{cost}</b></div>
+        </>}
         {m.totalMs != null && <div className="usage-time"><span>{t.worked}</span><b>{t.seconds(m.totalMs)}</b></div>}
         {m.thinkingMs != null && <div className="usage-time"><span>{t.thought}</span><b>{t.seconds(m.thinkingMs)}</b></div>}
       </div>}

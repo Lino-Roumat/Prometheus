@@ -9,6 +9,7 @@ use crate::wire::Ended;
 #[derive(Default)]
 pub struct Count {
     all: Usage,
+    counted: bool,
     /// What was written while the time was known, and that time. The speed comes from these two.
     timed: u64,
     ms: u64,
@@ -28,6 +29,10 @@ impl Count {
             self.ms += ms;
         }
         let all = &mut self.all;
+        all.credit_nanos = if self.counted {
+            all.credit_nanos.zip(end.credit_nanos).and_then(|(a,b)| a.checked_add(b))
+        } else { end.credit_nanos };
+        self.counted = true;
         all.input += read;
         all.output += written;
         all.context = read + written;
@@ -44,13 +49,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn one_missing_round_makes_the_cost_unknown() {
+        let mut c = Count::default();
+        let wrote = Round { text: String::new(), thinking: String::new(), calls: vec![], sealed: vec![] };
+        for (price, expected) in [(Some(12), Some(12)), (Some(23), Some(35)), (None, None), (Some(10), None)] {
+            let usage = c.add(&Ended { credit_nanos: price, ..Ended::default() }, &wrote, None, || 0);
+            assert_eq!(usage.credit_nanos, expected);
+        }
+    }
+
+    #[test]
     fn rounds_are_added_up_and_only_writing_counts_for_the_speed() {
         let wrote = |text: &str| Round { text: text.into(), thinking: String::new(), calls: vec![], sealed: vec![] };
         let mut c = Count::default();
         c.add(&Ended { read: Some(1000), written: Some(100), writing_ms: Some(2000), ..Ended::default() }, &wrote("x"), Some(8192), || 0);
         // thinking that was only counted, never seen, is no part of the time either
         let all = c.add(&Ended { read: Some(1200), written: Some(400), unseen: 300, writing_ms: Some(3000), ..Ended::default() }, &wrote("x"), Some(8192), || 0);
-        assert_eq!(all, Usage { input: 2200, output: 500, context: 1600, limit: Some(8192), speed: Some(40.0), input_guessed: false, output_guessed: false });
+        assert_eq!(all, Usage { credit_nanos: None, input: 2200, output: 500, context: 1600, limit: Some(8192), speed: Some(40.0), input_guessed: false, output_guessed: false });
         // a round whose time is not known leaves the speed as it was
         let all = c.add(&Ended::default(), &wrote("Seven letters"), None, || 50);
         assert_eq!((all.input, all.output, all.speed, all.input_guessed, all.output_guessed), (2250, 503, Some(40.0), true, true));

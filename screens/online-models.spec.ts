@@ -1,0 +1,26 @@
+import { expect, test } from './run'
+
+test('hidden models are explained and a search reaches one beyond 200', async ({ page, open }) => {
+  await open('ollama')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByText(/Ollama cloud models are hidden/)).toBeVisible()
+  await page.route('**/api/call/offered', async route => {
+    const response = await route.fetch()
+    const [model] = await response.json()
+    const extra = Array.from({ length: 201 }, (_, n) => ({ ...model, id: 'item-' + n, name: 'Option ' + n, free: true }))
+    await route.fulfill({ json: [model, ...extra] })
+  })
+  await page.getByRole('group', { name: 'Another online service' }).getByRole('button', { name: 'Add' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Key').fill('sk-good')
+  await dialog.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(dialog.getByText('200 shown. Search for more.')).toBeVisible()
+  await expect(dialog.getByRole('checkbox')).toHaveCount(200)
+  await dialog.getByRole('checkbox', { name: /Gemma 4 31B/ }).click()
+  const pictures = dialog.getByLabel('Pictures for Gemma 4 31B')
+  await pictures.selectOption('false')
+  await expect(pictures).toHaveValue('false')
+  await dialog.getByLabel('Find a model').fill('Option 200')
+  await expect(dialog.getByRole('checkbox', { name: /Option 200/ })).toBeVisible()
+  await expect(dialog.getByText(/200 shown/)).toHaveCount(0)
+})

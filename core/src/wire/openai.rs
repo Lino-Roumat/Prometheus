@@ -102,6 +102,7 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
     let mut sealed: Vec<Value> = vec![];
     let mut finished: Option<String> = None;
     let mut read = None;
+    let mut credit_nanos = None;
     let (mut written, mut unseen, mut writing_ms) = (None, 0, None);
     let (mut clock, mut thought_aloud) = (Clock::default(), false);
     let result = lines(reply, |line| {
@@ -125,6 +126,12 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
             sealed.extend(delta.get("reasoning_details").and_then(Value::as_array).into_iter().flatten().cloned());
             split.push(text(delta, "/content"), on);
             calls.add(delta, on);
+        }
+        if r.dialect == Dialect::OpenRouter {
+            if let Some(cost) = v.pointer("/usage/cost") {
+                credit_nanos = cost.as_f64().filter(|n| (0.0..=1_000_000.0).contains(n))
+                    .map(|n| (n * 1e9).round() as u64);
+            }
         }
         // llama.cpp counts what it still remembered apart
         let timed = v.pointer("/timings/prompt_n").and_then(Value::as_u64).map(|n| n + v.pointer("/timings/cache_n").and_then(Value::as_u64).unwrap_or(0));
@@ -152,5 +159,5 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
         on(Piece::Sealed(sealed));
     }
     let unseen = if thought_aloud { 0 } else { unseen };
-    Ok(Ended { stuck: false, cut_short, during: calls.end(cut_short, on), read, written, unseen, writing_ms: writing_ms.or(clock.ms()) })
+    Ok(Ended { credit_nanos, stuck: false, cut_short, during: calls.end(cut_short, on), read, written, unseen, writing_ms: writing_ms.or(clock.ms()) })
 }

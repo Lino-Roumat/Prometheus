@@ -37,6 +37,7 @@ const said: Record<string, Say> = {
   unreachable: (app) => `${app} did not answer. Check that it is running and that you are online.`,
   network: () => 'The connection could not be made.',
   connection_lost: (app) => `The connection to ${app} was lost. What it wrote is kept.`,
+  cloud_silent: () => 'The online service sent no answer progress for two minutes. Any words already received are saved. Try again when it is available.',
   timed_out: (app) => `${app} took too long.`,
   reply_too_big: (app) => `${app} sent far more than an answer can be, so Prometheus stopped reading.`,
   not_a_model_server: () => 'Something answered, but it is not a model service.',

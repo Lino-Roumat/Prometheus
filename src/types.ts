@@ -207,6 +207,7 @@ export interface Model {
   sourceName: string
   place: Place
   vision: boolean
+  visionOverride?: boolean | null
   tools: boolean
   efforts: Effort[]
   memory: number | null
@@ -344,6 +345,7 @@ export interface Words {
 }
 
 export interface Usage {
+  creditNanos?: number | null
   input: number
   output: number
   context: number

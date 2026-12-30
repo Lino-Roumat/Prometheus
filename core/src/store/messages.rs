@@ -4,7 +4,6 @@ use crate::problem::{Problem, Result};
 use rusqlite::{params, Connection, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
@@ -51,10 +50,11 @@ pub struct FilesLeft {
     pub pictures: i64,
 }
 
-/// What an answer took, all its rounds together. Tokens are the small pieces models read and write.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Usage {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credit_nanos: Option<u64>,
     pub input: u64,
     pub output: u64,
     /// How full the model's memory was in the last round.
