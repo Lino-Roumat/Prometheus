@@ -54,9 +54,9 @@ function SaveButton({ item, content, finished }: { finished: boolean; item: Item
     }
   }
   if (finished && item.kind === 'document' && !(app && newer('1.50.0', app.version))) return <>
-    <Popover title={t.save} button={p => <IconButton icon={done ? 'check' : 'save'} disabled={busy} label={done ? t.saved : t.save} {...p} />}>
+    <IconButton icon={done ? 'check' : 'save'} disabled={busy} label={done ? t.saved : t.save} onClick={() => void save()} />
+    <Popover title={formats.more} button={p => <IconButton icon="down" disabled={busy} label={formats.more} {...p} />}>
       {close => <>
-        <button className="item" onClick={() => { close(); void save() }}>{formats.source}</button>
         {(['docx', 'pdf'] as const).map(format =>
           <button key={format} className="item" onClick={() => { close(); void save(format) }}>{formats[format]}</button>)}
       </>}

@@ -206,3 +206,17 @@ test('the message box keeps its buttons inside beside the panel', async ({ page,
     expect(send!.x + send!.width).toBeLessThanOrEqual(outer!.x + outer!.width)
   }
 })
+
+test('a finished document offers both binary formats beside the original save action', async ({ page, open }) => {
+  await open('strata')
+  await write(page, GUIDE)
+  await finished(page)
+  for (const [label, ext, signature] of [['Word (.docx)', 'docx', 'PK'], ['PDF (page images)', 'pdf', '%PDF-']] as const) {
+    await panel(page).getByRole('button', { name: 'Save as Word or PDF' }).click()
+    const request = page.waitForRequest('**/api/shell/save_text')
+    await page.getByText(label, { exact: true }).click()
+    const data = (await request).postDataJSON()
+    expect(data).toMatchObject({ name: 'How the waves work.' + ext, binary: true })
+    expect(Buffer.from(data.text, 'base64').toString('latin1').startsWith(signature)).toBe(true)
+  }
+})
