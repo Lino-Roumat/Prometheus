@@ -340,7 +340,7 @@ async fn separate_games_require_a_choice_not_a_correction() {
     assert!(picked.contains("yellow") && !picked.contains("blue"), "{picked}");
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn new_wording_after_restart_and_archiving_one_game() {
     let mut g = Game::new().await;
     g.t.call("set", json!({"key":"memory","value":false})).await;
@@ -349,6 +349,7 @@ async fn new_wording_after_restart_and_archiving_one_game() {
     g.t.done(&a).await;
     let b = g.with(QWEN, false, "Game Dusk: Player Nova uses amber.").await;
     g.t.done(&b).await;
+    g.t.app.close().await;
     let Trial { app, folder, world, events } = g.t;
     drop(app);
     let app = open(folder.path(), &world, &events);
