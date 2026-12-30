@@ -60,3 +60,17 @@ test('the Office limit counts only requested parts and caps their combined infla
     return 'too much'
   })).rejects.toEqual({ code: 'office_full' })
 })
+
+test('partial worksheets stop at both the per-file and the remaining archive limit', async () => {
+  const mb = 1024 * 1024
+  const zip = await make({ 'sheet.xml': 'x'.repeat(2 * mb + 1) })
+  let cuts = 0
+  await officeParts(zip, async (read) => {
+    for (const limit of [2 * mb, 2 * mb, mb]) {
+      const prefix = await read('sheet.xml', () => { cuts++ })
+      expect(prefix?.length).toBe(limit)
+    }
+    expect(cuts).toBe(3)
+    return 'done'
+  })
+})

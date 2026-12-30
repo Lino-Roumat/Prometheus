@@ -27,6 +27,6 @@ export function decode(bytes: Uint8Array): string {
 }
 
 /** Invalid XML must not silently turn into different words. */
-export function strictText(bytes: Uint8Array) {
-  return new TextDecoder(wide(bytes) || 'utf-8', { fatal: true }).decode(bytes)
+export function strictText(bytes: Uint8Array, partial = false) {
+  return new TextDecoder(wide(bytes) || 'utf-8', { fatal: true }).decode(bytes, { stream: partial })
 }

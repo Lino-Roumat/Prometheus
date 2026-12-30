@@ -120,3 +120,63 @@ test('limits count both inflated XML and repeated spreadsheet strings', async ({
   await expect(page.getByRole('alert')).toContainText('too large when unpacked')
   await expect(page.locator('.composer .chip')).toHaveCount(0)
 })
+
+test('Excel uses the cell formats and both calendars, skipping only chart sheets', async ({ page, open }) => {
+  await open('ollama')
+  const files: Record<string, string> = {}
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/call/add_file')) {
+      const file = r.postDataJSON()
+      files[file.name] = file.text
+    }
+  })
+  const dated = (mac: boolean) => pack(mac ? 'mac.xlsx' : 'pc.xlsx', {
+    ...book,
+    'xl/workbook.xml': book['xl/workbook.xml'].replace('<sheets>', `<workbookPr date1904="${mac ? 1 : 0}"/><sheets><sheet name="Chart" r:id="chart"/>`),
+    'xl/_rels/workbook.xml.rels': book['xl/_rels/workbook.xml.rels'].replace('<Relationships>', '<Relationships><Relationship Id="chart" Type="urn:rels/chartsheet" Target="chartsheets/sheet1.xml"/>'),
+    'xl/chartsheets/sheet1.xml': '<chartsheet/>',
+    'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="[$-409]dd mmmm yyyy hh:mm"/></numFmts>' +
+      '<cellXfs><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="20"/><xf numFmtId="9"/><xf numFmtId="164"/></cellXfs></styleSheet>',
+    'xl/worksheets/sheet2.xml': `<worksheet><sheetData><row><c><v>46217</v></c><c s="1"><v>${mac ? 44755 : 46217}</v></c>` +
+      `<c s="2"><v>0.5</v></c><c s="3"><f>1/4</f><v>0.25</v></c><c s="4"><v>${mac ? 44755.75 : 46217.75}</v></c></row></sheetData></worksheet>`,
+  })
+  await page.locator('.composer input[type=file]').setInputFiles([await dated(false), await dated(true)])
+  await expect(page.locator('.composer .chip')).toHaveCount(2)
+  const result = '[Sheet: Crew]\n46217\t2026-07-14\t12:00\t25%\t2026-07-14 18:00\n\n[Sheet: Trip]\nHarbour\tTRUE'
+  expect(files).toEqual({ 'pc.xlsx': result, 'mac.xlsx': result })
+})
+
+test('a long worksheet keeps complete rows and names the cutoff', async ({ page, open }) => {
+  await open('ollama')
+  const rows = Array.from({ length: 6000 }, (_, i) =>
+    `<row r="${i + 1}">${`<c t="inlineStr"><is><t>Row ${i + 1}</t></is></c>`.repeat(10)}</row>`).join('')
+  const sheet = await pack('big.xlsx', { ...book, 'xl/worksheets/sheet2.xml': `<worksheet><sheetData>${rows}</sheetData></worksheet>` })
+  const sent = page.waitForRequest((r) => r.url().endsWith('/api/call/add_file'))
+  await page.locator('.composer input[type=file]').setInputFiles(sheet)
+  await expect(page.locator('.composer .chip')).toContainText('big.xlsx')
+  const lines = (await sent).postDataJSON().text.split('\n') as string[]
+  const last = lines.length - 2
+  expect(last).toBeGreaterThan(1)
+  expect(last).toBeLessThan(6000)
+  expect(lines[1]).toContain(`Rows after row ${last} and any later sheets were left out`)
+  expect(lines[2]).toBe(Array(10).fill('Row 1').join('\t'))
+  expect(lines.at(-1)).toBe(Array(10).fill(`Row ${last}`).join('\t'))
+})
+
+test('Word follows the package relationship and keeps real tabs only', async ({ page, open }) => {
+  await open('ollama')
+  const file = await pack('tabs.docx', {
+    '_rels/.rels': '<Relationships><Relationship Id="doc" Type="urn:rels/officeDocument" Target="/word/document2.xml"/></Relationships>',
+    'word/document.xml': word(paragraph('Wrong part')),
+    'word/document2.xml': word('<w:p><w:pPr><w:tabs><w:tab w:pos="600"/></w:tabs></w:pPr><w:r><w:t>Port</w:t><w:tab/><w:t>East</w:t></w:r></w:p>'),
+  })
+  const sent = page.waitForRequest((r) => r.url().endsWith('/api/call/add_file'))
+  await page.locator('.composer input[type=file]').setInputFiles(file)
+  expect((await sent).postDataJSON().text).toBe('Port\tEast')
+  await ask(page, 'Read this file')
+  await expect(answer(page)).toContainText('East')
+  await page.getByRole('button', { name: 'Open side panel' }).click()
+  const panel = page.getByRole('complementary', { name: 'Side panel' })
+  await panel.getByRole('button', { name: 'tabs.docx' }).click()
+  await expect(panel).toContainText('headers, footers, footnotes and speaker notes')
+})
