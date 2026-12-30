@@ -78,6 +78,12 @@ fn read(r: &Row) -> rusqlite::Result<Project> {
     })
 }
 
+pub(super) fn attach(db: &Connection, id: &str, file: &str) -> Result<()> {
+    db.execute("INSERT INTO project_files (project_id, file_id, created_at) VALUES (?1, ?2, ?3)", params![id, file, now()])?;
+    db.execute("UPDATE projects SET updated_at = ?2 WHERE id = ?1", params![id, now()])?;
+    Ok(())
+}
+
 fn load(db: &Connection, id: &str) -> Result<Project> {
     let mut p = db.query_row(&format!("SELECT {COLUMNS} FROM projects WHERE id = ?1"), [id], read)?;
     p.files = files::of_project(db, id)?;
@@ -209,8 +215,7 @@ impl Store {
     pub fn add_project_file(&self, id: &str, file: &str) -> Result<Project> {
         let mut db = self.db();
         let tx = db.transaction()?;
-        tx.execute("INSERT INTO project_files (project_id, file_id, created_at) VALUES (?1, ?2, ?3)", params![id, file, now()])?;
-        tx.execute("UPDATE projects SET updated_at = ?2 WHERE id = ?1", params![id, now()])?;
+        attach(&tx, id, file)?;
         let p = load(&tx, id)?;
         tx.commit()?;
         Ok(p)
