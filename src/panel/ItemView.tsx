@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isGame } from '../games/pictures'
 import { Share } from '../games/Share'
 import { SoundMaker } from '../games/SoundMaker'
@@ -10,10 +10,12 @@ import { shell } from '../host'
 import { onPhone } from '../phone/on'
 import { attempt } from '../store'
 import { text } from '../text'
-import { Button, CopyButton, IconButton } from '../ui/parts'
+import { Button, CopyButton, IconButton, Pick } from '../ui/parts'
 import { titleOf } from './Card'
-import { useVersions } from './state'
+import { usePanel, useVersions, type Way } from './state'
 import { ChangeBar, usePointing } from './ChangeBar'
+import { CodeView } from './CodeView'
+import { halfPage } from './half'
 import type { Item } from './items'
 import { fileName, writtenPage } from './page'
 import { PageView } from './PageView'
@@ -47,6 +49,8 @@ export function Versions({ at, count, go, label = t.versions, older = t.older, n
   )
 }
 
+const WAYS: [Way, string][] = [['page', t.views.page], ['code', t.views.code]]
+
 interface View {
   /** What a page may be made of besides itself. */
   items: Item[]
@@ -73,7 +77,17 @@ interface View {
 export function ItemView({ items, item, version, at, count, go, can, saves = true, head, note, children }: View) {
   const v = item.versions[version]!
   const title = titleOf(item)
-  const pointing = usePointing(item, v.content)
+  const runs = item.kind === 'web' || item.kind === 'diagram'
+  const { way: chosen, choose } = usePanel()
+  // while it is written that is the code, and then what became of it, until the person chooses
+  const way: Way = !runs ? 'code' : chosen ?? (v.live ? 'code' : 'page')
+  const pointing = usePointing(item, v.content, way === 'code')
+  // once it was opened it goes on behind the code, or a game would begin again each time
+  const opened = useRef<string | null>(null)
+  if (way === 'page') opened.current = v.content
+  const soFar = at === count - 1 && item.changing ? item.soFar : null
+  const code = soFar?.content ?? v.content
+  const drawn = useMemo(() => runs && v.live && way === 'page' && !!halfPage(items, item, version), [runs, items, item, version, way])
   const game = item.kind === 'web' && isGame(v.content)
   const [makes, setMakes] = useState<keyof typeof MAKERS | null>(null)
   const Maker = makes && MAKERS[makes]
@@ -98,7 +112,18 @@ export function ItemView({ items, item, version, at, count, go, can, saves = tru
       {v.cut && <div className="panel-note"><span>{t.cutAbout}</span></div>}
       {note}
       {onPhone && can && game && !v.live && !forFingers(page) && <div className="panel-note"><span>{text.share.keysHere}</span><AddTouch item={item} code={v.content} page={page} title={title} /></div>}
-      {pointing.runs ? <PageView items={items} item={item} version={version} title={title} repairs={at === count - 1 && (can || v.cut || item.changing)} pointing={pointing} /> : <div ref={pointing.box} className="panel-piece">{children}</div>}
+      {runs && (
+        <div className="panel-ways">
+          <Pick label={t.view} value={way} options={WAYS} onPick={choose} />
+          <small>{way === 'page' ? drawn && t.drawn : v.live ? t.line(code.split('\n').length) : soFar && t.lineThere(Math.max(soFar.from + 1, soFar.to))}</small>
+        </div>
+      )}
+      {runs ? (
+        <div className="panel-both">
+          {opened.current === v.content && <div inert={way === 'code'}><PageView items={items} item={item} version={version} title={title} repairs={at === count - 1 && (can || v.cut || item.changing)} pointing={pointing} /></div>}
+          {way === 'code' && <div ref={pointing.box}><CodeView code={code} at={soFar} language={item.language} live={v.live || !!soFar} /></div>}
+        </div>
+      ) : <div ref={pointing.box} className="panel-piece">{children}</div>}
       {Maker && <Maker item={item} code={v.content} title={title} onClose={() => setMakes(null)} />}
       {shares && <Share item={item} code={v.content} page={page} title={title} can={can} onClose={() => setShares(false)} />}
       {can && pointing.on && <ChangeBar item={item} pointing={pointing} />}

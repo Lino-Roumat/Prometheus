@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { changed, swapsOf } from './edits'
+import { changed, swapsOf, written } from './edits'
 
 const one = (find: string, put: string) => `<<<<<<< SEARCH\n${find}\n=======\n${put}\n>>>>>>> REPLACE`
 const after = (content: string, edit: string) => changed(content, swapsOf(edit, true)!)
@@ -51,4 +51,15 @@ test('the mark that ends a linked file is not a part of it', () => {
   expect(changed('<h1>Hi</h1>\n<p>one</p>', swaps)).toBe('<h1>Hi</h1>\n<p>two</p>')
   // in a file that really holds one it stays
   expect(swapsOf('<<<<<<< SEARCH\n<file a="1">\n</file>\n=======\nx\n>>>>>>> REPLACE', true)![0]!.find).toBe('<file a="1">\n</file>')
+})
+
+test('a change is there while it is being written, and says which lines are new', () => {
+  const code = 'one\ntwo\nthree\nfour'
+  const now = (text: string) => written(code, swapsOf(text, false) ?? [])
+  expect(now('<<<<<<< SEARCH\ntwo')).toBeNull()
+  expect(now('<<<<<<< SEARCH\ntwo\n=======\n2\n2b')).toEqual({ content: 'one\n2\n2b\nthree\nfour', from: 1, to: 3 })
+  // the first one stays, also while the next has no place yet
+  const first = '<<<<<<< SEARCH\ntwo\n=======\n2\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n'
+  expect(now(`${first}fo`)).toEqual({ content: 'one\n2\nthree\nfour', from: 1, to: 2 })
+  expect(now(`${first}four\n=======\n4`)).toEqual({ content: 'one\n2\nthree\n4', from: 3, to: 4 })
 })

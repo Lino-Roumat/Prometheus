@@ -218,3 +218,11 @@ test('opening the same thing again is not a new version', () => {
   expect(items[0]!.versions).toHaveLength(1)
   expect(places.get('file/g')).toEqual({ item: items[0], version: 0 })
 })
+
+test('half of a name does not make a new thing', () => {
+  const one = page('Tide table', 1)
+  const m = answer('```html Tide')
+  expect(findItems([one, m], m.id).items).toHaveLength(1)
+  const n = answer('```html Tides\n<!doc')
+  expect(findItems([one, n], n.id).items).toMatchObject([{ name: 'Tide table' }, { name: 'Tides', versions: [{ live: true }] }])
+})
