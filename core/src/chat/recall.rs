@@ -14,7 +14,7 @@ const CANNOT_SAVE: &str = "\n\nYou cannot save anything to memory in this chat. 
 const ASK_TO_SAVE: &str = "\n\nNothing is saved to memory by itself in this chat. Only when the person asks you to remember something for other chats, save it with add_to_prometheus. Only confirm a save or removal after the tool reports success.";
 
 /// Adds the facts to the instructions. Returns how many did not fit.
-pub fn add(system: &mut String, store: &Store, project_id: Option<&str>, model: &Model, memory: Option<u64>, tools: &Tools) -> Result<i64> {
+pub fn add(system: &mut String, store: &Store, project_id: Option<&str>, model: &Model, memory: Option<u64>, tools: &Tools, topic: &str) -> Result<i64> {
     if !store.memory_on()? {
         return Ok(0);
     }
@@ -25,13 +25,31 @@ pub fn add(system: &mut String, store: &Store, project_id: Option<&str>, model: 
         let room = memory.map_or(2000, |m| (m / 8).min(2000));
         let facts = store.facts_for(project_id)?;
         let all = facts.len();
-        let kept = newest_that_fit(facts, room);
+        let kept = relevant(facts, topic, room);
         left = (all - kept.len()) as i64;
         system.push_str(&list(&kept));
     }
     let can = tools.iter().any(|t| t.spec().name == crate::inside::ADD);
     system.push_str(if !cloud { SAVES } else if can { ASK_TO_SAVE } else { CANNOT_SAVE });
     Ok(left)
+}
+
+// Rank before applying the existing budget. Preserve order on ties and
+// restore chronological order in the prompt so newer corrections come last.
+fn relevant(mut facts: Vec<Memory>, topic: &str, room: u64) -> Vec<Memory> {
+    let words = |s: &str| s.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() > 2).map(str::to_lowercase)
+        .filter(|w| !matches!(w.as_str(), "the" | "what" | "for" | "you" | "and" | "how" | "are" | "can" | "with" | "les" | "des" | "une" | "pour"))
+        .collect::<std::collections::HashSet<_>>();
+    let query = words(topic);
+    if query.is_empty() || facts.iter().map(|m| tokens(&m.text)).sum::<u64>() <= room {
+        return newest_that_fit(facts, room);
+    }
+    let order: std::collections::HashMap<_, _> = facts.iter().enumerate().map(|(i, m)| (m.id.clone(), i)).collect();
+    facts.sort_by_cached_key(|m| std::cmp::Reverse(words(&m.text).intersection(&query).count() + usize::from(m.kind == Kind::Answers)));
+    let mut kept = newest_that_fit(facts, room);
+    kept.sort_by_key(|m| order[&m.id]);
+    kept
 }
 
 pub fn newest_that_fit(mut facts: Vec<Memory>, room: u64) -> Vec<Memory> {
@@ -68,6 +86,15 @@ mod tests {
 
     fn fact(n: usize, kind: Kind) -> Memory {
         Memory { id: n.to_string(), kind, project_id: None, text: format!("Fact number {n} is here."), chat_id: None, by_person: true, learned_at: 0 }
+    }
+
+    #[test]
+    fn an_older_match_can_beat_newer_unrelated_facts() {
+        let mut old = fact(1, Kind::Project);
+        old.text = "Orchid prefers shade".into();
+        let other = fact(2, Kind::Project);
+        let picked = relevant(vec![other, old.clone()], "Where should the ORCHID go?", tokens(&old.text));
+        assert_eq!(picked, [old]);
     }
 
     #[test]

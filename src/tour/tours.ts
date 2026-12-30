@@ -25,6 +25,13 @@ export interface Tour {
 
 export const tours: Tour[] = [
   {
+    version: '1.46.0',
+    stops: [
+      { words: t.firstAnswer, go: 'home', at: 'plus' },
+      { words: t.decisions, go: 'settings', at: 'recall' },
+    ],
+  },
+  {
     version: '1.45.1',
     stops: [{ words: t.gameThreads, go: 'projects', at: 'projects' }],
   },
@@ -33,13 +40,6 @@ export const tours: Tour[] = [
     stops: [
       { words: t.watch, picture: Building },
       { words: t.office, go: 'home', at: 'plus' },
-    ],
-  },
-  {
-    version: '1.44.0',
-    stops: [
-      { words: t.equal, go: 'projects', at: 'projects' },
-      { words: t.crafts, go: 'creations', at: 'creations' },
     ],
   },
 ]

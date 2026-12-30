@@ -51,6 +51,9 @@ test('an online service is connected with a key, and only chosen models are list
   await open('')
   await page.getByRole('button', { name: 'Choose a model' }).click()
   await page.getByRole('button', { name: 'Open settings' }).click()
+  for (const name of ['Get Ollama', 'Get LM Studio', 'Get your first answer']) {
+    await expect(page.getByText(name, { exact: true })).toBeVisible()
+  }
   await expect(page.getByText('No model app found')).toBeVisible()
   await page.getByRole('group', { name: 'Another online service' }).getByRole('button', { name: 'Add' }).click()
   const dialog = page.getByRole('dialog')

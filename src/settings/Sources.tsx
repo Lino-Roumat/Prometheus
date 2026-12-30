@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { call } from '../host'
+import { call, shell } from '../host'
 import { attempt, lookForModels, useApp } from '../store'
 import { explain, text } from '../text'
 import type { Source } from '../types'
@@ -51,6 +51,20 @@ export function Sources() {
   const picked = open && 'pick' in open && added.find((s) => s.id === open.pick)
   return (
     <>
+      {!sources.some(s => s.models.length) && <>
+        <Row name={t.simple} about={t.simpleHow}>
+          <Button onClick={() => void attempt(shell('open_link', { url: 'https://ollama.com/download/windows' }))}>{t.ollama}</Button>
+        </Row>
+        <Row name={t.fast} about={t.fastHow}>
+          <Button onClick={() => void attempt(shell('open_link', { url: 'https://lmstudio.ai/download' }))}>{t.studio}</Button>
+        </Row>
+        <Row name={t.online} about={t.onlineHow}>
+          <Button onClick={() => setOpen({ connect: null })}>{text.connect.connect}</Button>
+        </Row>
+        <Row name={t.first} about={t.firstHow}>
+          {!!local.length && <Button onClick={() => void lookForModels()}>{t.lookAgain}</Button>}
+        </Row>
+      </>}
       {local.map((s) => <LocalApp key={s.id} source={s} />)}
       {!local.length && (
         <Row name={t.noApps} about={t.noAppsAbout} lead={<Mark place="local" off />}>

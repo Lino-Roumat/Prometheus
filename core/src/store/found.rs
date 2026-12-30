@@ -61,6 +61,11 @@ const SAID: &str = "m.id, coalesce(m.copy_of, m.id), c.id, c.title, m.role = 'us
     FROM messages m JOIN chats c ON c.id = m.chat_id LEFT JOIN messages q ON q.id = m.parent_id";
 
 /// The words of the other conversations that this chat may be told of.
+// A stopped replacement leaves an older line on disk for Bring back. Only the
+// path that opens on screen can supply an excerpt, including on prompt replay.
+const ACTIVE: &str = "m.id IN (WITH RECURSIVE line(id) AS (
+    SELECT c.head UNION SELECT prev.parent_id FROM line JOIN messages prev ON prev.id = line.id
+    WHERE prev.chat_id = c.id AND prev.parent_id IS NOT NULL) SELECT id FROM line)";
 const MAY: &str = "c.project_id = ?2 AND c.id <> ?3 AND c.archived = 0 AND NOT (?1 AND EXISTS (SELECT 1 FROM messages WHERE chat_id = c.id AND place = 'local'))
     AND coalesce(m.copy_of, m.id) NOT IN (SELECT coalesce(copy_of, id) FROM messages WHERE chat_id = ?3)";
 
@@ -100,7 +105,7 @@ impl Store {
         let all: i64 = db.query_row("SELECT count(*) FROM messages m JOIN chats c ON c.id = m.chat_id WHERE c.project_id = ?1 AND c.id <> ?2 AND m.body <> ''", [scope.project, scope.but], |r| r.get(0))?;
         // an answer that looked into what Prometheus remembers can quote what the person deleted since, see prompt.rs
         let mut with_words = db.prepare_cached(&format!(
-            "SELECT {SAID} JOIN words w ON w.message_id = m.id WHERE words MATCH ?5 AND {MAY}
+            "SELECT {SAID} JOIN words w ON w.message_id = m.id WHERE words MATCH ?5 AND {MAY} AND {ACTIVE}
                AND (m.role = 'user' AND (m.written_by IS NULL OR m.written_by = ?4)
                  OR m.role = 'assistant' AND m.state = 'done' AND NOT EXISTS (SELECT 1 FROM steps s WHERE s.message_id = m.id AND json_extract(s.shown, '$.what') = 'memory'))
              ORDER BY w.rank LIMIT ?6"
@@ -111,7 +116,7 @@ impl Store {
             .query_map(params![query, scope.project, NAMED as i64], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         let mut last = db.prepare_cached(&format!(
-            "SELECT {SAID} WHERE {MAY} AND c.id = ?5 AND m.role = 'user' AND (m.written_by IS NULL OR m.written_by = ?4) ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?6"
+            "SELECT {SAID} WHERE {MAY} AND {ACTIVE} AND c.id = ?5 AND m.role = 'user' AND (m.written_by IS NULL OR m.written_by = ?4) ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?6"
         ))?;
         for chat in named {
             found.extend(last.query_map(params![scope.online, scope.project, scope.but, ASKED, chat, LAST as i64], read)?.collect::<rusqlite::Result<Vec<_>>>()?);
@@ -124,7 +129,7 @@ impl Store {
     pub fn statements(&self, scope: &Scope, query: &str) -> Result<Vec<Said>> {
         let db = self.db();
         let mut q = db.prepare_cached(&format!(
-            "SELECT {SAID} JOIN words w ON w.message_id = m.id WHERE words MATCH ?5 AND {MAY}
+            "SELECT {SAID} JOIN words w ON w.message_id = m.id WHERE words MATCH ?5 AND {MAY} AND {ACTIVE}
              AND m.role = 'user' AND (m.written_by IS NULL OR m.written_by = ?4)
              AND m.copy_of IS NULL AND length(m.body) <= 4096
              ORDER BY m.created_at DESC, m.rowid DESC LIMIT 64"
@@ -136,7 +141,7 @@ impl Store {
     /// A message whose words went along with a question of this project before. None when it may not go again: it was
     /// deleted, its chat has left the project, or a model on this PC wrote there since.
     pub fn said_at(&self, spot: &Spot, project: &str, online: bool) -> Result<Option<Said>> {
-        let sql = format!("SELECT {SAID} WHERE m.id = ?2 AND c.project_id = ?3 AND c.archived = 0 AND NOT (?1 AND EXISTS (SELECT 1 FROM messages WHERE chat_id = c.id AND place = 'local'))");
+        let sql = format!("SELECT {SAID} WHERE m.id = ?2 AND {ACTIVE} AND c.project_id = ?3 AND c.archived = 0 AND NOT (?1 AND EXISTS (SELECT 1 FROM messages WHERE chat_id = c.id AND place = 'local'))");
         Ok(self.db().prepare_cached(&sql)?.query_row(params![online, spot.message, project], read).optional()?)
     }
 

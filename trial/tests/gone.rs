@@ -209,3 +209,27 @@ async fn an_edit_that_runs_out_of_room_keeps_the_whole_conversation() {
     let restored = t.call("bring_back", json!({"id":retry["id"]})).await;
     assert_eq!(restored["messages"], before);
 }
+
+#[tokio::test]
+async fn stopped_edit_changes_the_decision_until_brought_back() {
+    let t = Trial::new(&["ollama"]).await;
+    let p = t.call("save_project", json!({"name":"Colours"})).await;
+    let ask = async |words: &str| {
+        let v = t.call("ask", json!({"projectId":p["id"], "text":words, "model":GEMMA,"effort":"off"})).await;
+        let id = v["chat"]["id"].as_str().unwrap();
+        t.done(id).await;
+        id.to_string()
+    };
+    let id = ask("Character A is teal.").await;
+    let question = t.chat(&id).await["messages"][0]["id"].clone();
+    again(&t, &question, Some("Character A is coral. write slowly")).await;
+    let cut = stop(&t, &id).await;
+    for (want, absent) in [("coral", "teal"), ("teal", "coral")] {
+        ask("What colour is Character A?").await;
+        let payload = t.world.state.questions("ollama").last().unwrap()["messages"].to_string();
+        assert!(payload.contains(want) && !payload.contains(absent), "{payload}");
+        if want == "coral" {
+            t.call("bring_back", json!({"id":cut["id"]})).await;
+        }
+    }
+}

@@ -339,3 +339,27 @@ async fn separate_games_require_a_choice_not_a_correction() {
     let picked = question(&sent(&g.t, "strata"));
     assert!(picked.contains("yellow") && !picked.contains("blue"), "{picked}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn new_wording_after_restart_and_archiving_one_game() {
+    let mut g = Game::new().await;
+    g.t.call("set", json!({"key":"memory","value":false})).await;
+    g.t.call("write_fact", json!({"kind":"you","text":"Never send this secret phrase."})).await;
+    let a = g.with(QWEN, false, "Game Dawn: Avatar Nova wears indigo.").await;
+    g.t.done(&a).await;
+    let b = g.with(QWEN, false, "Game Dusk: Player Nova uses amber.").await;
+    g.t.done(&b).await;
+    let Trial { app, folder, world, events } = g.t;
+    drop(app);
+    let app = open(folder.path(), &world, &events);
+    g.t = Trial { app, folder, world, events };
+    g.t.call("sources", json!({})).await;
+    let ask = "Which tint did we pick for Avatar Nova in Game Dawn?";
+    let c = g.with(QWEN, false, ask).await;
+    g.t.done(&c).await;
+    let payload = sent(&g.t, "strata")["messages"].to_string();
+    assert!(payload.contains("wears indigo") && !payload.contains("uses amber") && !payload.contains("secret phrase"), "{payload}");
+    g.t.call("change_chat", json!({"id":a,"archived":true})).await;
+    let d = g.with(QWEN, false, ask).await;
+    assert_eq!(g.t.done(&d).await["found"], json!([]));
+}

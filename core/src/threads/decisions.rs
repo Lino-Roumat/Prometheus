@@ -9,20 +9,20 @@ use std::collections::HashSet;
 use std::ops::Range;
 use std::sync::LazyLock;
 
-const CAST: &str = r"character* OR hero* OR personnage* OR héros OR héroïne*";
+const CAST: &str = r"character* OR hero* OR player* OR avatar* OR joueur* OR personnage* OR héros OR héroïne*";
 // Explicit labels like "Game Forest:" or "Pour le jeu Lune:" are scope, not corrections.
 static GAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(
     r"(?i)^\s*(?:(?:for (?:the )?|pour (?:le )?)?(?:game|jeu)\s+)([\pL\d _-]{1,48})\s*:"
 ).unwrap());
 static NAMED: LazyLock<Regex> = LazyLock::new(|| Regex::new(
-    r"(?i)\b(?:character|hero|personnage|héros|héroïne)\s+([\pL\d_-]+)\b"
+    r"(?i)\b(?:character|hero|player|avatar|joueur|personnage|héros|héroïne)\s+([\pL\d_-]+)\b"
 ).unwrap());
 static COLOUR: LazyLock<Regex> = LazyLock::new(|| Regex::new(concat!(
-    r"(?i)\b(?:character|hero|personnage|héros|héroïne)\s+([\pL\d_-]+)\s*",
-    r"(?:(?:is|will be|should be|est|sera|devient|doit être|:|=)\s*)?",
+    r"(?i)\b(?:character|hero|player|avatar|joueur|personnage|héros|héroïne)\s+([\pL\d_-]+)\s*",
+    r"(?:(?:is|will be|should be|wears|uses|turns|must be|reste|porte|est|sera|devient|doit être|:|=)\s*)?",
     r"(?:now |actually |maintenant |désormais |finalement )?",
     r"(?:(?:dark|light|bright|deep|pale) )?",
-    r"(?:red|blue|green|purple|violet|yellow|orange|black|white|grey|gray|pink|gold|silver|teal|brown|cyan|magenta|turquoise|crimson|",
+    r"(?:red|blue|green|purple|violet|yellow|orange|black|white|grey|gray|pink|gold|silver|teal|brown|cyan|magenta|turquoise|crimson|indigo|navy|lavender|lilac|amber|scarlet|maroon|coral|lime|beige|aqua|mint|burgundy|sapphire|emerald|peach|plum|olive|lilas|ambre|écarlate|bordeaux|",
     r"rouge|bleue?|verte?|violette|jaune|noire?|blanc|blanche|grise?|rose|dorée?|argentée?|marron)\b"
 )).unwrap());
 
@@ -32,8 +32,8 @@ fn request(text: &str) -> bool {
     }
     let words = split(text);
     let has = |set: &[&str]| words.iter().any(|(_, w)| set.contains(&w.as_str()));
-    has(&["character", "characters", "hero", "heroes", "heroine", "heroines", "personnage", "personnages", "heros"])
-        && has(&["color", "colors", "colour", "colours", "hue", "hues", "shade", "shades", "palette", "couleur", "couleurs", "teinte", "teintes"])
+    has(&["avatar", "avatars", "player", "players", "joueur", "joueurs", "character", "characters", "hero", "heroes", "heroine", "heroines", "personnage", "personnages", "heros"])
+        && has(&["color", "colors", "colour", "colours", "hue", "hues", "tint", "tints", "coloured", "colored", "shade", "shades", "palette", "couleur", "couleurs", "teinte", "teintes"])
         && !has(&["background", "backdrop", "logo", "menu", "font", "fond", "police", "eyes", "yeux", "hair", "cheveux"])
 }
 
@@ -103,6 +103,10 @@ pub(super) fn select(store: &Store, scope: &Scope, history: &[Message], given: &
     if games.len() > 1 && matches.len() != 1 {
         // Only the labels go to the model, so it can ask which game without mixing facts.
         return Ok(Some(games.iter().take(limit).map(|(_, spot)| spot.clone()).collect()));
+    }
+    // A named game can have been archived while a different one is still visible.
+    if matches.is_empty() && !games.is_empty() && Regex::new(r"(?i)\b(?:in|for|dans|pour)\s+(?:(?:the|le)\s+)?(?:game|jeu)\s+[\pL\d]").unwrap().is_match(&question.body) {
+        return Ok(Some(vec![]));
     }
     let selected = matches.first().map(|(name, _)| name.clone());
     for (message, body, created, mut facts, game) in candidates {
