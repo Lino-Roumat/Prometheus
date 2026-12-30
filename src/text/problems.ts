@@ -49,6 +49,8 @@ const said: Record<string, Say> = {
   bad_address: () => 'This address is not complete. It should start with https://',
   unsafe_address: () => 'This address is not safe: your key could be read on the way. Use one that starts with https://',
   // answers
+  instructions_long: () => 'Your saved instructions leave too little room for this chat. Shorten them in Settings or choose a model with more memory.',
+  import_failed: () => 'This export is incomplete, invalid or conflicts with existing data. Nothing was imported.',
   too_long: () => 'This question is too long for the model. Shorten it, or choose a model with more memory.',
   cut_short: () => 'The answer reached the model’s length limit. Ask it to go on.',
   step_limit: () => 'The model reached the most steps for one answer, so it may not be finished.',

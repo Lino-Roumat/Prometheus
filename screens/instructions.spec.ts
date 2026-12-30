@@ -17,6 +17,10 @@ test('instructions show their length, survive a reload and apply to a new chat',
   await expect(section.getByText('1 character', { exact: true })).toBeVisible()
   const words = 'Reply with only: Hello!'
   await box.fill(words)
+  await page.getByRole('button', { name: 'New chat', exact: true }).click()
+  await settings.click()
+  await expect(box).toHaveValue(words)
+  await expect(save).toBeEnabled()
   await expect(section).toContainText(`${words.length} characters`)
   await save.click()
   await expect(box).toBeEditable()

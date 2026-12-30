@@ -143,7 +143,7 @@ async function load() {
 let renewing: Promise<void> | null = null
 let again = false
 /** Reads everything on the screen again: something was changed on another screen, or missed while the phone slept. */
-async function renew(): Promise<void> {
+export async function renew(): Promise<void> {
   // several changes in a row are read once more at the end, not each time
   if (renewing) return void (again = true)
   renewing = (async () => {

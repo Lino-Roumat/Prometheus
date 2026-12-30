@@ -89,3 +89,27 @@ async fn only_the_desktop_new_chat_can_retire_its_setup_request() {
     t.done(pc["chat"]["id"].as_str().unwrap()).await;
     assert!(t.call("repo_request", json!({})).await.is_null());
 }
+
+#[tokio::test]
+async fn restart_keeps_only_the_unsent_files_even_when_delivery_is_pending() {
+    let mut t = Trial::new(&["strata"]).await;
+    let add = |name| t.call("add_file", json!({"name":name,"mime":"text/plain","text":"private","size":7}));
+    let a = add("first.txt").await;
+    let b = add("later.txt").await;
+    t.call("save_drafts", json!({"new":{"words":"","ids":[a["id"],b["id"]]}})).await;
+    t.app.close().await;
+    t.app = open(t.folder.path(), &t.world, &t.events);
+    let initial = t.call("recover_drafts", json!({"desktop":true})).await;
+    assert_eq!(initial["files"]["new"], json!([a,b]));
+    assert!(!t.call("start", json!({})).await.to_string().contains("later.txt"));
+    t.call("save_drafts", json!({"new":{"words":"first","ids":[a["id"],b["id"]],"remaining":[b["id"]],"after":"","begin":true}})).await;
+    let sent = t.call("ask", json!({"model":QWEN,"effort":"off","text":"first","files":[a["id"]],"desktopDraft":"new"})).await;
+    let chat = sent["chat"]["id"].as_str().unwrap();
+    t.done(chat).await;
+    t.app.close().await;
+    t.app = open(t.folder.path(), &t.world, &t.events);
+    assert_eq!(t.call("recover_drafts", json!({"desktop":true})).await["files"], json!({(chat): [b]}));
+    t.call("set", json!({"key":"instructions","value":"more ".repeat(100_000)})).await;
+    t.ask(Some(chat), QWEN, "short").await;
+    assert_eq!(t.done(chat).await["problem"]["code"], "instructions_long");
+}

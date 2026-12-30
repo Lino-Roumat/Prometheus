@@ -6,11 +6,12 @@ import { Button } from '../ui/parts'
 
 const t = text.settings
 
+// Scoped to this window. Never copy unsaved instructions into settings or browser storage.
+let pending: string | undefined
+
 export function Instructions() {
   const saved = useApp((s) => s.settings.instructions) ?? ''
-  const [draft, setDraft] = useState<string | undefined>(() => {
-    try { return localStorage.getItem('prometheus.instructions.draft') ?? undefined } catch { return undefined }
-  })
+  const [draft, setDraft] = useState(pending)
   const [saving, setSaving] = useState(false)
   const words = draft ?? saved
 
@@ -19,8 +20,8 @@ export function Instructions() {
     setSaving(true)
     await attempt(call('set', { key: 'instructions', value: words }).then(() => {
       set({ settings: { ...get().settings, instructions: words } })
-      setDraft(undefined)
-      try { localStorage.removeItem('prometheus.instructions.draft') } catch { /* private mode */ }
+      if (pending === words) pending = undefined
+      setDraft(pending)
     }))
     setSaving(false)
   }
@@ -30,8 +31,8 @@ export function Instructions() {
       <textarea aria-label={t.instructions} aria-describedby="instructions-note" rows={5} placeholder={t.instructionsHint}
         value={words} readOnly={saving} onChange={(e) => {
           const next = e.target.value === saved ? undefined : e.target.value
+          pending = next
           setDraft(next)
-          try { next === undefined ? localStorage.removeItem('prometheus.instructions.draft') : localStorage.setItem('prometheus.instructions.draft', next) } catch { /* private mode */ }
         }} />
       <p className="muted" id="instructions-note">{t.instructionsOnline} {t.instructionsSpeed} {t.instructionsTooLong}</p>
       <div className="free">

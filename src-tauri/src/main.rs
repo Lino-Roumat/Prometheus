@@ -62,6 +62,15 @@ async fn export(calls: State<'_, Calls>, app: AppHandle, core_: State<'_, Core>)
     core(&core_)?.export(&path).await.map(Some)
 }
 
+#[tauri::command]
+async fn import_export(calls: State<'_, Calls>, app: AppHandle, core_: State<'_, Core>) -> Result<Option<bool>> {
+    let _running = calls.begin()?;
+    let (send, chosen) = tokio::sync::oneshot::channel();
+    app.dialog().file().add_filter("Zip", &["zip"]).pick_file(move |p| drop(send.send(p)));
+    let Some(path) = chosen.await.ok().flatten().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    core(&core_)?.import_export(&path).await.map(Some)
+}
+
 /// Asks where to save a file from the side panel. False when the person changed their mind.
 /// The place always comes from this window, never from the screen.
 #[tauri::command]
@@ -355,7 +364,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(from_the_screen(tauri::generate_handler![call, export, save_text, choose_folder, download_repo, open_folder, open_file, programs, call_back, preview, second_folder, second_status, retry_second, test_second, saved_copies, check_copy, use_copy, open_copies, open_data, start_fresh, start_again, open_link, ready, minimize, maximize, close, phone::phones, play::play]))
+        .invoke_handler(from_the_screen(tauri::generate_handler![call, export, import_export, save_text, choose_folder, download_repo, open_folder, open_file, programs, call_back, preview, second_folder, second_status, retry_second, test_second, saved_copies, check_copy, use_copy, open_copies, open_data, start_fresh, start_again, open_link, ready, minimize, maximize, close, phone::phones, play::play]))
         .build(context)
         .expect("the window could not be made")
         .run(|app, event| {

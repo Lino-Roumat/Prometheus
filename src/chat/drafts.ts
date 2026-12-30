@@ -14,11 +14,13 @@ export interface Draft {
 export const drafts = new Map<string, Draft>()
 export const EMPTY: Draft = { words: '', files: [] }
 
-/** The words of all of them. Files that were not sent are thrown away when Prometheus closes. */
+/** The words of all of them. */
 export const unsentWords = (): Record<string, string> => Object.fromEntries([...drafts].filter(([, d]) => d.words.trim()).map(([id, d]) => [id, d.words]))
 
-export function putBack(words: Record<string, string>) {
-  for (const [id, w] of Object.entries(words)) drafts.set(id, { words: w, files: [] })
+export function putBack(words: Record<string, string>, files: Record<string, FileInfo[]> = {}) {
+  for (const id of new Set([...Object.keys(words), ...Object.keys(files)])) {
+    drafts.set(id, { words: words[id] ?? '', files: files[id] ?? [] })
+  }
 }
 
 const listeners = new Set<() => void>()
@@ -41,8 +43,11 @@ const pending = new Map<string, Draft>()
 function checkpoint(id: string, begin = false) {
   if (!writer) return
   const sent = pending.get(id)
-  const words = drafts.get(id)?.words ?? ''
-  writer.change(id, sent ? { words, after: wordsLeft(id, sent), begin } : { words })
+  const { words, files } = drafts.get(id) ?? EMPTY
+  const ids = files.map(f => f.id)
+  const remaining = sent ? ids.filter(key => !sent.files.some(f => f.id === key)) : []
+  writer.change(id, { words, ...(ids.length && { ids }), ...(sent && { after: wordsLeft(id, sent), begin }),
+    ...(remaining.length && { remaining }) })
   if (!words && !sent) void writer.flush()
 }
 
@@ -61,7 +66,7 @@ export function changeDraft(id: string, update: (d: Draft) => Draft) {
   if (sent !== undefined && !next.words.startsWith(sent)) sending.delete(id)
   if (next.words || next.files.length || next.skill) drafts.set(id, { ...next, revision: next.words === previous.words ? previous.revision : ++revision })
   else drafts.delete(id)
-  if (next.words !== previous.words) checkpoint(id)
+  if (next.words !== previous.words || next.files !== previous.files) checkpoint(id)
   listeners.forEach(watch => watch())
 }
 

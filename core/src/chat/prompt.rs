@@ -260,6 +260,10 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
         let words = words.trim();
         if !words.is_empty() {
             system.text.push_str(&format!("\n\nThe person's instructions for every chat:\n{words}"));
+            if memory.is_some_and(|n| fit::cost(&system) + fit::tokens(topic) > fit::room(n)
+                && fit::tokens(topic) <= fit::room(n)) {
+                return Err(Problem::new("instructions_long"));
+            }
         }
     }
     let files = project.as_ref().map(|p| project::Files::read(store, p, model)).transpose()?.unwrap_or_default();

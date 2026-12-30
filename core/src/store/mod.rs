@@ -8,6 +8,7 @@ mod drafts;
 mod files;
 mod found;
 mod gone;
+mod import;
 mod links;
 mod made;
 mod memory;
@@ -126,7 +127,7 @@ impl Store {
     }
 
     /// Runs once at start: answers that were still being written when the app closed keep their text
-    /// and are marked, and files that were attached but never sent are dropped. So are answers that were replaced.
+    /// and are marked, and files outside saved drafts that were attached but never sent are dropped. So are answers that were replaced.
     fn tidy(&self) -> Result<()> {
         let mut db = self.db();
         let tx = db.transaction()?;
