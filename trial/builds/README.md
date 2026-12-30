@@ -1,0 +1,89 @@
+# The five test builds
+
+They show how good Prometheus really is at building games and apps, with real models in the installed app. Run them again after every step of the [roadmap](../../ROADMAP.md), always with the same words.
+
+## How to run one
+
+1. Start a new chat without a project. Leave web search off. Choose the model and its highest usual thinking level, not Max.
+2. Paste the request. When it asks something, answer "You decide."
+3. When it is done, play or use the result. Don't help, and don't press Try again.
+4. Paste the change into the same chat, and look again.
+5. Note the version, the model, the thinking level, the minutes for each answer, and the points.
+
+Stop an answer after 45 minutes. It counts as it is then.
+
+## Points
+
+Ten for each build. A point is there or it isn't, there are no halves.
+
+**The same for all**
+
+1. It opens and shows no error.
+2. It can be played or used from beginning to end.
+3. After the end, or after closing and opening it, it can go on or begin again.
+4. Everything can be read and reached, and nothing lies on top of something else.
+5. The change is in, and everything from before still works.
+
+**Its own five** are the five things its request lists.
+
+Write down also, without points: does it look good, was it fun, and did the last message say anything that isn't true.
+
+## 1. Dungeon crawler
+
+> Make me a turn-based dungeon crawler in the browser. It needs:
+> 1. floors with rooms and corridors that are different every time
+> 2. turns: I move or attack, then the enemies do
+> 3. three kinds of enemies that behave differently
+> 4. loot I can pick up and use, with an inventory
+> 5. a boss on floor 5, and my run is saved when I close it
+
+**Change:** Add a shop on every second floor where I can spend gold.
+
+## 2. Card game
+
+> Make me a card battle game in the browser, for one player. It needs:
+> 1. a deck, a hand, a draw pile and a discard pile that work correctly
+> 2. energy, so that I choose which cards to play each turn
+> 3. at least ten different cards with attack, defence and special effects
+> 4. three fights that get harder, and each enemy shows what it does next
+> 5. after each won fight I choose one of three new cards for my deck
+
+**Change:** Add a poison effect with two cards that use it.
+
+## 3. Small RPG
+
+> Make me a small RPG in the browser. It needs:
+> 1. a town and a cave that I can walk between
+> 2. at least three people in town I can talk to
+> 3. one quest with a beginning, a goal in the cave and a reward
+> 4. fights with experience, levels and stats that go up
+> 5. an inventory with weapons and potions that do something
+
+**Change:** Add a companion who joins me after the quest and helps in fights.
+
+## 4. Rogue-lite
+
+> Make me an action rogue-lite in the browser, seen from above. It needs:
+> 1. rooms full of enemies, in a different order every run
+> 2. after each room I choose one of three upgrades
+> 3. when I die the run is over and a new one begins
+> 4. something I earn stays, and buys lasting improvements between runs
+> 5. at least four kinds of enemies and one boss
+
+**Change:** Add a second weapon that I can choose before a run.
+
+## 5. Budget app
+
+> Make me a budget app in the browser. It needs:
+> 1. adding, changing and deleting income and expenses
+> 2. categories, and a filter by category and month
+> 3. a chart of what I spend in each category
+> 4. a monthly limit for each category, with a warning when I go over it
+> 5. everything is still there after I close it
+
+**Change:** Add expenses that repeat every month.
+
+## Results
+
+| Version | Model | Dungeon | Cards | RPG | Rogue-lite | Budget | Together |
+| --- | --- | --- | --- | --- | --- | --- | --- |
