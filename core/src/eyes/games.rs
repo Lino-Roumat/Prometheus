@@ -1,7 +1,7 @@
 //! Which of the pages an answer made are games. Playing every page would only make people wait.
 
 use crate::store::{Message, Step};
-use regex::Regex;
+use regex::{Regex, RegexSet};
 use serde::Deserialize;
 use std::sync::LazyLock;
 
@@ -21,9 +21,14 @@ pub struct MadePage {
 
 const PAGES: [&str; 4] = ["html", "jsx", "tsx", "xml"];
 
+/// It holds a change to something from before. Models leave out its first mark now and then, see `src/panel/edits.ts`.
+pub fn has_edit(words: &str) -> bool {
+    words.contains("<<<<<<< SEARCH") || words.contains(">>>>>>> REPLACE")
+}
+
 /// It holds a page, or a change to something.
 pub fn has_page(answer: &str) -> bool {
-    answer.contains("<<<<<<< SEARCH") || answer.lines().filter_map(|l| l.trim_start().strip_prefix("```")).any(|l| PAGES.iter().any(|p| l.to_lowercase().starts_with(p)))
+    has_edit(answer) || answer.lines().filter_map(|l| l.trim_start().strip_prefix("```")).any(|l| PAGES.iter().any(|p| l.to_lowercase().starts_with(p)))
 }
 
 /// A chat with a game in its words, however it was made.
@@ -70,6 +75,23 @@ pub fn is_game(html: &str) -> bool {
     (KEYS.is_match(html) && (DRAWS.is_match(html) || speaks)) || (speaks && DRAWS.is_match(html) && TOUCH.is_match(html))
 }
 
+/// Worth playing before its answer ends. Besides the games above these are games made of buttons, such as cards or
+/// noughts and crosses: they have no drawing and no keys, so only their words tell. One word alone says little, because a
+/// table has players and a score too. `isGame` in `core/src/tryout.js` reads the same words on the screen.
+pub fn to_play(html: &str) -> bool {
+    static SURE: LazyLock<RegexSet> = LazyLock::new(|| RegexSet::new([
+        r"(?i)\bgame ?over\b", r"(?i)\bplay ?again\b|\b(?:new|restart) ?(?:game|run)\b", r"(?i)\b(?:end|your|next|enemy) ?turn\b|'s turn\b",
+        r"(?i)\b(?:draw|discard) ?pile\b", r"(?i)\benem(?:y|ies)", r"(?i)\bhigh ?score\b", r"(?i)\byou (?:win|won|lose|lost|died)\b",
+    ]).unwrap());
+    static MAYBE: LazyLock<RegexSet> = LazyLock::new(|| RegexSet::new([
+        r"(?i)\bplayers?\b", r"(?i)\bscore\b", r"(?i)\blives\b", r"(?i)\blevel ?up\b", r"(?i)\bdungeon\b", r"(?i)\bdeck\b", r"(?i)\bboss\b",
+        r"(?i)\bmonsters?\b", r"(?i)\b(?:max ?)?hp\b", r"(?i)\bmoves\b", r"(?i)\b(?:victory|defeat)\b", r"(?i)\b(?:wins|draw)!", r"(?i)\bopponent\b",
+    ]).unwrap());
+    static PRESSED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:on)?(?:click|pointerdown|mousedown|touchstart)\b").unwrap());
+    let sure = SURE.matches(html).iter().count();
+    is_game(html) || (PRESSED.is_match(html) && sure > 0 && sure + MAYBE.matches(html).iter().count() > 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,8 +119,31 @@ mod tests {
     }
 
     #[test]
+    fn a_game_made_of_buttons_is_played_too() {
+        for game in [
+            // the beginning of a card game by Qwen4, which nobody told that it doesn't start
+            "<div id=enemy></div><button onclick=\"endTurn()\">End Turn</button><p>Draw pile</p><script>log('Fight!')</script>",
+            "<script>cell.addEventListener('click', put); say(`Player ${now}'s turn`)</script>",
+            "<button onClick={flip}>?</button><p>Moves: {n}</p><button>New game</button>",
+        ] {
+            assert!(!is_game(game) && to_play(game), "{game}");
+        }
+        for other in [
+            "<h1>Our level of service</h1>",
+            "<table><tr><th>Player<th>Score</table><script>th.onclick = sort</script>",
+            "<button onclick=add()>Add</button><p>Budget left this month, your next turn to pay: rent</p>",
+            "<nav onclick=open()></nav><p>She lives in Bonn, and her boss is a music player.</p>",
+            "<h1>You won a prize, read more</h1>",
+        ] {
+            assert!(!to_play(other), "{other}");
+        }
+        assert!(to_play("<canvas></canvas><script>onkeydown = go</script>"));
+    }
+
+    #[test]
     fn an_answer_without_a_page_asks_nobody() {
         assert!(has_page("Here:\n```html game.html\n<p>") && has_page("```html\n<<<<<<< SEARCH\na\n=======\nb"));
+        assert!(has_page("```js\na\n=======\nb\n>>>>>>> REPLACE\n```"));
         assert!(!has_page("Use ```html in your text.\n```python\nprint(1)\n```"));
     }
 }

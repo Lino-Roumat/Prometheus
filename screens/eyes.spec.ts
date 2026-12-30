@@ -39,8 +39,48 @@ function draw() {
 
 const written = (html: string) => `Write this: Here is your dungeon.\n\n\`\`\`html dungeon.html\n${html}\n\`\`\``
 
+/** A game of cards, which has no drawing and no keys. */
+const cards = (script: string) => `<!doctype html><html><head><title>Card Clash</title><style>
+body { margin: 0; padding: 24px; background: #14182a; color: #eee; font: 16px sans-serif; text-align: center; }
+button { padding: 24px 12px; margin: 6px; background: #2b3358; color: #fff; border: 1px solid #6b7bd0; border-radius: 8px; }
+</style></head><body><h1>Card Clash</h1><p id="enemy"></p><p id="you"></p><div id="hand"></div><button id="end">End turn</button><div id="says"></div>
+<script>
+let enemy = 30, you = 40, energy = 3
+const says = document.getElementById('says')
+${script}
+function show() {
+  document.getElementById('enemy').textContent = 'Enemy HP ' + enemy
+  document.getElementById('you').textContent = 'Your HP ' + you + ' · Energy ' + energy
+  document.getElementById('hand').innerHTML = ''
+  for (const name of ['Strike', 'Guard', 'Strike']) {
+    const card = document.createElement('button')
+    card.textContent = name
+    card.onclick = () => { if (energy) { energy--; enemy -= 6; log('You play ' + name); show() } }
+    document.getElementById('hand').append(card)
+  }
+}
+document.getElementById('end').onclick = () => { energy = 3; you -= 5; log('The enemy hits you'); show() }
+log('The fight begins')
+show()
+</script></body></html>`
+const LOG = "function log(words) { says.textContent = words }"
+
 test.describe('with a mistake in it', () => {
 test.use({ broken: true })
+test('a card game that does not start is repaired, also when the change comes without its first mark', async ({ page, open }) => {
+  test.slow()
+  await open('strata')
+  const wrong = cards('')
+  await ask(page, `Write this: Here is your card game.\n\n\`\`\`html cards.html\n${wrong}\n\`\`\`\nwhen told\nThe log was missing.\n\n\`\`\`html cards.html\nconst says = document.getElementById('says')\n=======\nconst says = document.getElementById('says')\n${LOG}\n>>>>>>> REPLACE\n\`\`\``)
+  await unfold(page)
+  await expect(steps(page)).toContainText('Played cards.html and found 1 problem')
+  await expect(steps(page)).toContainText('Played cards.html, all fine')
+  await steps(page).getByRole('button', { name: 'found 1 problem' }).click()
+  await expect(steps(page)).toContainText('log is not defined')
+  await expect(page.getByRole('complementary', { name: 'Side panel' })).toContainText('2 of 2')
+  await expect(answer(page)).not.toContainText('REPLACE')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cards.png` })
+})
 test('a game made in a chat is played, and what is wrong with it is repaired before the answer ends', async ({ page, open }) => {
   test.slow()
   await open('strata')

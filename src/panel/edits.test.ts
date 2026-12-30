@@ -46,6 +46,21 @@ test('the marks as models write them', () => {
   expect(swapsOf('<!doctype', false)).toBeNull()
 })
 
+test('a change without its first mark still goes in, and a page never turns into its lines', () => {
+  const bare = (find: string, put: string) => `${find}\n=======\n${put}\n>>>>>>> REPLACE`
+  expect(after(PAGE, bare('  <p>One</p>', '  <p>1</p>'))).toBe(PAGE.replace('One', '1'))
+  // only the first of them has it, and only the second one
+  const both = PAGE.replace('One', '1').replace('Two', '2')
+  expect(after(PAGE, `${one('  <p>One</p>', '  <p>1</p>')}\n\n${bare('  <p>Two</p>', '  <p>2</p>')}`)).toBe(both)
+  expect(after(PAGE, `${bare('  <p>One</p>', '  <p>1</p>')}\n${one('  <p>Two</p>', '  <p>2</p>')}`)).toBe(both)
+  // words around it are no part of a change
+  expect(after(PAGE, `${one('  <p>One</p>', '  <p>1</p>')}\nThat is all.\n${one('  <p>Two</p>', '  <p>2</p>')}\n=======\n`)).toBe(both)
+  // what isn't in it is said to the model, and not forgotten
+  expect(after(PAGE, `${one('  <p>One</p>', '  <p>1</p>')}\n${bare('  <p>Three</p>', '  <p>3</p>')}`)).toBeNull()
+  // without a clear end it can be anything, such as a heading or what git writes
+  for (const words of ['Title\n=======\nWords', 'a\n=======\nb\n>>>>>>>', 'a\n=======\nb\n>>>>>>> main', '=======\nb\n>>>>>>> REPLACE']) expect(swapsOf(words, true), words).toBeNull()
+})
+
 test('the mark that ends a linked file is not a part of it', () => {
   const swaps = swapsOf('<<<<<<< SEARCH\n<p>one</p>\n</file>\n\n=======\n<p>two</p>\n</file>\n>>>>>>> REPLACE', true)!
   expect(changed('<h1>Hi</h1>\n<p>one</p>', swaps)).toBe('<h1>Hi</h1>\n<p>two</p>')
