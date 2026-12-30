@@ -79,7 +79,9 @@ export function Composer({ chatId, projectId, placeholder }: { chatId?: string; 
     goTo.current = null
   }, [draft.words])
 
-  const [page, setPage] = useState<File | null>(null)
+  const [pages, queue] = useState<File[]>([])
+  const page = pages[0]
+  const setPage = (file: File) => queue(files => [...files, file])
   const scanned = draft.files.some(f => f.kind === 'image' && /\.pdf-p\d+\.jpg$/i.test(f.name))
   const put = (info: FileInfo) => change((d) => ({ ...d, files: [...d.files, info] }))
   const attach = (files: Iterable<File>) => {
@@ -159,7 +161,7 @@ export function Composer({ chatId, projectId, placeholder }: { chatId?: string; 
         <small>{text.box.sent} {inProject && text.box.projectSent(settings.lookAcross !== false)} {text.box.factsSent(settings.memory !== false && !!settings.memoryCloud)}</small>
       </details>}
       <ReadOnly chatId={chatId} busy={busy} onAllowed={() => area.current?.focus()} />
-      {page && <Scan file={page} model={model} close={() => setPage(null)} put={put} />}
+      {page && <Scan file={page} model={model} close={() => queue(files => files.slice(1))} put={put} />}
       {scanned && <p className="muted" role="status">{destination(model)}</p>}
       {(draft.files.length > 0 || reading > 0) && (
         <div className="chips">

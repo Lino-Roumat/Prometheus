@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { text } from '../text'
 import { scan } from '../text/scan'
 import type { FileInfo, Model } from '../types'
 import { Button, Dialog } from '../ui/parts'
@@ -38,6 +39,8 @@ export function Scan({ file, model, close, put }: { file: File; model: Model | n
     wait(true)
     try {
       put(await addFile(await render(file, Number(number)), false))
+      fail(false)
+      choose('1')
       close()
     } catch {
       fail(true)
@@ -46,10 +49,12 @@ export function Scan({ file, model, close, put }: { file: File; model: Model | n
     }
   }
   return <Dialog title={file.name} locked={busy} onClose={close}>
+    <h2>{file.name}</h2>
     <p>{scan.saved}</p>
     <p>{destination(model)}</p>
     <label>{scan.number} <input type="number" min="1" disabled={busy} value={number} onChange={e => choose(e.target.value)} /></label>
     {failed && <p role="alert">{scan.failed}</p>}
-    <Button disabled={busy} onClick={() => void attach()}>{scan.add}</Button>
+    <Button disabled={busy} onClick={close}>{text.cancel}</Button>
+    <Button kind="main" disabled={busy} onClick={() => void attach()}>{scan.add}</Button>
   </Dialog>
 }
