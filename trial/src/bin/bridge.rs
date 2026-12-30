@@ -228,6 +228,7 @@ async fn shell(State(b): Shared, Path(name): Path<String>, Json(args): Json<Valu
         return reply(b.app.export(&to.path().join("all.zip")).await.map(|n| json!(n)));
     }
     match name.as_str() {
+        "import_export" => reply(b.app.import_export(&b.boat.join("all.zip")).await.map(Value::Bool)),
         "second_status" => reply(b.app.second_status()),
         "second_folder" => reply(b.app.second_folder((args["remove"] != true).then(|| b.boat.parent().unwrap().into())).await),
         "retry_second" => reply(b.app.retry_second(args["name"].as_str().unwrap_or_default().into()).await),

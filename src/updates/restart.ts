@@ -5,7 +5,7 @@ import { now } from '../phone/door'
 import { openBeside } from '../split/state'
 import { attempt, get, notify, openChat, saveSetting, set, useApp, watch } from '../store'
 
-/** Files that were added to a message and not sent yet. They are gone when Prometheus closes. */
+/** Files that were added to a message and not sent yet. Keep the installer gate until all sends have settled. */
 export const attached = () => [...drafts.values()].some((d) => d.files.length > 0)
 
 /** Closes Prometheus for the version that is ready, from the PC or from a phone. It opens again by itself. */

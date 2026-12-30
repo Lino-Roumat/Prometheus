@@ -12,7 +12,7 @@ use std::path::Path;
 use zip::{write::SimpleFileOptions, ZipWriter};
 
 /// A name Windows accepts for a file, not used before.
-fn file_name(wanted: &str, ending: &str, used: &mut HashSet<String>) -> String {
+pub(crate) fn file_name(wanted: &str, ending: &str, used: &mut HashSet<String>) -> String {
     let clean: String = wanted.chars().map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { ' ' } else { c }).take(80).collect();
     let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
     let clean = match clean.trim_matches(['.', ' ']) {
@@ -107,10 +107,11 @@ fn write_all(store: &Store, to: &mut File) -> Result<usize> {
     let mut all = vec![];
     let chats = store.chats()?;
     for chat in &chats {
-        add(format!("Chats/{}", file_name(&chat.title, ".md", &mut pages)), page(&chat.title, &chats, &store.messages(&chat.id)?).as_bytes())?;
+        let active = store.messages(&chat.id)?;
+        add(format!("Chats/{}", file_name(&chat.title, ".md", &mut pages)), page(&chat.title, &chats, &active).as_bytes())?;
         let messages = store.all_messages(&chat.id)?;
         attached.extend(messages.iter().flat_map(|m| m.files.clone()));
-        all.push(json!({ "chat": chat, "messages": messages }));
+        all.push(json!({ "chat": chat, "head": active.last().map(|m| &m.id), "messages": messages }));
     }
     let mut done = HashSet::new();
     attached.retain(|f| done.insert(f.id.clone()));
@@ -124,6 +125,7 @@ fn write_all(store: &Store, to: &mut File) -> Result<usize> {
         groups.push((format!("{folder}/Files"), p.files.clone()));
     }
     let mut history = std::collections::BTreeMap::new();
+    let mut contents = std::collections::BTreeMap::new();
     let mut exported = HashSet::new();
     for (folder, files) in groups {
         let mut used = HashSet::new();
@@ -150,9 +152,11 @@ fn write_all(store: &Store, to: &mut File) -> Result<usize> {
             let (stem, ending) = named.rsplit_once('.').map_or((named.as_str(), String::new()), |(s, e)| (s, format!(".{e}")));
             // Only the words of a document or zip are kept.
             let ending = if file.zip.is_some() || file.text.is_some() && crate::store::extracted(&file.mime) { format!("{ending}.txt") } else { ending };
+            let path = format!("{folder}/{}", file_name(stem, &ending, &mut used));
+            contents.entry(f.id.clone()).or_insert_with(|| json!({"path": path, "mime":file.mime, "zip":file.zip}));
             let words = file.zip.map(|z| z.page()).or(file.text);
             let data = file.data.or(words.map(String::into_bytes)).unwrap_or_default();
-            add(format!("{folder}/{}", file_name(stem, &ending, &mut used)), &data)?;
+            add(path, &data)?;
         }
     }
     let memory = store.memories()?;
@@ -167,7 +171,7 @@ fn write_all(store: &Store, to: &mut File) -> Result<usize> {
             add(format!("Skills/{}/{name}", s.name), &data)?;
         }
     }
-    add("everything.json".into(), serde_json::to_string_pretty(&json!({ "format": 1, "fileHistory": history, "chats": all, "projects": projects, "memory": memory, "creations": store.creations()?, "skills": skills, "settings": store.settings()? }))?.as_bytes())?;
+    add("everything.json".into(), serde_json::to_string_pretty(&json!({ "format": 1, "contents": contents, "fileHistory": history, "chats": all, "projects": projects, "memory": memory, "creations": store.creations()?, "skills": skills, "settings": store.settings()? }))?.as_bytes())?;
     zip.finish().map_err(zip_error)?;
     Ok(chats.len())
 }

@@ -10,16 +10,16 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('steady typing saves the latest text only, across boxes and without file or skill data', async () => {
+test('steady typing saves the latest words and file IDs only, without paths, names or skill data', async () => {
   const save = vi.fn(async (_batch: object) => {})
   setCheckpoints(new Checkpoints(save, () => {}))
-  changeDraft('new', () => ({ words: 'a', files: [{ id: 'secret' } as FileInfo], skill: 'secret' }))
+  changeDraft('new', () => ({ words: 'a', files: [{ id: 'local-id', name: 'secret' } as FileInfo], skill: 'secret' }))
   await vi.advanceTimersByTimeAsync(200)
   changeDraft('new', d => ({ ...d, words: 'ab' }))
   changeDraft('new:p', d => ({ ...d, words: 'line 1\nline 2' }))
   expect(save).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(100)
-  expect(save.mock.calls).toEqual([[{ new: { words: 'ab' }, 'new:p': { words: 'line 1\nline 2' } }]])
+  expect(save.mock.calls).toEqual([[{ new: { words: 'ab', ids: ['local-id'] }, 'new:p': { words: 'line 1\nline 2' } }]])
   drafts.clear()
   putBack({ new: 'ab' })
   expect(drafts.get('new')).toEqual({ words: 'ab', files: [] })

@@ -27,6 +27,12 @@ mod tongue;
 mod tool;
 
 pub(crate) use command::rest;
+pub(crate) fn portable_file(path: &str) -> bool {
+    !path.contains('\\') && bundle::safe(path)
+}
+pub(crate) fn portable_words(file: &str, name: &str) -> String {
+    read::read(file, name).words
+}
 pub(crate) use make::{card, Card};
 pub(crate) use read::command as command_for;
 pub(crate) use ready::give;

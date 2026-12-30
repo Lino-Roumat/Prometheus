@@ -1,5 +1,5 @@
-/** Only text crosses this boundary. A fixed interval also covers continuous typing. */
-type Text = { words: string; after?: string; begin?: boolean }
+/** Only words and local file IDs cross this boundary. A fixed interval also covers continuous typing. */
+type Text = { words: string; ids?: string[]; remaining?: string[]; after?: string; begin?: boolean }
 type Batch = Record<string, Text>
 
 export class Checkpoints {
