@@ -19,9 +19,10 @@ As of 30 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3
 | 7. Your own instructions for every chat | ChatGPT | Done, merged in #83 |
 | 8. Crafts and project files, clearly apart | Claude | Done, merged in #89 |
 | 9. Projects without a main chat | Claude | Done, merged in #91 |
-| 10. Watch it being built | Claude | Being built |
-| 11. A first start that leads to a first answer | Nobody yet | Not started |
-| **12. Word, Excel and PowerPoint in chat** | **ChatGPT** | **Build this now** |
+| 10. Watch it being built | Claude | Pull request #94 open |
+| 11. A first start that leads to a first answer | ChatGPT | Only after 12b is merged |
+| 12. Word, Excel and PowerPoint in chat | ChatGPT | Merged in #95, repair first |
+| **12b. Repairs for step 12** | **ChatGPT** | **Build this now, before the next version** |
 | 13 to 26 | Nobody yet | Not started |
 | Games, connectors, phone app | Nobody | Wait. Lino decides first what they should be |
 
@@ -136,6 +137,20 @@ Effort: **S** is a few days, **M** one to two weeks, **L** more. These are rough
 - **Done when:** all three can be added on PC and phone, long ones say what was left out, and a damaged or locked file gives a clear message.
 - **Where:** `src/chat/decode.ts`, `src/chat/files.ts`, `src/chat/zip.ts`
 - **Effort:** M
+
+### 12b. Repairs for step 12
+- **Goal:** what the model reads is what the user sees in Excel and Word. Found while reviewing #95 with files from openpyxl, python-docx, python-pptx and LibreOffice.
+- **Must be repaired:**
+  1. **Dates in Excel come out as numbers.** 14 July 2026 reaches the model as `46217`. Use the number format of the cell (`xl/styles.xml`), also for times, for the 1904 date system and for formats the user made. Show 25% as 25%.
+  2. **A workbook with a chart on its own sheet is called damaged.** Pass over chart sheets and read the others.
+  3. **A long sheet is refused.** 6,000 rows with 10 columns end in "too large" and nothing is added. Read the first part and say what was left out. Keep the limits that protect against harmful zips.
+- **Repair too, they are small:**
+  4. A paragraph with tab stops begins with extra tabs, because `w:tabs` in `w:pPr` is read as text.
+  5. Find the main part through `_rels/.rels`. A Word file whose main part is `word/document2.xml` is valid, but is called damaged.
+  6. Say in the side panel that headers, footers, footnotes and speaker notes are left out.
+- **Done when:** a test covers each point, and the tests of #95 still pass unchanged, except where they fix the behaviour described here.
+- **Where:** `src/chat/office.ts`, `src/chat/zip.ts`, `src/text/panel.ts`, `screens/office.spec.ts`
+- **Effort:** S
 
 ### 13. Import an export
 - **Goal:** load the export file into a new Prometheus.
