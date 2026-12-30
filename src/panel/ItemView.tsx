@@ -62,7 +62,7 @@ function SaveButton({ item, content, finished }: { finished: boolean; item: Item
       {(['docx', 'pdf'] as const).map(format =>
         <Button key={format} onClick={() => { choose(false); void save(format) }}>{formats[format]}</Button>)}
       <Button onClick={() => choose(false)}>{text.cancel}</Button>
-    </Dialog>
+    </Dialog>}
     {failed && <small role="alert">{formats.failed}</small>}
   </>
   return <IconButton icon={done ? 'check' : 'save'} label={done ? t.saved : t.save} onClick={() => void save()} />
