@@ -33,5 +33,9 @@ for second in $(seq 1 420); do
   sleep 1
 done
 echo "The pretend phone started after about $second seconds"
+# On a slow machine a part of the pretend phone itself may stop answering for a while, and its question about that would
+# lie on top of the app. Without the question such a part is started again. An app that stops answering is closed, so
+# that is still found.
+adb shell settings put global hide_error_dialogs 1
 adb shell input keyevent KEYCODE_MENU
 node screens/app.ts "$@"

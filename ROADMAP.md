@@ -6,7 +6,7 @@ What gets built next in Prometheus, in which order, and by whom. Claude and Chat
 
 ## Where things stand
 
-As of 30 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3, 4 and 7. Version 1.43.0 has steps 5 and 6. Version 1.44.0 has steps 8 and 9.
+As of 30 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3, 4 and 7. Version 1.43.0 has steps 5 and 6. Version 1.44.0 has steps 8 and 9. Version 1.45.0 has steps 10 and 12.
 
 | Step | Who | State |
 | --- | --- | --- |
@@ -19,10 +19,10 @@ As of 30 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3
 | 7. Your own instructions for every chat | ChatGPT | Done, merged in #83 |
 | 8. Crafts and project files, clearly apart | Claude | Done, merged in #89 |
 | 9. Projects without a main chat | Claude | Done, merged in #91 |
-| 10. Watch it being built | Claude | Pull request #94 open |
-| 11. A first start that leads to a first answer | ChatGPT | Only after 12b is merged |
-| 12. Word, Excel and PowerPoint in chat | ChatGPT | Merged in #95, repair first |
-| **12b. Repairs for step 12** | **ChatGPT** | **Build this now, before the next version** |
+| 10. Watch it being built | Claude | Done, merged in #94 |
+| **11. A first start that leads to a first answer** | **ChatGPT** | **Build this now** |
+| 12. Word, Excel and PowerPoint in chat | ChatGPT | Done, merged in #95 |
+| 12b. Repairs for step 12 | ChatGPT | Done, merged in #97 |
 | 13 to 26 | Nobody yet | Not started |
 | Games, connectors, phone app | Nobody | Wait. Lino decides first what they should be |
 
@@ -151,6 +151,7 @@ Effort: **S** is a few days, **M** one to two weeks, **L** more. These are rough
 - **Done when:** a test covers each point, and the tests of #95 still pass unchanged, except where they fix the behaviour described here.
 - **Where:** `src/chat/office.ts`, `src/chat/zip.ts`, `src/text/panel.ts`, `screens/office.spec.ts`
 - **Effort:** S
+- **Left for later:** a workbook with very much different text (more than 2 MB of `sharedStrings.xml`) is still refused as "too large".
 
 ### 13. Import an export
 - **Goal:** load the export file into a new Prometheus.
