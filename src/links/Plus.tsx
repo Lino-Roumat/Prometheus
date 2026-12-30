@@ -2,6 +2,7 @@ import { useState, type RefObject } from 'react'
 import { NewGame } from '../games/NewGame'
 import { WAYS } from '../phone/ways'
 import { onPhone } from '../phone/on'
+import { scan } from '../text/scan'
 import { text } from '../text'
 import type { FileInfo } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
@@ -24,6 +25,8 @@ export function Plus({ picker, chatId, projectId, onLink, onSkill }: { picker: R
   )
   const pick = (accept = '', camera = false) => {
     const input = picker.current!
+    input.dataset.page = accept === '.pdf,application/pdf' ? '1' : ''
+    input.multiple = !input.dataset.page
     input.accept = accept
     input.toggleAttribute('capture', camera)
     input.click()
@@ -35,6 +38,7 @@ export function Plus({ picker, chatId, projectId, onLink, onSkill }: { picker: R
           {onPhone
             ? WAYS.map(({ words, icon, accept, camera }) => way(words, icon, () => { close(); pick(accept, camera) }))
             : way(t.files, 'file', () => { close(); pick() })}
+          {way(scan.pick, 'file', () => { close(); pick('.pdf,application/pdf') })}
           {way(t.creation, 'creations', () => { close(); setWhat('creation') })}
           {way(t.chat, 'speech', () => { close(); setWhat('chat') })}
           {way(text.skills.box.add, 'cap', () => { close(); onSkill() })}
