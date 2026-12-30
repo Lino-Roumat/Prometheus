@@ -37,6 +37,9 @@ use crate::store::{Chat, Message, JOB};
 use crate::tools::Tools;
 use std::sync::Arc;
 
+/// The name of its kit, see `core/src/tools/more.rs`.
+pub(crate) const KIT: &str = "threads";
+
 /// When a model that works in a folder needs them. There, only one chat at a time can change files, so sharing work
 /// out is nothing it should think of by itself.
 pub(crate) const ABOUT: &str = "threads or agents that do parts of the work in conversations of their own";

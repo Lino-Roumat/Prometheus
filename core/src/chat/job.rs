@@ -258,12 +258,14 @@ impl Job {
         tools.extend(ask.into_iter().filter(|_| !(small && (there || used.contains(cards::ASK)))).chain(files));
         let mut kits = vec![
             Kit { name: "github", about: github::about(&github), tools: github },
-            Kit { name: "threads", about: threads::ABOUT, tools: threads },
+            Kit { name: threads::KIT, about: threads::ABOUT, tools: threads },
             Kit { name: "prometheus", about: inside::ABOUT, tools: inside },
             Kit { name: "quiz", about: cards::ABOUT, tools: quiz },
         ];
         if small && !folder {
-            kits.retain(|k| k.tools.iter().any(|t| used.contains(t.spec().name)));
+            // it can tell other conversations something there, so it has to know how work is shared out as well. Without
+            // the tool it said that it can't start threads
+            kits.retain(|k| k.name == threads::KIT || k.tools.iter().any(|t| used.contains(t.spec().name)));
             tools.extend(kits.into_iter().flat_map(|k| k.tools));
         } else {
             tools.extend(waiting(kits, &used));
