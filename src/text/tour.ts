@@ -14,6 +14,8 @@ export const tour = {
 
   cloud: ['Connect Claude or Gemini', 'Add a service with your own key. Choose models and check the pictures setting for each one. The service receives pictures you send to a model that can see them.'],
   spending: ['Check a cloud answer', 'Open the usage card below an answer for its price and the total for visible cloud answers. Missing charges show as unknown.'],
-  large: ['Browse large collections', 'Use Show more crafts to see the next group. If you archive the original, you can still open the copy you saved in a project.'],
+  scan: ['Ask about a scan', 'Choose PDF page under + and enter a page number. Check where the picture will go and choose a model that can see it.'],
+  documents: ['Take a document with you', 'Open a finished document in Crafts. Use the arrow beside Save for editable Word text or PDF page images. Save keeps Markdown.'],
+  moreSearch: ['When free searches run out', 'You can let English Wikipedia receive search words when You.com runs out. This is off until you turn it on.'],
   recovery: ['Bring your work with you', 'Import a trusted Prometheus export on your PC. A checked backup comes first. Unsent files now stay in their message box when you reopen the app.'],
 } as const
