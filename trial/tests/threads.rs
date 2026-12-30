@@ -312,3 +312,17 @@ async fn a_job_is_shared_out_again_only_when_it_says_so() {
     g.t.done(&one).await;
     assert!(offers("And now in threads"));
 }
+
+/// A small model that changes a game gets few tools, because others lead it away from the game. It was never told of
+/// threads there either, and said that it can't start any.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chat_with_a_game_in_it_can_start_threads_too() {
+    let g = Game::new().await;
+    let main = g.say("Write this:\n```html Dungeon\n<canvas id=c></canvas><script>let score = 0; addEventListener('keydown', go)</script>\n```").await;
+    g.t.done(&main).await;
+    g.say(&give(&[("The knight", "Write this: A knight in pixels.")])).await;
+    let m = g.t.until(&main, |m, _| asking(m).is_some() || m["state"] == "done").await;
+    assert_eq!(asking(&m).map(|s| &s["shown"]["threads"][0]["name"]), Some(&json!("The knight")), "{m}");
+    let offered = g.t.world.state.questions("strata").last().unwrap()["tools"].to_string();
+    assert!(offered.contains("start_threads") && !offered.contains("_prometheus") && !offered.contains("give_quiz"), "{offered}");
+}
