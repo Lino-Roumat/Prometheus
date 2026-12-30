@@ -131,11 +131,9 @@ impl Add {
         };
         let name = free_name(word(inputs, "name"), &project.files);
         let new = NewFile { name: name.clone(), mime: "text/plain".into(), size: words.len() as i64, text: Some(words), data: None, zip: None, follows: false };
-        let file = store.add_file(new).map_err(broke)?;
-        store.add_project_file(&project.id, &file.id).map_err(broke)?;
-        store.made_file(&file.id, &me.chat, !me.cloud()).map_err(broke)?;
-        let shown = with(shown, json!({ "names": [name], "place": project.name, "go": { "project": project.id, "file": file.id } }));
-        Ok((format!("\"{name}\" is one of the files of the project \"{}\" now. Every conversation there can use it from its next question on.", project.name), Back::NewFile { project: project.id, file: file.id }.into(shown)))
+        let file = store.save_craft(new, &project.id, &me.chat, !me.cloud()).map_err(broke)?;
+        let shown = with(shown, json!({ "names": [name], "place": project.name, "go": { "project": project.id, "file": file } }));
+        Ok((format!("\"{name}\" is one of the files of the project \"{}\" now. Every conversation there can use it from its next question on.", project.name), Back::NewFile { project: project.id, file }.into(shown)))
     }
 
     async fn memory(&self, inputs: &Value, shown: &Value, at: &At<'_>) -> Result<Did, Outcome> {

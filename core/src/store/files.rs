@@ -80,8 +80,16 @@ impl StoredFile {
     }
 }
 
-impl Store {
-    pub fn add_file(&self, f: NewFile) -> Result<FileInfo> {
+/// Validate and decode before taking the database lock, even for large attachments.
+pub(super) struct Prepared {
+    info: FileInfo,
+    mime: String,
+    text: Option<String>,
+    data: Option<Vec<u8>>,
+}
+
+impl Prepared {
+    pub(super) fn new(f: NewFile) -> Result<Self> {
         let zip = f.zip.map(|z| z.checked(f.follows)).transpose()?;
         let inside = zip.as_ref().map(Zip::count);
         // the zip itself is not kept here, only the words in it, see core/src/agent/zips.rs
@@ -102,12 +110,23 @@ impl Store {
         if data.as_ref().map_or(0, Vec::len).max(text.as_ref().map_or(0, String::len)) > MAX_BYTES {
             return Err(Problem::new("file_too_big"));
         }
-        let id = new_id();
-        self.db().execute(
+        let info = FileInfo { id: new_id(), name: f.name, kind: kind.into(), size: f.size, inside, ..FileInfo::default() };
+        Ok(Self { info, mime, text, data })
+    }
+
+    pub(super) fn insert(self, db: &Connection) -> Result<FileInfo> {
+        let f = self.info;
+        db.execute(
             "INSERT INTO files (id, name, kind, mime, size, text, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![id, f.name, kind, mime, f.size, text, data],
+            params![f.id, f.name, f.kind, self.mime, f.size, self.text, self.data],
         )?;
-        Ok(FileInfo { id, name: f.name, kind: kind.into(), size: f.size, inside, ..FileInfo::default() })
+        Ok(f)
+    }
+}
+
+impl Store {
+    pub fn add_file(&self, f: NewFile) -> Result<FileInfo> {
+        Prepared::new(f)?.insert(&self.db())
     }
 
     pub fn file(&self, id: &str) -> Result<StoredFile> {

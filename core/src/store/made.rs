@@ -2,7 +2,7 @@
 //! of crafts lists them too. The file in the project is the only copy of the words.
 
 use super::creations::CreationMark;
-use super::Store;
+use super::{files::Prepared, projects, NewFile, Store};
 use crate::problem::{Problem, Result};
 use rusqlite::{params, Connection};
 use serde::Serialize;
@@ -44,10 +44,16 @@ pub(super) fn mark(db: &Connection, file: &str, m: &CreationMark) -> Result<()> 
 }
 
 impl Store {
-    /// A model wrote this file of a project, and was asked for it in this chat.
-    pub fn made_file(&self, file: &str, chat: &str, local: bool) -> Result<()> {
-        self.db().execute("INSERT INTO made_files (file_id, chat_id, local) VALUES (?1, ?2, ?3)", params![file, chat, local])?;
-        Ok(())
+    /// One save, including the project link, search index and the entry in Crafts.
+    pub(crate) fn save_craft(&self, new: NewFile, project: &str, chat: &str, local: bool) -> Result<String> {
+        let file = Prepared::new(new)?;
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        let id = file.insert(&tx)?.id;
+        projects::attach(&tx, project, &id)?;
+        tx.execute("INSERT INTO made_files (file_id, chat_id, local) VALUES (?1, ?2, ?3)", params![id, chat, local])?;
+        tx.commit()?;
+        Ok(id)
     }
 }
 
@@ -55,6 +61,38 @@ impl Store {
 mod tests {
     use super::*;
     use crate::store::UPGRADES;
+
+    #[test]
+    fn saving_a_craft_is_all_or_nothing() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::open(&folder.path().join("a.db")).unwrap();
+        store.db().execute_batch("INSERT INTO projects (id, name, icon, colour, created_at, updated_at) VALUES ('p', 'Garden', 'cube', 'green', 1, 1);
+            INSERT INTO chats (id, title, effort, created_at, updated_at) VALUES ('c', 'Chat', 'off', 1, 1);").unwrap();
+        let save = || {
+            let new = NewFile { name: "plan.txt".into(), mime: "text/plain".into(), size: 8, text: Some("Gardenia".into()), data: None, zip: None, follows: false };
+            store.save_craft(new, "p", "c", true)
+        };
+        let check = |count: usize| {
+            assert_eq!(store.db().query_row("SELECT count(*) FROM files", [], |r| r.get::<_, i64>(0)).unwrap(), count as i64);
+            assert_eq!(store.project("p").unwrap().files.len(), count);
+            assert_eq!(store.makers(0, None).unwrap().files.len(), count);
+            let page = store.workspace("Gardenia", serde_json::from_str(r#"{"kind":"document"}"#).unwrap()).unwrap();
+            assert_eq!(serde_json::to_value(page).unwrap()["rows"].as_array().unwrap().len(), count);
+        };
+        for table in ["files", "project_files", "made_files"] {
+            store.db().execute_batch(&format!("CREATE TRIGGER stop BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT,'stop'); END;")).unwrap();
+            assert!(save().is_err(), "{table}");
+            store.db().execute_batch("DROP TRIGGER stop").unwrap();
+            check(0);
+            assert_eq!(store.project("p").unwrap().updated_at, 1);
+            let id = save().unwrap();
+            check(1);
+            assert!(store.file(&id).unwrap().info.made);
+            store.remove_project_file("p", &id).unwrap();
+            check(0);
+            store.db().execute("UPDATE projects SET updated_at = 1", []).unwrap();
+        }
+    }
 
     #[test]
     fn files_from_before_are_found_by_the_step_that_added_them() {
