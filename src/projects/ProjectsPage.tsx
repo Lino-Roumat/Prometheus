@@ -27,7 +27,7 @@ export function ProjectsPage() {
     <div className="projects">
       {menu.content}
       <header>
-        <h1>{t.title}</h1>
+        <h1 data-tour="projects">{t.title}</h1>
         {projects.length > 0 && <FindBox label={t.find} value={words} onChange={setWords} />}
         <Button kind="main" onClick={() => setMaking(true)}><Icon name="plus" />{t.new}</Button>
       </header>
