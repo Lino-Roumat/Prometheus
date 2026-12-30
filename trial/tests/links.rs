@@ -298,3 +298,6 @@ async fn a_branch_keeps_what_was_changed_elsewhere_apart() {
     assert_eq!(d.versions(&branch).await, Vec::<Value>::new());
     assert_ne!(d.t.chat(&branch).await["messages"][1]["id"], made["id"]);
 }
+
+#[path = "links/portable.rs"]
+mod portable;

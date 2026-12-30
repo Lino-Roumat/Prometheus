@@ -1,4 +1,5 @@
-use super::{check, invalid, Export};
+use super::{check, invalid, Export, Message};
+use super::super::links::answer_of;
 use crate::problem::Result;
 use crate::skills;
 use crate::store::{zipped::Zip, Needs, Origin, ZIP};
@@ -23,7 +24,58 @@ pub(super) struct Item {
 struct Link { chat: Option<String>, creation: Option<String>, language: String, kind: String, local: bool }
 
 #[derive(Deserialize)]
-pub(super) struct Content { path: String, mime: String, zip: Option<Zip> }
+pub(super) struct Content { path: String, mime: String, zip: Option<Zip>, link: Option<LinkHistory> }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LinkHistory { act: String, created_at: i64 }
+
+// Older ZIPs recorded some edits only on the card shown under the answer.
+// Read just that evidence. No tool or undo operation is restored.
+#[derive(Deserialize)]
+pub(super) struct Step {
+    #[serde(default)]
+    shown: serde_json::Value,
+}
+
+impl Item {
+    pub(super) fn retained(&self, data: &Export, messages: &BTreeMap<&str, &Message>) -> bool {
+        let Some(answer) = self.link.as_ref().and_then(|l| l.creation.as_deref()).map(answer_of) else { return false };
+        data.contents.get(&self.id).and_then(|c| c.link.as_ref()).is_some_and(|l| l.act == "changed")
+            && messages.get(answer).is_some_and(|m| m.role == "assistant")
+    }
+
+    fn legacy_act(&self, message: &Message) -> &'static str {
+        for step in &message.steps {
+            let card = &step.shown;
+            if card["version"] == self.id && card["did"] == "change" && card["same"] != true {
+                return if card["undone"] == true { "undone" } else { "changed" };
+            }
+        }
+        "brought"
+    }
+
+    fn insert_link(&self, db: &Connection, history: Option<&LinkHistory>, message: Option<&Message>) -> Result<()> {
+        let Some(l) = &self.link else {
+            return if history.is_none() { Ok(()) } else { Err(invalid()) };
+        };
+        let (act, at) = match history {
+            Some(h) => (h.act.as_str(), h.created_at),
+            None => message.map_or(("brought", 0), |m| (self.legacy_act(m), m.created_at)),
+        };
+        let answer = l.creation.as_deref().map(answer_of);
+        if self.kind != "text" || (answer.is_none() && act != "brought") || at < 0 || at == i64::MAX { return Err(invalid()); }
+        // All files are inserted before the archive's messages. A missing original is fine,
+        // but the link must never change a Craft already on this computer.
+        if let Some(id) = answer {
+            check(id)?;
+            if db.prepare_cached("SELECT 1 FROM messages WHERE id=?")?.exists([id])? { return Err(invalid()); }
+        }
+        db.execute("INSERT INTO links(file_id,creation_id,chat_id,answer_id,kind,language,local,act,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            params![self.id,l.creation,l.chat,answer,l.kind,l.language,l.local,act,at])?;
+        Ok(())
+    }
+}
 
 #[derive(Deserialize)]
 pub(super) struct Past { versions: Vec<Version>, kept: BTreeMap<String, String> }
@@ -81,7 +133,7 @@ impl Archive {
         Err(invalid())
     }
 
-    pub fn insert(&mut self, db: &Connection, f: &Item, data: &Export, folder: &str, used: &mut HashSet<String>) -> Result<()> {
+    pub fn insert(&mut self, db: &Connection, f: &Item, data: &Export, folder: &str, used: &mut HashSet<String>, message: Option<&Message>) -> Result<()> {
         check(&f.id)?;
         let meta = data.contents.get(&f.id);
         let path = match meta {
@@ -107,10 +159,7 @@ impl Archive {
             _ => return Err(invalid()),
         };
         db.execute("INSERT INTO files(id,name,kind,mime,size,text,data) VALUES(?,?,?,?,?,?,?)", params![f.id,f.name,f.kind,mime,f.size,text,image])?;
-        if let Some(l) = &f.link {
-            db.execute("INSERT INTO links(file_id,creation_id,chat_id,kind,language,local,act,created_at) VALUES(?,?,?,?,?,?,'brought',0)",
-                params![f.id,l.creation,l.chat,l.kind,l.language,l.local])?;
-        }
+        f.insert_link(db, meta.and_then(|c| c.link.as_ref()), message)?;
         if f.made { db.execute("INSERT INTO made_files(file_id,local) VALUES(?,1)", [&f.id])?; }
         if let Some(history) = data.file_history.get(&f.id) {
             for v in &history.versions {

@@ -140,6 +140,10 @@ impl Store {
             steps::stop(&tx, &id)?;
             search::index_message(&tx, &id)?;
         }
+        // Older ZIP imports left Craft links unreadable. The first component of the
+        // Craft ID is always its answer. Leave unknown edits as read-only snapshots.
+        tx.execute("UPDATE links SET answer_id = substr(creation_id, 1, instr(creation_id || '/', '/') - 1)
+            WHERE answer_id IS NULL AND creation_id IS NOT NULL", [])?;
         gone::tidy(&tx)?;
         files::drop_all_unused(&tx)?;
         tx.commit()?;
@@ -225,6 +229,28 @@ mod equal_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reopening_repairs_a_link_left_by_the_old_importer() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("old.db");
+        let store = Store::open(&file).unwrap();
+        store.db().execute_batch("
+            INSERT INTO chats(id,title,effort,head,created_at,updated_at) VALUES('c','Linked','off','m',1,1);
+            INSERT INTO messages(id,chat_id,role,state,created_at) VALUES('m','c','user','done',1);
+            INSERT INTO files(id,name,kind,mime,size,text) VALUES('f','Page','text','text/plain',4,'kept');
+            INSERT INTO message_files VALUES('m','f',0);
+            INSERT INTO links(file_id,creation_id,local,act,created_at) VALUES('f','gone/12',1,'brought',0);
+        ").unwrap();
+        drop(store);
+        for _ in 0..2 {
+            let store = Store::open(&file).unwrap();
+            let versions = store.versions("c").unwrap();
+            assert_eq!(versions.len(), 1);
+            let v = &versions[0];
+            assert_eq!((v.creation.as_str(), v.content.as_str(), v.changed, v.gone), ("gone/12", "kept", false, true));
+        }
+    }
 
     #[test]
     fn data_from_the_first_version_is_upgraded_and_kept() {

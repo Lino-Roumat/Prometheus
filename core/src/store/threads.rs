@@ -168,6 +168,14 @@ impl Store {
         Ok(self.db().query_row(sql, [answer, JOB, RESULTS, QUESTIONS, REPLY], |r| r.get(0)).optional()?)
     }
 
+    /// A branch of a branch may still point to the first chat, even after its parent is gone.
+    pub(crate) fn export_copies(&self) -> Result<std::collections::BTreeMap<String, String>> {
+        let db = self.db();
+        let mut q = db.prepare("SELECT id, copy_of FROM messages WHERE copy_of IS NOT NULL")?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
     /// A new chat with everything up to this answer. The chat it comes from stays as it is.
     pub fn branch(&self, answer: &str) -> Result<String> {
         let mut db = self.db();
