@@ -27,7 +27,10 @@ fn read(t: &Trial, app: &str, words: &str) -> Vec<String> {
 async fn a_thread_asks_and_goes_on_with_the_decision() {
     let g = Game::new().await;
     let first = wonders("What is the hero called? Write this: Her name is Kai.");
-    let main = g.share(&[("Act one", &first), ("Act two", "Write this: She comes home.")], json!({ "yes": true })).await;
+    let main = g.say(&give(&[("Act one", &first), ("Act two", "Write this: She comes home.")])).await;
+    // a name from the person stays, so it doesn't matter when the model finds a better one
+    g.t.call("change_chat", json!({ "id": main, "title": "The plot" })).await;
+    g.answer(&main, json!({ "yes": true })).await;
     let all = g.answered(&main, 3).await;
     assert_eq!(by(&all), ["person", "questions", "results"]);
     assert!(all[2]["body"].as_str().unwrap().starts_with("Act one: What is the hero called?"), "{}", all[2]);
@@ -40,7 +43,7 @@ async fn a_thread_asks_and_goes_on_with_the_decision() {
     let one = g.t.chat(&g.id("Act one").await).await;
     let messages = one["messages"].as_array().unwrap();
     assert_eq!((by(messages), &one["chat"]["asks"]), (vec!["job", "reply"], &json!(false)));
-    assert_eq!((&messages[2]["brings"][0]["name"], &messages[2]["brings"][0]["answer"]), (&g.t.chat(&main).await["chat"]["title"], &all[3]["id"]));
+    assert_eq!((&messages[2]["brings"][0]["name"], &messages[2]["brings"][0]["answer"]), (&json!("The plot"), &all[3]["id"]));
     // the one beside it heard before it began, so it won't ask the same
     let two = g.t.chat(&g.id("Act two").await).await;
     let told = two["messages"][0]["told"].as_array().unwrap();
