@@ -6,7 +6,7 @@ What gets built next in Prometheus, in which order, and by whom. Claude and Chat
 
 ## Where things stand
 
-As of 30 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3, 4 and 7. Version 1.43.0 has steps 5 and 6. Version 1.44.0 has steps 8 and 9. Version 1.45.0 has steps 10 and 12.
+As of 30 December 2026. Version 1.41.0 has step 2. Version 1.42.0 has steps 1, 3, 4 and 7. Version 1.43.0 has steps 5 and 6. Version 1.44.0 has steps 8 and 9. Version 1.45.0 has steps 10 and 12. Version 1.45.1 repairs threads in chats with a game.
 
 | Step | Who | State |
 | --- | --- | --- |

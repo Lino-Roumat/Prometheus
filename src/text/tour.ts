@@ -12,6 +12,7 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  gameThreads: ['Threads in chats with a game', 'Every chat of a project can start threads, now also one with a game in it. Try “Use one thread for each hero”. Before, a model on your PC said that it can’t.'],
   watch: ['Watch it being built', 'See the code of a page appear while it is written. Press Preview to see what is there so far. When it is done, Prometheus shows the finished page by itself.'],
   /** The code in the picture. */
   boatPage: `<!doctype html>
@@ -25,9 +26,4 @@ export const tour = {
   office: ['Word, Excel and PowerPoint', 'Add these files here, or drop them into a chat, and ask about them. Prometheus reads text and tables, but not pictures or old formats like .doc.'],
   equal: ['Projects without a main chat', 'All conversations of a project are equal now, and each can work with the others. Your old main chat is still there, as a conversation called “Main chat”.'],
   crafts: ['Creations are now Crafts', 'Here is all that Prometheus made: apps, pages, diagrams and documents, and now code files too. What it saved into a project is here as well.'],
-  asking: ['Choose when Prometheus asks', 'Should it ask before it creates, deletes or writes to chats? Choose here. At first it asks for creating and deleting, and writes to chats without a question.'],
-  doing: ['See what Prometheus is doing', 'The step it works on now has a turning ring. And “Reading” says what it reads: your message, a file or another conversation.'],
-  /** The steps in the picture. */
-  boat: ['Read the plan', 'Draw the boat', 'Try it in the water'],
-  boatFile: 'plan.pdf',
 } as const
