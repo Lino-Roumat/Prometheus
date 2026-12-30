@@ -24,24 +24,36 @@ const LITTER = /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i
 const FILLED = /^(.*?\/)?(node_modules|\.git|\.gradle|\.venv|__pycache__)\//
 
 /** Null for a file that holds no words or is too long. It stops as soon as that is known. */
-async function unpack(entry: FileEntry, remaining?: number): Promise<Uint8Array<ArrayBuffer> | null> {
+async function unpack(entry: FileEntry, remaining?: number, onCut?: () => void): Promise<Uint8Array<ArrayBuffer> | null> {
   const parts: Uint8Array<ArrayBuffer>[] = []
   const pdf = remaining === undefined && isPdf(entry.filename)
   const limit = pdf ? PDF : Math.min(ONE, remaining ?? ONE)
   let size = 0
+  let cut = false
   const sink = new WritableStream<Uint8Array<ArrayBuffer>>({
     write(part) {
+      const room = limit - size
       size += part.length
-      if (size > limit || (!parts.length && !pdf && !holdsWords(part))) throw problem('not_text')
+      if (!parts.length && !pdf && !holdsWords(part)) throw problem('not_text')
+      if (size > limit) {
+        if (onCut) {
+          parts.push(part.slice(0, room))
+          cut = true
+        }
+        throw problem('not_text')
+      }
       parts.push(part)
     },
   })
   try {
     await entry.getData(sink, { checkSignature: true })
   } catch {
-    if (remaining !== undefined && size > limit) throw problem('office_full')
-    // damaged, packed in a way we don't know, or stopped by us
-    return null
+    if (!cut) {
+      if (remaining !== undefined && size > limit) throw problem('office_full')
+      return null
+    }
+    // Only a worksheet may keep a prefix. It must mark the missing rows.
+    onCut?.()
   }
   return new Uint8Array(await new Blob(parts).arrayBuffer())
 }
@@ -87,7 +99,7 @@ export async function openZip(zip: Blob, read: (name: string, bytes: Uint8Array<
   }
 }
 
-export type OfficePart = (name: string) => Promise<Uint8Array | undefined>
+export type OfficePart = (name: string, onCut?: () => void) => Promise<Uint8Array | undefined>
 
 /** Only inflate the XML parts the document names. Count actual bytes even for repeated references. */
 export async function officeParts(file: Blob, read: (part: OfficePart) => Promise<string>) {
@@ -105,10 +117,10 @@ export async function officeParts(file: Blob, read: (part: OfficePart) => Promis
       if (entries.has(name)) throw problem('office_bad')
       entries.set(name, entry)
     }
-    return await read(async (name) => {
+    return await read(async (name, onCut) => {
       const entry = entries.get(name)
       if (!entry) return
-      const bytes = await unpack(entry, remaining)
+      const bytes = await unpack(entry, remaining, onCut)
       if (!bytes) throw problem('office_bad')
       remaining -= bytes.length
       return bytes
