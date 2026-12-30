@@ -243,6 +243,7 @@ export const en = {
     instructionsOnline: 'When you use an online model, Prometheus sends it these instructions too.',
     instructionsLength: (n: number) => count(n, 'character'),
     instructionsSpeed: 'Long instructions can slow down local models.',
+    instructionsTooLong: 'If they are too long for the selected model, Prometheus will say so and keep your question intact.',
     theme: 'Theme',
     themeAbout: 'Light, dark, or whatever Windows uses.',
     themes: { light: 'Light', dark: 'Dark', windows: 'Same as Windows' },
@@ -338,7 +339,7 @@ export const en = {
 
   pick: {
     title: (name: string) => `Models from ${name}`,
-    about: 'Only the ones you choose appear in your model list.',
+    about: 'Only the ones you choose appear in your model list. Long lists show the first 200; search to find more.',
     find: 'Find a model',
     freeOnly: 'Free only',
     free: 'Free',

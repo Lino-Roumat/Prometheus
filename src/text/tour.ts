@@ -16,4 +16,5 @@ export const tour = {
   large: ['Browse large collections', 'Use Show more crafts to see the next group. If you archive the original, you can still open the copy you saved in a project.'],
   firstAnswer: ['Your first answer', 'No model yet? Follow the setup link in the message box. With a cloud model, open the question above your message to see what the service can receive.'],
   decisions: ['Decisions across chats', 'Ask about character colours in another chat of your project. Name the game to narrow the results. Only the current conversation versions count.'],
+  recovery: ['Bring your work with you', 'Exports include your chats, projects, memories and skills. Prometheus keeps an unsaved instruction draft when you leave Settings. Linked folders stay linked to their original PC and extracted document text is included.'],
 } as const
