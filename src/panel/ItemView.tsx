@@ -6,11 +6,14 @@ import { SpriteMaker } from '../games/SpriteMaker'
 import { AddTouch } from '../games/AddTouch'
 import { forFingers } from '../games/touch'
 import { whole } from '../games/alone'
+import { formats } from '../text/formats'
+import { base64 } from '../chat/files'
+import { app, newer } from '../phone/app'
 import { shell } from '../host'
 import { onPhone } from '../phone/on'
 import { attempt } from '../store'
 import { text } from '../text'
-import { Button, CopyButton, IconButton, Pick } from '../ui/parts'
+import { Button, CopyButton, IconButton, Pick, Popover } from '../ui/parts'
 import { titleOf } from './Card'
 import { usePanel, useVersions, type Way } from './state'
 import { ChangeBar, usePointing } from './ChangeBar'
@@ -23,7 +26,7 @@ import { PageView } from './PageView'
 const t = text.panel
 const MAKERS = { sprites: SpriteMaker, sounds: SoundMaker }
 
-function SaveButton({ item, content }: { item: Item; content: string }) {
+function SaveButton({ item, content, finished }: { finished: boolean; item: Item; content: string }) {
   const [done, setDone] = useState(false)
   useEffect(() => {
     if (!done) return
@@ -32,7 +35,34 @@ function SaveButton({ item, content }: { item: Item; content: string }) {
   }, [done])
   // false when the person closed the window without saving
   const write = async () => shell<boolean>('save_text', { name: fileName(item, titleOf(item)), text: await whole(content) })
-  const save = async () => setDone((await attempt(write())) === true)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const save = async (format?: 'pdf' | 'docx') => {
+    setFailed(false)
+    if (!format) return setDone((await attempt(write())) === true)
+    setBusy(true)
+    try {
+      const { pdf, word } = await import('./document')
+      const blob = await (format === 'pdf' ? pdf(content) : word(content))
+      if (blob.size > 12 * 1024 * 1024) throw RangeError()
+      const name = fileName(item, titleOf(item)).replace(/\.(md|markdown)$/i, '') + '.' + format
+      setDone(await shell<boolean>('save_text', { name, text: await base64(blob), binary: true }))
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (finished && item.kind === 'document' && !(app && newer('1.50.0', app.version))) return <>
+    <Popover title={t.save} button={p => <IconButton icon={done ? 'check' : 'save'} disabled={busy} label={done ? t.saved : t.save} {...p} />}>
+      {close => <>
+        <button className="item" onClick={() => { close(); void save() }}>{formats.source}</button>
+        {(['docx', 'pdf'] as const).map(format =>
+          <button key={format} className="item" onClick={() => { close(); void save(format) }}>{formats[format]}</button>)}
+      </>}
+    </Popover>
+    {failed && <small role="alert">{formats.failed}</small>}
+  </>
   return <IconButton icon={done ? 'check' : 'save'} label={done ? t.saved : t.save} onClick={() => void save()} />
 }
 
@@ -105,7 +135,7 @@ export function ItemView({ items, item, version, at, count, go, can, saves = tru
           </>}
           {/* a phone has no room for all of them, and nobody writes a game there */}
           {!(onPhone && game) && <CopyButton value={v.content} label={text.copy} />}
-          {saves && (game ? <IconButton icon="share" label={text.share.open} onClick={() => setShares(true)} /> : <SaveButton key={v.ref} item={item} content={v.content} />)}
+          {saves && (game ? <IconButton icon="share" label={text.share.open} onClick={() => setShares(true)} /> : <SaveButton finished={!v.live && !v.cut && !item.changing} key={v.ref} item={item} content={v.content} />)}
         </>
       ))}
       {at < count - 1 && <div className="panel-note"><span>{t.isOlder}</span><Button onClick={() => go(count - 1)}>{t.toLatest}</Button></div>}
