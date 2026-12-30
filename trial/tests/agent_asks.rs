@@ -28,6 +28,81 @@ async fn deleting_asks_only_for_what_was_there_before() {
     assert_eq!(changes(&m), [("deleted", "old.txt")]);
 }
 
+#[tokio::test]
+async fn an_old_creation_does_not_authorize_deleting_a_replacement_or_a_folder() {
+    let w = Work::new(&[]).await;
+    w.all(&[
+        ("write_file", json!({ "path": "plan.txt", "text": "old" })),
+        ("write_file", json!({ "path": "copy.txt", "text": "old" })),
+        ("write_file", json!({ "path": "notes/a.txt", "text": "old" })),
+    ]).await;
+    fs::write(w.at.join("plan.txt"), "new").unwrap();
+    fs::remove_file(w.at.join("copy.txt")).unwrap();
+    fs::write(w.at.join("copy.txt"), "my copy").unwrap();
+    fs::write(w.at.join("notes/mine.txt"), "keep").unwrap();
+    for path in ["plan.txt", "copy.txt", "notes"] {
+        let id = w.begin(&[("delete", json!({ "path": path }))]).await;
+        let ask = w.reply(&id, false, "").await;
+        assert_eq!(ask["path"], path);
+        assert_eq!(ask["folder"], path == "notes");
+        assert_eq!(states(&w.t.done(&id).await), ["refused"]);
+    }
+    assert_eq!(w.read("plan.txt").as_deref(), Some("new"));
+    assert_eq!(w.read("copy.txt").as_deref(), Some("my copy"));
+    assert_eq!(w.read("notes/mine.txt").as_deref(), Some("keep"));
+}
+
+#[tokio::test]
+async fn changes_during_the_answer_are_not_the_models_to_delete() {
+    let w = Work::new(&[("pause.txt", "keep")]).await;
+    let id = w.begin(&[
+        ("write_file", json!({ "path": "plan.txt", "text": "old" })),
+        ("delete", json!({ "path": "pause.txt" })),
+        ("delete", json!({ "path": "plan.txt" })),
+        ("delete", json!({ "path": "mine.txt" })),
+    ]).await;
+    w.t.until(&id, |m, _| asking(m).is_some()).await;
+    fs::write(w.at.join("plan.txt"), "new").unwrap();
+    fs::write(w.at.join("mine.txt"), "keep").unwrap();
+    assert_eq!(w.reply(&id, false, "").await["path"], "pause.txt");
+    for name in ["plan.txt", "mine.txt"] {
+        let ask = w.reply(&id, false, "").await;
+        assert_eq!(ask["path"], name);
+        assert_eq!(ask["undo"], false);
+    }
+    assert_eq!(states(&w.t.done(&id).await), ["done", "refused", "refused", "refused"]);
+    assert_eq!(w.read("plan.txt").as_deref(), Some("new"));
+    assert_eq!(w.read("mine.txt").as_deref(), Some("keep"));
+}
+
+#[tokio::test]
+async fn agreeing_to_delete_an_edited_file_keeps_the_persons_version_for_undo() {
+    let w = Work::new(&[]).await;
+    w.all(&[("write_file", json!({ "path": "plan.txt", "text": "first" }))]).await;
+    fs::write(w.at.join("plan.txt"), "my revision").unwrap();
+    let id = w.begin(&[("delete", json!({ "path": "plan.txt" }))]).await;
+    assert_eq!(w.reply(&id, true, "").await["undo"], true);
+    let m = w.t.done(&id).await;
+    assert_eq!(states(&m), ["done"]);
+    assert_eq!(w.read("plan.txt"), None);
+    let undone = w.t.call("undo_changes", json!({ "id": m["id"], "edited": "ask" })).await;
+    assert_eq!(undone["is"], "done");
+    assert_eq!(w.read("plan.txt").as_deref(), Some("my revision"));
+}
+
+#[tokio::test]
+async fn confirming_a_file_does_not_confirm_a_new_folder() {
+    let w = Work::new(&[("plan", "old")]).await;
+    let id = w.begin(&[("delete", json!({ "path": "plan" }))]).await;
+    w.t.until(&id, |m, _| asking(m).is_some()).await;
+    fs::remove_file(w.at.join("plan")).unwrap();
+    fs::create_dir(w.at.join("plan")).unwrap();
+    fs::write(w.at.join("plan/keep.txt"), "mine").unwrap();
+    w.reply(&id, true, "").await;
+    assert_eq!(states(&w.t.done(&id).await), ["failed"]);
+    assert_eq!(w.read("plan/keep.txt").as_deref(), Some("mine"));
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_folder_that_becomes_a_link_while_it_asks_is_left_alone() {

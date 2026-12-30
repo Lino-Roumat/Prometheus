@@ -47,18 +47,4 @@ impl Store {
             .query_map([], |r| Ok(Copy { message_id: r.get(0)?, task: r.get(1)?, folder: r.get(2)? }))?
             .collect::<rusqlite::Result<_>>()?)
     }
-
-    /// Whether an earlier answer made this file in this folder.
-    pub fn made_by_answer(&self, folder: &str, path: &str) -> Result<bool> {
-        let found: Vec<String> = self
-            .db()
-            .prepare("SELECT about FROM changes WHERE folder = ?1 AND about IS NOT NULL")?
-            .query_map([folder], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
-        let made = |about: &str| {
-            let v: Value = serde_json::from_str(about).unwrap_or_default();
-            v["changes"].as_array().is_some_and(|c| c.iter().any(|c| c["kind"] == "new" && c["path"] == path))
-        };
-        Ok(found.iter().any(|a| made(a)))
-    }
 }
