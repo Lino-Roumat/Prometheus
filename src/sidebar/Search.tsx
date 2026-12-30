@@ -89,7 +89,13 @@ export function Search({ onClose }: { onClose: () => void }) {
         const made = matchCreations(items, words, scope, new Map(chats.map((c) => [c.id, c.projectId])))
         // a file of a project that a model wrote is among the documents already
         const there = new Set(base.map((hit) => FILE + hit.id))
-        const complete = ranked([...base, ...made.filter((hit) => !there.has(hit.id))], words)
+        const files = new Map(items.filter(i => i.meta.inFiles).map(i => [i.meta.id, i.meta]))
+        const visible = base.flatMap(hit => {
+          if (hit.kind !== 'creation') return [hit]
+          const file = files.get(hit.id)
+          return file ? [{ ...hit, archived: file.archived }] : []
+        })
+        const complete = ranked([...visible, ...made.filter(hit => !hit.id.startsWith(FILE) && !there.has(hit.id))], words)
         if (submitted.current && complete[0]) go(complete[0])
         else setFound(complete)
       } catch (e) {

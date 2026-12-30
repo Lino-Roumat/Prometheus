@@ -7,7 +7,7 @@ import { findItems, type Item, type Version } from '../panel/items'
 import { titleOf, whatIs } from '../panel/Card'
 import { scan } from './scan'
 import { newest } from './newest'
-import { once } from './once'
+import { matching, once } from './once'
 import { makers } from '../ears'
 import { FILE, itemOf } from '../files/item'
 import { openCreation } from '../panel/state'
@@ -25,6 +25,7 @@ export interface Creation {
   at: number
   pinned: boolean
   archived: boolean
+  duplicates?: string[]
 }
 type Made = Omit<Creation, 'pinned' | 'archived'>
 /** `hidden` is in the archive, `deleted` out of every list. */
@@ -35,7 +36,7 @@ interface Makers {
   /** `copied` is only there because a change needs it. It is listed in the chat it was copied from. */
   chats: { chatId: string; answers: (Pick<Message, 'id' | 'body' | 'createdAt' | 'steps'> & { copied: boolean; ended: boolean })[]; versions: Held[] }[]
   marked: Mark[]
-  files: { id: string; name: string; content: string; at: number; projectId: string; chatId: string | null }[]
+  files: { id: string; name: string; at: number; projectId: string; chatId: string | null }[]
   next: number | null
 }
 
@@ -59,7 +60,7 @@ function inChats(chats: Makers['chats']): Made[] {
 /** Files of projects that a model wrote. */
 const inProjects = (files: Makers['files']): Made[] =>
   files.map(({ projectId, chatId, at, ...file }) => {
-    const item = itemOf(file, file.content)
+    const item = itemOf(file, '')
     // plain words are no code
     return { item: /\.txt$/i.test(file.name) ? { ...item, kind: 'document' } : item, chatId: chatId ?? '', at, inFiles: projectId }
   })
@@ -70,20 +71,45 @@ const before = new Map<string, Known>()
 
 function find(projectId: string, current: () => boolean) {
   return scan(
-    (from) => call<Makers>('creations', { from, projectId: projectId || null }),
-    (first): Known => ({ revision: first.revision, found: inProjects(first.files), marks: new Map(first.marked.map((m) => [m.id, m])) }),
+    (from) => call<Makers>('creations', { from, summary: true, projectId: projectId || null }),
+    (first): Known => ({ revision: first.revision, found: [], marks: new Map(first.marked.map((m) => [m.id, m])) }),
     (known, part) => {
+      known.found.push(...inProjects(part.files))
       for (const item of inChats(part.chats)) known.found.push(item)
     },
     current,
-  ).then((known) => known && { ...known, found: once(known.found) })
+  ).then(async (known) => {
+    if (!known) return
+    const chats = new Map<string, Made[]>()
+    known.found = newest(known.found).filter(c => !known.marks.get(c.item.id)?.deleted)
+    for (const c of known.found) {
+      if (c.inFiles) continue
+      const list = chats.get(c.chatId) ?? []
+      list.push(c)
+      chats.set(c.chatId, list)
+    }
+    // A standalone saved file needs no body to draw its card. Only read
+    // candidates for exact equality or component detection, one at a time.
+    for (const c of known.found) {
+      if (!current()) return
+      if (!c.inFiles) continue
+      const candidates = chats.get(c.chatId)
+      const component = /^(jsx|tsx)$/.test(c.item.language)
+      c.duplicates = []
+      if (!candidates && !component) continue
+      const body = await contentOf(c)
+      if (component) c.item.kind = itemOf({ id: c.item.id.slice(FILE.length), name: c.item.name! }, body).kind
+      if (candidates) c.duplicates = matching(candidates, body)
+    }
+    return current() ? known : undefined
+  })
 }
 
 /** Those that were not deleted, the pinned and the newest first. */
 const all = ({ found, marks }: Known): Creation[] =>
-  newest(found)
+  once(found
     .filter((c) => !marks.get(c.item.id)?.deleted)
-    .map((c) => ({ ...c, pinned: !!marks.get(c.item.id)?.pinned, archived: !!marks.get(c.item.id)?.hidden }))
+    .map((c) => ({ ...c, pinned: !!marks.get(c.item.id)?.pinned, archived: !!marks.get(c.item.id)?.hidden })))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at)
 
 /** Use the same current versions, ownership and deletion rules as the Creations page. */
@@ -143,7 +169,13 @@ export function useAnswering() {
       })
       void attempt(find(projectId ?? '', current)).then((known) => {
         // in its project, a file is found among the files already
-        if (known && current()) void attempt(call('creations_found', { ask, all: all(known).filter((c) => !projectId || !c.inFiles).map(about) }))
+        if (!known || !current()) return
+        const rows = all(known).filter(c => !projectId || !c.inFiles)
+        const selected = rows.find(c => c.item.id === whole && c.inFiles)
+        void attempt((async () => {
+          const content = selected && await contentOf(selected)
+          if (current()) await call('creations_found', { ask, all: rows.map(c => selected === c ? { ...about(c), content } : about(c)) })
+        })())
       })
     }
     makers.add(answer)
@@ -161,4 +193,11 @@ export function openMade({ item, chatId, inFiles }: Pick<Creation, 'item' | 'cha
 }
 
 /** What a creation says now, as the core keeps it. A linked file is a copy, so it must not go by the id of the file. */
-export const copyOf = ({ item, inFiles }: Creation) => ({ id: inFiles ? `${item.id.slice(FILE.length)}/0` : item.id, name: titleOf(item), kind: item.kind, language: item.language, content: item.versions.at(-1)!.content })
+async function contentOf({ item, inFiles }: Made) {
+  return inFiles ? call<string>('file_words', { id: item.id.slice(FILE.length) }) : item.versions.at(-1)!.content
+}
+
+export const copyOf = async (c: Creation) => {
+  const { item, inFiles } = c
+  return { id: inFiles ? `${item.id.slice(FILE.length)}/0` : item.id, name: titleOf(item), kind: item.kind, language: item.language, content: await contentOf(c) }
+}

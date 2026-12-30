@@ -12,6 +12,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 /// The files of a project, as far as a model can use them.
 #[derive(Default)]
 pub struct Files {
+    cache: parts::Cache,
     texts: Vec<StoredFile>,
     /// All the words in them.
     whole: String,
@@ -22,7 +23,7 @@ pub struct Files {
 
 impl Files {
     pub fn read(store: &Store, p: &Project, model: &Model) -> Result<Files> {
-        let mut out = Files::default();
+        let mut out = Files { cache: store.passages.clone(), ..Files::default() };
         for f in &p.files {
             let mut file = store.file(&f.id)?;
             match file.data.take() {
@@ -57,7 +58,7 @@ pub fn add(turns: &mut [Turn], p: &Project, files: Files, memory: Option<u64>, a
     if !p.instructions.is_empty() {
         system.push_str(&format!("\n\nTheir instructions for every chat in it:\n{}", p.instructions));
     }
-    let Files { texts, whole, mut pictures, unseen } = files;
+    let Files { cache, texts, whole, mut pictures, unseen } = files;
     let mut left = FilesLeft { pictures: unseen, ..FilesLeft::default() };
     let last = turns.len() - 1;
     let mut room = memory.map(|m| {
@@ -77,7 +78,7 @@ pub fn add(turns: &mut [Turn], p: &Project, files: Files, memory: Option<u64>, a
         }
     } else {
         let (names, inside) = parts::named(&texts);
-        let (chosen, partial) = parts::choose(&texts, asked, room.unwrap_or(0).saturating_sub(tokens(&inside)));
+        let (chosen, partial) = parts::cached(&cache, &texts, asked, room.unwrap_or(0).saturating_sub(tokens(&inside)));
         left.partial = partial;
         turns[0].text.push_str(&format!("\n\nThe project's files are {names}. They are too long to read at once, so only parts of them come with the question. Say so when the answer may be in a part you were not given.{inside}"));
         turns[last].text.insert_str(0, &chosen);

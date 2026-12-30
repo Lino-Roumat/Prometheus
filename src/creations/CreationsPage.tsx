@@ -19,6 +19,7 @@ export function CreationsPage() {
   const { all, archived, looking, mark } = useCreations()
   const [words, setWords] = useState('')
   const [group, setGroup] = useState<Group>('all')
+  const [limit, setLimit] = useState(36)
   const [game, setGame] = useState(false)
   const wanted = words.trim().toLowerCase()
   const there = GROUPS.filter((g) => all.some((c) => c.item.kind === g))
@@ -28,13 +29,14 @@ export function CreationsPage() {
     <div className="projects creations">
       <header>
         <h1 data-tour="creations">{t.title}</h1>
-        {all.length > 0 && <FindBox label={t.find} value={words} onChange={setWords} />}
-        {there.length > 1 && <Pick<Group> label={t.which} value={at} options={[['all', t.all], ...there.map((g): [Group, string] => [g, t.groups[g]])]} onPick={setGroup} />}
+        {all.length > 0 && <FindBox label={t.find} value={words} onChange={value => { setWords(value); setLimit(36) }} />}
+        {there.length > 1 && <Pick<Group> label={t.which} value={at} options={[['all', t.all], ...there.map((g): [Group, string] => [g, t.groups[g]])]} onPick={value => { setGroup(value); setLimit(36) }} />}
         <Button onClick={() => setGame(true)}>{text.games.make}</Button>
       </header>
       <ul>
-        {shown.map((c) => <Cell key={c.item.id} c={c} onMark={(change) => mark(c.item.id, change)} />)}
+        {shown.slice(0, limit).map((c) => <Cell key={c.item.id} c={c} onMark={(change) => mark(c.item.id, change)} />)}
       </ul>
+      {shown.length > limit && <Button onClick={() => setLimit(limit + 36)}>{t.moreCrafts}</Button>}
       {!all.length && (
         <div className="creations-empty">
           <Nano mood={looking ? 'run' : 'idle'} size={78} place="local" />

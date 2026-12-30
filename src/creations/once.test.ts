@@ -10,3 +10,13 @@ test('what was saved into a project as it is in the chat is listed once', () => 
   const alone = made('', ['one'], 'p')
   expect(once([same, page, changed, elsewhere, alone])).toEqual([page, changed, elsewhere, alone])
 })
+
+test('a removed or archived original never hides the visible saved copy', () => {
+  const page = { chatId: 'c', item: { id: 'm/0', versions: [{ content: 'hello' }] } }
+  const file = { chatId: 'c', item: { id: 'file/x', versions: [{ content: '' }] }, inFiles: 'p', duplicates: ['m/0'] }
+  expect(once([file])).toEqual([file])
+  expect(once([page, file])).toEqual([page])
+  const archived = { ...page, archived: true }
+  expect(once([archived, file])).toEqual([archived, file])
+  expect(once([page, { ...file, duplicates: [] }])).toHaveLength(2)
+})

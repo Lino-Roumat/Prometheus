@@ -79,7 +79,7 @@ pub struct Makers {
     pub revision: String,
     pub chats: Vec<ChatMakers>,
     pub marked: Vec<Marked>,
-    /// The files of projects that a model wrote. All of them come with the first part.
+    /// The files of projects that a model wrote. Summary pages omit their text.
     pub files: Vec<MadeFile>,
     /// Where to go on, when there is more.
     pub next: Option<usize>,
@@ -197,10 +197,30 @@ impl Store {
     /// a change to something from before, what was copied comes along.
     /// `from` is how many chats to pass over, the one used last being the first. `project` for only its chats.
     pub fn makers(&self, from: usize, project: Option<&str>) -> Result<Makers> {
+        self.maker_page(from, project, false)
+    }
+
+    /// The summary cursor counts file headers first, then chats. Older callers
+    /// retain the original chat-only cursor and full first response.
+    pub fn maker_page(&self, from: usize, project: Option<&str>, summary: bool) -> Result<Makers> {
         let mut connection = self.db();
         let db = connection.transaction()?;
         let revision = revision(&db)?;
-        let ids: Vec<String> = db.prepare("SELECT id FROM chats WHERE ?1 IS NULL OR project_id = ?1 ORDER BY updated_at DESC, id LIMIT ?2 OFFSET ?3")?.query_map(params![project, CHAT_BATCH as i64 + 1, from as i64], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let mut out = Makers { revision, ..Makers::default() };
+        if from == 0 {
+            out.marked = Self::listed(&db, &format!("SELECT * FROM (SELECT id, pinned, hidden, deleted FROM creations UNION ALL {}) WHERE pinned OR hidden OR deleted", made::MARKED))?;
+            if !summary {
+                out.files = made::listed(&db, project, None)?;
+            }
+        }
+        let headers = if summary { made::count(&db, project)? } else { 0 };
+        if from < headers {
+            out.files = made::listed(&db, project, Some(from))?;
+            out.next = Some(from + out.files.len());
+            db.commit()?;
+            return Ok(out);
+        }
+        let ids: Vec<String> = db.prepare("SELECT id FROM chats WHERE ?1 IS NULL OR project_id = ?1 ORDER BY updated_at DESC, id LIMIT ?2 OFFSET ?3")?.query_map(params![project, CHAT_BATCH as i64 + 1, (from - headers) as i64], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         // Keep the active chain on the outside of the join. Otherwise SQLite
         // may scan every message in the database once per chat.
         let mut line = db.prepare(
@@ -212,7 +232,6 @@ impl Store {
                OR EXISTS (SELECT 1 FROM message_files x JOIN links l ON l.file_id = x.file_id WHERE x.message_id = m.id AND l.creation_id IS NOT NULL)) ORDER BY depth DESC",
         )?;
         let mut steps = db.prepare("SELECT round, body_at FROM steps WHERE message_id = ?1 ORDER BY position")?;
-        let mut out = Makers { revision, ..Makers::default() };
         let mut size = 0;
         for (n, chat) in ids.iter().enumerate() {
             if n == CHAT_BATCH || size > AT_ONCE {
@@ -234,10 +253,6 @@ impl Store {
             }
         }
         drop((line, steps));
-        if from == 0 {
-            out.marked = Self::listed(&db, &format!("SELECT * FROM (SELECT id, pinned, hidden, deleted FROM creations UNION ALL {}) WHERE pinned OR hidden OR deleted", made::MARKED))?;
-            out.files = made::listed(&db, project)?;
-        }
         db.commit()?;
         Ok(out)
     }

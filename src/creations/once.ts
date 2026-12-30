@@ -1,11 +1,28 @@
-interface Made { item: { versions: { content: string }[] }; chatId: string; inFiles?: string }
+interface Made {
+  item: { id?: string; versions: { content: string }[] }
+  chatId: string
+  inFiles?: string
+  archived?: boolean
+  duplicates?: string[]
+}
 
 const plain = (words: string) => words.replace(/\r\n/g, '\n').trim()
 
-/** Something that was saved into a project just as it stands in its chat is still one thing. Once the file says
- *  something else, it is one of its own. */
+/** Keep only IDs after comparing the saved text against its source chat. */
+export function matching(candidates: Made[], body: string) {
+  const text = plain(body)
+  return candidates.filter(c => c.item.versions.some(v => plain(v.content) === text)).map(c => c.item.id!)
+}
+
+/** Only an available copy in the same list can stand in for the saved file. */
 export function once<T extends Made>(found: T[]): T[] {
-  const key = (chatId: string, words: string) => `${chatId}\n${plain(words)}`
-  const said = new Set(found.filter((c) => !c.inFiles).flatMap((c) => c.item.versions.map((v) => key(c.chatId, v.content))))
-  return found.filter((c) => !c.inFiles || !said.has(key(c.chatId, c.item.versions[0]!.content)))
+  const visible = new Set(found.filter(c => !c.inFiles && !c.archived).map(c => c.item.id))
+  const archived = new Set(found.filter(c => !c.inFiles && c.archived).map(c => c.item.id))
+  return found.filter(c => {
+    if (!c.inFiles) return true
+    if (c.duplicates) return !c.duplicates.some(id => (c.archived ? archived : visible).has(id))
+    const body = plain(c.item.versions[0]!.content)
+    return !found.some(other => !other.inFiles && other.chatId === c.chatId && !!other.archived === !!c.archived &&
+      other.item.versions.some(v => plain(v.content) === body))
+  })
 }

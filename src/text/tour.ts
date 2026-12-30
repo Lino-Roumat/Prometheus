@@ -13,17 +13,7 @@ export const tour = {
   notes: 'Read more',
 
   gameThreads: ['Threads in chats with a game', 'Every chat of a project can start threads, now also one with a game in it. Try “Use one thread for each hero”. Before, a model on your PC said that it can’t.'],
-  watch: ['Watch it being built', 'See the code of a page appear while it is written. Press Preview to see what is there so far. When it is done, Prometheus shows the finished page by itself.'],
-  /** The code in the picture. */
-  boatPage: `<!doctype html>
-<title>The little boat</title>
-<style>
-  body { background: #eef6f8; }
-  .boat { width: 40%; }
-</style>
-<h1>The little boat</h1>
-<p>It leaves at noon.</p>`,
-  office: ['Word, Excel and PowerPoint', 'Add these files here, or drop them into a chat, and ask about them. Prometheus reads text and tables, but not pictures or old formats like .doc.'],
+  large: ['Browse large collections', 'Use Show more crafts to see the next group. If you archive the original, you can still open the copy you saved in a project.'],
   firstAnswer: ['Your first answer', 'No model yet? Follow the setup link in the message box. With a cloud model, open the question above your message to see what the service can receive.'],
   decisions: ['Decisions across chats', 'Ask about character colours in another chat of your project. Name the game to narrow the results. Only the current conversation versions count.'],
 } as const

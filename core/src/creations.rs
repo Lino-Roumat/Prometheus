@@ -13,6 +13,8 @@ use std::collections::BTreeMap;
 #[serde(rename_all = "camelCase")]
 struct From {
     from: usize,
+    #[serde(default)]
+    summary: bool,
     /// Only what was made in this project.
     project_id: Option<String>,
 }
@@ -65,7 +67,11 @@ impl App {
         match name {
             "creations" => {
                 let f: From = given(args)?;
-                answer(store.makers(f.from, f.project_id.as_deref())?)
+                if f.summary {
+                    answer(store.maker_page(f.from, f.project_id.as_deref(), true)?)
+                } else {
+                    answer(store.makers(f.from, f.project_id.as_deref())?)
+                }
             }
             "creations_found" => {
                 let f: Found = given(args)?;
