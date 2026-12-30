@@ -318,7 +318,7 @@ export const en = {
     exportDo: 'Export',
     bring: 'Import from Prometheus',
     bringAbout: 'Choose a trusted export ZIP. Prometheus checks a backup first and cancels on conflicts. Chats, projects and memories can inform future answers. Skills start off. Reconnect folders yourself. Only extracted text comes back for Office, PDF and ZIP files.',
-    chooseZip: 'Choose export',
+    chooseZip: 'Choose ZIP',
     importing: 'Checking and importing…',
     imported: 'Imported. The backup is in Your data.',
     repeated: 'Already imported. Nothing changed.',
