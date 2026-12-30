@@ -111,7 +111,15 @@ function save(address: string, name = '') {
 
 const own: Record<string, (args: Record<string, string>) => unknown> = {
   open_link: ({ url }) => (app ? tellApp({ do: 'open', url: url! }) : void window.open(url, '_blank', 'noopener,noreferrer')),
-  save_text: ({ name, text }) => {
+  save_text: ({ name, text, binary }) => {
+    if (binary) {
+      if (app) return tellApp({ do: 'document', name: name!, text: text! }), true
+      const bytes = Uint8Array.from(atob(text!), c => c.charCodeAt(0))
+      const address = URL.createObjectURL(new Blob([bytes]))
+      save(address, name)
+      setTimeout(() => URL.revokeObjectURL(address), 60_000)
+      return true
+    }
     // inside an app nothing takes a file that a page made up
     if (app) return tellApp({ do: 'save', name: name!, text: text ?? '' }), true
     const address = URL.createObjectURL(new Blob([text ?? '']))

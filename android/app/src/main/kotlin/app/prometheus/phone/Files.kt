@@ -74,6 +74,11 @@ class Picker(private val screen: ComponentActivity) {
 
 /** Puts files into the downloads of this phone. */
 class Saver(private val screen: ComponentActivity) {
+    fun document(name: String, data: String) = save(name) {
+        if (data.length > 16 * 1024 * 1024 || !(name.endsWith(".pdf") || name.endsWith(".docx"))) throw IOException()
+        android.util.Base64.decode(data, android.util.Base64.NO_WRAP).inputStream()
+    }
+
     fun text(name: String, text: String) = save(name) { text.byteInputStream() }
 
     /** A file from the PC, asked for with the key that the web view has. */
