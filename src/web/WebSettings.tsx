@@ -9,7 +9,7 @@ import { Switch } from '../ui/parts'
 const t = text.web
 
 export function WebSettings() {
-  const { web = true } = useApp((s) => s.settings)
+  const { web = true, wikiFallback = false } = useApp((s) => s.settings)
   const [status, setStatus] = useState<WebStatus | null>(null)
   useEffect(() => void attempt(call<WebStatus>('web')).then(setStatus), [])
   return (
@@ -17,6 +17,7 @@ export function WebSettings() {
       <Row name={t.on} about={t.onAbout}><Switch label={t.on} on={web} onChange={(web) => void saveSetting({ web })} /></Row>
       {status && <Row name={t.left} about={t.leftAbout(status.searches, status.daily, status.againAt)} />}
       {status && <Row name={t.service} about={t.serviceAbout(status.service)} />}
+      <Row name={t.backup} about={t.backupAbout}><Switch label={t.backup} on={wikiFallback} onChange={(wikiFallback) => void saveSetting({ wikiFallback })} /></Row>
     </>
   )
 }

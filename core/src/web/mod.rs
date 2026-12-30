@@ -5,6 +5,7 @@ mod allowance;
 mod text;
 mod tools;
 mod you;
+mod wikipedia;
 
 pub use tools::offered;
 
@@ -160,6 +161,13 @@ impl Web {
     }
 
     async fn look(&self, words: &str, recent: Option<&str>) -> Result<Vec<Hit>> {
+        let primary = self.primary(words, recent).await;
+        wikipedia::after(primary, recent, self.service.name(),
+            || Ok(self.store.setting("wikiFallback")? == Some(Value::Bool(true))),
+            wikipedia::search(words)).await
+    }
+
+    async fn primary(&self, words: &str, recent: Option<&str>) -> Result<Vec<Hit>> {
         allowance::check(&self.store)?;
         let found = self.service.search(words, recent, RESULTS).await;
         // a service can refuse the last searches of the day with the same words as too many at once
@@ -170,16 +178,7 @@ impl Web {
             Err(p) if p.code == "web_used_up" => self.count(true)?,
             Err(_) => {}
         }
-        let mut hits: Vec<Hit> = vec![];
-        for mut h in found.map_err(|p| p.app(self.service.name()))? {
-            let Some(url) = web_address(&h.url).filter(|u| public(u)) else { continue };
-            if hits.iter().all(|x| x.url != url) && !h.passages.is_empty() {
-                h.url = url;
-                hits.push(h);
-            }
-        }
-        hits.truncate(RESULTS);
-        Ok(hits)
+        found
     }
 
     pub async fn read(&self, args: &Value, a: &Around<'_>) -> (String, Looked) {
@@ -216,7 +215,19 @@ impl Web {
     }
 }
 
-/// What the model is told when something does not work, so it does not pretend that it did.
+fn filtered(found: Vec<Hit>) -> Vec<Hit> {
+    let mut hits: Vec<Hit> = vec![];
+    for mut h in found {
+        let Some(url) = web_address(&h.url).filter(|u| public(u)) else { continue };
+        if hits.iter().all(|x| x.url != url) && !h.passages.is_empty() {
+            h.url = url;
+            hits.push(h);
+        }
+    }
+    hits.truncate(RESULTS);
+    hits
+}
+
 fn explain(p: &Problem, what: &str) -> String {
     let why = match p.code.as_str() {
         "web_used_up" => "The free searches of today are used up. Do not search again.",

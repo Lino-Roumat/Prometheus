@@ -4,6 +4,8 @@ const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 const hour = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 export const web = {
+  backup: 'Use Wikipedia when searches run out',
+  backupAbout: 'For chats with web search on, send the same search words to English Wikipedia if You.com runs out. No key is needed. Searches limited to recent dates stay with You.com.',
   title: 'Web search',
   about: 'Free searches only. You are never charged.',
   /** The globe in the message box. */
