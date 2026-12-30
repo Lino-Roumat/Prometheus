@@ -24,18 +24,18 @@ export interface Tour {
 
 export const tours: Tour[] = [
   {
-    version: '1.47.0',
-    stops: [{ words: t.large, go: 'creations', at: 'creations' }],
-  },
-  {
-    version: '1.46.0',
+    version: '1.49.0',
     stops: [
-      { words: t.firstAnswer, go: 'home', at: 'plus' },
-      { words: t.decisions, go: 'settings', at: 'recall' },
+      { words: t.cloud, go: 'settings', at: 'cloud' },
+      { words: t.spending, go: 'home', at: 'plus' },
     ],
   },
   {
-    version: '1.45.1',
-    stops: [{ words: t.gameThreads, go: 'projects', at: 'projects' }],
+    version: '1.48.0',
+    stops: [{ words: t.recovery, go: 'settings', at: 'import' }],
+  },
+  {
+    version: '1.47.0',
+    stops: [{ words: t.large, go: 'creations', at: 'creations' }],
   },
 ]

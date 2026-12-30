@@ -28,3 +28,6 @@ dialog.add-phone { width: 44rem; }
 .scan li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 6px; background: var(--soft); font-weight: 500; line-height: 28px; text-align: center; }
 .scan ol + p { margin: 18px 0 0 42px; }
 div.added { display: flex; align-items: center; gap: 24px; font-size: .9375rem; }
+.offered-model { display: flex; align-items: center; flex-wrap: wrap; }
+.offered-model .item { flex: 1 1 12rem; min-width: 0; }
+.offered-model select { margin: .25rem 1.5rem .25rem auto; max-width: 100%; }

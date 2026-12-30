@@ -50,6 +50,8 @@ pub struct State {
     pub writing: Mutex<(usize, usize)>,
     /// How many questions held more than the model could.
     pub too_long: AtomicUsize,
+    /// Number of times to refuse the next online continuation after a tool.
+    pub busy_after_tool: AtomicUsize,
     /// What they see in the pictures of a game.
     pub sees: Mutex<eyes::Sees>,
 }

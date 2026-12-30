@@ -37,6 +37,7 @@ const said: Record<string, Say> = {
   unreachable: (app) => `${app} did not answer. Check that it is running and that you are online.`,
   network: () => 'The connection could not be made.',
   connection_lost: (app) => `The connection to ${app} was lost. What it wrote is kept.`,
+  cloud_silent: () => 'The online service sent no answer progress for two minutes. Any words already received are saved. Try again when it is available.',
   timed_out: (app) => `${app} took too long.`,
   reply_too_big: (app) => `${app} sent far more than an answer can be, so Prometheus stopped reading.`,
   not_a_model_server: () => 'Something answered, but it is not a model service.',
@@ -49,6 +50,8 @@ const said: Record<string, Say> = {
   bad_address: () => 'This address is not complete. It should start with https://',
   unsafe_address: () => 'This address is not safe: your key could be read on the way. Use one that starts with https://',
   // answers
+  instructions_long: () => 'Your saved instructions leave too little room for this chat. Shorten them in Settings or choose a model with more memory.',
+  import_failed: () => 'This export is incomplete, invalid or conflicts with existing data. Nothing was imported.',
   too_long: () => 'This question is too long for the model. Shorten it, or choose a model with more memory.',
   cut_short: () => 'The answer reached the model’s length limit. Ask it to go on.',
   step_limit: () => 'The model reached the most steps for one answer, so it may not be finished.',

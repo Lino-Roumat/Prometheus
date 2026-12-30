@@ -157,7 +157,7 @@ pub async fn post(url: &str, key: Option<&str>, body: &Value, limit: Duration) -
     read(r.send().await).await.map_err(|p| p.hide(key))
 }
 
-async fn read(r: reqwest::Result<Response>) -> Result<Value> {
+pub(crate) async fn read(r: reqwest::Result<Response>) -> Result<Value> {
     let r = r.map_err(unreachable)?;
     if !r.status().is_success() {
         return Err(refused(r).await);

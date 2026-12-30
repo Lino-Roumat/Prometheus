@@ -141,6 +141,7 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
     }
     let count = |path: &str| end.pointer(path).and_then(Value::as_u64);
     Ok(Ended {
+        credit_nanos: None,
         stuck: false,
         cut_short,
         during: calls.end(cut_short, on),

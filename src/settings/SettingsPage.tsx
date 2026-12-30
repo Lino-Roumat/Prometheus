@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ModelList } from '../chat/ModelMenu'
 import { call, shell } from '../host'
 import { SCALE, usualModel } from '../chosen'
-import { attempt, goTo, saveSetting, useApp } from '../store'
+import { attempt, goTo, renew, saveSetting, useApp } from '../store'
 import { text } from '../text'
 import { takeTour } from '../tour/state'
 import type { AskFirst } from '../types'
@@ -72,6 +72,16 @@ function Asking() {
 }
 
 function Data() {
+  const [importing, setImporting] = useState(false)
+  const [imported, setImported] = useState<boolean | null>(null)
+  const bring = async () => {
+    setImporting(true)
+    setImported(null)
+    const result = await attempt(shell<boolean | null>('import_export'))
+    setImported(result)
+    if (result) await renew()
+    setImporting(false)
+  }
   const [manage, setManage] = useState(false)
   type Status = { latest: string | null; checked: string | null }
   const [status, setStatus] = useState<Status>({ latest: null, checked: null })
@@ -97,6 +107,10 @@ function Data() {
       <Row name={t.export} about={saved === null ? t.exportAbout : t.exported(saved)}>
         <Button onClick={() => void attempt(shell<number | null>('export')).then((n) => n !== null && setSaved(n))}>{t.exportDo}</Button>
       </Row>
+      {!onPhone && <Row name={t.bring} about={t.bringAbout} tour="import">
+        {imported !== null && <span role="status">{imported ? t.imported : t.repeated}</span>}
+        <Button disabled={importing} onClick={() => void bring()}>{importing ? t.importing : t.chooseZip}</Button>
+      </Row>}
     </>
   )
 }

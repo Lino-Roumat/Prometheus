@@ -1,5 +1,5 @@
-//! Private PC text only. One row per composer, never returned by settings or export.
-use super::{Store, PRIVATE};
+//! Private PC words and references to local files. One row per composer, never returned by settings or export.
+use super::{files, Store, PRIVATE};
 use crate::problem::Result;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -8,10 +8,14 @@ use std::collections::BTreeMap;
 
 fn key(id: &str) -> String { format!("{PRIVATE}draft:{id}") }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Draft {
     words: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    remaining: Vec<String>,
     /// While waiting for acceptance, keep the full input AND what would remain on success.
     #[serde(skip_serializing_if = "Option::is_none")]
     after: Option<String>,
@@ -40,7 +44,7 @@ pub(super) fn remove(db: &Connection, id: &str) -> Result<()> {
 }
 
 fn write(db: &Connection, id: &str, draft: &Draft) -> Result<()> {
-    if draft.words.is_empty() && draft.after.is_none() {
+    if draft.words.is_empty() && draft.ids.is_empty() && draft.after.is_none() {
         return remove(db, id);
     }
     if exists(db, id)? {
@@ -53,12 +57,12 @@ fn write(db: &Connection, id: &str, draft: &Draft) -> Result<()> {
 /// In the transaction that accepts the message. A later edit arriving before the
 /// screen hears the reply must not put the submitted words back.
 pub(super) fn accept(db: &Connection, id: &str, chat: &str) -> Result<()> {
-    let Some(words) = read(db, id)?.and_then(|d| d.after) else { return Ok(()) };
+    let Some(Draft { after: Some(words), remaining, .. }) = read(db, id)? else { return Ok(()) };
     remove(db, id)?;
     let target = if id != chat && read(db, chat)?.is_some() { id } else { chat };
     db.execute("INSERT OR REPLACE INTO temp.draft_delivery VALUES (?1, ?2)", [id, target])?;
-    if !words.is_empty() {
-        write(db, target, &Draft { words, after: None, begin: false })?;
+    if !words.is_empty() || !remaining.is_empty() {
+        write(db, target, &Draft { words, ids: remaining, ..Draft::default() })?;
     }
     Ok(())
 }
@@ -72,7 +76,7 @@ impl Store {
                 let target: Option<String> = tx.query_row("SELECT target FROM temp.draft_delivery WHERE source = ?1",
                     [&id], |r| r.get(0)).optional()?;
                 if let Some(target) = target {
-                    write(&tx, &target, &Draft { words: d.after.unwrap_or_default(), after: None, begin: false })?;
+                    write(&tx, &target, &Draft { words: d.after.unwrap_or_default(), ids: d.remaining, ..Draft::default() })?;
                 }
                 continue;
             }
@@ -94,13 +98,18 @@ impl Store {
         let tx = db.transaction()?;
         let prefix = key("");
         let mut words = BTreeMap::new();
+        let mut attachments = BTreeMap::new();
         let saved: Option<String> = tx.query_row("SELECT value FROM settings WHERE key = 'back'", [], |r| r.get(0)).optional()?;
         let back: Value = saved.map(|s| serde_json::from_str(&s)).transpose()?.unwrap_or(Value::Null);
         if let Some(snapshot) = back["words"].as_object() {
-            tx.execute("DELETE FROM settings WHERE key GLOB ?1", [format!("{prefix}*")])?;
+            // An acknowledged update is authoritative for text. Never drop file-only drafts.
+            tx.execute("DELETE FROM settings WHERE key GLOB ?1 AND coalesce(json_array_length(value,'$.ids'),0)=0", [format!("{prefix}*")])?;
+            tx.execute("UPDATE settings SET value=json_remove(json_set(value,'$.words',''),'$.after','$.remaining') WHERE key GLOB ?1", [format!("{prefix}*")])?;
             for (id, w) in snapshot {
                 if let Some(text) = w.as_str() {
-                    write(&tx, id, &Draft { words: text.to_owned(), after: None, begin: false })?;
+                    let mut d = read(&tx, id)?.unwrap_or_default();
+                    d.words = text.to_owned();
+                    write(&tx, id, &d)?;
                 }
             }
             tx.execute("DELETE FROM settings WHERE key = 'back'", [])?;
@@ -110,9 +119,11 @@ impl Store {
             .query_map([&prefix], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         for project in old {
             let new = format!("new:{project}");
-            let both: Vec<String> = [read(&tx, &project)?, read(&tx, &new)?].into_iter().flatten().map(|d| d.words).filter(|w| !w.is_empty()).collect();
+            let pair = [read(&tx, &project)?, read(&tx, &new)?];
+            let ids = pair.iter().flatten().flat_map(|d| d.ids.clone()).collect();
+            let both: Vec<String> = pair.into_iter().flatten().map(|d| d.words).filter(|w| !w.is_empty()).collect();
             remove(&tx, &project)?;
-            write(&tx, &new, &Draft { words: both.join("\n\n"), after: None, begin: false })?;
+            write(&tx, &new, &Draft { words: both.join("\n\n"), ids, ..Draft::default() })?;
         }
         {
             let mut rows = tx.prepare("SELECT key, value FROM settings WHERE key GLOB ?1")?;
@@ -120,12 +131,15 @@ impl Store {
             while let Some(row) = rows.next()? {
                 let k: String = row.get(0)?;
                 let draft: Draft = serde_json::from_str(&row.get::<_, String>(1)?)?;
+                if !draft.ids.is_empty() {
+                    attachments.insert(k[prefix.len()..].to_string(), files::of_draft(&tx, &draft.ids)?);
+                }
                 if !draft.words.is_empty() {
                     words.insert(k[prefix.len()..].to_string(), draft.words);
                 }
             }
         }
         tx.commit()?;
-        Ok(json!({ "words": words, "back": back }))
+        Ok(json!({ "words": words, "files": attachments, "back": back }))
     }
 }

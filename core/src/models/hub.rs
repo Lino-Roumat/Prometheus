@@ -197,8 +197,10 @@ impl Hub {
         let models = online::offered(&s, self.secrets.get(id)?.as_deref()).await.map_err(|p| p.app(&s.name))?;
         // what the chosen ones can do may have changed since
         for old in self.store.chosen_models(id)? {
-            if let Some(m) = models.iter().find(|m| m.id == old.id && **m != old) {
-                self.store.choose_model(id, m, true)?;
+            if let Some(fresh) = models.iter().find(|m| m.id == old.id) {
+                let mut m = fresh.clone();
+                m.vision_override = old.vision_override;
+                if m != old { self.store.choose_model(id, &m, true)?; }
             }
         }
         Ok(models)

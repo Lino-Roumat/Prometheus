@@ -30,7 +30,7 @@ function LocalApp({ source: s }: { source: Source }) {
     setBusy(false)
   }
   return (
-    <Row name={s.name} about={about(s)} lead={<Mark place="local" off={s.status !== 'ready'} />}>
+    <Row name={s.name} about={s.kind === 'ollama' ? `${about(s)} ${t.localOnly}` : about(s)} lead={<Mark place="local" off={s.status !== 'ready'} />}>
       {s.status === 'closed' && <Button disabled={busy} onClick={() => void act('open_app')}>{busy ? t.starting : t.start}</Button>}
       {s.status === 'locked' && <Button onClick={() => setUnlocking(true)}>{t.enterKey}</Button>}
       {s.status === 'trouble' && <Button onClick={() => void lookForModels()}>{t.lookAgain}</Button>}
@@ -76,7 +76,7 @@ export function Sources() {
           <Button onClick={() => setOpen({ pick: s.id })}>{t.choose}</Button>
         </Row>
       ))}
-      <Row name={t.other} about={t.otherAbout} lead={<Mark place="cloud" off />}>
+      <Row tour="cloud" name={t.other} about={t.otherAbout} lead={<Mark place="cloud" off />}>
         <Button onClick={() => setOpen({ connect: null })}>{t.add}</Button>
       </Row>
       {open && 'connect' in open && <Connect old={open.connect} onClose={() => setOpen(null)} onDone={(id) => setOpen({ pick: id })} />}

@@ -6,9 +6,12 @@ import { Button } from '../ui/parts'
 
 const t = text.settings
 
+// Scoped to this window. Never copy unsaved instructions into settings or browser storage.
+let pending: string | undefined
+
 export function Instructions() {
   const saved = useApp((s) => s.settings.instructions) ?? ''
-  const [draft, setDraft] = useState<string>()
+  const [draft, setDraft] = useState(pending)
   const [saving, setSaving] = useState(false)
   const words = draft ?? saved
 
@@ -17,7 +20,8 @@ export function Instructions() {
     setSaving(true)
     await attempt(call('set', { key: 'instructions', value: words }).then(() => {
       set({ settings: { ...get().settings, instructions: words } })
-      setDraft(undefined)
+      if (pending === words) pending = undefined
+      setDraft(pending)
     }))
     setSaving(false)
   }
@@ -25,8 +29,12 @@ export function Instructions() {
   return (
     <div className="field" data-tour="instructions">
       <textarea aria-label={t.instructions} aria-describedby="instructions-note" rows={5} placeholder={t.instructionsHint}
-        value={words} readOnly={saving} onChange={(e) => setDraft(e.target.value === saved ? undefined : e.target.value)} />
-      <p className="muted" id="instructions-note">{t.instructionsOnline} {t.instructionsSpeed}</p>
+        value={words} readOnly={saving} onChange={(e) => {
+          const next = e.target.value === saved ? undefined : e.target.value
+          pending = next
+          setDraft(next)
+        }} />
+      <p className="muted" id="instructions-note">{t.instructionsOnline} {t.instructionsSpeed} {t.instructionsTooLong}</p>
       <div className="free">
         <span className="muted">{t.instructionsLength(Array.from(words).length)}</span>
         <Button kind="main" disabled={saving || words === saved} onClick={() => void save()}>{text.save}</Button>

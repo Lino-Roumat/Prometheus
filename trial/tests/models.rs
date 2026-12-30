@@ -142,3 +142,67 @@ async fn the_address_of_a_closed_app_is_never_given_to_another_server() {
     assert!(tokio::net::TcpStream::connect(address).await.is_err());
     assert!(tokio::net::TcpListener::bind(address).await.is_err());
 }
+
+#[tokio::test]
+async fn picture_choice_survives_refresh_and_restart_and_can_be_reset() {
+    let mut t = Trial::new(&[]).await;
+    let service = json!({"kind":"openrouter","name":"OpenRouter","url":format!("{}/v1",t.world.online),"key":KEY});
+    let v = t.call("connect", service.clone()).await;
+    let mut model = v["models"][0].clone();
+    assert_eq!(model["vision"], true);
+    for choice in [json!(false), json!(true), Value::Null] {
+        model["visionOverride"] = choice.clone();
+        t.call("choose_model", json!({"id":"openrouter","model":model,"on":true})).await;
+        t.call("offered", json!({"id":"openrouter"})).await;
+        drop(t.app);
+        t.app = open(t.folder.path(), &t.world, &t.events);
+        // The trial's key store lives in memory.
+        t.call("connect", service.clone()).await;
+        let sources = t.call("sources", json!({})).await;
+        let saved = &source(&sources,"openrouter")["models"][0];
+        assert_eq!(saved["visionOverride"], choice);
+        assert_eq!(saved["vision"], choice != false);
+    }
+}
+
+#[tokio::test]
+async fn busy_after_a_tool_only_retries_the_continuation() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let t = Trial::new(&[]).await;
+    t.connect_online().await;
+    t.world.state.busy_after_tool.store(2,SeqCst);
+    let id = t.ask(None,"openrouter::google/gemma-4-31b:free",r#"Use: look_in_prometheus {"what":"projects","words":"Boat"}"#).await;
+    let answer = t.done(&id).await;
+    assert_eq!(answer["state"],"done");
+    assert_eq!(t.world.state.busy_after_tool.load(SeqCst),0);
+    assert_eq!(answer["steps"].as_array().unwrap().len(),1);
+    assert_eq!(answer["steps"][0]["state"],"done");
+    assert_eq!(t.world.state.questions("online").len(),2);
+}
+
+#[tokio::test]
+async fn choose_a_native_model_and_get_a_cloud_answer() {
+    use axum::{routing::{get,post}, Json};
+    for (kind, listing, endpoint, reply) in [
+        ("claude",json!({"data":[{"id":"claude-sonnet-4"}]}),"/messages",
+            "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"Blue\"}}\n\ndata: {\"type\":\"message_stop\"}\n"),
+        ("gemini",json!({"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]}]}),"/models/gemini-2.5-flash:streamGenerateContent",
+            "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Blue\"}]},\"finishReason\":\"STOP\"}]}\n")
+    ] {
+        let t = Trial::new(&[]).await;
+        let server = Router::new().route("/models",get(move || async { Json(listing) })).route(endpoint,post(move || async move { reply }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}",listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener,server).await.unwrap() });
+        let result = t.call("connect",json!({"kind":kind,"name":kind,"url":url,"key":KEY})).await;
+        let m = &result["models"][0];
+        assert_eq!(m["vision"],true);
+        assert_eq!(m["place"],"cloud");
+        t.call("choose_model",json!({"id":kind,"model":m,"on":true})).await;
+        let id = t.ask(None,m["key"].as_str().unwrap(),"What colour?").await;
+        let answer = t.done(&id).await;
+        assert_eq!(answer["body"],"Blue");
+        assert!(answer["usage"]["creditNanos"].is_null());
+        assert!(!answer.to_string().contains(KEY));
+    }
+}

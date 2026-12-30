@@ -37,6 +37,10 @@ async fn chat(State(s): State<Shared>, h: HeaderMap, Json(b): Json<Value>) -> Re
         // some models are listed with an effort they then refuse
         return (StatusCode::BAD_REQUEST, Json(json!({ "error": { "message": "Unsupported parameter: reasoning" } }))).into_response();
     }
+    if b["messages"].as_array().and_then(|a| a.last()).is_some_and(|m| m["role"] == "tool")
+        && s.busy_after_tool.try_update(super::SeqCst, super::SeqCst, |n| n.checked_sub(1)).is_ok() {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
     let thinks = script::thinks(&b);
     script::reply(&s, APP, b, thinks, script::openai)
 }

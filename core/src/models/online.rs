@@ -21,6 +21,8 @@ pub struct Preset {
 pub const PRESETS: &[Preset] = &[
     Preset { kind: "openrouter", name: "OpenRouter", url: "https://openrouter.ai/api/v1", keys: "https://openrouter.ai/settings/keys" },
     Preset { kind: "openai", name: "OpenAI", url: "https://api.openai.com/v1", keys: "https://platform.openai.com/api-keys" },
+    Preset { kind: "claude", name: "Claude", url: "https://api.anthropic.com/v1", keys: "https://platform.claude.com/settings/keys" },
+    Preset { kind: "gemini", name: "Gemini", url: "https://generativelanguage.googleapis.com/v1beta", keys: "https://aistudio.google.com/apikey" },
     Preset { kind: "grok", name: "Grok", url: "https://api.x.ai/v1", keys: "https://console.x.ai" },
 ];
 
@@ -35,7 +37,10 @@ pub async fn offered(s: &Service, key: Option<&str>) -> Result<Vec<Model>> {
         // its model list is public, so only this tells whether the key works
         http::get(&format!("{}/key", s.url), key, Duration::from_secs(20)).await?;
     }
-    let v = http::get(&format!("{}/models", s.url), key, Duration::from_secs(30)).await?;
+    let v = match s.kind.as_str() {
+        "claude" | "gemini" => crate::wire::native::models(&s.url, key, s.kind == "claude").await?,
+        _ => http::get(&format!("{}/models", s.url), key, Duration::from_secs(30)).await?,
+    };
     let rows = v["data"].as_array().ok_or_else(|| Problem::new("not_a_model_server"))?;
     let mut out: Vec<Model> = rows.iter().filter_map(|m| describe(s, m)).collect();
     ask_vllm(s, key, rows, &mut out).await;
@@ -60,7 +65,17 @@ pub fn renewed(s: &Service, mut m: Model) -> Model {
     if s.kind != "openrouter" && !m.vllm {
         m.efforts = named::levels(&m.id);
     }
+    m.place = place(s);
+    m.vision = m.vision_override.unwrap_or_else(|| m.vision || (s.kind != "openrouter" && sees(&m.id)));
     m
+}
+
+fn sees(id: &str) -> bool {
+    let low = id.to_lowercase();
+    let bare = low.rsplit('/').next().unwrap_or_default();
+    (bare == "o3" || bare.starts_with("o3-")) && !bare.starts_with("o3-mini")
+        || ["claude-3", "claude-sonnet-", "claude-opus-", "claude-haiku-", "gemini-1.5", "gemini-2", "gemini-3", "pixtral", "o4-mini"]
+            .iter().any(|prefix| bare.starts_with(prefix))
 }
 
 fn describe(s: &Service, m: &Value) -> Option<Model> {
@@ -82,7 +97,8 @@ fn describe(s: &Service, m: &Value) -> Option<Model> {
         source: s.id.clone(),
         source_name: s.name.clone(),
         place: place(s),
-        vision: has("/architecture/input_modalities", "image").unwrap_or_else(|| ["gpt-4o", "gpt-4.1", "gpt-5", "gpt-6", "grok-4", "grok-5", "vision"].iter().any(|w| low.contains(w))),
+        vision_override: None,
+        vision: has("/architecture/input_modalities", "image").unwrap_or_else(|| sees(id) || ["gpt-4o", "gpt-4.1", "gpt-5", "gpt-6", "grok-4", "grok-5", "vision"].iter().any(|w| low.contains(w))),
         tools: has("/supported_parameters", "tools").unwrap_or(true),
         efforts: reasoning(s, m, id),
         top: None,
@@ -125,6 +141,8 @@ fn reasoning(s: &Service, m: &Value, id: &str) -> Vec<String> {
 
 pub fn route(s: &Service, model: &Model) -> Route {
     let dialect = match s.kind.as_str() {
+        "claude" => Dialect::Claude,
+        "gemini" => Dialect::Gemini,
         "openrouter" => Dialect::OpenRouter,
         "openai" if named::thinks_at_openai(&model.id) => Dialect::Responses,
         _ if model.vllm => Dialect::LlamaCpp,

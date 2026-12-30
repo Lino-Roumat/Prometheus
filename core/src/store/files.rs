@@ -178,6 +178,15 @@ fn info(r: &Row) -> rusqlite::Result<FileInfo> {
     Ok(FileInfo { id: r.get(0)?, name: r.get(1)?, kind: r.get(2)?, size: r.get(3)?, inside: read.zip(left).map(|(read, left)| (read, read + left)), versions: r.get(6)?, changed_at: r.get(7)?, made: r.get(8)?, link: links::read(r, 9)? })
 }
 
+pub(super) fn of_draft(db: &Connection, ids: &[String]) -> Result<Vec<FileInfo>> {
+    let mut q = db.prepare_cached(&format!(
+        "SELECT {ABOUT}, {} FROM json_each(?1) d JOIN files f ON f.id = d.value LEFT JOIN links l ON l.file_id = f.id ORDER BY d.key",
+        links::COLUMNS,
+    ))?;
+    let rows = q.query_map([serde_json::to_string(ids)?], info)?.collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
 pub(super) fn of_message(db: &Connection, message_id: &str) -> Result<Vec<FileInfo>> {
     let mut q = db.prepare_cached(&format!(
         "SELECT {ABOUT}, {} FROM message_files m JOIN files f ON f.id = m.file_id LEFT JOIN links l ON l.file_id = f.id WHERE m.message_id = ?1 ORDER BY m.position",
@@ -212,6 +221,7 @@ pub(super) fn attach(db: &Connection, message_id: &str, files: &[String]) -> Res
 
 /// A change to a creation stays with it when the chat that made the change is gone.
 const UNUSED: &str = "id NOT IN (SELECT file_id FROM message_files) AND id NOT IN (SELECT file_id FROM project_files)
+    AND id NOT IN (SELECT j.value FROM settings s, json_each(s.value, '$.ids') j WHERE s.key GLOB 'seen:draft:*' AND j.type='text')
     AND id NOT IN (SELECT l.file_id FROM links l JOIN messages m ON m.id = l.answer_id WHERE l.act = 'changed')";
 
 /// Drops those of these files that nothing needs any more. Others may be waiting in a message box.
@@ -223,7 +233,7 @@ pub(super) fn drop_unused(db: &Connection, these: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// Only at start, when no message box can hold a file yet.
+/// At startup keep only attachments still referenced by a draft or saved work.
 pub(super) fn drop_all_unused(db: &Connection) -> Result<()> {
     db.execute(&format!("DELETE FROM files WHERE {UNUSED}"), [])?;
     Ok(())
