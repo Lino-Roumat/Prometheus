@@ -67,7 +67,7 @@ fn steps(game: &str, question: &str, folder: bool) -> String {
         None => format!("Where the game draws somebody or something, draw a ready picture instead:\n{way}"),
     });
     if !folder && !game.contains("ready-sprites.js") {
-        all.push("sprite is there already, so add no script for it".into());
+        all.push("sprite is there already: Prometheus adds it when the page opens. So you don't find it in the game, and you add no script for it".into());
     }
     let list: String = all.iter().enumerate().map(|(n, s)| format!("{}. {s}\n", n + 1)).collect();
     format!("[Pixel pictures for this game are ready. Don't make them from rectangles or signs. To use them:\n{list}sprite('slime', 'purple') is the same in another colour. {WALK}")
