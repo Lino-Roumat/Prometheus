@@ -26,7 +26,7 @@ import { Started } from '../threads/Started'
 import { branch, giverOf } from '../threads/state'
 import { canTake } from '../steps/max'
 import { told } from '../steps/say'
-import { Steps, ThinkingTime } from '../steps/Steps'
+import { Steps, ThinkingTime, ThoughtClock } from '../steps/Steps'
 import { useActivity } from '../steps/useActivity'
 import type { Message, OpenChat, Progress } from '../types'
 import { Icon } from '../ui/Icon'
@@ -199,15 +199,17 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
         {!live && <button className="item" disabled={busy} onClick={redo}>{t.again}</button>}
         {!live && <button className="item" onClick={() => void branch(m.id)}>{text.threads.branchHere}</button>}
       </>)}
-      <div className="status" role="status">
-        <Nano mood={from !== null ? 'think' : status.mood} size={52} place={m.place ?? 'local'} />
-        {steps
-          ? <button type="button" className="step-line" data-live={live} aria-expanded={open} aria-controls={show ? activityId : undefined} onClick={toggle}>
-              {from !== null ? <ThinkingTime since={since} /> : status.words}<Icon name={open ? 'down' : 'right'} size={16} />
-            </button>
-          : <span data-live={live}>{status.words}</span>}
-      </div>
-      {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} since={since} history={history} all={all} toggle={toggleHistory} edit={last ? edit : null} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
+      <ThoughtClock since={since}>
+        <div className="status" role="status">
+          <Nano mood={from !== null ? 'think' : status.mood} size={52} place={m.place ?? 'local'} />
+          {steps
+            ? <button type="button" className="step-line" data-live={live} aria-expanded={open} aria-controls={show ? activityId : undefined} onClick={toggle}>
+                {from !== null ? <ThinkingTime /> : status.words}<Icon name={open ? 'down' : 'right'} size={16} />
+              </button>
+            : <span data-live={live}>{status.words}</span>}
+        </div>
+        {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} all={all} toggle={toggleHistory} edit={last ? edit : null} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
+      </ThoughtClock>
       <ToDo m={m} live={live} moves={!['ask', 'wait'].includes(status.mood)} />
       {live && canTake(m) && <p className="note">{text.max.hint}</p>}
       {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}

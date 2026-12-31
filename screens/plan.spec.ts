@@ -39,17 +39,22 @@ const written = (play: string, told = '') => `${WISH}Write this: Here is your ca
 test('a rule that does nothing is found in the page itself and repaired', async ({ page, open }) => {
   test.slow()
   await open('strata')
-  await ask(page, written(WRONG, `The damage had the wrong name.\n\n${change(WRONG, RIGHT)}`).replace('Write this:', 'Write slowly. Write this:'))
-  // While writing the game, its plan can already be opened and edited in history.
-  await answer(page).getByRole('button', { name: /steps? done$/ }).click()
-  await expect(list(page)).toContainText('cards that hurt the enemy')
-  await list(page).getByRole('button', { name: 'Change' }).click()
-  await expect(list(page).getByRole('textbox', { name: 'Point 1' })).toBeVisible()
-  await list(page).getByRole('button', { name: 'Save' }).click()
-  // Finishing must not discard an edit someone is still typing.
-  await list(page).getByRole('button', { name: 'Change' }).click()
+  // Hold the first real preview result until the edit is in progress, rather
+  // than racing the simulated model or making the whole game stream slowly.
+  let resume!: () => void
+  const editing = new Promise<void>(resolve => { resume = resolve })
+  await page.route('**/api/call/page_tried', async route => { await editing; await route.continue() }, { times: 1 })
   const draft = list(page).getByRole('textbox', { name: 'Point 1' })
-  await draft.fill('An unfinished edit')
+  try {
+    await ask(page, written(WRONG, `The damage had the wrong name.\n\n${change(WRONG, RIGHT)}`))
+    await answer(page).getByRole('button', { name: /steps? done$/ }).click()
+    await expect(list(page)).toContainText('cards that hurt the enemy')
+    await list(page).getByRole('button', { name: 'Change' }).click()
+    await expect(draft).toBeVisible()
+    await list(page).getByRole('button', { name: 'Save' }).click()
+    await list(page).getByRole('button', { name: 'Change' }).click()
+    await draft.fill('An unfinished edit')
+  } finally { resume() }
   await expect(answer(page).locator('.under')).toBeVisible({ timeout: 90_000 })
   await expect(draft).toHaveValue('An unfinished edit')
   await list(page).getByRole('button', { name: 'Cancel' }).click()
@@ -58,7 +63,9 @@ test('a rule that does nothing is found in the page itself and repaired', async 
   await expect(list(page)).toContainText('All 4 points work')
   await expect(timeline).toContainText('Tried 4 points, 1 does not work')
   await expect(timeline).toContainText('Tried 4 points, all of them work')
-  await timeline.getByRole('button', { name: 'does not work' }).click()
+  const failed = timeline.getByRole('button', { name: 'Tried 4 points, 1 does not work', exact: true })
+  await failed.click()
+  await expect(failed).toHaveAttribute('aria-expanded', 'true')
   await timeline.getByRole('button', { name: 'cards that hurt the enemy' }).click()
   await expect(timeline).toContainText('Playing Strike takes health from the enemy. It stayed at “30”.')
   await expect(timeline).toContainText('Strike asks for a damage that no card has.')

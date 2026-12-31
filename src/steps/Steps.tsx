@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Chosen, startsSkill, WithoutIt, type Without } from '../skills/Used'
 import { text } from '../text'
 import type { Message, Step } from '../types'
@@ -62,15 +62,22 @@ function Thoughts({ words, now }: { words: string; now: boolean }) {
   return <div ref={box} className="thoughts" role="group" aria-label={text.chat.thoughts} onScroll={scrolled}>{words}</div>
 }
 
-/** Both labels use the same start, even if a chat is closed and opened mid-thought. */
-export function ThinkingTime({ since }: { since: number }) {
-  const [now, setNow] = useState(Date.now)
+const Clock = createContext('')
+
+/** Keep the header and its nested row on the exact same tick, without ticking the rest of the answer. */
+export function ThoughtClock({ since, children }: { since: number; children: ReactNode }) {
+  const [now, setNow] = useState(() => since ? Date.now() : 0)
   useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(tick)
-  }, [])
-  return t.thinking(now - since)
+    if (!since) return
+    const tick = () => setNow(Date.now())
+    tick()
+    const timer = setInterval(tick, 1000)
+    return () => clearInterval(timer)
+  }, [since])
+  return <Clock.Provider value={since ? t.thinking(now - since) : ''}>{children}</Clock.Provider>
 }
+
+export const ThinkingTime = () => useContext(Clock)
 
 function Past({ list }: { list: Thought[] }) {
   return list.map(({ from, words, ms }) => (
@@ -84,7 +91,6 @@ interface Work {
   m: Message
   live: boolean
   from: number | null
-  since: number
   history: ReturnType<typeof historyOf>
   all: boolean
   toggle: () => void
@@ -93,7 +99,7 @@ interface Work {
 }
 
 /** While working, keep just the current activity and one disclosure for the history. */
-export function Steps({ id, open, m, live, from, since, history: { parts, count, running }, all, toggle, edit, without }: Work) {
+export function Steps({ id, open, m, live, from, history: { parts, count, running }, all, toggle, edit, without }: Work) {
   const history = useId()
   const compact = live && from === null
   const planId = planOf(m)?.id
@@ -122,7 +128,7 @@ export function Steps({ id, open, m, live, from, since, history: { parts, count,
       </div>
       {live && running.map(s => <Group key={s.id} steps={[s]} />)}
       {from !== null && open && (count === 0 ? <Thoughts words={m.thinking.slice(from)} now />
-        : <Row key={from} icon="bulb" now words={<ThinkingTime since={since} />} more={<Thoughts words={m.thinking.slice(from)} now />} />)}
+        : <Row key={from} icon="bulb" now words={<ThinkingTime />} more={<Thoughts words={m.thinking.slice(from)} now />} />)}
     </div>
   )
 }

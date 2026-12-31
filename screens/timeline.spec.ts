@@ -1,4 +1,4 @@
-import type { OpenChat, Step } from '../src/types'
+import type { OpenChat, Start, Step } from '../src/types'
 import { answer, ask } from './run'
 import { expect, say, test } from './phones'
 
@@ -6,33 +6,32 @@ import { expect, say, test } from './phones'
 // the simulated model. The real chat opens, navigates and renders the snapshot.
 for (const stage of ['timed', 'legacy', 'quiet'] as const) {
   test(`the thinking header opens the right activity for a ${stage} history`, async ({ page, open }) => {
-    await open('strata')
+    if (process.env.SHOTS) test.slow()
+    const address = await open('strata')
     await ask(page, 'Timeline example')
     await expect(answer(page).locator('.under')).toBeVisible()
     await page.getByRole('button', { name: 'Settings' }).click()
-    await page.route('**/api/call/chat', async route => {
-      const response = await route.fetch()
-      const chat: OpenChat = await response.json()
-      const m = chat.messages.at(-1)!
-      const earlier = 'Review the project files.'
-      m.body = 'Checking the game.'
-      m.thinking = earlier + 'Checking the reward.'
-      m.thoughtTimes = stage === 'legacy' ? undefined : [[earlier.length, 2000]]
-      m.state = 'running'
-      const step: Step = { id: 'timeline-plan', round: 1, tool: 'plan', state: 'done', bodyAt: m.body.length, thinkingAt: earlier.length, totalMs: 200, shown: { points: [{ text: 'Deal the cards' }, { text: 'Award a win' }] } }
-      m.steps = [step, { ...step, id: 'timeline-file', round: 2, tool: 'lookup', shown: { title: 'Read game files', detail: 'game.js' } }]
-      if (stage === 'quiet') {
-        m.body = ''
-        m.thinking = 'Waiting for the first visible step.'
-        m.thoughtTimes = []
-        m.steps = [
-          { ...step, tool: 'to_do', shown: { began: false }, bodyAt: 0, thinkingAt: 0 },
-          { ...step, id: 'queued', state: 'waiting', bodyAt: 0, thinkingAt: 0 },
-        ]
-      }
-      chat.running = { messageId: m.id, phase: 'reading', from: [], behind: null, calling: null }
-      await route.fulfill({ response, json: chat })
-    })
+    const start: Start = await (await page.request.post(`${address}/api/call/start`, { data: {} })).json()
+    const chat: OpenChat = await (await page.request.post(`${address}/api/call/chat`, { data: { id: start.chats[0]!.id } })).json()
+    const m = chat.messages.at(-1)!
+    const earlier = 'Review the project files.'
+    m.body = 'Checking the game.'
+    m.thinking = earlier + 'Checking the reward.'
+    m.thoughtTimes = stage === 'legacy' ? undefined : [[earlier.length, 2000]]
+    m.state = 'running'
+    const step: Step = { id: 'timeline-plan', round: 1, tool: 'plan', state: 'done', bodyAt: m.body.length, thinkingAt: earlier.length, totalMs: 200, shown: { points: [{ text: 'Deal the cards' }, { text: 'Award a win' }] } }
+    m.steps = [step, { ...step, id: 'timeline-file', round: 2, tool: 'lookup', shown: { title: 'Read game files', detail: 'game.js' } }]
+    if (stage === 'quiet') {
+      m.body = ''
+      m.thinking = 'Waiting for the first visible step.'
+      m.thoughtTimes = []
+      m.steps = [
+        { ...step, tool: 'to_do', shown: { began: false }, bodyAt: 0, thinkingAt: 0 },
+        { ...step, id: 'queued', state: 'waiting', bodyAt: 0, thinkingAt: 0 },
+      ]
+    }
+    chat.running = { messageId: m.id, phase: 'reading', from: [], behind: null, calling: null }
+    await page.route('**/api/call/chat', route => route.fulfill({ json: chat }))
     await page.locator('.chat-link').first().click()
     const article = answer(page)
     const header = article.getByRole('status').getByRole('button', { name: /^Thinking for / })
@@ -58,14 +57,20 @@ for (const stage of ['timed', 'legacy', 'quiet'] as const) {
     await expect(timeline).toHaveText(/Checking the game\.[\s\S]*What must work[\s\S]*Read game files[\s\S]*Thinking for/)
     await expect(current).toHaveAttribute('aria-expanded', 'false')
     await expect(thoughts).toHaveCount(0)
+    // Sample both labels in one browser turn, even if they just crossed a second.
+    const sameClock = () => header.evaluate(el => el.textContent === document.getElementById(el.getAttribute('aria-controls')!)?.querySelector('.step[data-now="true"]')?.textContent)
+    expect(await sameClock()).toBe(true)
     if (process.env.SHOTS && stage === 'timed') {
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme })
         await page.screenshot({ path: `${process.env.SHOTS}/timeline-${colorScheme}.png` })
       }
-      await page.setViewportSize({ width: 390, height: 844 })
+      // The desktop window cannot be narrower than 860 px; the separate test uses the phone UI.
+      await page.setViewportSize({ width: 860, height: 680 })
+      await header.scrollIntoViewIfNeeded()
       await page.screenshot({ path: `${process.env.SHOTS}/timeline-narrow.png` })
     }
+    expect(await sameClock()).toBe(true)
     await current.press('Space')
     await expect(thoughts).toHaveText('Checking the reward.')
     await expect(article.getByText('Checking the reward.', { exact: true })).toHaveCount(1)
@@ -91,6 +96,7 @@ test('on a phone the next thinking header opens work, not the current thought', 
   await expect(article.getByRole('group', { name: 'Its thoughts' })).toHaveCount(0)
   await timeline.getByRole('button', { name: /^Thinking for / }).tap()
   await expect(timeline.getByRole('group', { name: 'Its thoughts' })).toContainText('Thought 1.')
+  if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/timeline-phone.png` })
   await expect(header).toHaveText(/Worked for/)
   await expect(timeline).toHaveCount(0)
 })
