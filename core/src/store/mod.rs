@@ -52,7 +52,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Each entry upgrades the data by one version. Only ever add to the end.
-const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.sql"), include_str!("memory.sql"), include_str!("steps.sql"), include_str!("web.sql"), include_str!("agent.sql"), include_str!("github.sql"), include_str!("usage.sql"), include_str!("creations.sql"), include_str!("threads.sql"), include_str!("archive.sql"), include_str!("files.sql"), include_str!("links.sql"), include_str!("skills.sql"), include_str!("allows.sql"), include_str!("found.sql"), include_str!("notes.sql"), include_str!("shots.sql"), include_str!("catalog.sql"), include_str!("made_files.sql"), include_str!("equal.sql")];
+const UPGRADES: &[&str] = &[include_str!("schema.sql"), include_str!("projects.sql"), include_str!("memory.sql"), include_str!("steps.sql"), include_str!("web.sql"), include_str!("agent.sql"), include_str!("github.sql"), include_str!("usage.sql"), include_str!("creations.sql"), include_str!("threads.sql"), include_str!("archive.sql"), include_str!("files.sql"), include_str!("links.sql"), include_str!("skills.sql"), include_str!("allows.sql"), include_str!("found.sql"), include_str!("notes.sql"), include_str!("shots.sql"), include_str!("catalog.sql"), include_str!("made_files.sql"), include_str!("equal.sql"), include_str!("thoughts.sql")];
 
 /// Settings the app keeps for itself, such as the models last seen in a closed app.
 pub const PRIVATE: &str = "seen:";
@@ -122,6 +122,11 @@ impl Store {
         Ok(())
     }
 
+    pub(crate) fn save_thought_times(&self, id: &str, times: &[(usize, i64)]) -> Result<()> {
+        self.db().execute("UPDATE messages SET thought_times = ?2 WHERE id = ?1", (id, serde_json::to_string(times)?))?;
+        Ok(())
+    }
+
     fn db(&self) -> MutexGuard<'_, Connection> {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -140,6 +145,10 @@ impl Store {
             steps::stop(&tx, &id)?;
             search::index_message(&tx, &id)?;
         }
+        // Older ZIP imports left Craft links unreadable. The first component of the
+        // Craft ID is always its answer. Leave unknown edits as read-only snapshots.
+        tx.execute("UPDATE links SET answer_id = substr(creation_id, 1, instr(creation_id || '/', '/') - 1)
+            WHERE answer_id IS NULL AND creation_id IS NOT NULL", [])?;
         gone::tidy(&tx)?;
         files::drop_all_unused(&tx)?;
         tx.commit()?;
@@ -191,6 +200,7 @@ fn validate(db: &Connection) -> Result<()> {
         "SELECT catalog_ids.source, catalog.body, document_text.id FROM catalog_ids, catalog, document_text",
         "SELECT file_id, chat_id, local, deleted FROM made_files",
         "SELECT question, began FROM jobs",
+        "SELECT thought_times FROM messages",
     ];
     for sql in required.iter().take(have as usize) {
         if let Err(e) = db.prepare(sql) {
@@ -225,6 +235,28 @@ mod equal_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reopening_repairs_a_link_left_by_the_old_importer() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("old.db");
+        let store = Store::open(&file).unwrap();
+        store.db().execute_batch("
+            INSERT INTO chats(id,title,effort,head,created_at,updated_at) VALUES('c','Linked','off','m',1,1);
+            INSERT INTO messages(id,chat_id,role,state,created_at) VALUES('m','c','user','done',1);
+            INSERT INTO files(id,name,kind,mime,size,text) VALUES('f','Page','text','text/plain',4,'kept');
+            INSERT INTO message_files VALUES('m','f',0);
+            INSERT INTO links(file_id,creation_id,local,act,created_at) VALUES('f','gone/12',1,'brought',0);
+        ").unwrap();
+        drop(store);
+        for _ in 0..2 {
+            let store = Store::open(&file).unwrap();
+            let versions = store.versions("c").unwrap();
+            assert_eq!(versions.len(), 1);
+            let v = &versions[0];
+            assert_eq!((v.creation.as_str(), v.content.as_str(), v.changed, v.gone), ("gone/12", "kept", false, true));
+        }
+    }
 
     #[test]
     fn data_from_the_first_version_is_upgraded_and_kept() {

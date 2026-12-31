@@ -52,8 +52,9 @@ for (const stage of ['new', 'existing', 'failed']) {
     release()
     await reply
     if (stage !== 'failed') await expect(answer(page)).toContainText('You said: second message')
-    else await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled()
+    // looked at first, so a Send that stays grey can't be for want of words
     await expect(box(page)).toHaveValue('words for my next question')
+    if (stage === 'failed') await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled()
   })
 }
 

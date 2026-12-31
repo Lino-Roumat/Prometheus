@@ -6,18 +6,26 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{json, Value};
+use std::sync::atomic::Ordering::SeqCst;
 
 const APP: &str = "ollama";
 
 pub fn routes(s: Shared) -> Router {
     Router::new()
         .route("/api/version", get(|| async { Json(json!({ "version": "0.31.0" })) }))
-        .route("/api/tags", get(|| async { Json(json!({ "models": [{ "name": "gemma3:latest" }, { "name": "qwen3:8b" }, { "name": "nomic-embed-text:latest" }] })) }))
+        .route("/api/tags", get(tags))
         .route("/api/ps", get(ps))
         .route("/api/show", post(show))
         .route("/api/generate", post(generate))
         .route("/api/chat", post(chat))
         .with_state(s)
+}
+
+async fn tags(State(s): State<Shared>) -> Json<Value> {
+    if s.late.load(SeqCst) {
+        tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+    }
+    Json(json!({ "models": [{ "name": "gemma3:latest" }, { "name": "qwen3:8b" }, { "name": "nomic-embed-text:latest" }] }))
 }
 
 async fn ps(State(s): State<Shared>) -> Json<Value> {

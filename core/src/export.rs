@@ -113,6 +113,8 @@ fn write_all(store: &Store, to: &mut File) -> Result<usize> {
         attached.extend(messages.iter().flat_map(|m| m.files.clone()));
         all.push(json!({ "chat": chat, "head": active.last().map(|m| &m.id), "messages": messages }));
     }
+    let retained = store.retained_changes()?;
+    attached.extend(retained.iter().cloned());
     let mut done = HashSet::new();
     attached.retain(|f| done.insert(f.id.clone()));
     let mut groups = vec![("Files".to_string(), attached)];
@@ -153,7 +155,14 @@ fn write_all(store: &Store, to: &mut File) -> Result<usize> {
             // Only the words of a document or zip are kept.
             let ending = if file.zip.is_some() || file.text.is_some() && crate::store::extracted(&file.mime) { format!("{ending}.txt") } else { ending };
             let path = format!("{folder}/{}", file_name(stem, &ending, &mut used));
-            contents.entry(f.id.clone()).or_insert_with(|| json!({"path": path, "mime":file.mime, "zip":file.zip}));
+            if let std::collections::btree_map::Entry::Vacant(entry) = contents.entry(f.id.clone()) {
+                let mut meta = json!({"path": path, "mime":file.mime, "zip":file.zip});
+                if f.link.is_some() {
+                    let (act, at) = store.export_link(&f.id)?;
+                    meta["link"] = json!({"act":act, "createdAt":at});
+                }
+                entry.insert(meta);
+            }
             let words = file.zip.map(|z| z.page()).or(file.text);
             let data = file.data.or(words.map(String::into_bytes)).unwrap_or_default();
             add(path, &data)?;
@@ -171,7 +180,12 @@ fn write_all(store: &Store, to: &mut File) -> Result<usize> {
             add(format!("Skills/{}/{name}", s.name), &data)?;
         }
     }
-    add("everything.json".into(), serde_json::to_string_pretty(&json!({ "format": 1, "contents": contents, "fileHistory": history, "chats": all, "projects": projects, "memory": memory, "creations": store.creations()?, "skills": skills, "settings": store.settings()? }))?.as_bytes())?;
+    let manifest = json!({
+        "format": 1, "contents": contents, "fileHistory": history, "retainedChanges": retained,
+        "chats": all, "copies": store.export_copies()?, "projects": projects, "memory": memory,
+        "creations": store.creations()?, "skills": skills, "settings": store.settings()?,
+    });
+    add("everything.json".into(), serde_json::to_string_pretty(&manifest)?.as_bytes())?;
     zip.finish().map_err(zip_error)?;
     Ok(chats.len())
 }

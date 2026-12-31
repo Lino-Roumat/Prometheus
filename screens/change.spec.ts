@@ -104,7 +104,7 @@ test('the person points at what should change', async ({ page, open }) => {
 test('a change from the large view, without the chat', async ({ page, open }) => {
   await open('strata')
   await make(page, GAME)
-  await button(page, 'Fill the window').click()
+  await button(page, 'Hide the chat').click()
   await expect(box(page)).toBeHidden()
   await button(page, 'Change something in it').click()
   await words(page).fill(`Write this:\n${swap('The Lighthouse', ['<h1>The Lighthouse</h1>', '<h1>The Last Light</h1>'])}`)

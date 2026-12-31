@@ -20,6 +20,7 @@ mod recall;
 pub(crate) mod review;
 pub(crate) mod rounds;
 mod title;
+mod timing;
 mod using;
 mod wishes;
 
@@ -207,6 +208,7 @@ impl Answers {
             m.body = d.body[..d.shown.0].into();
             m.thinking = d.thinking[..d.shown.1].into();
             m.thinking_ms = d.thinking_ms;
+            m.thought_times.clone_from(&d.thought_times);
         }
         Some(Progress { message_id: r.answer.clone(), phase: r.phase, behind: r.behind.clone(), from: r.from.clone(), calling: r.calling.clone() })
     }

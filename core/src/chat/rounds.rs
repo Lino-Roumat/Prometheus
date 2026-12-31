@@ -347,6 +347,7 @@ impl Job {
 
     /// Receives one round of the answer.
     async fn listen(&self, request: &Request, draft: &Mutex<Draft>, tools: &Tools) -> Result<Ended> {
+        let mut timing = super::timing::Timing::new(self, draft);
         let mut on = |p| held(draft).add(p);
         let answer = wire::stream(request, &mut on);
         tokio::pin!(answer);
@@ -357,6 +358,7 @@ impl Job {
                 r = &mut answer => break r,
                 _ = show.tick() => {
                     let new = self.show(draft);
+                    timing.publish(false);
                     self.show_call(draft, tools, new);
                     if looked.elapsed() > LOOK {
                         looked = Instant::now();

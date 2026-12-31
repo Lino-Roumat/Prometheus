@@ -1,4 +1,14 @@
-import type { Message, Step, Words } from './types'
+import type { CoreEvent, Message, Step, Words } from './types'
+
+/** A chat can leave the screen and come back while the same thought is still arriving. */
+const starts = new Map<string, number>()
+export const thoughtStart = (id: string) => starts.get(id)
+
+export function timeThought(e: CoreEvent) {
+  if (e.type === 'back') starts.clear()
+  if (e.type === 'thoughts' || e.type === 'finished') starts.delete(e.messageId)
+  if (e.type === 'words' && e.thinking && !starts.has(e.messageId)) starts.set(e.messageId, Date.now())
+}
 
 /** Adds the words that just arrived. Returns null when some were missed, so the chat must be read again. */
 export function addWords(m: Message, w: Words): Message | null {

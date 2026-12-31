@@ -17,7 +17,7 @@ test('every step has a picture of its own, and Nano does what the model does', a
   await expect(page.getByRole('article')).toHaveCount(2)
   await expect(answer(page).getByText(/Worked for/)).toBeVisible({ timeout: 15_000 })
   await answer(page).getByRole('button', { name: /Worked for/ }).click()
-  const icons = await answer(page).locator('.steps .step > svg:first-child path').evaluateAll((all) => all.map((p) => p.getAttribute('d')))
+  const icons = await answer(page).locator('.steps .step:not(:has-text("Thought for")) > svg:first-child path').evaluateAll((all) => all.map((p) => p.getAttribute('d')))
   // the four steps, and the copy that was made before the first change
   expect(new Set(icons).size).toBe(icons.length)
   expect(icons.length).toBeGreaterThanOrEqual(5)

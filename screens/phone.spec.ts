@@ -113,13 +113,17 @@ test('what it thinks is one tap away', async ({ add }) => {
   await say(phone, 'think hard')
   const thoughts = answer(phone).getByRole('group', { name: 'Its thoughts' })
   const status = answer(phone).getByRole('status').getByRole('button')
-  await expect(status).toHaveText('Thinking')
+  await expect(status).toHaveText(/^Thinking for /)
+  await expect(thoughts).toHaveCount(0)
+  await status.tap()
   await expect(thoughts).toContainText('Thought 20.')
   // whole lines, the newest at the end
   expect(await thoughts.evaluate((el) => [el.scrollHeight - el.scrollTop - el.clientHeight, el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)].map(Math.round))).toEqual([0, 16])
   await expect(status).toHaveText(/Worked for/)
   await expect(thoughts).toHaveCount(0)
   await status.tap()
+  await expect(thoughts).toHaveCount(0)
+  await answer(phone).getByRole('button', { name: /^Thought for / }).tap()
   await expect(thoughts).toContainText('Thought 1.')
   await status.tap()
   await expect(thoughts).toHaveCount(0)
@@ -141,7 +145,7 @@ test('the enter key makes a new line, and nothing opens the keyboard by itself',
 })
 
 test('a file is added from the phone', async ({ add }) => {
-  const { phone } = await add('strata')
+  const { phone } = await add('ollama')
   await button(phone, 'Add to your message').tap()
   const picked = phone.waitForEvent('filechooser')
   await dialog(phone).getByRole('button', { name: 'Choose a file' }).tap()
@@ -151,8 +155,16 @@ test('a file is added from the phone', async ({ add }) => {
   await button(phone, 'Add to your message').tap()
   const photo = phone.waitForEvent('filechooser')
   await dialog(phone).getByRole('button', { name: 'Take a photo' }).tap()
-  await photo
+  const pickedPhoto = await photo
   await expect(phone.locator('.composer input[type=file]')).toHaveAttribute('capture', '')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  await pickedPhoto.setFiles({ name: 'sea.png', mimeType: 'image/png', buffer: png })
+  await expect(phone.locator('.composer img')).toBeVisible()
+  await say(phone, 'look')
+  await button(phone, 'Open sea.png').tap()
+  await expect(dialog(phone).getByRole('img', { name: 'sea.png' })).toBeVisible()
+  await back(phone)
+  await expect(dialog(phone)).toHaveCount(0)
 })
 
 test('the back button closes what is open, then leads back', async ({ add }) => {

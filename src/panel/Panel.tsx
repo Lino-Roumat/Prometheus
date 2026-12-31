@@ -33,7 +33,7 @@ function Head({ title, hint = title, children }: { title: string; hint?: string;
       <IconButton icon="back" label={backTo} onClick={back} />
       <h2 title={hint}>{title}</h2>
       {children}
-      {!onPhone && <IconButton icon={wide ? 'smaller' : 'larger'} label={wide ? t.smaller : t.larger} onClick={widen} />}
+      {!onPhone && <IconButton icon={wide ? 'smaller' : 'panel'} label={wide ? t.smaller : t.hideChat} onClick={widen} />}
       <IconButton icon="close" label={t.close} onClick={toggle} />
     </header>
   )

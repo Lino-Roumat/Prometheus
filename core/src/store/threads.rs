@@ -168,6 +168,14 @@ impl Store {
         Ok(self.db().query_row(sql, [answer, JOB, RESULTS, QUESTIONS, REPLY], |r| r.get(0)).optional()?)
     }
 
+    /// A branch of a branch may still point to the first chat, even after its parent is gone.
+    pub(crate) fn export_copies(&self) -> Result<std::collections::BTreeMap<String, String>> {
+        let db = self.db();
+        let mut q = db.prepare("SELECT id, copy_of FROM messages WHERE copy_of IS NOT NULL")?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
     /// A new chat with everything up to this answer. The chat it comes from stays as it is.
     pub fn branch(&self, answer: &str) -> Result<String> {
         let mut db = self.db();
@@ -199,9 +207,9 @@ impl Store {
             // what was remembered and what was changed in the project belong to the answer that did it
             tx.execute(
                 "INSERT INTO messages (id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out,
-                   created_at, files_left, learned, facts_left, usage, copy_of, written_by, brings, said, without, allows, found)
+                   created_at, files_left, learned, facts_left, usage, copy_of, written_by, brings, said, without, allows, found, thought_times)
                  SELECT ?1, ?2, ?3, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out,
-                   created_at, files_left, 1, facts_left, usage, coalesce(copy_of, id), written_by, brings, said, without, allows, found FROM messages WHERE id = ?4",
+                   created_at, files_left, 1, facts_left, usage, coalesce(copy_of, id), written_by, brings, said, without, allows, found, thought_times FROM messages WHERE id = ?4",
                 params![id, chat, parent, old],
             )?;
             tx.execute("INSERT INTO message_files (message_id, file_id, position) SELECT ?1, file_id, position FROM message_files WHERE message_id = ?2", params![id, old])?;

@@ -222,3 +222,20 @@ async fn alternating_read_loops_stop_before_the_round_limit() {
     t.done(&id).await;
     assert_eq!(tool.begun.load(SeqCst), 6);
 }
+
+#[tokio::test]
+async fn separate_thinking_times_survive_reopening_and_branching() {
+    let (t, _) = trial(&["strata"]).await;
+    let v = t.call("ask", json!({"model": QWEN, "effort":"high", "text":r#"Use: look_up {"word":"tides"} then look_up {"word":"moon"}"#})).await;
+    let id = v["chat"]["id"].as_str().unwrap();
+    let m = t.done(id).await;
+    let times = m["thoughtTimes"].as_array().unwrap();
+    assert_eq!(times.len(), 3);
+    assert_eq!(times[0][0], m["steps"][0]["thinkingAt"]);
+    assert_eq!(times[1][0], m["steps"][1]["thinkingAt"]);
+    assert_eq!(times[2][0], m["thinking"].as_str().unwrap().encode_utf16().count());
+    assert_eq!(times.iter().map(|t| t[1].as_i64().unwrap()).sum::<i64>(), m["thinkingMs"].as_i64().unwrap());
+    assert_eq!(t.chat(id).await["messages"][1]["thoughtTimes"], m["thoughtTimes"]);
+    let copy = t.call("branch", json!({"id":m["id"]})).await;
+    assert_eq!(copy["messages"][1]["thoughtTimes"], m["thoughtTimes"]);
+}

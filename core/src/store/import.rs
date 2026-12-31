@@ -1,6 +1,7 @@
 //! Read only the portable data. An archive cannot grant access to a folder, install
 //! credentials, re-enable tools, replay pending jobs, or replace existing rows.
 mod files;
+mod branches;
 use super::{search, Memory, Store, Usage, PRIVATE};
 use crate::problem::{Problem, Result};
 use rusqlite::{params, Connection};
@@ -20,6 +21,9 @@ struct Export {
     skills: Vec<files::Skill>,
     #[serde(default)]
     contents: BTreeMap<String, files::Content>,
+    #[serde(default)]
+    retained_changes: Vec<files::Item>,
+    copies: Option<BTreeMap<String, String>>,
     #[serde(default)]
     file_history: BTreeMap<String, files::Past>,
     #[serde(default)]
@@ -48,7 +52,7 @@ struct History { chat: Chat, head: Option<String>, messages: Vec<Message> }
 #[serde(rename_all = "camelCase")]
 struct Chat {
     id: String, title: String, named: bool, pinned: bool, effort: String, project_id: Option<String>,
-    archived: bool, created_at: i64, updated_at: i64,
+    archived: bool, created_at: i64, updated_at: i64, branch_of: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -57,7 +61,11 @@ struct Message {
     id: String, chat_id: String, parent_id: Option<String>, role: String, body: String, thinking: String,
     state: String, created_at: i64, model: Option<String>, model_name: Option<String>, place: Option<String>,
     problem: Option<Problem>, usage: Option<Usage>, files: Vec<files::Item>, written_by: Option<String>,
-    thinking_ms: Option<i64>, total_ms: Option<i64>,
+    thinking_ms: Option<i64>, total_ms: Option<i64>, thought_times: Option<Vec<(usize, i64)>>,
+    #[serde(default)]
+    copied: bool,
+    #[serde(default)]
+    steps: Vec<files::Step>,
 }
 
 fn check(id: &str) -> Result<()> {
@@ -80,10 +88,10 @@ impl History {
             seen.insert(&m.id);
             let state = match m.state.as_str() { "running" | "waiting" => "interrupted", s => s };
             db.execute("INSERT INTO messages(id,chat_id,parent_id,role,body,thinking,state,created_at,model,model_name,place,
-                problem,usage,written_by,thinking_ms,total_ms,learned) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)",
+                problem,usage,written_by,thinking_ms,total_ms,thought_times,learned) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)",
                 params![m.id,c.id,m.parent_id,m.role,m.body,m.thinking,state,m.created_at,m.model,m.model_name,m.place,
                 m.problem.as_ref().map(serde_json::to_string).transpose()?, m.usage.as_ref().map(serde_json::to_string).transpose()?,
-                m.written_by,m.thinking_ms,m.total_ms])?;
+                m.written_by,m.thinking_ms,m.total_ms,m.thought_times.as_ref().map(serde_json::to_string).transpose()?])?;
             search::insert_message(db, &m.id)?;
             for (position, file) in m.files.iter().enumerate() {
                 db.execute("INSERT INTO message_files VALUES (?,?,?)", params![m.id,file.id,position as i64])?;
@@ -103,9 +111,11 @@ impl Export {
         let mut folders = HashSet::new();
         let mut attached = HashSet::new();
         let mut used = HashSet::new();
-        for item in self.chats.iter().flat_map(|h| &h.messages).flat_map(|m| &m.files) {
-            if attached.insert(&item.id) {
-                archive.insert(&tx, item, &self, "Files", &mut used)?;
+        for message in self.chats.iter().flat_map(|h| &h.messages) {
+            for item in &message.files {
+                if attached.insert(&item.id) {
+                    archive.insert(&tx, item, &self, "Files", &mut used, Some(message))?;
+                }
             }
         }
         for p in &self.projects {
@@ -116,17 +126,21 @@ impl Export {
             let folder = format!("Projects/{}/Files", crate::export::file_name(&p.name, "", &mut folders));
             let mut used = HashSet::new();
             for item in &p.files {
-                if attached.insert(&item.id) { archive.insert(&tx, item, &self, &folder, &mut used)?; }
+                if attached.insert(&item.id) { archive.insert(&tx, item, &self, &folder, &mut used, None)?; }
                 tx.execute("INSERT INTO project_files VALUES(?,?,?)", params![p.id,item.id,p.created_at])?;
             }
         }
+        let messages: BTreeMap<_, _> = self.chats.iter().flat_map(|h| &h.messages).map(|m| (m.id.as_str(), m)).collect();
+        for item in &self.retained_changes {
+            if !attached.insert(&item.id) || !item.retained(&self, &messages) { return Err(invalid()); }
+            archive.insert(&tx, item, &self, "Files", &mut used, None)?;
+        }
         let mut chats = HashSet::new();
-        let mut owners = BTreeMap::new();
         for h in &self.chats {
             h.insert(&tx, &projects)?;
             chats.insert(&h.chat.id);
-            for m in &h.messages { owners.insert(m.id.as_str(), &h.chat.id); }
         }
+        branches::restore(&tx, &self, &messages)?;
         for m in self.memory {
             check(&m.id)?;
             if m.project_id.as_deref().is_some_and(|p| !projects.contains(p)) || m.chat_id.as_ref().is_some_and(|c| !chats.contains(c)) {
@@ -143,9 +157,9 @@ impl Export {
                 }
                 continue;
             }
-            let Some(chat) = owners.get(super::links::answer_of(&mark.id)) else { continue };
+            let Some(message) = messages.get(super::links::answer_of(&mark.id)) else { continue };
             tx.execute("INSERT INTO creations(id,chat_id,pinned,hidden,deleted) VALUES(?,?,?,?,?)",
-                params![mark.id,chat,mark.pinned,mark.hidden,mark.deleted])?;
+                params![mark.id,message.chat_id,mark.pinned,mark.hidden,mark.deleted])?;
             for (name,value) in mark.kept { tx.execute("INSERT INTO kept VALUES(?,?,?)", params![mark.id,name,value])?; }
         }
         tx.execute("INSERT INTO settings VALUES(?, 'true')", [key])?;

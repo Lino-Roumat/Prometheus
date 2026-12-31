@@ -21,6 +21,7 @@ test('with Max it answers many times, and gives the best one', async ({ page, op
   await expect(answer(page).getByText('Attempt 8 of 8')).toBeVisible()
   await expect(answer(page).getByRole('group', { name: 'Its thoughts' })).toHaveCount(0)
   await row.click()
+  await answer(page).locator('.step-more').getByRole('button', { name: /^Thought for / }).first().click()
   await expect(answer(page).getByRole('group', { name: 'Its thoughts' })).toContainText('I compared them.')
 })
 
