@@ -63,12 +63,20 @@
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
   const BEGINS = /\b(?:start|play|begin|new (?:game|run)|continue|enter|embark)\b/i
   const NOT_NOW = /\b(?:sound|music|mute|settings?|options|help|how to|credits|load|scores?|pause|sliders?)\b/i
+  /** The words of `to_play` in core/src/eyes/games.rs. */
+  const SURE = [/\bgame ?over\b/i, /\bplay ?again\b|\b(?:new|restart) ?(?:game|run)\b/i, /\b(?:end|your|next|enemy) ?turn\b|'s turn\b/i, /\b(?:draw|discard) ?pile\b/i, /\benem(?:y|ies)/i, /\bhigh ?score\b/i, /\byou (?:win|won|lose|lost|died)\b/i]
+  const MAYBE = [/\bplayers?\b/i, /\bscore\b/i, /\blives\b/i, /\blevel ?up\b/i, /\bdungeon\b/i, /\bdeck\b/i, /\bboss\b/i, /\bmonsters?\b/i, /\b(?:max ?)?hp\b/i, /\bmoves\b/i, /\b(?:victory|defeat)\b/i, /\b(?:wins|draw)!/i, /\bopponent\b/i]
+  /** Cards, noughts and crosses: nothing is drawn, and no key does anything. */
+  function ofButtons(words) {
+    const said = (list) => list.filter((w) => w.test(words)).length
+    return said(SURE) > 0 && said(SURE) + said(MAYBE) > 1 && all('button, [role=button], [onclick], input[type=button]').some(seen)
+  }
   /** Whether the page is a game, as far as that can be said from the outside. A chart is none, and neither is a form. */
   function isGame() {
     const words = document.body?.innerText ?? ''
     const [draws, speaks] = [drawings().some(seen), /\b(?:score|high ?score|game ?over|enem(?:y|ies)|dungeon|player|lives|hp)\b/i.test(words)]
     const keys = __prometheus.keys?.() || [window, document, document.body].some((e) => e?.onkeydown || e?.onkeyup || e?.onkeypress)
-    return window.makeGame !== undefined || __prometheus.games.length > 0 || [draws, speaks, keys].filter(Boolean).length > 1
+    return window.makeGame !== undefined || ofButtons(words) || __prometheus.games.length > 0 || [draws, speaks, keys].filter(Boolean).length > 1
   }
 
   /** Begins a game as somebody would: the buttons that lead into it, a click on it, and the usual keys. */

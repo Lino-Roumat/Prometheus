@@ -15,7 +15,7 @@ mod games;
 mod look;
 mod screen;
 
-pub use games::{has_game, is_game, MadePage};
+pub use games::{has_edit, has_game, is_game, MadePage};
 pub use screen::{Page, Pages, Tried};
 
 use crate::chat::rounds::{Bench, LOOKED};
@@ -60,7 +60,7 @@ impl Job {
         }
         let event = |ask| Event::Made { ask, chat_id: self.chat.clone(), message_id: self.answer.clone(), body, files };
         let made = self.all.made.ask(&self.all.tell, FINDING, event).await.unwrap_or_default();
-        let new: Vec<MadePage> = made.into_iter().filter(|p| games::is_game(&p.html) && (p.lost.is_some() || !eyes.played.contains(&p.html))).take(MOST).collect();
+        let new: Vec<MadePage> = made.into_iter().filter(|p| games::to_play(&p.html) && (p.lost.is_some() || !eyes.played.contains(&p.html))).take(MOST).collect();
         for game in new {
             let said = if game.lost.is_some() { self.not_in(bench, game, draft)? } else { self.play(bench, game, draft).await? };
             if let Some(words) = said {

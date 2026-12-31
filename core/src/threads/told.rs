@@ -114,7 +114,7 @@ fn blocks(answer: &str) -> Vec<(String, String)> {
 pub fn file_in(answer: &str, name: &str) -> Option<String> {
     let ending = name.rsplit_once('.')?.1.trim().to_lowercase();
     let mut all = blocks(answer);
-    all.retain(|(_, words)| !words.contains("<<<<<<< "));
+    all.retain(|(_, words)| !words.contains("<<<<<<< ") && !crate::eyes::has_edit(words));
     let is = |info: &str| {
         let language = info.split([' ', ':']).next().unwrap_or_default();
         language == ending || ENDINGS.iter().any(|(l, ends)| (*l == language || ends.contains(&language)) && ends.contains(&ending.as_str()))

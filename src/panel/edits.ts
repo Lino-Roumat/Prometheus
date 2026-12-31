@@ -9,6 +9,8 @@ export interface Swap {
 const FROM = /^\s*<{4,}\s*(?:SEARCH|FIND|ORIGINAL|OLD)\b/i
 const TO = /^\s*={4,}\s*$/
 const END = /^\s*>{4,}\s*(?:REPLACE|UPDATED|NEW|CHANGED)?\s*$/i
+/** An end that nothing but a change has. */
+const SURE = /^\s*>{4,}\s*(?:REPLACE|UPDATED|NEW|CHANGED)\s*$/i
 /** What may still become the first mark, while it is being written. */
 const BEGINS = /^\s*(?:<{0,3}|<{4,}\s*[a-z]{0,7})$/i
 
@@ -22,22 +24,36 @@ const bare = (lines: string[]) => {
   return /<file[\s>]/i.test(words) ? words : words.replace(/\n[ \t]*<\/file>\s*$/i, '')
 }
 
+/** Qwen4 left out the first mark of ten changes out of twelve. The other two still say what is meant, and a change that
+ *  has no clear place is written again. */
+function noFirstMark(lines: string[]): boolean {
+  const middle = lines.findIndex((l) => TO.test(l))
+  return middle > 0 && !lines.some((l) => /^\s*<{4,}/.test(l)) && lines.slice(middle).some((l) => SURE.test(l))
+}
+
 /** Null for something that is written whole. Empty while that can't be known yet. */
 export function swapsOf(content: string, closed: boolean): Swap[] | null {
   if (!closed && BEGINS.test(content)) return []
   const lines = content.split('\n')
-  if (!lines.some((l) => FROM.test(l))) return null
+  if (!lines.some((l) => FROM.test(l)) && !noFirstMark(lines)) return null
   const out: { find: string[]; put: string[] | null }[] = []
   let into: string[] | null = null
+  /** Lines outside of a change. They are the beginning of the next one when its first mark is missing. */
+  let loose: string[] = []
   for (const line of lines) {
+    const last = out.at(-1)
     if (FROM.test(line)) {
       out.push({ find: [], put: null })
       into = out.at(-1)!.find
-    } else if (TO.test(line) && into && into === out.at(-1)!.find) into = out.at(-1)!.put = []
+      loose = []
+    } else if (TO.test(line) && !into && loose.some((l) => l.trim())) {
+      out.push({ find: loose, put: (into = []) })
+      loose = []
+    } else if (TO.test(line) && into && into === last!.find) into = last!.put = []
     // two changes without a mark between them: nobody knows what goes where
-    else if (TO.test(line) && into && into === out.at(-1)!.put) out.at(-1)!.find = []
-    else if (END.test(line)) into = null
-    else into?.push(line)
+    else if (TO.test(line) && into && into === last!.put) last!.find = []
+    else if (END.test(line)) [into, loose] = [null, []]
+    else (into ?? loose).push(line)
   }
   // without the second mark nobody knows what goes there, and it must not turn into nothing
   return out.map(({ find, put }) => ({ find: put ? bare(find) : '', put: put ? bare(put) : '' }))

@@ -106,6 +106,19 @@ test('a repair after Prometheus tried it goes in on top, and takes nothing away 
   expect(findItems([page('Waves', 1), live], live.id).items[0]).toMatchObject({ versions: [{}, {}], changing: true })
 })
 
+test('changes without their first mark go in with the others, and are not shown as code', () => {
+  const [a, b] = [change(' Waves', ['const speed = 1', 'const speed = 2']), change(' Waves', ['<h1>Waves</h1>', '<h1>Sea</h1>']).replace('<<<<<<< SEARCH\n', '')]
+  for (const body of [`${a}\n\n${b}`, `${b}\n\n${a}`]) {
+    const m = answer(body)
+    const { items: [item], answers } = findItems([page('Waves', 1), m], null)
+    expect(item).toMatchObject({ versions: [{}, {}], missed: false })
+    expect(item!.versions[1]!.content).toMatch(/^<!doctype[^]*<h1>Sea[^]*speed = 2/)
+    expect(answers.get(m.id)).toEqual([{ type: 'card', ref: `${m.id}/0` }])
+  }
+  // one that fits nowhere is heard of
+  expect(items(page('Waves', 1), answer(b.replace('<h1>Waves', '<h1>Lakes')))[0]).toMatchObject({ versions: [{}], missed: true })
+})
+
 test('a change goes to what its words are in, whatever it is called', () => {
   const clock = answer('```html\n<!doctype html><title>Clock</title>\n<p>12:00, the time now</p>\n```')
   for (const name of ['', ' index.html', ' Clock']) expect(items(page('Waves', 1), clock, answer(change(name, ['const speed = 1', 'const speed = 3']))).map((i) => i.versions.length)).toEqual([2, 1])
