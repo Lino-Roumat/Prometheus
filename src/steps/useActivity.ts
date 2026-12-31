@@ -31,7 +31,7 @@ export function useActivity(m: Message, live: boolean, last: boolean, busy: bool
       if (!open && choice === false) setChoice(undefined)
     } else setChoice(!open)
   }
-  // Even the very first thought can be inside an ongoing Max pass.
-  const show = open || (first && workOpen && !!history?.running.length)
+  // A folded thought hides the history, not a simultaneous tool or Max pass.
+  const show = open || (from !== null && workOpen && !!history?.running.length)
   return { from, since, history, open, show, toggle, all, edit: { editing, setEditing }, toggleHistory: () => setAll(!all) }
 }

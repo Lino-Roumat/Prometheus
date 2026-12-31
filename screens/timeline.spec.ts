@@ -4,7 +4,7 @@ import { expect, say, test } from './phones'
 
 // Hold one read at a precise point in the stream so these interactions don't race
 // the simulated model. The real chat opens, navigates and renders the snapshot.
-for (const stage of ['timed', 'legacy', 'quiet'] as const) {
+for (const stage of ['timed', 'legacy', 'quiet', 'concurrent'] as const) {
   test(`the thinking header opens the right activity for a ${stage} history`, async ({ page, open }) => {
     if (process.env.SHOTS) test.slow()
     const address = await open('strata')
@@ -21,6 +21,7 @@ for (const stage of ['timed', 'legacy', 'quiet'] as const) {
     m.state = 'running'
     const step: Step = { id: 'timeline-plan', round: 1, tool: 'plan', state: 'done', bodyAt: m.body.length, thinkingAt: earlier.length, totalMs: 200, shown: { points: [{ text: 'Deal the cards' }, { text: 'Award a win' }] } }
     m.steps = [step, { ...step, id: 'timeline-file', round: 2, tool: 'lookup', shown: { title: 'Read game files', detail: 'game.js' } }]
+    if (stage === 'concurrent') m.steps.push({ ...step, id: 'ongoing', round: 3, tool: 'max', state: 'running', shown: { n: 3, of: 8 } })
     if (stage === 'quiet') {
       m.body = ''
       m.thinking = 'Waiting for the first visible step.'
@@ -39,6 +40,8 @@ for (const stage of ['timed', 'legacy', 'quiet'] as const) {
     const thoughts = article.getByRole('group', { name: 'Its thoughts' })
     await expect(header).toHaveAttribute('aria-expanded', 'false')
     await expect(plan).toHaveCount(0)
+    const parallel = article.getByText('Trying again, attempt 3 of 8', { exact: true })
+    if (stage === 'concurrent') await expect(parallel).toBeVisible()
     await header.press('Enter')
     const timeline = article.locator('.steps')
     if (stage === 'quiet') {
@@ -58,7 +61,7 @@ for (const stage of ['timed', 'legacy', 'quiet'] as const) {
     await expect(current).toHaveAttribute('aria-expanded', 'false')
     await expect(thoughts).toHaveCount(0)
     // Sample both labels in one browser turn, even if they just crossed a second.
-    const sameClock = () => header.evaluate(el => el.textContent === document.getElementById(el.getAttribute('aria-controls')!)?.querySelector('.step[data-now="true"]')?.textContent)
+    const sameClock = () => header.evaluate(el => el.textContent === document.getElementById(el.getAttribute('aria-controls')!)?.querySelector('button.step[data-now="true"]')?.textContent)
     expect(await sameClock()).toBe(true)
     if (process.env.SHOTS && stage === 'timed') {
       for (const colorScheme of ['light', 'dark'] as const) {
@@ -75,7 +78,11 @@ for (const stage of ['timed', 'legacy', 'quiet'] as const) {
     await expect(thoughts).toHaveText('Checking the reward.')
     await expect(article.getByText('Checking the reward.', { exact: true })).toHaveCount(1)
     await header.press('Space')
-    await expect(timeline).toHaveCount(0)
+    if (stage === 'concurrent') {
+      await expect(parallel).toBeVisible()
+      await expect(plan).toHaveCount(0)
+      await expect(thoughts).toHaveCount(0)
+    } else await expect(timeline).toHaveCount(0)
     await header.press('Enter')
     await expect(current).toHaveAttribute('aria-expanded', 'false')
     await expect(plan.getByRole('button', { name: 'Change' })).toBeVisible()

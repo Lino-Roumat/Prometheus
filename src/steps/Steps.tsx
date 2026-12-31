@@ -112,7 +112,7 @@ export function Steps({ id, open, m, live, from, history: { parts, count, runnin
       {compact && count > 0 && <button type="button" className="step" aria-expanded={all} aria-controls={history} onClick={toggle}>
         <Icon name="history" /><span>{t.done(count)}</span><Icon name={all ? 'down' : 'right'} size={16} />
       </button>}
-      <div id={history} hidden={compact && !all}>
+      <div id={history} hidden={from !== null ? !open : compact && !all}>
         <Chosen m={m} without={without} />
         {parts.map((p) => {
           const s = p.steps[0]
