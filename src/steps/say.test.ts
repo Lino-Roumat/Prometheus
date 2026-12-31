@@ -29,6 +29,7 @@ test('the last words stay the answer when Prometheus tries out what was made aft
   const tried = (first: string, then: string, ...rounds: number[]) =>
     told({ body: first + then, steps: rounds.map((round, n) => ({ round, bodyAt: n ? first.length : 7, tool: n ? 'try_page' : 'write_file', shown: n ? { itself: true } : null })) } as unknown as Message)
   expect(tried('I look.\n\nThe game is ready.', '', 1, 2, 2).answer).toBe('The game is ready.')
+  expect(tried('I look.\n\nThe game is ready.', '', 1, 2, 3).answer).toBe('The game is ready.')
   // something was wrong, and it went on
   const t = tried('I look.\n\nThe game is now', '\n\nRepaired.', 1, 2)
   expect([t.answer, t.before.get(1)]).toEqual(['Repaired.', 'The game is now'])

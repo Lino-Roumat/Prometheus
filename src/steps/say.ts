@@ -66,7 +66,7 @@ function leadsToEnd(body: string, steps: Step[], n: number) {
 /** Prometheus did this by itself, when the model thought that it was done. */
 const itself = (s: Step) => (s.shown as { itself?: unknown } | null)?.itself === true
 /** It tried out what was made after the last word, and all was well. So those words are still the last. */
-const afterTheEnd = (body: string, s: Step, last: Step) => itself(s) && s.round === last.round && !body.slice(s.bodyAt).trim()
+const afterTheEnd = (body: string, steps: Step[], n: number) => steps.slice(n).every(itself) && !body.slice(steps[n]!.bodyAt).trim()
 
 function split(body: string, steps: Step[]): Told {
   const before = new Map<number, string>()
@@ -74,7 +74,7 @@ function split(body: string, steps: Step[]): Told {
   const tried: number[] = []
   let from = 0
   steps.forEach((s, n) => {
-    if (!begins(steps, n) || afterTheEnd(body, s, steps.at(-1)!)) return
+    if (!begins(steps, n) || afterTheEnd(body, steps, n)) return
     const words = body.slice(from, s.bodyAt).trim()
     from = Math.max(from, s.bodyAt)
     if (words && words.length <= SHORT && !words.includes('```') && !leadsToEnd(body, steps, n)) before.set(n, words)
