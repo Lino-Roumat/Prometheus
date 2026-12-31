@@ -257,8 +257,10 @@ impl Job {
                     }
                 }
                 // a false alarm makes the builder break what is fine, so what nobody finds in the code stays open
-                if heard && p.why.is_none() && p.saw[*c].is == Is::Broken {
-                    p.saw[*c].is = Is::Unclear;
+                match p.saw[*c].is {
+                    Is::Broken if heard && p.why.is_none() => p.saw[*c].is = Is::Unclear,
+                    Is::Unclear if p.why.is_some() && p.saw[*c].stuck() => p.saw[*c].is = Is::Broken,
+                    _ => {}
                 }
             }
         }

@@ -20,7 +20,7 @@ function Row({ p }: { p: Point }) {
       <button type="button" className="point" aria-expanded={open} onClick={() => setOpen(!open)}>{inside}<Icon name={open ? 'down' : 'right'} size={16} /></button>
       {open && (
         <div className="point-more">
-          {p.saw.map((s, n) => <p key={n}>{s.what && <b>{s.what}. </b>}{s.is === 'unclear' ? null : t.measured(s.before, s.after)}</p>)}
+          {p.saw.map((s, n) => <p key={n}>{s.what && <b>{s.what}. </b>}{s.is === 'unclear' ? null : s.before || s.after ? t.measured(s.before, s.after) : t.stuck}</p>)}
           {p.is === 'unclear' && <p>{t.unclearMore}</p>}
           {p.why && <p>{t.why(p.why)}</p>}
         </div>

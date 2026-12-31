@@ -176,6 +176,25 @@ async fn what_nobody_confirms_is_no_mistake_of_the_page() {
 }
 
 #[tokio::test]
+async fn a_game_that_never_gets_that_far_is_broken() {
+    let p = Play::new().await;
+    let again = "PAGE 3: nobody fills the pile, so no card is dealt\n```js\ncheck({ point: 3, what: 'Again', read: () => hp, act: async () => {}, want: 'falls' })\n```";
+    let id = p.t.ask(None, QWEN, &answer("<canvas></canvas>", "<canvas id=dealt></canvas>")).await;
+    p.plays(&game("stuck", CHECKS, again)).await;
+    p.proves(broke_off("This never came true: () => hand.length")).await;
+    // this one only has a mistake of its own
+    p.proves(broke_off("purse is not defined")).await;
+    p.proves(broke_off("This never came true: () => pile.length")).await;
+    p.plays(&game("dealt", CHECKS, "")).await;
+    let told = p.told();
+    p.proves(proof(true, "30", "24")).await;
+    p.proves(proof(true, "5", "5")).await;
+    let m = p.t.whole(&id).await;
+    assert!(told.contains("The page never got that far. This never came true: () => pile.length") && told.contains("Probably: nobody fills the pile") && !told.contains("4. a purse"), "{told}");
+    assert_eq!(list(&m)[2..], [("cards that hurt", Some("works")), ("a purse that is kept", Some("works"))], "{m}");
+}
+
+#[tokio::test]
 async fn the_best_version_comes_back_and_the_list_stays_true() {
     let p = Play::new().await;
     let page = |name: &str| game(name, CHECKS, "PAGE 3: nothing happens\nPAGE 4: nothing is kept");

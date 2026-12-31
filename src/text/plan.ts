@@ -19,6 +19,7 @@ export const plan = {
   unclearMore: 'Prometheus could not try this by itself. Please have a look yourself.',
   /** What a check measured. */
   measured: (before: string, after: string) => (before === after ? `It stayed at “${before}”.` : `It went from “${before}” to “${after}”.`),
+  stuck: 'It never got that far.',
   why: (why: string) => `Probably because: ${why}`,
   change: 'Change',
   changeHint: 'The new list counts right away. What is added is built with the next check, or with your next message.',

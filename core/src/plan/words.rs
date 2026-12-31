@@ -97,6 +97,9 @@ pub fn before(points: &[Point], begins: bool) -> String {
 fn broken(points: &[Point]) -> String {
     let one = |(n, p): (usize, &Point)| {
         let saw: Vec<String> = p.saw.iter().filter(|s| s.is == Is::Broken).map(|s| {
+            if s.stuck() {
+                return format!("   Tried: {}. The page never got that far. {}", s.what.trim_end_matches('.'), s.note.as_deref().unwrap_or(""));
+            }
             let note = s.note.as_ref().map(|n| format!(" Meanwhile this went wrong: {n}")).unwrap_or_default();
             format!("   Tried: {}. Before: {}. After: {}.{note}", s.what.trim_end_matches('.'), s.before, s.after)
         }).collect();
@@ -152,6 +155,8 @@ mod tests {
         points[1].why = Some("drink() never adds health".into());
         let said = repair("game.html", &points, &[1], "Do it.");
         assert!(said.contains("2. a potion heals\n   Tried: Drinking a potion. Before: 4. After: 4. Meanwhile this went wrong: heal is not defined\n   Probably: drink() never adds health") && said.contains("still worked: point 2") && !said.contains("1. a deck"), "{said}");
+        points[1].saw[0] = Saw { before: String::new(), after: String::new(), note: Some("This never came true: () => hand.length (start)".into()), ..points[1].saw[0].clone() };
+        assert!(repair("game.html", &points, &[], "").contains("Tried: Drinking a potion. The page never got that far. This never came true: () => hand.length"));
         assert!(before(&points, false).contains("Point 2 did not work until now: drink()"));
         assert!(over(&points, true).contains("- a potion heals") && over(&points, true).contains("best version"));
     }
