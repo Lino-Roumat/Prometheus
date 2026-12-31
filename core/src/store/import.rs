@@ -57,7 +57,7 @@ struct Message {
     id: String, chat_id: String, parent_id: Option<String>, role: String, body: String, thinking: String,
     state: String, created_at: i64, model: Option<String>, model_name: Option<String>, place: Option<String>,
     problem: Option<Problem>, usage: Option<Usage>, files: Vec<files::Item>, written_by: Option<String>,
-    thinking_ms: Option<i64>, total_ms: Option<i64>,
+    thinking_ms: Option<i64>, total_ms: Option<i64>, thought_times: Option<Vec<(usize, i64)>>,
 }
 
 fn check(id: &str) -> Result<()> {
@@ -80,10 +80,10 @@ impl History {
             seen.insert(&m.id);
             let state = match m.state.as_str() { "running" | "waiting" => "interrupted", s => s };
             db.execute("INSERT INTO messages(id,chat_id,parent_id,role,body,thinking,state,created_at,model,model_name,place,
-                problem,usage,written_by,thinking_ms,total_ms,learned) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)",
+                problem,usage,written_by,thinking_ms,total_ms,thought_times,learned) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)",
                 params![m.id,c.id,m.parent_id,m.role,m.body,m.thinking,state,m.created_at,m.model,m.model_name,m.place,
                 m.problem.as_ref().map(serde_json::to_string).transpose()?, m.usage.as_ref().map(serde_json::to_string).transpose()?,
-                m.written_by,m.thinking_ms,m.total_ms])?;
+                m.written_by,m.thinking_ms,m.total_ms,m.thought_times.as_ref().map(serde_json::to_string).transpose()?])?;
             search::insert_message(db, &m.id)?;
             for (position, file) in m.files.iter().enumerate() {
                 db.execute("INSERT INTO message_files VALUES (?,?,?)", params![m.id,file.id,position as i64])?;

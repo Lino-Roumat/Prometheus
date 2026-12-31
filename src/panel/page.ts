@@ -47,9 +47,12 @@ export const writtenPage = (items: Item[], item: Item, version: number) =>
  *  `pictures` of it are wanted. */
 export interface Tried { beside: boolean; nothing: boolean; pictures: boolean }
 
+// Escape in a sandboxed page never reaches the window that holds it.
+const escapeKey = 'addEventListener("keydown",e=>{if(e.isTrusted&&e.key==="Escape")parent.postMessage({creation:{escape:true}},"*")},true)'
+
 /** With what was done in it last time. */
 export const withKept = ({ marks, html }: Omit<Page, 'lines'>, kept: Record<string, string>, how?: Tried) =>
-  `${marks}<script>__prometheus.begin(${JSON.stringify(kept).replace(/</g, '\\u003c')}${how ? `, ${JSON.stringify(how)}` : ''})</script>${html}`
+  `${marks}<script>__prometheus.begin(${JSON.stringify(kept).replace(/</g, '\\u003c')}${how ? `, ${JSON.stringify(how)}` : ''});${how ? '' : escapeKey}</script>${html}`
 
 /** A page written as several files is put back together, because the preview cannot fetch the others. */
 function oneFile(items: Item[], item: Item, version: number): string {
