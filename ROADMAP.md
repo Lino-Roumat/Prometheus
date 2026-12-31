@@ -62,8 +62,8 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 ### 5. Game building blocks
 - **Goal:** good dungeon crawlers, card games, RPGs and rogue-lites.
 - **How:** small, tested pieces that a model picks and combines, instead of one template: turns, random maps, fights, items, decks, talking, quests, progress between runs, saving.
-- **The kit stays, as pieces.** Its pictures, sounds and saving become pieces like the others. Older games and "Make a game" still run on its engine.
-- **Done when:** the four test games can be played from start to end, and still work after one change.
+- **The old kit goes completely** (decided by Lino, 2026-12-31). First its useful parts, such as pictures, sounds and saving, become pieces like the others. Then its engine, the "Make a game" button and the way out for small models are removed.
+- **Done when:** the four test games can be played from start to end, and still work after one change. Nothing of the old kit is left.
 
 ### 6. Good looks, and online help
 - **Goal:** each game or app has a style of its own, and a hard job can go to an online model. Sprites go through the loop too.
@@ -95,7 +95,7 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 | --- | --- |
 | **Perfect** | Chat, coding agent, preview with versions and pointing, sprite and sound makers, local models |
 | **Keep as it is** | Online models, projects, Crafts, GitHub, web search, files, search, memory, backups, updates, everything for safety |
-| **Replace** | The game kit with three kinds. Games made with it keep working |
+| **Replace** | The game kit with three kinds, by the pieces of step 5. After that it is removed, with the "Make a game" button |
 | **Hide** | Skills page, Office and PDF skills, quizzes, the AI managing Prometheus, conversations that message each other |
 | **Pause** | Phone app (it keeps working), connectors |
 
