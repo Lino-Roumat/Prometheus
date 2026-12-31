@@ -247,21 +247,20 @@ impl Job {
             }
             let heard = !again.is_empty() || !words::faults_in(&said).is_empty();
             for (n, c, _) in &odd {
-                let Some(at) = again.iter().position(|(p, _)| p == n) else {
-                    // a false alarm makes the builder break what is fine, so what nobody confirms stays open
-                    if heard && points[*n].why.is_none() {
-                        points[*n].saw[*c].is = Is::Unclear;
+                let p = &mut points[*n];
+                if let Some(at) = again.iter().position(|(p, _)| p == n) {
+                    let code = again.remove(at).1;
+                    let Some(came) = tries::twice(pages, tell, made, &code).await else { return Ok(false) };
+                    // one that breaks off says less than what was measured and found in the code
+                    if !came.broke || p.why.is_none() || p.saw[*c].is != Is::Broken {
+                        p.saw[*c] = came.saw;
+                        p.checks[*c] = code;
                     }
-                    continue;
-                };
-                let code = again.remove(at).1;
-                let Some(came) = tries::twice(pages, tell, made, &code).await else { return Ok(false) };
-                // one that breaks off says less than what was measured and found in the code
-                if came.broke && points[*n].why.is_some() && points[*n].saw[*c].is == Is::Broken {
-                    continue;
                 }
-                points[*n].saw[*c] = came.saw;
-                points[*n].checks[*c] = code;
+                // a false alarm makes the builder break what is fine, so what nobody finds in the code stays open
+                if heard && p.why.is_none() && p.saw[*c].is == Is::Broken {
+                    p.saw[*c].is = Is::Unclear;
+                }
             }
         }
         for p in points.iter_mut() {
