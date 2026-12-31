@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from 'react'
 import { Chosen, startsSkill, WithoutIt, type Without } from '../skills/Used'
 import { text } from '../text'
+import { onPhone } from '../phone/on'
 import type { Message, Step } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
 import { iconOf, value } from './field'
@@ -15,13 +16,73 @@ import './steps.css'
 
 const t = text.steps
 
-function Row({ icon, now = false, words, more, side }: { icon: IconName; now?: boolean; words: ReactNode; more: ReactNode; side?: ReactNode }) {
+type OpenMenu = (owner: HTMLButtonElement) => void
+
+/** Use the existing question disclosure for earlier answer actions: right-click,
+ * keyboard context menu, or a stationary touch hold. A normal click still unfolds it. */
+function useEarlierMenu(menu: OpenMenu | undefined, toggle: () => void): ButtonHTMLAttributes<HTMLButtonElement> {
+  const wait = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const began = useRef({ x: 0, y: 0 })
+  const held = useRef(false)
+  const cancel = () => {
+    if (wait.current !== null) clearTimeout(wait.current)
+    wait.current = null
+  }
+  useEffect(() => cancel, [])
+  if (!menu) return { onClick: toggle }
+  const hint = onPhone ? text.chat.earlierActionsTouch : text.chat.earlierActionsKeys
+  const open = (owner: HTMLButtonElement) => {
+    cancel()
+    if (!held.current) {
+      held.current = true
+      menu(owner)
+    }
+  }
+  return {
+    title: hint, 'aria-description': hint, 'aria-keyshortcuts': 'Shift+F10',
+    onContextMenu: e => {
+      e.preventDefault()
+      e.stopPropagation()
+      open(e.currentTarget)
+    },
+    onKeyDown: e => {
+      if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return
+      e.preventDefault()
+      e.stopPropagation()
+      cancel()
+      menu(e.currentTarget)
+    },
+    onPointerDown: e => {
+      cancel()
+      held.current = false
+      if (e.pointerType !== 'touch' || !e.isPrimary) return
+      const owner = e.currentTarget
+      began.current = { x: e.clientX, y: e.clientY }
+      wait.current = setTimeout(() => open(owner), 550)
+    },
+    onPointerMove: e => {
+      if (Math.hypot(e.clientX - began.current.x, e.clientY - began.current.y) > 10) cancel()
+    },
+    onPointerCancel: cancel,
+    onPointerLeave: cancel,
+    onPointerUp: cancel,
+    onClick: e => {
+      if (held.current && e.detail !== 0) {
+        e.preventDefault()
+        e.stopPropagation()
+      } else toggle()
+    },
+  }
+}
+
+function Row({ icon, now = false, words, more, side, menu }: { icon: IconName; now?: boolean; words: ReactNode; more: ReactNode; side?: ReactNode; menu?: OpenMenu }) {
   const [open, setOpen] = useState(false)
+  const button = useEarlierMenu(menu, () => setOpen(!open))
   const inside = <><Icon name={icon} /><span>{words}</span></>
   if (!more) return <div className="step" data-now={now}>{inside}{side}</div>
   return (
     <>
-      <button type="button" className="step" data-now={now} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="step" data-now={now} aria-expanded={open} {...button}>
         {inside}
         <Icon name={open ? 'down' : 'right'} size={16} />
       </button>
@@ -31,7 +92,7 @@ function Row({ icon, now = false, words, more, side }: { icon: IconName; now?: b
   )
 }
 
-function Group({ steps, wrote, side, details }: { steps: Step[]; wrote?: Thought[]; side?: ReactNode; details?: ReactNode }) {
+function Group({ steps, wrote, side, menu }: { steps: Step[]; wrote?: Thought[]; side?: ReactNode; menu?: OpenMenu }) {
   const s = steps.at(-1)!
   const kind = kindOf(s)
   // what did not work says so in front already
@@ -40,9 +101,9 @@ function Group({ steps, wrote, side, details }: { steps: Step[]; wrote?: Thought
   const words = s.state === 'running' ? doing : s.state === 'stopped' ? `${doing}, ${t.stopped}` : steps.length > 1 ? kind.together!(steps) : kind.line(s)
   const inside = steps.length > 1 ? steps.map((one) => <Group key={one.id} steps={[one]} />) : kind.more?.(s)
   const card = s.tool === ASK ? askedIn(s) : null
-  const more = card?.answers.length ? <><Answered {...card} />{details}</> : wrote ? <>{inside}<Past list={wrote} /></> : inside
+  const more = card?.answers.length ? <Answered {...card} /> : wrote ? <>{inside}<Past list={wrote} /></> : inside
   const reused = steps.filter((one) => value(one, 'reused') === true).length
-  return <Row icon={icon} now={!ended(s)} words={reused ? <>{words} · {t.reused(reused)}</> : words} more={more} side={side} />
+  return <Row icon={icon} now={!ended(s)} words={reused ? <>{words} · {t.reused(reused)}</> : words} more={more} side={side} menu={menu} />
 }
 
 /** What the model thought. While it thinks, the newest words stay in view, until the person scrolls up to read. */
@@ -101,11 +162,11 @@ interface Work {
 type Rows = Pick<Work, 'm' | 'live' | 'edit' | 'without'> & {
   parts: Work['history']['parts']
   question?: string
-  details?: ReactNode
+  questionMenu?: OpenMenu
 }
 
 /** Render a segment with the offsets, skills, plans and actions of its own saved answer. */
-export function StepRows({ m, live, edit, without, parts, question, details }: Rows) {
+export function StepRows({ m, live, edit, without, parts, question, questionMenu }: Rows) {
   const planId = planOf(m)?.id
   const side = (s: Step) => {
     const skill = startsSkill(m, s)
@@ -121,7 +182,7 @@ export function StepRows({ m, live, edit, without, parts, question, details }: R
         {p.said && <p className="said">{p.said}</p>}
         {p.steps.some((s) => value(s, 'copied')) && <Row icon="history" words={text.agent.steps.copied} more={null} />}
         {s && (points.length ? <Plan step={s} points={points} live={live} edit={s.id === planId ? edit : null} />
-          : <Group steps={p.steps} wrote={p.wrote} side={side(s)} details={s.id === question ? details : undefined} />)}
+          : <Group steps={p.steps} wrote={p.wrote} side={side(s)} menu={s.id === question ? questionMenu : undefined} />)}
       </div>
     })}
   </>

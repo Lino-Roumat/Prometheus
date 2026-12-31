@@ -35,13 +35,13 @@ export function useAnswerActions(m: Message, busy: boolean) {
   const contextMenu = (e: MouseEvent<HTMLElement>) => {
     if (!(e.target as Element).closest('dialog')) menu.open(e)
   }
-  const items = (live: boolean, disclosure?: { open: boolean; toggle: () => void }) => menu.render(<>
+  const items = (live: boolean, disclosure?: { open: boolean; toggle: () => void }, title?: string) => menu.render(<>
     <button className="item" onClick={() => void navigator.clipboard.writeText(window.getSelection()?.toString() || withSources(answer, sources))} disabled={!answer && menu.shown && !window.getSelection()?.toString()}>{text.copy}</button>
     {disclosure && <button className="item" onClick={disclosure.toggle}>{disclosure.open ? t.hideSteps : t.showSteps}</button>}
     {!live && <button className="item" disabled={busy} onClick={redo}>{t.again}</button>}
     {!live && <button className="item" onClick={() => void branch(m.id)}>{text.threads.branchHere}</button>}
-  </>)
-  return { m, busy, going, redo, alias, answer, sources, without, contextMenu, items }
+  </>, title)
+  return { m, busy, going, redo, alias, answer, sources, without, contextMenu, openMenu: menu.openAt, items }
 }
 
 export type AnswerActions = ReturnType<typeof useAnswerActions>

@@ -128,18 +128,18 @@ function EarlierModel({ m, alias, current }: { m: Message; alias: string | null 
 function EarlierSteps({ part, history, busy, current }: { part: EarlierPart; history: ReturnType<typeof historyOf>; busy: boolean; current: Message }) {
   const actions = useAnswerActions(part.m, busy)
   return <div onContextMenu={actions.contextMenu}>
-    {actions.items(false)}
+    {actions.items(false, undefined, t.earlierActions)}
     {actions.going.dialog}
     <EarlierModel m={part.m} alias={actions.alias} current={current} />
     <StepRows m={part.m} live={false} edit={null} without={actions.without} parts={history.parts}
-      question={part.question} details={<AnswerFooter {...actions} />} />
+      question={part.question} questionMenu={actions.openMenu} />
   </div>
 }
 
 function EarlierContent({ m, busy, current }: { m: Message; busy: boolean; current: Message }) {
   const actions = useAnswerActions(m, busy)
   return <div className="earlier-record" data-message={m.id} onContextMenu={actions.contextMenu}>
-    {actions.items(false)}
+    {actions.items(false, undefined, t.earlierActions)}
     <EarlierModel m={m} alias={actions.alias} current={current} />
     <AnswerContent actions={actions} live={false} last={false} moves={false} introInHistory={told(m).intro !== undefined} />
   </div>

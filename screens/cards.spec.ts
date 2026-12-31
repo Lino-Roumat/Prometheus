@@ -74,7 +74,7 @@ test('it asks one question at a time, and goes on in the same visible answer', a
   await expect(page.locator('.question')).toHaveCount(1)
   await expect(said(page).locator('dt')).toHaveText(['Who is coming along?', 'What should the trip be about?', 'How full should the days be?'])
   await expect(said(page).locator('dd')).toHaveText(['Two of us', 'Nature and walking, old boats', 'Left to Prometheus'])
-  if (process.env.SHOTS) await turn.screenshot({ path: `${process.env.SHOTS}/question-continuation-finished.png` })
+  if (process.env.SHOTS) await turn.screenshot({ path: `${process.env.SHOTS}/question-history-clean-finished.png` })
   await questions.click()
   await expect(said(page)).toHaveCount(0)
   await page.reload()
@@ -143,6 +143,7 @@ test('a quiz says at once what was right, and how it went at the end', async ({ 
 })
 
 onPhones('questions and quizzes on the phone, in step with the PC', async ({ page: pc, add }) => {
+  onPhones.slow()
   const { phone } = await add('strata')
   await say(phone, TRIP)
   await see(card(phone)).toBeVisible()
@@ -165,7 +166,24 @@ onPhones('questions and quizzes on the phone, in step with the PC', async ({ pag
     await see(said(screen)).toHaveCount(0)
     await first.getByRole('button', { name: 'Asked you 3 questions' }).click()
     await see(said(screen).locator('dd')).toHaveText(['Two of us', 'Left to Prometheus', 'Calm'])
+    await see(first.locator('.under')).toHaveCount(1)
+    await see(first.locator('.steps .under, .steps .speed')).toHaveCount(0)
   }
+
+  // The old answer has no footer on a phone either; the existing question
+  // button still opens its actions by holding it, without toggling the answers.
+  const row = phone.getByRole('button', { name: 'Asked you 3 questions' })
+  await row.scrollIntoViewIfNeeded()
+  const bounds = (await row.boundingBox())!
+  const finger = await phone.context().newCDPSession(phone)
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }] })
+  const earlier = phone.getByRole('dialog', { name: 'Earlier answer actions' })
+  await see(earlier).toBeVisible()
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await see(earlier.getByRole('button', { name: 'Branch from here' })).toBeVisible()
+  await earlier.getByRole('button', { name: 'Close' }).tap()
+  await see(said(phone)).toBeVisible()
+  await finger.detach()
 
   await back(phone)
   await menu(phone, 'New chat')

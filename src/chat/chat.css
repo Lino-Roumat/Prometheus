@@ -20,7 +20,7 @@
 .question-actions { display: flex; }
 @media (hover: hover) {
   .under { opacity: 0; }
-  :is(.answer, .question):hover > .under, .step-more:hover > .under, .under:has(:focus-visible), .under:has(.usage-card) { opacity: 1; }
+  :is(.answer, .question):hover > .under, .under:has(:focus-visible), .under:has(.usage-card) { opacity: 1; }
 }
 .answer .under > small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .speed { color: var(--mu); flex: none; }

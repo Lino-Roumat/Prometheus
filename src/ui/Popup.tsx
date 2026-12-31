@@ -6,7 +6,7 @@ import { attempt, notify } from '../store'
 import { text } from '../text'
 import { Sheet } from './parts'
 
-type Point = { x: number; y: number; owner: HTMLElement; link?: string }
+type Point = { x: number; y: number; owner: HTMLElement; link?: string; focus?: boolean }
 
 // The browser's top layer keeps the menu above later rows and outside scrolling containers.
 function Popup({ point, close, children }: { point: Point; close: () => void; children: ReactNode }) {
@@ -16,6 +16,7 @@ function Popup({ point, close, children }: { point: Point; close: () => void; ch
     node.showPopover()
     node.style.left = Math.max(6, Math.min(point.x, innerWidth - node.offsetWidth - 6)) + 'px'
     node.style.top = Math.max(6, Math.min(point.y, innerHeight - node.offsetHeight - 6)) + 'px'
+    if (point.focus) node.querySelector<HTMLElement>('button:enabled')?.focus({ preventScroll: true })
     const down = (e: Event) => {
       if (!node.contains(e.target as Node)) close()
     }
@@ -86,11 +87,16 @@ export function usePopup() {
     const r = owner.getBoundingClientRect()
     setPoint(e.type === 'click' ? { owner, x: r.right - 192, y: r.bottom + 2 } : { owner, x: e.clientX, y: e.clientY, link: linkAt(at) })
   }
+  /** A keyboard or touch gesture on an existing button opens the same menu, without a new row of buttons. */
+  const openAt = (owner: HTMLElement) => {
+    const r = owner.getBoundingClientRect()
+    setPoint({ owner, x: r.left, y: r.bottom + 2, focus: true })
+  }
   const close = () => setPoint(null)
   const render = (items: ReactNode, title = '', about?: string) => point && (onPhone
     ? <Sheet title={title} about={about} onClose={close}><div onClick={close}>{items}</div></Sheet>
     : <Popup point={point} close={close}>{point.link && <LinkItems url={point.link} />}{items}</Popup>)
-  return { open, render, shown: !!point }
+  return { open, openAt, render, shown: !!point }
 }
 
 /** Everywhere else: links and selected words. The rest of the browser's menu, such as Reload, has no place in an app. */
