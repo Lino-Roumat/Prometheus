@@ -1,6 +1,7 @@
 //! The skills that questions of a chat were asked with, as the model reads them.
 
 use super::command::{files_for, rest, told};
+use super::games;
 use super::tongue::Here;
 use super::tool::left_out;
 use crate::models::{Model, Place};
@@ -16,8 +17,12 @@ const WANTED: &str = "Here is what I want:\n";
 
 /// A chat that was told how to make a game, by the person or because the model looked it up.
 pub fn makes_a_game(history: &[Message]) -> bool {
-    const NAME: &str = "make-a-game";
-    history.iter().any(|m| m.skill.as_ref().is_some_and(|s| s.name == NAME) || m.steps.iter().any(|s| s.tool == super::USE && s.shown["skill"] == NAME))
+    history.iter().any(|m| m.skill.as_ref().is_some_and(|s| s.name == games::NAME) || m.steps.iter().any(|s| s.tool == super::USE && s.shown["skill"] == games::NAME))
+}
+
+/// It was told how the kit for games is used, so it needs no other way to pictures and sounds.
+pub fn knows_the_kit(history: &[Message]) -> bool {
+    makes_a_game(history) && !history.iter().any(|m| m.skill.as_ref().is_some_and(|s| s.name == games::NAME && !games::has_kit(&s.words)))
 }
 
 #[derive(Default)]

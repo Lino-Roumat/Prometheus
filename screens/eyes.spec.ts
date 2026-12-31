@@ -101,6 +101,21 @@ test('a game made in a chat is played, and what is wrong with it is repaired bef
 })
 })
 
+test('a game that begins right behind a sentence is there and played, and a change goes into it', async ({ page, open }) => {
+  test.slow()
+  await open('strata')
+  await ask(page, `Write this: It works in one file: \`\`\`html\n${dungeon('#ffe066')}\n\`\`\``)
+  await unfold(page)
+  await expect(steps(page)).toContainText('Played Dungeon, all fine')
+  await expect(answer(page)).toContainText('It works in one file:')
+  await expect(answer(page)).not.toContainText('getContext')
+  const panel = page.getByRole('complementary', { name: 'Side panel' })
+  await expect(panel.frameLocator('iframe').getByRole('button', { name: 'Enter the dungeon' })).toBeVisible()
+  await ask(page, 'Write this: The line is green now.\n\n```html\n<<<<<<< SEARCH\n#hud { color: #ffe066; padding: 8px; }\n=======\n#hud { color: #8ce99a; padding: 8px; }\n>>>>>>> REPLACE\n```')
+  await expect(panel).toContainText('2 of 2', { timeout: 60_000 })
+  await expect(panel.frameLocator('iframe').locator('#hud')).toHaveCSS('color', 'rgb(140, 233, 154)')
+})
+
 test('a model that can judge pictures looks at a game that runs well, and a plain page is left alone', async ({ page, open }) => {
   test.slow()
   await open('strata')

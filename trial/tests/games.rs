@@ -90,6 +90,40 @@ async fn plain_words_for_a_game_bring_the_kit() {
     assert_eq!(t.chat(&chat).await["messages"][0]["skill"], Value::Null);
 }
 
+/// The kit knows only running, jumping and boxes. With it, a rogue-lite came back without attacks and upgrades.
+#[tokio::test]
+async fn a_larger_game_is_written_without_the_kit_and_without_other_chats() {
+    let t = Trial::new(&["strata"]).await;
+    let page = "```html\n<canvas id=c></canvas><script>const pen = c.getContext('2d'); let score = 0; addEventListener('keydown', go)</script>\n```";
+    let text = format!("Make me an action rogue-lite in the browser. It needs:\n1. three upgrades after each room\n\nWrite this: {page}");
+    let chat = t.ask(None, QWEN, &text).await;
+    t.done(&chat).await;
+    let asked = |words: &str| t.world.state.questions("strata").into_iter().rfind(|q| q["messages"].as_array().unwrap().last().unwrap()["content"].to_string().contains(words)).unwrap();
+    let first = asked("three upgrades");
+    let words = first["messages"].to_string();
+    assert!(words.contains("You write all of the code.") && !words.contains("game-kit.js") && !words.contains("starters/"), "{words}");
+    // one looked for the game in the other chats, and took another one for its own
+    assert!(!first["tools"].to_string().contains("_prometheus") && !first["tools"].to_string().contains("make-a-game"), "{}", first["tools"]);
+    t.ask(Some(&chat), QWEN, "Can the enemies look like skeletons?").await;
+    t.done(&chat).await;
+    let change = asked("look like skeletons");
+    assert!(!change["tools"].to_string().contains("_prometheus"), "{}", change["tools"]);
+    // without the kit it hears of the ready pictures
+    assert!(change["messages"].to_string().contains("pen.drawImage(sprite("), "{change}");
+
+    // with the skill turned off as well
+    let skill = t.call("skills", json!({})).await.as_array().unwrap().iter().find(|s| s["name"] == "make-a-game").unwrap()["id"].clone();
+    t.call("change_skill", json!({ "id": skill, "on": false })).await;
+    let chat = t.ask(None, QWEN, "Make me a card game with thorns").await;
+    t.done(&chat).await;
+    let off = asked("with thorns");
+    assert!(!off.to_string().contains("You write all of the code.") && !off["tools"].to_string().contains("_prometheus"), "{off}");
+    // other questions keep them
+    let chat = t.ask(None, QWEN, "Which chats do I have?").await;
+    t.done(&chat).await;
+    assert!(asked("Which chats do I have?")["tools"].to_string().contains("_prometheus"));
+}
+
 #[tokio::test]
 async fn a_game_can_be_begun_before_there_is_a_model() {
     let t = Trial::new(&[]).await;

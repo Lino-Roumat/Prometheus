@@ -80,7 +80,29 @@ function moved(put: string, from: string, to: string): string {
   return put.split('\n').map((l) => (!l.trim() ? l : l.startsWith(from) ? to + l.slice(from.length) : l)).join('\n')
 }
 
+/** Cut here, a word or a number would come apart: "cost = 10" is not in "cost = 100" or "cost = 10.5", and "width: 9" is
+ *  not in "max-width: 9". */
+const inTwo = (left: string, right: string) =>
+  (/[\p{L}\p{N}_$]$/u.test(left) && /^[\p{L}\p{N}_$]/u.test(right)) || (/[\p{L}\p{N}_]-$/u.test(left) && /^\p{L}/u.test(right)) || (/\d\.$/.test(left) && /^\d/.test(right)) || (/\d$/.test(left) && /^\.\d/.test(right))
+
+/** Every place of these words in a line, or in several. */
+function inside(content: string, words: string): number[] {
+  const out: number[] = []
+  for (let at = content.indexOf(words); at >= 0; at = content.indexOf(words, at + 1)) {
+    const end = at + words.length
+    if (!inTwo(content.slice(Math.max(0, at - 3), at), words) && !inTwo(words, content.slice(end, end + 3))) out.push(at)
+  }
+  return out
+}
+
+/** Files from Windows end their lines in another way than models do. Theirs stays. */
 function swap(content: string, { find, put }: Swap): string | null {
+  if (!content.includes('\r\n') || /(?:^|[^\r])\n/.test(content)) return putIn(content, find, put)
+  const plain = (words: string) => words.replace(/\r\n/g, '\n')
+  return putIn(plain(content), plain(find), plain(put))?.replace(/\n/g, '\r\n') ?? null
+}
+
+function putIn(content: string, find: string, put: string): string | null {
   if (!find.trim() || (FRAGMENT.test(put) && !FRAGMENT.test(find))) return null
   const all = filled(content)
   const some = filled(find)
@@ -99,8 +121,8 @@ function swap(content: string, { find, put }: Swap): string | null {
   }
   if (there.length) return null
   // a part of a line
-  const at = content.indexOf(find.trim())
-  if (at >= 0 && content.indexOf(find.trim(), at + 1) < 0) return content.slice(0, at) + put.trim() + content.slice(at + find.trim().length)
+  const [at, more] = inside(content, find.trim())
+  if (at !== undefined && more === undefined) return content.slice(0, at) + put.trim() + content.slice(at + find.trim().length)
   // models sometimes repeat a change they made before
   return places(all, filled(put)).length === 1 ? content : null
 }

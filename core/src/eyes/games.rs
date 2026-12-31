@@ -28,7 +28,21 @@ pub fn has_edit(words: &str) -> bool {
 
 /// It holds a page, or a change to something.
 pub fn has_page(answer: &str) -> bool {
-    has_edit(answer) || answer.lines().filter_map(|l| l.trim_start().strip_prefix("```")).any(|l| PAGES.iter().any(|p| l.to_lowercase().starts_with(p)))
+    has_edit(answer) || has_block(answer, &PAGES)
+}
+
+/// It holds a code block in one of these languages. Some models begin it right behind a sentence, see `src/panel/find.ts`.
+pub fn has_block(answer: &str, languages: &[&str]) -> bool {
+    let mut lines = answer.lines().peekable();
+    while let Some(line) = lines.next() {
+        let Some((words, block)) = line.rsplit_once("```") else { continue };
+        let named = languages.iter().any(|p| block.trim_start().get(..p.len()).is_some_and(|b| b.eq_ignore_ascii_case(p)));
+        // behind a sentence it can also be words about a page
+        if named && (words.trim_matches([' ', '`']).is_empty() || lines.peek().is_some_and(|next| next.trim_start().starts_with('<'))) {
+            return true;
+        }
+    }
+    false
 }
 
 /// A chat with a game in its words, however it was made.
@@ -144,6 +158,8 @@ mod tests {
     fn an_answer_without_a_page_asks_nobody() {
         assert!(has_page("Here:\n```html game.html\n<p>") && has_page("```html\n<<<<<<< SEARCH\na\n=======\nb"));
         assert!(has_page("```js\na\n=======\nb\n>>>>>>> REPLACE\n```"));
+        // Qwen4 began a whole app right behind its sentence
+        assert!(has_page("All in one file: ```html\n<!doctype html>\n<p>"));
         assert!(!has_page("Use ```html in your text.\n```python\nprint(1)\n```"));
     }
 }

@@ -20,6 +20,21 @@ test('a part of a line', () => {
   expect(after(PAGE, one('color: red', 'color: blue'))).toBe(PAGE.replace('red', 'blue'))
 })
 
+test('a part of a line never lies inside of a longer word or number', () => {
+  for (const [there, find] of [['let cost = 100;', 'cost = 10'], ['let maxhp = 10;', 'hp = 10'], ['let x = 1.5', 'x = 1'], ['let x = 21.5', '5'], ['p { max-width: 9px }', 'width: 9px'], ['let größe = 1', 'e = 1']] as const)
+    expect(after(there, one(find, 'new')), there).toBeNull()
+  // the longer one is no second place
+  expect(after('let cost = 100; let b = cost = 10;', one('cost = 10', 'cost = 25'))).toBe('let cost = 100; let b = cost = 25;')
+  expect(after('hero.hp = 10; go()', one('hp = 10', 'hp = 20'))).toBe('hero.hp = 20; go()')
+  expect(after('f(a-1)', one('a-1', 'a+1'))).toBe('f(a+1)')
+})
+
+test('lines of a file from Windows keep their ends', () => {
+  expect(after('a\r\nb\r\nc', one('b', 'x\ny'))).toBe('a\r\nx\r\ny\r\nc')
+  expect(after('a\r\nlet b = 1\r\nc', one('b = 1', 'b = 2'))).toBe('a\r\nlet b = 2\r\nc')
+  expect(after('a\nb\r\nc', one('a', 'x'))).toBe('x\nb\r\nc')
+})
+
 test('nothing is guessed', () => {
   expect(after(PAGE, one('  <p>Three</p>', '  <p>3</p>'))).toBeNull()
   expect(after('a\nb\na', one('a', 'c'))).toBeNull()

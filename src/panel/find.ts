@@ -110,7 +110,7 @@ function toPiece(info: string, above: string, content: string, closed: boolean, 
   // a few tags shown as an example are not a page
   const page = /<!doctype html|<html[\s>]|<body[\s>]|<svg[\s>]/i.test(content)
   const enough = file
-    ? !closed || lines > 1
+    ? !closed || lines > 1 || (kind === 'web' && page)
     : kind === 'diagram' ? !closed || lines > 1
     : kind === 'web' ? component ? lines >= 8 : page || (lines >= LONG && /<(?:script|style)[\s>]/i.test(content))
     : kind === 'document' ? lines >= 8
@@ -121,6 +121,10 @@ function toPiece(info: string, above: string, content: string, closed: boolean, 
 }
 
 const OPENS = /^ {0,3}(`{3,}|~{3,})[ \t]*([^`\n]*)$/
+/** Qwen4 began a whole app right behind its sentence: "All in one file: ```html". Nobody saw the app. */
+const BEHIND = /^(.*[^\s`].*?)(`{3,})((?:html?|svg|jsx|tsx|mermaid)\b[^`\n]*)$/i
+/** The end of a page with the mark right behind it. */
+const ENDS = /^(.*<\/(?:html|body|svg|script|style)>[ \t]*)(`{3,})$/i
 
 /** Cuts an answer into words and pieces, in order. */
 export function findPieces(text: string): Part[] {
@@ -129,7 +133,9 @@ export function findPieces(text: string): Part[] {
   let plain = ''
   let at = 0
   for (let i = 0; i < lines.length; i++) {
-    const open = OPENS.exec(lines[i]!.trimEnd())
+    const line = lines[i]!.trimEnd()
+    const behind = OPENS.test(line) ? null : BEHIND.exec(line)
+    const open = behind ? behind.slice(1) : OPENS.exec(line)
     if (!open) {
       plain += lines[i]
       at += lines[i]!.length
@@ -141,18 +147,38 @@ export function findPieces(text: string): Part[] {
     const nests = /^(?:md|markdown)\b/i.test(info)
     let inner = false
     let end = i + 1
+    /** What stands before the last mark on its own line. */
+    let last = ''
+    let other = false
     for (; end < lines.length; end++) {
-      const mark = OPENS.exec(lines[end]!.trimEnd())
+      const now = lines[end]!.trimEnd()
+      const mark = OPENS.exec(now)
+      const tail = mark ? null : ENDS.exec(now)
+      if (tail && !nests && tail[2]!.length >= fence.length && fence[0] === '`') {
+        last = tail[1]!
+        break
+      }
       if (!mark || mark[1]![0] !== fence[0] || mark[1]!.length < fence.length) continue
+      // the page begins here, so those were words about it
+      if (behind && mark[2]!.trim()) {
+        other = true
+        break
+      }
       if (mark[2]!.trim()) inner = nests
       else if (inner) inner = false
       else break
     }
     const closed = end < lines.length
-    const content = lines.slice(i + 1, end).join('').replace(/\n$/, '')
-    const piece = toPiece(info, plain, content, closed, at)
+    const content = (lines.slice(i + 1, end).join('') + last).replace(/\n$/, '')
+    const before = behind?.[1] ?? ''
+    const piece = other ? null : toPiece(info, plain + before, content, closed, at + before.length)
+    if (behind && !piece) {
+      plain += lines[i]
+      at += lines[i]!.length
+      continue
+    }
     if (piece) {
-      if (plain.trim()) out.push({ type: 'text', text: plain })
+      if ((plain + before).trim()) out.push({ type: 'text', text: plain + before })
       plain = ''
       out.push(piece)
     } else plain += lines.slice(i, end + 1).join('')

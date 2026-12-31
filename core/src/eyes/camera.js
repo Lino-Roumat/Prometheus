@@ -82,6 +82,17 @@
   /** A copy of the page that needs nothing from outside of it. */
   async function copy() {
     const page = document.documentElement.cloneNode(true)
+    // in the picture every movement would begin again, so a message that came in a while ago would not be there yet
+    const [here, there] = [all('*', document.documentElement), all('*', page)]
+    for (const { effect } of document.getAnimations()) {
+      const to = effect?.pseudoElement ? null : there[here.indexOf(effect?.target)]
+      if (!to?.style) continue
+      const how = getComputedStyle(effect.target)
+      for (const key of new Set(effect.getKeyframes().flatMap(Object.keys))) {
+        const name = key.startsWith('--') ? key : key.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)
+        if (how.getPropertyValue(name)) to.style.setProperty(name, how.getPropertyValue(name), 'important')
+      }
+    }
     const parts = 'canvas, img, video, input, textarea, select'
     const [were, are] = [all(parts), all(parts, page)]
     await Promise.all(were.map(async (from, n) => {
@@ -106,7 +117,8 @@
       for (const { name } of [...e.attributes]) if (/^on/i.test(name) || !(NAME.test(name) || /^(?:xmlns|xlink):?\w*$/.test(name))) e.removeAttribute(name)
     }
     const style = document.createElement('style')
-    style.textContent = await styles()
+    // while the picture opens it has no size yet, and a width that changes slowly would still be on its way from nothing
+    style.textContent = `${await styles()}\n*, ::before, ::after { transition: none !important; animation: none !important }`
     page.prepend(style)
     return page
   }
@@ -117,7 +129,7 @@
     // eslint-disable-next-line no-control-regex
     const words = new XMLSerializer().serializeToString(await copy()).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
     const size = getComputedStyle(document.documentElement).fontSize
-    const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${high}" style="font-size:${size}"><foreignObject x="0" y="0" width="${wide}" height="${high}"><div xmlns="http://www.w3.org/1999/xhtml" style="height:${high}px;transform:translate(${-scrollX}px,${-scrollY}px)">${words}</div></foreignObject></svg>`
+    const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${high}" style="font-size:${size}"><foreignObject x="0" y="0" width="${wide}" height="${high}"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flow-root;height:${high}px;transform:translate(${-scrollX}px,${-scrollY}px)">${words}</div></foreignObject></svg>`
     const image = new Image()
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawing)}`
     await image.decode()

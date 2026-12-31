@@ -14,7 +14,7 @@ const PAGES: [&str; 6] = ["html", "svg", "jsx", "tsx", "mermaid", "xml"];
 
 /// It holds something that can be opened, or a change to that.
 fn holds(answer: &str) -> bool {
-    crate::eyes::has_edit(answer) || answer.lines().filter_map(|l| l.trim_start().strip_prefix("```")).any(|l| PAGES.iter().any(|p| l.to_lowercase().starts_with(p)))
+    crate::eyes::has_edit(answer) || crate::eyes::has_block(answer, &PAGES)
 }
 
 impl Max<'_> {
