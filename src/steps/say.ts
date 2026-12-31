@@ -28,20 +28,32 @@ export function told(m: Message): Told {
 /** Steps of one round were asked for together, so all that comes before them stands in front of the first. */
 const begins = (steps: Step[], n: number) => n === 0 || steps[n - 1]!.round !== steps[n]!.round
 
-/** What was thought before the step at each place. After the last step, the place is the number of steps. */
-export function thoughtsIn({ thinking, steps }: Message): Map<number, string> {
-  const out = new Map<number, string>()
+export interface Thought { from: number; words: string; ms?: number }
+
+/** Times and step positions both use offsets in the original, untrimmed text. Old chats have only step positions. */
+export function thoughtsIn({ thinking, steps, thoughtTimes = [] }: Message): Map<number, Thought[]> {
+  const out = new Map<number, Thought[]>()
   let from = 0
-  const put = (n: number, to?: number) => {
-    const words = thinking.slice(from, to).trim()
-    if (words) out.set(n, words)
+  let next = 0
+  const put = (n: number, to: number) => {
+    const list: Thought[] = []
+    const add = (end: number, ms?: number) => {
+      if (end <= from) return
+      const words = thinking.slice(from, end).trim()
+      if (words) list.push({ from, words, ms })
+      from = end
+    }
+    while (next < thoughtTimes.length && thoughtTimes[next]![0] <= to) {
+      const [end, ms] = thoughtTimes[next++]!
+      add(end, ms)
+    }
+    add(to)
+    if (list.length) out.set(n, list)
   }
   steps.forEach((s, n) => {
-    if (!begins(steps, n)) return
-    put(n, s.thinkingAt)
-    from = Math.max(from, s.thinkingAt)
+    if (begins(steps, n)) put(n, Math.min(s.thinkingAt, thinking.length))
   })
-  put(steps.length)
+  put(steps.length, thinking.length)
   return out
 }
 

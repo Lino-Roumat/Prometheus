@@ -68,8 +68,6 @@ export const panel = {
   lineThere: (n: number) => `Changing line ${n}`,
   stopped: 'It was stopped too early to show it. What is there is under Code.',
   wantsInternet: 'It asks for something from the internet, which is blocked here, so parts of it may be missing.',
-  keeps: 'What you do in it is kept on your PC.',
-  startOver: 'Start over',
   trouble: 'Something in it doesn’t work.',
   repair: 'Ask to repair it',
   /** Something that was made in another chat, for the model. Its tools call it the same, see `core/src/files/made.rs`. */
@@ -110,5 +108,7 @@ export const panel = {
   },
   larger: 'Fill the window',
   smaller: 'Show the chat',
+  hideChat: 'Hide the chat',
+  exitFull: 'Exit full screen',
   cutAbout: 'The answer stopped before the end, so this may be incomplete.',
 }

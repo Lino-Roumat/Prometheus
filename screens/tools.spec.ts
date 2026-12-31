@@ -5,6 +5,11 @@ test('steps are shown while the model works and fold away afterwards', async ({ 
   await ask(page, 'Use: look_up {"word":"tides"} + look_up {"word":"missing"} then look_up {"word":"slow"}')
   const steps = answer(page).locator('.steps')
   await expect(answer(page).getByRole('status')).toHaveText('slow')
+  const history = steps.getByRole('button', { name: /^6 steps done/ })
+  await expect(history).toHaveAttribute('aria-expanded', 'false')
+  await expect(steps.getByText('tides')).toBeHidden()
+  await expect(steps.getByRole('button')).toHaveCount(1)
+  await history.press('Enter')
   await expect(steps.getByRole('button', { name: 'tides' })).toBeVisible()
   await expect(steps.getByText('Let me look.')).toHaveCount(2)
   await expect(answer(page).locator('.markdown')).toHaveCount(0)
@@ -13,6 +18,8 @@ test('steps are shown while the model works and fold away afterwards', async ({ 
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('navigation').getByRole('button', { name: /^Use:/ }).click()
   await expect(answer(page).getByRole('status')).toHaveText('slow')
+  await expect(history).toHaveAttribute('aria-expanded', 'false')
+  await history.click()
   await steps.getByRole('button', { name: 'tides' }).click()
   await expect(steps.getByText('Found tides')).toBeVisible()
 
@@ -24,7 +31,16 @@ test('steps are shown while the model works and fold away afterwards', async ({ 
   await expect(steps.getByText('Not found')).toBeVisible()
   // in the order it happened: what it thought, what it said, what it did
   const thought = 'The person wants a clear answer. I will keep it short.'
-  await expect(steps).toHaveText([thought, 'Let me look.', 'tides', 'missing', 'Not found', thought, 'Let me look.', 'slow', thought].join(''))
+  const times = steps.getByRole('button', { name: /^Thought for / })
+  await expect(times).toHaveCount(3)
+  await expect(steps.getByText(thought)).toHaveCount(0)
+  await times.nth(1).click()
+  await expect(steps.getByText(thought)).toHaveCount(1)
+  await times.nth(1).click()
+  await expect(steps.getByText(thought)).toHaveCount(0)
+  const labels = await times.allTextContents()
+  for (const time of await times.all()) await time.click()
+  await expect(steps).toHaveText([labels[0], thought, 'Let me look.', 'tides', 'missing', 'Not found', labels[1], thought, 'Let me look.', 'slow', labels[2], thought].join(''))
 })
 
 test('stopping stops the step', async ({ page, open }) => {

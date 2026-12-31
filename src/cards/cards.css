@@ -20,7 +20,7 @@ form.choice.own { border-style: solid; padding-block: 0; color: var(--tx); }
 .tick { width: 18px; height: 18px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 5px; border: 1.5px solid var(--off); }
 [aria-pressed='true'] > .tick { border-color: var(--pri); background: var(--pri); color: var(--prit); }
 
-.answered { margin: 0; padding: 4px 20px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); font-size: .875rem; line-height: 1.5; user-select: text; }
+.answered { margin: 0; padding: 0; font-size: .875rem; line-height: 1.5; user-select: text; }
 .answered > div { display: flex; gap: 16px; padding: 10px 0; }
 .answered > div + div { border-top: 1px solid var(--line); }
 .answered dt { flex: 1; min-width: 0; color: var(--mu); overflow-wrap: anywhere; }

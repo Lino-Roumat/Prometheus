@@ -119,7 +119,11 @@ test('a file that a model only reads stays out of the chat', async ({ page, open
 
   // one that is shown comes with the answer, and not while it is still being written
   await ask(page, 'slowly Use: show_project_file {"name":"notes.txt"} then show_project_file {"name":"roadmap.html"}')
-  await expect(answer(page).locator('.step', { hasText: 'Showed you notes.txt' })).toBeVisible()
+  const shown = answer(page).locator('.step', { hasText: 'Showed you notes.txt' })
+  await expect(shown).toBeAttached()
+  await expect(shown).toBeHidden()
+  await answer(page).getByRole('button', { name: /steps? done$/ }).click()
+  await expect(shown).toBeVisible()
   expect(await answer(page).locator('.file-card').count()).toBe(0)
   await finished(page)
   await expect(answer(page).locator('.file-card')).toHaveCount(2)

@@ -33,6 +33,7 @@ pub struct Draft {
     sealed: Vec<Value>,
     thinking_from: Option<Instant>,
     pub thinking_ms: Option<i64>,
+    pub thought_times: Vec<(usize, i64)>,
     /// What the rounds that ended took.
     pub usage: Usage,
 }
@@ -109,7 +110,12 @@ impl Draft {
 
     pub fn stop_thinking(&mut self) {
         if let Some(from) = self.thinking_from.take() {
-            *self.thinking_ms.get_or_insert(0) += from.elapsed().as_millis() as i64;
+            let ms = from.elapsed().as_millis() as i64;
+            *self.thinking_ms.get_or_insert(0) += ms;
+            let end = self.shown_js.1 + js_len(&self.thinking[self.shown.1..]);
+            if end > self.thought_times.last().map_or(0, |t| t.0) {
+                self.thought_times.push((end, ms));
+            }
         }
     }
 
@@ -173,6 +179,25 @@ pub fn from_js(s: &str, at: i64) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_thought_has_its_own_time_and_screen_position() {
+        let mut d = Draft::default();
+        d.add(Piece::Thinking("é😀".into()));
+        d.thinking_from = Some(Instant::now() - std::time::Duration::from_secs(2));
+        d.add(Piece::Text("First".into()));
+        d.shown.1 = d.thinking.len();
+        d.shown_js.1 = 3;
+        d.end_round();
+        d.add(Piece::Thinking("Two".into()));
+        d.thinking_from = Some(Instant::now() - std::time::Duration::from_secs(3));
+        d.add(Piece::Calling("tool".into(), String::new()));
+        d.stop_thinking();
+        let times = d.thought_times;
+        assert_eq!(times.iter().map(|t| t.0).collect::<Vec<_>>(), [3, 8]);
+        assert!(times[0].1 >= 2000 && times[1].1 >= 3000);
+        assert_eq!(d.thinking_ms, Some(times.iter().map(|t| t.1).sum()));
+    }
 
     #[test]
     fn rounds_are_kept_apart() {

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { steps } from '../text/steps'
 import type { Message } from '../types'
 import { thoughtsIn, told } from './say'
 
@@ -35,9 +36,24 @@ test('the last words stay the answer when Prometheus tries out what was made aft
 test('without steps nothing changes', () => expect(told(m(' a ')).answer).toBe(' a '))
 test('thoughts stand in front of the step they led to', () => {
   const thoughts = (thinking: string, ...steps: [round: number, thinkingAt: number][]) =>
-    [...thoughtsIn({ thinking, steps: steps.map(([round, thinkingAt]) => ({ round, thinkingAt })) } as unknown as Message)]
+    [...thoughtsIn({ thinking, steps: steps.map(([round, thinkingAt]) => ({ round, thinkingAt })) } as unknown as Message)].map(([at, list]) => [at, list.map(t => t.words).join('')])
   expect(thoughts('Look.\n\nAgain.\n\nBlue.', [1, 5], [1, 5], [2, 13])).toEqual([[0, 'Look.'], [2, 'Again.'], [3, 'Blue.']])
   expect(thoughts('Look.', [1, 5], [2, 5])).toEqual([[0, 'Look.']])
   expect(thoughts(' Hm. ')).toEqual([[0, 'Hm.']])
   expect(thoughts('', [1, 0])).toEqual([])
+})
+
+test('two thoughts in a single round have their own times, and older answers have none', () => {
+  const answer = { ...m(''), thinking: '🌊 One.\n\nTwo.', thinkingMs: 65000 }
+  expect(thoughtsIn(answer).get(0)).toEqual([{ from: 0, words: answer.thinking }])
+  expect(thoughtsIn({ ...answer, thoughtTimes: [[7, 4000], [13, 61000]] }).get(0)).toEqual([
+    { from: 0, words: '🌊 One.', ms: 4000 },
+    { from: 7, words: 'Two.', ms: 61000 },
+  ])
+})
+
+test('only timed thoughts have a duration', () => {
+  expect(steps.thought()).toBe('Thoughts')
+  expect(steps.thinking(60000)).toBe('Thinking for 1 min')
+  expect(steps.thought(61000)).toBe('Thought for 1 min')
 })
