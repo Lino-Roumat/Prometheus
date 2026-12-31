@@ -20,7 +20,8 @@ check({
 - For something that has to be there after closing the page, add reopen: async () => { ... }, which leads back into it. The page is closed and opened again after act, and read has to give the same as before that.
 - Nothing may depend on luck. Set it in start instead.
 - what says in plain words what the person gets, in at most 12 words, in the language of the points.
-- One check for each point, and two only when it names two different things. Choose what would show best that the point is a lie. Not whether something is there, but whether it does what it should.
+- One check for each thing a point names, but at most two for a point. When it names a rule or an effect, check what it does to the game: for "cards with attack and defence", one plays an attack card and reads the enemy's health, the other plays a defence card and reads the shield.
+- That something is listed, shown or counted proves nothing. Ask yourself what would happen if the code behind it did nothing at all: the check must fail then.
 - Keep each under 15 lines, without remarks.
 
 Answer with one ```js block that holds all checks, and nothing else.
