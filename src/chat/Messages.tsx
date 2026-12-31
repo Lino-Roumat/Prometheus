@@ -162,7 +162,7 @@ export function Answer({ m, running, last, busy, earlier, before, after }: In) {
   const asked = useAskedSkill(m)
   const steps = earlier.length > 0 || !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
   const activityId = useId()
-  const { from, since, history, open, show, toggle, edit } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking, earlier.length > 0)
+  const { from, since, history, open, show, toggle, edit } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking)
   const previous = open ? earlier.map(part => ({ part, history: previousHistory(part.m, part.skill) })) : []
   return (
     <article className="answer" aria-label={actions.alias || m.modelName || undefined} data-message={m.id}

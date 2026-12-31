@@ -185,3 +185,37 @@ test('reading after a question card reveals its earlier plan and answers in one 
   await header.press('Space')
   await expect(timeline).toHaveCount(0)
 })
+
+test('answering an open question card starts the new saved response with folded history', async ({ page, open }) => {
+  await open('strata')
+  // The fake model retains "leisurely" from the actual original request even
+  // after the automatic answer marker, giving the new record a real reading phase.
+  await ask(page, `leisurely slowly ${prompt}`)
+  const turn = page.getByRole('article')
+  const header = turn.getByRole('status').getByRole('button')
+  const timeline = turn.locator('.steps')
+  const forest = turn.getByRole('button', { name: 'Forest' })
+  await expect(forest).toBeVisible()
+  await expect(header).toHaveText('Has a question for you')
+  await header.press('Enter')
+  await expect(header).toHaveAttribute('aria-expanded', 'true')
+  await expect(timeline.getByRole('button', { name: /^Thought for / })).toBeVisible()
+  const original = await turn.getAttribute('data-message')
+  // A marker on the actual article verifies the UI has not been remounted.
+  await turn.evaluate(el => el.setAttribute('data-existing-article', 'yes'))
+  await forest.click()
+  await expect.poll(() => turn.getAttribute('data-message')).not.toBe(original)
+  await expect(turn).toHaveCount(1)
+  await expect(turn).toHaveAttribute('data-existing-article', 'yes')
+  // Check both properties in the same live render: finishing must not make a
+  // wrongly reopened history look as if it started folded.
+  await expect.poll(() => header.evaluate(el => [el.getAttribute('data-live'), el.getAttribute('aria-expanded')])).toEqual(['true', 'false'])
+  await expect(header).toHaveText(/Reading your answers|Thinking for|Answering/)
+  await expect(timeline.getByRole('button', { name: 'Asked you a question' })).toHaveCount(0)
+  await header.press('Enter')
+  await expect(timeline.getByRole('button', { name: 'Asked you a question' })).toBeVisible()
+  await expect(timeline.getByRole('button', { name: /steps? done$/ })).toHaveCount(0)
+  await expect(turn).toContainText('I found: The person answered')
+  await expect(header).toHaveText(/^Worked for /)
+  await expect(timeline).toHaveCount(0)
+})
