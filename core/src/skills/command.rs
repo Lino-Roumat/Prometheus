@@ -1,13 +1,11 @@
 //! A question that begins with a command, such as "/grill-me my plan".
 
 use super::read::command;
-use super::{fits, tongue};
+use super::{fits, games, tongue};
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
 use crate::store::{Needs, Origin, Project, Skill, SkillUse};
 use crate::App;
-use regex::Regex;
-use std::sync::LazyLock;
 
 /// The most of a model's memory that one skill may fill.
 const MOST: u64 = 2;
@@ -24,19 +22,6 @@ pub fn split(text: &str) -> Option<(String, &str)> {
     is_name.then(|| (command(own), words.trim()))
 }
 
-/// It asks in plain words for a new game, of a kind that the skill for games can make. A model on this PC that had to
-/// find the skill by itself looked at three other things first, and then wrote a game without the kit that never ended.
-fn new_game(text: &str) -> bool {
-    static ASKS: LazyLock<Regex> = LazyLock::new(|| {
-        let make = "make|create|build|code|program|write|develop|design|begin|start|fais|faire|crée|créer|creer|construis|erstell\\w*|bau\\w*|mach\\w*|programmier\\w*|crea\\w*|haz";
-        let one = "a|an|my|another|une?|mon|ein(?:e|en)?|mein(?:e|en)?|una?|mi|il mio";
-        Regex::new(&format!(r"(?i)\b(?:{make})[\s-]+(?:(?:me|us|moi|nous|mir|uns)\s+)?(?:{one})\s+[^.?!\n]{{0,60}}?\b(?:game|jeu|juego|gioco|\w*spiel|platformer|dungeon crawler|rogue-?\s?lite|rogue-?\s?like)\b")).unwrap()
-    });
-    /// Kinds the kit doesn't fit, and things that only belong to a game.
-    static OTHER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:3d|cards?|quiz|trivia|chess|checkers|tic|memory|words?|hangman|sudoku|board|racing|race|snake|tetris|pong|typing|text|math|review|list|summary|essay|article|rules|logo|website|poster|python|unity|godot|unreal|game (?:plan|over|night|pad|show|idea|design|name|title|engine|store|site)s?|about games?)\b").unwrap());
-    ASKS.is_match(text) && !OTHER.is_match(text)
-}
-
 /// The words of a skill that this model gets. Those on this PC read slowly and forget quickly.
 pub fn words_for(s: &Skill, model: &Model) -> String {
     s.short.clone().filter(|_| model.place == Place::Local).unwrap_or_else(|| s.words.clone())
@@ -45,7 +30,7 @@ pub fn words_for(s: &Skill, model: &Model) -> String {
 /// The files a model hears of when it reads these words of a skill. A short form names the few it needs, and more would
 /// only lead a small model away from what was asked.
 pub fn files_for(s: &Skill, words: &str) -> Vec<String> {
-    let short = s.short.as_deref() == Some(words);
+    let short = s.short.as_deref() == Some(words) || s.name == games::NAME && !games::has_kit(words);
     let named = |f: &str| words.contains(f.rsplit('/').next().unwrap_or(f));
     s.files.iter().filter(|f| !f.to_uppercase().contains("LICENSE") && (!short || named(f))).cloned().collect()
 }
@@ -68,8 +53,11 @@ impl App {
     /// person's text stays in the message box. `draft` is a skill that is only being tried.
     pub(crate) fn skill_for(&self, text: &str, model: &Model, project: Option<&Project>, draft: Option<&str>) -> Result<Option<SkillUse>> {
         let Some((name, _)) = split(text) else {
-            let game = model.place == Place::Local && new_game(text);
-            return Ok(if game { self.skill_for("/make-a-game", model, project, None).ok().flatten() } else { None });
+            if model.place != Place::Local || !games::wanted(text) {
+                return Ok(None);
+            }
+            let used = self.skill_for(&format!("/{}", games::NAME), model, project, None).ok().flatten();
+            return Ok(used.map(|u| if games::fits_the_kit(text, model) { u } else { SkillUse { words: games::OWN.into(), ..u } }));
         };
         if let Some(used) = draft.map(|step| self.draft_use(step)).transpose()?.filter(|d| d.name == name) {
             return if used.stays && model.place == Place::Cloud { Err(Problem::new("skill_try_here").app(&name)) } else { Ok(Some(used)) };
@@ -108,16 +96,6 @@ mod tests {
         assert_eq!(split(" /Superpowers:Brainstorming "), Some(("brainstorming".into(), "")));
         for no in ["grill-me", "/etc/hosts is a file", "/ hello", "/", "a /b", "/what?", "//x"] {
             assert_eq!(split(no), None, "{no}");
-        }
-    }
-
-    #[test]
-    fn plain_words_for_a_new_game_begin_one() {
-        for yes in ["Make me a dungeon game with skeletons.", "can you create a small game where a frog eats flies?", "Build a platformer", "I want to make a rogue lite dungeon crawler rpg game", "Fais-moi un jeu avec un chevalier", "Crée un petit jeu", "Mach mir ein Spiel", "Erstelle ein Jump-and-Run-Spiel"] {
-            assert!(new_game(yes), "{yes}");
-        }
-        for no in ["Make the game faster", "Make the hero a wizard", "Make a game plan for May", "Make a card game", "make me a quiz game", "Write a review of my favourite game", "What is a good game?", "Create a snake game in Python", "Make a logo", "hi"] {
-            assert!(!new_game(no), "{no}");
         }
     }
 }

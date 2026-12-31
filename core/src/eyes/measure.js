@@ -19,6 +19,24 @@
   const light = (r, g, b) => [r, g, b].reduce((sum, c, n) => sum + [0.2126, 0.7152, 0.0722][n] * (c <= 10 ? c / 3294 : ((c / 255 + 0.055) / 1.055) ** 2.4), 0)
   const short = (words) => words.trim().replace(/\s+/g, ' ').slice(0, 60)
 
+  /** Something of it hides what is behind. */
+  const covers = (e) => {
+    const how = getComputedStyle(e)
+    if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
+    return e.matches('canvas, img, video, svg') || how.backgroundImage !== 'none' || !/^(?:transparent|rgba\(.*, 0\))$/.test(how.backgroundColor) || how.backdropFilter !== 'none'
+  }
+  /** It can be seen there: it isn't scrolled out of its box, and nothing lies on top, such as the window that says the
+      game is over. What is darker on purpose needs no repair. */
+  function open(e, { left, top, right, bottom } = e.getBoundingClientRect()) {
+    const spots = [[0.5, 0.5], [0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.85, 0.8]].map(([x, y]) => [left + (right - left) * x, top + (bottom - top) * y])
+    const free = spots.filter(([x, y]) => {
+      const pile = document.elementsFromPoint(x, y)
+      const at = pile.findIndex((o) => o === e || e.contains(o))
+      return at >= 0 && !pile.slice(0, at).some(covers)
+    })
+    return free.length > spots.length / 2
+  }
+
   /** The pixels there, or null when that is outside of the picture. */
   function part({ out, pen, by }, { left, top, right, bottom }, less = 0) {
     const [x, y] = [Math.max(0, Math.floor(left * by) + less), Math.max(0, Math.floor(top * by) + less)]
@@ -62,7 +80,7 @@
   function words(now) {
     const found = []
     const own = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim().length > 1)
-    for (const e of all('h1, h2, h3, p, span, b, strong, div, button, label, li, td, small').filter((e) => own(e) && shown(e)).slice(0, 60)) {
+    for (const e of all('h1, h2, h3, p, span, b, strong, div, button, label, li, td, small').filter((e) => own(e) && shown(e) && open(e)).slice(0, 60)) {
       const pixels = part(now, e.getBoundingClientRect())
       if (!pixels || pixels.length < 400) continue
       let [dark, bright] = [1, 0]
@@ -93,6 +111,7 @@
         const [w, h] = [b.width * camera.zoom * by, b.height * camera.zoom * by]
         if (x < at.left || y < at.top || x + w > at.right || y + h > at.bottom || w < 8 || h < 8) continue
         const box = { left: x, top: y, right: x + w, bottom: y + h }
+        if (!open(game.canvas, box)) continue
         // two rows above and beside it, but not below, where it stands on something
         const around = [{ ...box, top: y - 6, bottom: y - 1 }, { ...box, left: x - 6, right: x - 1, bottom: y + h / 2 }, { ...box, left: x + w + 1, right: x + w + 6, bottom: y + h / 2 }]
         const [inside, ...sides] = [box, ...around].map((where) => part(now, where, 0))
@@ -107,5 +126,14 @@
     return [...found].filter(([, seen]) => !seen).map(([name]) => `${say(name)} can hardly be seen, because the colour is nearly the same as what is behind. Give it another look, or change the colour of the background.`)
   }
 
-  __prometheus.measure = (now) => [...size(now), ...figures(now), ...words(now)].slice(0, MOST)
+  __prometheus.measure = (now) => {
+    // what lets clicks through has to be found as well
+    const all = Object.assign(document.createElement('style'), { textContent: '* { pointer-events: auto !important }' })
+    document.documentElement.append(all)
+    try {
+      return [...size(now), ...figures(now), ...words(now)].slice(0, MOST)
+    } finally {
+      all.remove()
+    }
+  }
 })()

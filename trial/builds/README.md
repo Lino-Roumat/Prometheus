@@ -87,3 +87,17 @@ Write down also, without points: does it look good, was it fun, and did the last
 
 | Version | Model | Dungeon | Cards | RPG | Rogue-lite | Budget | Together |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1.50.0 | Qwen4 35B | 9 | 7 | 9 | 9 | – | 34 of 40 |
+| 1.50.0, without the skill make-a-game | Qwen4 35B | 3 | 0 | 7 | 10 | – | 20 of 40 |
+| 1.50.1 | Qwen4 35B | – | 5 | – | – | 0 | 5 of 20 |
+| 1.50.1 | Mistral 5 Nano | 10 | 9 | 10 | 6 | 10 | 45 of 50 |
+
+Each build was done once, at the level High, so part of a difference can be luck. On 1.50.0 and for both card games on 1.50.1 the change was "Add a thorns effect with two cards that use it.", because poison was there already.
+
+What cost points on 1.50.1, and is repaired in 1.51.0:
+
+- **Budget, Qwen4 (0):** the code began right behind a sentence, so no app showed up.
+- **Rogue-lite, Mistral (6):** it got the kit, which has no attacks and no upgrades.
+- **Cards, Mistral (9):** it looked for its game in the other chats and tried to change that one.
+
+Not repaired: in the card game of Qwen4 (5) no card did anything, and Prometheus said that all was fine. That belongs to step 4.

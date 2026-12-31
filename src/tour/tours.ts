@@ -4,6 +4,7 @@ import type { ComponentType } from 'react'
 import type { View } from '../store'
 import { text } from '../text'
 import { Played } from './played'
+import { Whole } from './whole'
 
 const t = text.tour
 
@@ -25,6 +26,13 @@ export interface Tour {
 
 export const tours: Tour[] = [
   {
+    version: '1.51.0',
+    stops: [
+      { words: t.whole, picture: Whole },
+      { words: t.kept, go: 'creations', at: 'creations' },
+    ],
+  },
+  {
     version: '1.50.1',
     stops: [{ words: t.buttons, picture: Played }],
   },
@@ -34,13 +42,6 @@ export const tours: Tour[] = [
       { words: t.scan, go: 'home', at: 'plus' },
       { words: t.documents, go: 'creations', at: 'creations' },
       { words: t.moreSearch, go: 'settings', at: 'backup-search' },
-    ],
-  },
-  {
-    version: '1.49.0',
-    stops: [
-      { words: t.cloud, go: 'settings', at: 'cloud' },
-      { words: t.spending, go: 'home', at: 'plus' },
     ],
   },
 ]

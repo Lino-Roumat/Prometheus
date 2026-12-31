@@ -308,7 +308,7 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
         tools.iter().filter_map(|t| t.about(&q.body)).for_each(|words| out[last].text.push_str(&format!("\n\n{words}")));
         if !review {
             // a game from before there was a kit, or one that lies in the project
-            let (alone, cloud) = (!skills::makes_a_game(&history), model.place == Place::Cloud);
+            let (alone, cloud) = (!skills::knows_the_kit(&history), model.place == Place::Cloud);
             let pages = || files.words().chain(out[1..].iter().map(|t| t.text.as_str()));
             let looks = alone.then(|| skills::pictures::hint(&q.body, pages(), cloud, folder)).flatten();
             // the short form of the skill has no room for them

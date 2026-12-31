@@ -86,3 +86,28 @@ test('diagrams, however short', () => {
   expect(first('```mermaid\n---\ntitle: Water cycle\n---\ngraph TD\nA-->B\n```')).toMatchObject({ name: 'Water cycle' })
   expect(first('```mermaid How rain falls\ngraph TD\nA-->B\n```')).toMatchObject({ closed: true, name: 'How rain falls' })
 })
+
+test('a page that begins right behind a sentence, or ends right behind its last tag', () => {
+  const page = '<!doctype html>\n<title>My budget</title>\n<body></body>\n</html>'
+  const [words, app, rest] = findPieces('All in one file: ```html\n' + page + '\n```\nHave fun.')
+  expect(words).toEqual({ type: 'text', text: 'All in one file: ' })
+  expect(app).toMatchObject({ kind: 'web', name: 'My budget', content: page, closed: true, at: 17 })
+  expect(rest).toEqual({ type: 'text', text: 'Have fun.' })
+  expect(findPieces('```html\n' + page + '```\nHave fun.')).toMatchObject([{ content: page, closed: true }, { text: 'Have fun.' }])
+  expect(first('Here: ```html budget.html\n<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE\n```')).toMatchObject({ name: 'budget.html', swaps: [{ find: 'a', put: 'b' }] })
+  // while it is being written
+  expect(first('Here: ```html\n<!doctype html>\n<p>')).toMatchObject({ kind: 'web', closed: false })
+})
+
+test('words about a page are not a page', () => {
+  const page = '<!doctype html>\n<title>Clock</title>\n<body></body>'
+  expect(pieces('Begin the file with ```html\nand end it with three marks.')).toEqual([])
+  expect(pieces('Begin with ```html\nlike this:\n```html\n' + page + '\n```')).toMatchObject([{ name: 'Clock', content: page }])
+  expect(pieces('Use ```html``` for pages.\n\n```html\n' + page + '\n```')).toMatchObject([{ content: page }])
+})
+
+test('a page on a single line is a page, also with a name', () => {
+  const page = '<!doctype html><html><head><title>Hi</title></head><body><p>Hi</p></body></html>'
+  expect(first('```html index.html\n' + page + '\n```')).toMatchObject({ kind: 'web', name: 'Hi', content: page })
+  expect(first('```html hi.html\n' + page + '\n```')).toMatchObject({ kind: 'web', name: 'hi.html' })
+})

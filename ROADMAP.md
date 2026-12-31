@@ -16,22 +16,26 @@ This plan is from 30 December 2026, at version 1.50.0. It replaces the one with 
 
 ## The steps
 
-One at a time, in this order. A step is finished only when its "Done when" is true.
+One at a time, from the top of the table to the bottom. Steps 3 and 4 come before 2, because they make the games better, and that is needed first (31 December 2026). A step is finished only when its "Done when" is true.
 
 | Step | Who | State |
 | --- | --- | --- |
 | **1. Measure today** | **Claude** | **Now** |
-| 2. Clear the table | Nobody yet | Waits for 1 |
-| 3. One builder | Nobody yet | Waits for 2 |
+| 3. One builder | Nobody yet | Next, waits for 1.51.0 |
 | 4. Plan, check, repair | Nobody yet | Waits for 3 |
-| 5. Game building blocks | Nobody yet | Waits for 4 |
+| 2. Clear the table | Nobody yet | Waits for 4 |
+| 5. Game building blocks | Nobody yet | Waits for 2 |
 | 6. Good looks, and online help | Nobody yet | Waits for 5 |
 | 7. Bigger projects | Nobody yet | Waits for 6 |
+
+**Beside the steps:** "A calmer chat", small wishes for the screen, is ChatGPT's and comes after 1.51.0. Finished steps and thoughts fold away, answered questions move into the steps, the line under an open craft goes, full screen hides every bar, and a sent picture opens with a click.
 
 ### 1. Measure today
 - **Goal:** know how good 1.50.0 really is at building, with real models instead of pretend ones.
 - **How:** the five test builds in [trial/builds/README.md](trial/builds/README.md), with Qwen4 and Mistral 5 Nano. No app code changes, except repairs of faults that would hide what a model can do.
-- **So far:** Qwen4 built all four games on 1.50.0. Two faults they showed are repaired in 1.50.1: games made of buttons were never checked, and a change without its first line was lost.
+- **So far:** on 1.50.1 with all settings as they come, Mistral 5 Nano got 45 of 50 points. Qwen4 got 5 of 20 in two builds: Prometheus lost one app, and in the other game no card did anything. The table is in [trial/builds/README.md](trial/builds/README.md).
+- **Repaired in 1.51.0:** pages and changes that got lost, the kit given to games it doesn't fit, false alarms when a game is looked over, and models that took another chat's game for their own.
+- **Next:** the same builds again on 1.51.0. They set the target scores.
 - **Done when:** all five ran on both models, each has a score and a list of what failed, and the target scores for the steps below are set.
 
 ### 2. Clear the table
@@ -43,7 +47,7 @@ One at a time, in this order. A step is finished only when its "Done when" is tr
 - **Goal:** ask for a game or an app in any chat, and it gets its own folder and the building tools.
 - **Today:**
   - Only a project with a folder has the tools for files, programs and trying pages (`Agent::tools`). A plain chat gets tools that manage Prometheus instead.
-  - Someone who asks for a new game gets the kit with three kinds of games (`new_game` in `core/src/skills/command.rs`), also for a tower defense game.
+  - Someone who asks for a small, simple game gets the kit with three kinds of games, anything larger is written without it (`core/src/skills/games.rs`). Since 1.51.0.
   - Every local model in a chat with a game counts as a small one (`small` in `core/src/chat/job.rs`), also one with 95 billion parameters.
 - **Done when:** all five test builds take the same path, no game is pushed into the kit, limits depend on what a model can really do, and old games still run.
 

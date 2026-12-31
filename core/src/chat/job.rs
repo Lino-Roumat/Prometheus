@@ -235,7 +235,10 @@ impl Job {
         let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
         // told to make the enemies of a game faster, a small model changed things in Prometheus instead
         let there = eyes::has_game(&history);
-        let game = there || skills::makes_a_game(&history);
+        // asked for a card game, a model on this PC looked for one in the other chats, took that for its own, and changed
+        // it instead of the one it had just written
+        let begins = self.model.place == Place::Local && history.last().is_some_and(|q| q.is_from_person() && skills::wants_a_game(&q.body));
+        let game = there || begins || skills::makes_a_game(&history);
         let folder = tools.iter().any(|t| t.writes_files());
         // Max takes its time anyway, and has to know all of its tools
         if self.is_max() || !(game || folder) {
@@ -246,7 +249,8 @@ impl Job {
         let (quiz, ask): (Tools, Tools) = cards.into_iter().partition(|t| t.spec().name == cards::QUIZ);
         let wants_repo = history.last().is_some_and(|q| q.role == "user" && q.written_by.is_none()
             && (github::intent::requested(&q.body) || github::intent::audit(&q.body)));
-        let mut used: std::collections::HashSet<_> = history.into_iter().flat_map(|m| m.steps).map(|s| s.tool).collect();
+        // what an answer used while it made the game was a detour, and doesn't bring the same tools again
+        let mut used: std::collections::HashSet<_> = history.into_iter().filter(|m| !(there && eyes::has_page(&m.body))).flat_map(|m| m.steps).map(|s| s.tool).collect();
         if wants_repo {
             if let Some(first) = github.first() {
                 used.insert(first.spec().name.to_owned());
