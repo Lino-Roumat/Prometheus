@@ -21,7 +21,7 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 | Step | Who | State |
 | --- | --- | --- |
 | **1. Measure today** | **Claude** | **Now** |
-| **3. One builder** | **Claude** | **Built, waits for the test builds with real models** |
+| **3. One builder** | **Claude** | **In 1.53.0, waits for the test builds with real models** |
 | 4. Plan, check, repair | Nobody yet | Waits for 3 |
 | 2. Clear the table | Nobody yet | Waits for 4 |
 | 5. Game building blocks | Nobody yet | Waits for 2 |
@@ -35,7 +35,7 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 - **How:** the five test builds in [trial/builds/README.md](trial/builds/README.md), with Qwen4 and Mistral 5 Nano. No app code changes, except repairs of faults that would hide what a model can do.
 - **So far:** on 1.50.1 with all settings as they come, Mistral 5 Nano got 45 of 50 points. Qwen4 got 5 of 20 in two builds: Prometheus lost one app, and in the other game no card did anything. The table is in [trial/builds/README.md](trial/builds/README.md).
 - **Repaired in 1.51.0:** pages and changes that got lost, the kit given to games it doesn't fit, false alarms when a game is looked over, and models that took another chat's game for their own.
-- **Next:** the same builds again on 1.51.0. They set the target scores.
+- **Next:** the same builds again on 1.53.0, which holds those repairs and step 3. They set the target scores.
 - **Done when:** all five ran on both models, each has a score and a list of what failed, and the target scores for the steps below are set.
 
 ### 2. Clear the table
