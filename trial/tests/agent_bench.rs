@@ -48,7 +48,7 @@ async fn setup(model: &str, repo: bool) -> Trial {
     let tell: Tell = Arc::new(|_| {});
     let updates = Arc::new(Updates::new(folder.path().join("updates"), world.shop.clone(), tell.clone()));
     let app = App::open(Config {
-        updates, folder: folder.path().into(), secrets: Arc::new(InMemory::default()), addresses: world.addresses.clone(),
+        updates, folder: folder.path().into(), builds: common::builds(folder.path()), secrets: Arc::new(InMemory::default()), addresses: world.addresses.clone(),
         tell, tools: vec![], runner: None, screen: Arc::new(|name| std::fs::read(format!("../dist/{name}")).ok()),
     }).unwrap();
     let t = Trial { app, world, folder, events: Arc::default() };

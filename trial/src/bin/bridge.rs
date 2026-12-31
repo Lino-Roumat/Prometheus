@@ -3,6 +3,7 @@
 //! "github" among the apps opens the pretend GitHub, where no repository was chosen yet.
 //! "update" among the apps has a newer Prometheus published, 99.0.0.
 //! "tool" among the apps gives the models a pretend tool, "closed" begins with running programs turned off.
+//! "wide" among the apps gives the models of Strata room for building with files.
 //! "small" among the apps has no room in Ollama and LM Studio for a model that holds more than 40,000.
 
 use async_trait::async_trait;
@@ -113,6 +114,9 @@ async fn main() {
     let dist = args.next().expect("the interface's folder");
     let apps = args.next().unwrap_or_default();
     let world = World::new(&apps.split(',').collect::<Vec<_>>()).await;
+    if apps.contains("wide") {
+        world.state.wide.store(32_768, Relaxed);
+    }
     if apps.contains("small") {
         world.state.room.store(40_000, Relaxed);
     }
@@ -131,6 +135,7 @@ async fn main() {
     let fence = Arc::new(Unfenced { on: (!apps.contains("closed")).into() });
     let config = Config {
         folder: folder.path().into(),
+        builds: tempfile::tempdir().unwrap().keep().join("Prometheus"),
         secrets,
         addresses: world.addresses.clone(),
         tell: Arc::new(move |e| hears.heard(e)),
@@ -243,6 +248,7 @@ async fn shell(State(b): Shared, Path(name): Path<String>, Json(args): Json<Valu
             b.visit(args["url"].as_str().unwrap()).await;
             reply(Ok(Value::Null))
         }
+        "open_folder" => reply(b.app.folder_to_open(args["id"].as_str().unwrap()).and_then(|f| f.map(|_| Value::Null).ok_or_else(|| prometheus_core::problem::Problem::new("folder_missing")))),
         "open_file" => reply(b.app.file_of(args["id"].as_str().unwrap(), args["path"].as_str().unwrap()).map(|_| Value::Null)),
         "play" => reply(b.app.play(args["id"].as_str().unwrap()).await.map(|o| {
             b.shell.lock().unwrap().push(json!({ "name": "window", "args": { "shows": o.map(|o| format!("{:?}", o.shows)) } }));

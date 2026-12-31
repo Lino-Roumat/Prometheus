@@ -1,10 +1,10 @@
 // What the chats of a project say to each other: a thread asks the chat that gave it its job, that one decides, results
-// come back, and words of one go along with a question in another. None of it is for the person, so all that stands in
+// and it hears what another one tells it. None of it is for the person, so all that stands in
 // the chat is one closed line. Opened, it says who said what to whom, and why.
 
 import { useState, type ReactNode } from 'react'
 import { value } from '../steps/field'
-import { openChat, reach, show, useApp } from '../store'
+import { openChat, useApp } from '../store'
 import { text } from '../text'
 import type { Message } from '../types'
 import { Icon } from '../ui/Icon'
@@ -20,14 +20,12 @@ interface Said {
   /** Null when it only says that something happened. */
   words: string | null
   chat: string
-  /** Leads to the place where it was said. Without it, to the chat. */
-  onOpen?: () => void
 }
 
 /** The way to another chat, while that exists. */
 function Way({ said }: { said: Said }) {
   const there = useApp((s) => s.chats.some((c) => c.id === said.chat))
-  return there && <button type="button" className="quiet" aria-label={t.openOf(said.who)} onClick={said.onOpen ?? (() => void openChat(said.chat))}>{t.open}</button>
+  return there && <button type="button" className="quiet" aria-label={t.openOf(said.who)} onClick={() => void openChat(said.chat)}>{t.open}</button>
 }
 
 export function Closed({ line, why, all = [], children }: { line: string; why: string; all?: Said[]; children?: ReactNode }) {
@@ -99,19 +97,4 @@ export function Back({ m }: { m: Message }) {
   if (!m.brings.length) return null
   const all = m.brings.map((b) => ({ key: b.thread, who: b.answer ? t.cameBack(b.name) : t.notDone(b.name), words: null, chat: b.thread }))
   return <Closed line={t.back(m.brings.length, m.brings.filter((b) => !b.answer).length)} why={t.backWhy} all={all} />
-}
-
-/** Words of other conversations that went to the model with the question. */
-export function Found({ m }: { m: Message }) {
-  const chats = useApp((s) => s.chats)
-  const there = m.found.filter((f) => chats.some((c) => c.id === f.chatId))
-  if (!there.length) return null
-  const all = there.map((f, n) => {
-    const name = t.named(chats.find((c) => c.id === f.chatId)!.title)
-    return {
-      key: `${f.messageId} ${n}`, who: f.byPerson ? t.youIn(name) : t.answerIn(name), words: f.excerpt.trim(), chat: f.chatId,
-      onOpen: () => void reach(f.chatId, (open) => show(open, { ...f, query: '' })),
-    }
-  })
-  return <Closed line={t.found(new Set(there.map((f) => f.chatId)).size)} why={t.foundWhy} all={all} />
 }

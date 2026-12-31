@@ -78,10 +78,26 @@ const LASTING: &[&str] = &[
     "a partir de agora", "de agora em diante", "as tuas respostas", "as suas respostas", "lembra te", "lembre se", "prefiro", "eu gosto", "nao gosto", "odeio",
 ];
 
-fn means_every_answer(wrote: &str) -> bool {
+/// What people say when they settle something for the whole project. While somebody builds, nearly every message is a
+/// choice, such as "use sprite B instead of sprite A". What is made shows it, so only what later work has to keep to
+/// is remembered.
+const SETTLED: &[&str] = &[
+    "always", "never", "from now on", "in future", "in the future", "going forward", "that s final", "is final", "settled", "decided", "decision", "for good", "everywhere", "remember", "keep in mind", "save to memory", "rule", "rules", "in this project", "the whole project", "this whole project", "we use", "we don t use", "we do not use", "we don t want any",
+    "toujours", "jamais", "desormais", "dorenavant", "a partir de maintenant", "a l avenir", "c est decide", "decide", "decidee", "decision", "definitif", "c est final", "partout", "retiens", "retenez", "souviens toi", "memorise", "regle", "regles", "dans ce projet", "tout le projet", "on utilise", "on n utilise pas", "nous utilisons",
+    "immer", "nie", "niemals", "ab jetzt", "ab sofort", "von nun an", "kunftig", "entschieden", "beschlossen", "endgultig", "uberall", "merk dir", "regel", "in diesem projekt", "im ganzen projekt", "wir benutzen", "wir verwenden",
+    "siempre", "nunca", "a partir de ahora", "de ahora en adelante", "decidido", "definitivo", "en todas partes", "recuerda", "regla", "en este proyecto", "todo el proyecto", "usamos",
+    "sempre", "mai", "d ora in poi", "deciso", "ovunque", "ricorda", "ricordati", "regola", "in questo progetto", "tutto il progetto", "usiamo",
+    "a partir de agora", "de agora em diante", "lembra te", "lembre se", "regra", "neste projeto", "todo o projeto",
+];
+
+/// Whom a fact about the person speaks to. Without one of these it is about what they make.
+const TO_THEM: &str = " you your yours yourself vous votre vos tu ton ta tes toi te du dein deine deinen deiner dir dich sie ihr ihre ihnen usted su sus tus ti eres tienes vives trabajas usas prefieres sei hai tuo tua tuoi vivi lavori usi preferisci voce seu sua seus teu tens tem es moras trabalhas ";
+
+/// Whether the person used one of these phrases, in words without accents.
+fn says(wrote: &str, phrases: &[&str]) -> bool {
     let text: String = wrote.to_lowercase().chars().map(bare).collect();
     let text = format!(" {} ", text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" "));
-    LASTING.iter().any(|l| text.contains(&format!(" {l} ")))
+    phrases.iter().any(|l| text.contains(&format!(" {l} ")))
 }
 
 /// Keys and account numbers must not be kept, whatever the model says.
@@ -141,11 +157,19 @@ pub fn lessons(reply: &str, wrote: &str, known: &[Memory], in_project: bool) -> 
                 have.extend(about);
                 out.push(Lesson::Change { old: old.clone(), text });
             }
-        } else if let Some(kind) = kind {
+        } else if let Some(mut kind) = kind {
+            // "change: sprite A => sprite B" is nothing about the person
+            if in_project && kind == Kind::You && !text.to_lowercase().chars().map(bare).collect::<String>().split(|c: char| !c.is_alphanumeric()).any(|w| TO_THEM.contains(&format!(" {w} "))) {
+                kind = Kind::Project;
+            }
             let new: HashSet<String> = about.difference(&have).cloned().collect();
             // known things in other words are not new
             let repeated = new.is_empty() || new.is_disjoint(&said) && new.len() * 2 <= about.len();
-            let for_once = kind == Kind::Answers && !means_every_answer(wrote);
+            let for_once = match kind {
+                Kind::Answers => !says(wrote, LASTING),
+                Kind::Project => !says(wrote, SETTLED),
+                Kind::You => false,
+            };
             if !repeated && !for_once && !from_an_example(&new, &said) {
                 have.extend(about);
                 out.push(Lesson::Save { kind, text });
@@ -177,7 +201,7 @@ mod tests {
     #[test]
     fn replies_are_read_however_they_are_dressed() {
         let reply = "Here is what I found:\n- **You:** \"You live in Lyon.\"\n* From now on: Short answers first.\ndecided: The sea is calm: no storms.";
-        assert_eq!(lessons(reply, "Always give me short answers first", &[], true), [save(Kind::You, "You live in Lyon."), save(Kind::Answers, "Short answers first."), save(Kind::Project, "The sea is calm: no storms.")]);
+        assert_eq!(lessons(reply, "Always give me short answers first, and the sea is calm in this project", &[], true), [save(Kind::You, "You live in Lyon."), save(Kind::Answers, "Short answers first."), save(Kind::Project, "The sea is calm: no storms.")]);
         assert_eq!(lessons("decided: The sea is calm.", "", &[], false), vec![]);
     }
 
@@ -226,6 +250,23 @@ mod tests {
         for every in ["Always be brief", "À partir de maintenant, sois bref.", "Je préfère des réponses courtes", "I don't like long answers", "Ab jetzt bitte kurz!"] {
             assert_eq!(lessons("from now on: Be brief.", every, &[], false), [save(Kind::Answers, "Be brief.")], "{every}");
         }
+    }
+
+    #[test]
+    fn only_what_later_work_has_to_keep_to_is_kept_for_a_project() {
+        for once in ["Let's use sprite B instead of sprite A for the rogue sprite", "Make the rogue faster and give him a dagger", "Can the shop sell potions too?", "Utilise plutôt le sprite B pour le voleur", "Nimm Sprite B statt Sprite A für den Dieb"] {
+            for reply in [format!("decided: {once}"), "decided: The rogue uses sprite B.".into(), "change: The rogue uses sprite A. => The rogue uses sprite B.".into(), "you: The rogue uses sprite B.".into()] {
+                assert_eq!(lessons(&reply, once, &[], true), vec![], "{once}: {reply}");
+            }
+        }
+        for settled in ["Sprite B for the rogue, that's final", "The rogue always has sprite B", "On a décidé : le voleur a le sprite B", "Remember: the rogue uses sprite B"] {
+            assert_eq!(lessons("decided: The rogue uses sprite B.", settled, &[], true), [save(Kind::Project, "The rogue uses sprite B.")], "{settled}");
+        }
+        // about the person, it doesn't need such a word
+        assert_eq!(lessons("you: You draw on a tablet.", "I draw on a tablet. Which size is good for sprites?", &[], true), [save(Kind::You, "You draw on a tablet.")]);
+        // what is remembered already keeps up with what they make
+        let k = known(&["The rogue uses sprite A."]);
+        assert_eq!(lessons("change: The rogue uses sprite A. => The rogue uses sprite B.", "Let's use sprite B for the rogue", &k, true).len(), 1);
     }
 
     #[test]

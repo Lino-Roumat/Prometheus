@@ -1,4 +1,4 @@
-import type { CoreEvent, Message, Step, Words } from './types'
+import type { CoreEvent, Message, OpenChat, Step, Words } from './types'
 
 /** A chat can leave the screen and come back while the same thought is still arriving. */
 const starts = new Map<string, number>()
@@ -30,4 +30,13 @@ export function putStep(m: Message, step: Step): Message | null {
   if (step.bodyAt > m.body.length) return null
   const known = m.steps.some((s) => s.id === step.id)
   return { ...m, state: 'running', steps: known ? m.steps.map((s) => (s.id === step.id ? step : s)) : [...m.steps, step] }
+}
+
+/** Adds to the page that is being written into a file. Returns null when some of it was missed. */
+export function addToPage(open: OpenChat, { path, at, text }: Extract<CoreEvent, { type: 'page' }>): OpenChat | null {
+  const known = open.running?.page?.path === path ? open.running.page.text : ''
+  if (!open.running || at > known.length) return null
+  // a chat that was read just now can hold it already
+  const now = known.startsWith(text, at) ? known : known.slice(0, at) + text
+  return { ...open, running: { ...open.running, page: { path, text: now } } }
 }

@@ -2,7 +2,7 @@
 
 import { told } from '../steps/say'
 import type { Held } from '../links/types'
-import type { Message } from '../types'
+import type { Message, Progress } from '../types'
 import { changed, misfit, written, type Swap, type Written } from './edits'
 import { findPieces, ownTitle, type Kind, type Part, type Piece } from './find'
 
@@ -35,6 +35,14 @@ export interface Item {
   /** The last change had no clear place in it, so nothing was changed. */
   missed: boolean
 }
+/** Stands in the id of a file that lies in the folder of its chat, see core/src/store/builds.rs. */
+const BUILT = '/folder/'
+/** It is a file on the PC, and a model changes it there. What an answer says beside it is not about it. */
+export const isBuilt = (item: Pick<Item, 'id'>) => item.id.includes(BUILT)
+/** The other parts of a page that was built. The page shows them, so nobody has to look for them. */
+export const isPart = (item: Item) => isBuilt(item) && item.kind === 'code'
+/** The page that an answer is writing into a file, or its version that came of it. */
+const writes = (messageId: string, path: string) => `now/${messageId}/${path}`
 /** The id of a version that no answer holds. */
 export const refOf = (file: string) => `file/${file}`
 export type Shown = { type: 'text'; text: string } | { type: 'card'; ref: string }
@@ -77,7 +85,8 @@ function alike(a: string, b: string): boolean {
 }
 
 /** Models often forget the name the second time, so a close copy also counts as the same thing. */
-function sameThing(items: Item[], p: Piece, messageId: string): Item | undefined {
+function sameThing(all: Item[], p: Piece, messageId: string): Item | undefined {
+  const items = all.filter((i) => !isBuilt(i))
   const named = p.name && items.find((i) => i.kind === p.kind && i.name && plainName(i.name) === plainName(p.name!))
   if (named) return named
   return items.findLast((i) => {
@@ -87,7 +96,8 @@ function sameThing(items: Item[], p: Piece, messageId: string): Item | undefined
 }
 
 /** Which of them a change is about. Its exact words say more than its name does. `before` is what this answer changed already. */
-function changedBy(items: Item[], p: Piece, before: Map<Item, Changing>, ended: boolean): Item | undefined {
+function changedBy(all: Item[], p: Piece, before: Map<Item, Changing>, ended: boolean): Item | undefined {
+  const items = all.filter((i) => !isBuilt(i))
   const named = p.name ? items.filter((i) => i.name && plainName(i.name) === plainName(p.name!)) : []
   // so far nothing says that it isn't written whole
   if (!p.content.trim()) return named[0]
@@ -104,7 +114,7 @@ interface Changing {
 }
 
 /** Puts the creations of a chat together. `held` is what it holds besides its own words. */
-export function findItems(messages: Message[], running: string | null, held: Held[] = []): Found {
+export function findItems(messages: Message[], running: string | null, held: Held[] = [], page?: Progress['page']): Found {
   const items: Item[] = []
   const answers: Found['answers'] = new Map()
   const places: Found['places'] = new Map()
@@ -193,5 +203,12 @@ export function findItems(messages: Message[], running: string | null, held: Hel
     putIn(m.id === running)
   }
   elsewhere.forEach(bring)
+  if (page && running) {
+    let item = items.findLast((i) => isBuilt(i) && i.name === page.path)
+    if (!item) items.push((item = { id: running + BUILT + page.path, kind: 'web', name: page.path, named: true, language: 'html', versions: [], changing: false, missed: false }))
+    item.versions.push({ ref: writes(running, page.path), messageId: running, content: page.text, live: true, cut: false, at: at++ })
+  }
+  // whoever watched it being written goes on with the file
+  for (const item of items) if (isBuilt(item)) item.versions.forEach((v, version) => places.set(writes(v.messageId, item.name!), { item, version }))
   return { items, answers, places }
 }

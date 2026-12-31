@@ -10,14 +10,13 @@
 //! - `ask.rs`: a thread asks the chat that gave it its job, and what is decided there comes back to it.
 //! - `tell.rs`: the tool that tells other conversations of a change.
 //! - `search.rs`: the tool that looks in the other conversations.
-//! - `find.rs`: what was said there and fits a question, also without the tool. `telling.rs`: the words it goes by.
+//! - `find.rs`: what was said there and fits some words. `telling.rs`: the words it goes by.
 //! - `bring.rs`: results on their way back, and stopping or going on.
 //! - `told.rs`: what models are told of all this.
 
 pub(crate) mod ask;
 pub(crate) mod asks;
 mod bring;
-mod decisions;
 pub(crate) mod find;
 mod give;
 #[cfg(test)]

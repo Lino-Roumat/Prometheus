@@ -66,10 +66,6 @@ export const threads = {
     cameBack: (name: string) => `“${name}” gave its result to this conversation`,
     notDone: (name: string) => `“${name}” did not finish`,
     backWhy: 'This conversation had given them work. The answer below puts it together.',
-    found: (n: number) => `Used ${n === 1 ? 'another conversation' : `${n} other conversations`}`,
-    youIn: (name: string) => `You wrote in ${name}`,
-    answerIn: (name: string) => `Prometheus answered in ${name}`,
-    foundWhy: 'These words fit your question, so they went to the model with it.',
   },
 
   steps: {

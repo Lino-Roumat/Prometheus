@@ -69,6 +69,27 @@ pub fn begun(inputs: &str) -> Value {
     Value::Object(out)
 }
 
+/// One long text of a call that is not at its end, as far as it is there, with what came before it.
+pub fn half(inputs: &str, name: &str) -> Option<(Value, String)> {
+    let before = begun(inputs);
+    if let Some(whole) = before[name].as_str() {
+        return Some((before.clone(), whole.into()));
+    }
+    // the names before it are whole, so the first one like this outside of a text is the one
+    let done = before.as_object()?.values().filter_map(|v| serde_json::to_string(v).ok()).map(|v| v.len()).sum::<usize>();
+    let key = format!("\"{name}\"");
+    let at = inputs.match_indices(&key).map(|(n, _)| n).find(|n| *n >= done)?;
+    let mut raw = inputs[at + key.len()..].trim_start().strip_prefix(':')?.trim_start();
+    // a sign that is written as several, such as \u00e9, may only be there in part
+    for _ in 0..12 {
+        if let Ok(text) = serde_json::from_str::<String>(&format!("{raw}\"")) {
+            return Some((before, text));
+        }
+        raw = &raw[..raw.char_indices().next_back()?.0];
+    }
+    None
+}
+
 /// Calls arrive in bits, several at the same time.
 #[derive(Default)]
 pub struct Calls {
@@ -98,6 +119,7 @@ impl Calls {
             if call.name.is_empty() {
                 call.name = name.into();
             }
+            let from = call.inputs.len();
             match c.pointer("/function/arguments") {
                 Some(Value::String(s)) => call.inputs.push_str(s),
                 Some(v) if !v.is_null() => call.inputs = v.to_string(),
@@ -107,6 +129,7 @@ impl Calls {
                 let end = call.inputs.floor_char_boundary(BEGINNING);
                 on(Piece::Calling(call.name.clone(), call.inputs[..end].into()));
             }
+            on(Piece::Inputs(call.inputs[from.min(call.inputs.len())..].into()));
         }
     }
 
@@ -141,6 +164,16 @@ pub fn explain(p: Problem, had_tools: bool) -> Problem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_can_be_read_while_it_is_written() {
+        let all = serde_json::to_string(&json!({ "path": "a \"text\".html", "text": "<p>\"Été\"\n😀</p>" })).unwrap().replace('😀', "\\ud83d\\ude00");
+        let texts: Vec<String> = all.char_indices().filter_map(|(n, _)| half(&all[..n], "text")).map(|(_, t)| t).collect();
+        assert!(texts.windows(2).all(|t| t[1].starts_with(&t[0])) && texts.first().unwrap().is_empty(), "{texts:?}");
+        assert_eq!(texts.last().unwrap(), "<p>\"Été\"\n😀</p>");
+        assert_eq!(half(&all, "text").unwrap().0["path"], "a \"text\".html");
+        assert!(half("{\"path\": \"a", "text").is_none() && half("", "text").is_none());
+    }
 
     fn read(bits: &[Value]) -> Vec<ToolCall> {
         let mut calls = Calls::default();

@@ -98,7 +98,7 @@ export const en = {
     unpin: 'Unpin',
     remove: 'Delete',
     removeAsk: 'Delete this chat?',
-    removeAbout: (title: string) => `“${title}” will be gone for good, with everything made in it. It can remain in daily, pre-update and manual backups.`,
+    removeAbout: (title: string, folder?: string | null) => `“${title}” will be gone for good, with everything made in it. It can remain in daily, pre-update and manual backups.${folder ? ` The files stay on your PC, in ${folder}.` : ''}`,
     name: 'Chat name',
     busy: 'Answering',
   },
@@ -129,8 +129,8 @@ export const en = {
     leaves: (name: string) => `What goes to ${name}?`,
     sent: 'Your message, attachments, online chat history, instructions and tool results may go to this service.',
     projectSent: (across: boolean) => across
-      ? 'This includes project files and relevant excerpts from other project chats without local answers.'
-      : 'Project files can go too. Automatic lookup in other chats is off.',
+      ? 'This includes project files, and what it looks up in other project chats when you ask. Chats with local answers stay here.'
+      : 'Project files can go too. Looking in other chats is off.',
     factsSent: (on: boolean) => on ? 'Saved memory can be included.' : 'Saved memory is not added. Earlier messages may still quote it.',
     cloudStart: 'The online model starts here. It can see your new message, new attachments and project files. Earlier messages stay on this device.',
     placeholder: 'Reply',

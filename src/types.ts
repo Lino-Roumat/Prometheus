@@ -1,7 +1,7 @@
 // The shapes the core sends. They mirror the Rust ones in core/src.
 
 import type { FileInfo } from './files/types'
-import type { Brought, Elsewhere, Held, Told, Wanted } from './links/types'
+import type { Brought, Held, Told, Wanted } from './links/types'
 import type { Skill } from './skills/types'
 
 export type { FileInfo, ZipFiles } from './files/types'
@@ -40,6 +40,8 @@ export interface Chat {
   last: Message['state'] | null
   /** The person put it away. */
   archived: boolean
+  /** Where Prometheus put what is built in it, on the PC. */
+  folder?: string | null
 }
 
 /** What the model could not read of the files. */
@@ -172,8 +174,6 @@ export interface Message {
   skill: { name: string } | null
   /** The skills this answer had to do without. */
   without: string[]
-  /** Other conversations of the project that were told of with the question. */
-  found: Elsewhere[]
   /** What another chat told this one, which went along with this question. */
   told: Told[]
 }
@@ -189,6 +189,8 @@ export interface Progress {
   from: string[]
   /** The tool the model writes a call for, with what its step will show at first, as far as that is known. */
   calling: Pick<Step, 'tool' | 'shown'> | null
+  /** The page of a build that it writes into a file now, as far as it is there. */
+  page?: { path: string; text: string } | null
 }
 
 export interface OpenChat {
@@ -363,7 +365,8 @@ export interface Usage {
 export type CoreEvent =
   | Words
   | { type: 'thoughts'; chatId: string; messageId: string; times: [number, number][] }
-  | ({ type: 'phase'; chatId: string } & Omit<Progress, 'calling'>)
+  | ({ type: 'phase'; chatId: string } & Omit<Progress, 'calling' | 'page'>)
+  | { type: 'page'; chatId: string; messageId: string; path: string; at: number; text: string }
   | ({ type: 'calling'; chatId: string; messageId: string } & NonNullable<Progress['calling']>)
   | { type: 'step'; chatId: string; messageId: string; step: Step }
   | { type: 'begun'; chatId: string }

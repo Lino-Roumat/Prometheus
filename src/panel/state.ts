@@ -7,15 +7,16 @@ import { onPhone } from '../phone/on'
 import { projectOf } from '../projects/state'
 import { attempt, get, goTo, openChat, openProject, saveSetting, useApp } from '../store'
 import { text } from '../text'
-import type { Model, OpenChat } from '../types'
+import type { Model, OpenChat, Progress } from '../types'
 import { contentsOf, type Contents } from './contents'
-import { findItems, refOf, type Found, type Place } from './items'
+import { findItems, isBuilt, isPart, refOf, type Found, type Place } from './items'
 
 /** What the panel is open at. */
 export type At =
   | { is: 'all' }
-  /** Something a model wrote. `latest` moves along when a newer version is written. */
-  | { is: 'piece'; ref: string; latest: boolean }
+  /** Something a model wrote. `latest` moves along when a newer version is written. `of` is what it is a version of,
+   *  which stays when the person takes that version back. */
+  | { is: 'piece'; ref: string; latest: boolean; of?: string }
   /** A file in the project's folder, as one answer changed it, or as the last one did. */
   | { is: 'change'; path: string; messageId?: string }
   /** A file the person added to a question, or one of the project's own. */
@@ -131,11 +132,12 @@ export function usePart(): [Part, (to: Part) => void] {
 }
 
 // several parts of the screen ask for the same chat, so it is only worked out once
-const known = new WeakMap<OpenChat['messages'], { running: string | null; versions: OpenChat['versions']; found: Found }>()
+const known = new WeakMap<OpenChat['messages'], { running: string | null; versions: OpenChat['versions']; page: Progress['page']; found: Found }>()
 function foundIn({ messages, running, versions }: OpenChat): Found {
   const now = running?.messageId ?? null
   let last = known.get(messages)
-  if (last?.running !== now || last.versions !== versions) known.set(messages, (last = { running: now, versions, found: findItems(messages, now, versions) }))
+  const page = running?.page
+  if (last?.running !== now || last.versions !== versions || last.page !== page) known.set(messages, (last = { running: now, versions, page, found: findItems(messages, now, versions, page) }))
   return last.found
 }
 const NOTHING: Found = { items: [], answers: new Map(), places: new Map() }
@@ -152,7 +154,10 @@ export function useContents(): Contents {
 /** Null when the answer it came from is no longer on screen. */
 function shown(found: Found, at: At): Place | null {
   const place = at.is === 'piece' && found.places.get(at.ref)
-  if (!place) return null
+  if (!place) {
+    const item = at.is === 'piece' && at.of && found.items.find((i) => i.id === at.of)
+    return item ? { item, version: item.versions.length - 1 } : null
+  }
   return at.latest ? { item: place.item, version: place.item.versions.length - 1 } : place
 }
 
@@ -170,7 +175,7 @@ export function usePanel() {
   const show = (at: At, way: Way | null = null) => change(chatId, { on: ++times, at, way, from: null, mine: now.watched })
   const go = (ref: string, way?: Way | null) => {
     const to = found.places.get(ref)
-    if (to) show({ is: 'piece', ref, latest: to.version === to.item.versions.length - 1 }, way)
+    if (to) show({ is: 'piece', ref, latest: to.version === to.item.versions.length - 1, of: to.item.id }, way)
   }
   return {
     found,
@@ -204,7 +209,7 @@ export function usePanel() {
       const watched = running ?? now.watched
       if (now.picked) return change(chatId, { picked: false, watched, mine: watched })
       // a short piece can be finished before it was ever seen being written
-      const made = found.items.flatMap((i) => i.versions).filter((v) => v.messageId === watched && !(running && v.held)).sort((a, b) => a.at - b.at).map((v): [string, At] => [v.ref, { is: 'piece', ref: v.ref, latest: true }])
+      const made = found.items.filter((i) => !isPart(i)).flatMap((i) => i.versions).filter((v) => v.messageId === watched && !(running && v.held && !isBuilt({ id: v.held.creation }))).sort((a, b) => a.at - b.at).map((v): [string, At] => [v.ref, { is: 'piece', ref: v.ref, latest: true, of: found.places.get(v.ref)?.item.id }])
       const steps = get().open?.messages.find((m) => m.id === watched)?.steps ?? []
       // while an answer is at work its files stay out of the way. They open with the answer, as their cards do
       const files = running ? [] : steps.filter(opensFile).map((s): [string, At] => [s.id, versionIn(s) ? { is: 'piece', ref: refOf(versionIn(s)!), latest: true } : { is: 'file', id: fileIn(s)!, own: true }])

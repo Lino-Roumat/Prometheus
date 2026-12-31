@@ -13,7 +13,7 @@ use prometheus_core::update::Updates;
 use prometheus_core::{problem::Problem, App, Config};
 use prometheus_trial::sim::{Unfenced, World, KEY};
 use serde_json::{json, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
@@ -33,7 +33,12 @@ pub fn open_with(folder: &Path, world: &World, events: &Arc<Mutex<Vec<Event>>>, 
     let events = events.clone();
     let tell: Tell = Arc::new(move |e| events.lock().unwrap().push(e));
     let updates = Arc::new(Updates::new(folder.join("updates"), world.shop.clone(), tell.clone()));
-    App::open(Config { updates, folder: folder.into(), secrets: Arc::new(InMemory::default()), addresses: world.addresses.clone(), tell, tools, runner: Some(Arc::new(Unfenced { on: true.into() })), screen: Arc::new(|name| Some(format!("// {name}\n").into_bytes())) }).unwrap()
+    App::open(Config { updates, folder: folder.into(), builds: builds(folder), secrets: Arc::new(InMemory::default()), addresses: world.addresses.clone(), tell, tools, runner: Some(Arc::new(Unfenced { on: true.into() })), screen: Arc::new(|name| Some(format!("// {name}\n").into_bytes())) }).unwrap()
+}
+
+/// Where games and apps of its chats go. Not inside of its data, which no model may open.
+pub fn builds(folder: &Path) -> PathBuf {
+    std::env::temp_dir().join("prometheus-builds").join(folder.file_name().unwrap())
 }
 
 /// How long something may take before a test gives up. On a computer that has just started, Windows once took

@@ -16,6 +16,9 @@ export const panel = {
   backToProject: 'Back to the project',
   made: 'Written here',
   changed: 'Changed in the project',
+  /** The same when Prometheus made the folder for the chat. */
+  inFolder: 'Files on your PC',
+  openFolder: 'Open the folder',
   files: 'Files you added',
   web: 'Pages from the web',
   project: 'Project',

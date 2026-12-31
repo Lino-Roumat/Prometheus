@@ -2,6 +2,7 @@
 //! this app is made for; ARCHITECTURE.md lists them.
 
 pub mod apps;
+mod build;
 mod change;
 pub mod kit;
 pub(crate) mod look;
@@ -32,7 +33,7 @@ pub(crate) use to_do::ToDo;
 use crate::events::{Event, Tell};
 use crate::eyes::Pages;
 use crate::problem::{Problem, Result};
-use crate::store::{Chat, Project, Store};
+use crate::store::{Chat, Store, Works};
 use crate::tools::Tools;
 use apps::Apps;
 use place::Folder;
@@ -56,25 +57,27 @@ pub struct Agent {
     pub zips: zips::Zips,
     /// Prometheus's own data, and what belongs to Windows.
     never: Vec<PathBuf>,
+    /// Where the folders are that it makes by itself.
+    builds: PathBuf,
     tell: Tell,
 }
 
 impl Agent {
-    pub fn new(store: Arc<Store>, data: PathBuf, runner: Option<Arc<dyn Runner>>, screen: kit::ScreenFile, tell: Tell) -> Agent {
+    pub fn new(store: Arc<Store>, data: PathBuf, builds: PathBuf, runner: Option<Arc<dyn Runner>>, screen: kit::ScreenFile, tell: Tell) -> Agent {
         let mut never = vec![data.clone()];
         for name in ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData"] {
             never.extend(std::env::var_os(name).map(PathBuf::from));
         }
         let never = never.into_iter().filter_map(|p| p.canonicalize().ok()).collect();
         let apps = Arc::new(Apps::new(store.clone(), runner.clone(), tell.clone()));
-        Agent { store, undo: Arc::new(Undo::new(data.join("undo"))), runner, screen, apps, pages: Arc::default(), failed: Arc::default(), zips: zips::Zips { dir: data.join("zips"), copies: data.join("copies") }, never, tell }
+        Agent { store, undo: Arc::new(Undo::new(data.join("undo"))), runner, screen, apps, pages: Arc::default(), failed: Arc::default(), zips: zips::Zips { dir: data.join("zips"), copies: data.join("copies") }, never, builds, tell }
     }
 
-    /// The work of one answer in a project with a folder.
-    pub fn session(&self, project: &Project) -> Result<Option<Arc<Session>>> {
-        let Some(folder) = &project.folder else { return Ok(None) };
-        let root = PathBuf::from(folder).canonicalize().map_err(|_| Problem::new("folder_missing").detail(folder))?;
-        Ok(Some(Arc::new(Session {
+    /// The work of one answer in the folder of a project, or in the one that was made for its chat.
+    pub fn session(&self, works: Works, local: bool) -> Result<Arc<Session>> {
+        let root = PathBuf::from(&works.folder).canonicalize().map_err(|_| Problem::new("folder_missing").detail(&works.folder))?;
+        Ok(Arc::new(Session {
+            build: works.chat.map(|owner| build::Own { owner, local }),
             folder: Folder { root, never: self.never.clone() },
             store: self.store.clone(),
             undo: self.undo.clone(),
@@ -85,7 +88,7 @@ impl Agent {
             failed: self.failed.clone(),
             tell: self.tell.clone(),
             state: Default::default(),
-        })))
+        }))
     }
 
     /// Programs may run here.
@@ -103,8 +106,11 @@ impl Agent {
             Arc::new(change::Delete(session.clone())),
             Arc::new(ToDo::new(self.store.clone(), true)),
             Arc::new(pages::TryPage(session.clone())),
-            Arc::new(show::ShowApp(session.clone())),
         ];
+        // a page that was built for the chat is beside it already
+        if session.build.is_none() || session.runner.is_some() {
+            tools.push(Arc::new(show::ShowApp(session.clone())));
+        }
         let zips = self.zips.of(&self.store, &chat.id, chat.project_id.as_deref().unwrap_or("")).unwrap_or_default();
         if !zips.is_empty() {
             tools.push(Arc::new(unpack::Unpack { session: session.clone(), zips }));
@@ -140,10 +146,10 @@ impl Agent {
         self.left(folder)
     }
 
-    /// Two projects can share a folder, so it is only left when none has it.
+    /// Two projects can share a folder, and the threads of a chat its own, so it is only left when none has it.
     pub fn left(&self, folder: Option<String>) -> Result<()> {
         if let Some(f) = folder {
-            if !self.store.projects()?.iter().any(|p| p.folder.as_ref() == Some(&f)) {
+            if !self.store.uses_folder(&f)? {
                 self.leave(&f);
             }
         }
@@ -168,6 +174,7 @@ impl Agent {
     /// Undoes what an answer changed, or brings it back. Answers with what it asks, or how it went.
     pub async fn undo(&self, message: &str, back: bool, edited: Edited) -> Result<Outcome> {
         let copy = self.store.copy_of(message)?;
+        let id = copy.message_id.clone();
         let (undo, store) = (self.undo.clone(), self.store.clone());
         let work = tokio::task::spawn_blocking(move || {
             let done = if back { undo.bring_back(&copy.task, edited) } else { undo.undo(&copy.task, edited) }?;
@@ -176,7 +183,11 @@ impl Agent {
             }
             Ok(done)
         });
-        work.await.unwrap_or_else(|e| Err(Problem::new("files").detail(e.to_string())))
+        let done = work.await.unwrap_or_else(|e| Err(Problem::new("files").detail(e.to_string())))?;
+        if matches!(done, Outcome::Done(_)) {
+            self.follow(&id, back)?;
+        }
+        Ok(done)
     }
 
     /// What an answer changed in one file. Without a `diff` when the file holds no words, or too many.

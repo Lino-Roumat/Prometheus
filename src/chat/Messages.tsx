@@ -9,7 +9,7 @@ import { Changed } from '../agent/Changed'
 import { ToDo } from '../agent/ToDo'
 import { Asking, isAsking, Quizzes } from '../cards/Cards'
 import { ASK } from '../cards/shapes'
-import { Files } from '../files/Files'
+import { Built, Files } from '../files/Files'
 import { claimsSend, confirmed } from '../github/report'
 import { Work } from '../github/Work'
 import { Sent } from '../github/Sent'
@@ -21,7 +21,7 @@ import { useAskedSkill } from '../skills/Used'
 import { AnswerBody } from '../panel/Card'
 import { readParts } from '../panel/pointed'
 import { onPhone } from '../phone/on'
-import { Asked, Back, Closed, Decided, Found, Told, Wondering } from '../threads/Between'
+import { Asked, Back, Closed, Decided, Told, Wondering } from '../threads/Between'
 import { Started } from '../threads/Started'
 import { branch, giverOf } from '../threads/state'
 import { canTake } from '../steps/max'
@@ -212,7 +212,6 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       {live && canTake(m) && <p className="note">{text.max.hint}</p>}
       {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}
       {m.memory && <MemoryNote m={m} step={m.memory} />}
-      <Found m={m} />
       {m.leftOut > 0 && <p className="note">{t.leftOut(m.leftOut)}</p>}
       {m.filesLeft && <p className="note">{text.projects.left(m.filesLeft)}</p>}
       {m.factsLeft > 0 && <p className="note">{text.memory.left(m.factsLeft)}</p>}
@@ -221,6 +220,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       {answer.trim() && (unconfirmed
         ? <details className="repo-response"><summary>{text.github.work.model}</summary><AnswerBody m={m} /></details>
         : <AnswerBody m={m} />)}
+      <Built m={m} />
       {!live && <Files m={m} />}
       <Asking {...place} />
       <Quizzes {...place} />

@@ -129,6 +129,7 @@ impl Stream {
                     let c = self.calls.last_mut().ok_or_else(|| Problem::new("connection_lost"))?;
                     c.inputs.push_str(text(delta,"/partial_json"));
                     on(Piece::Calling(c.name.clone(),c.inputs.chars().take(2000).collect()));
+                    on(Piece::Inputs(text(delta,"/partial_json").into()));
                 }
                 _ => {}
             },

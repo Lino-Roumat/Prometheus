@@ -212,22 +212,27 @@ async fn an_edit_that_runs_out_of_room_keeps_the_whole_conversation() {
 
 #[tokio::test]
 async fn stopped_edit_changes_the_decision_until_brought_back() {
-    let t = Trial::new(&["ollama"]).await;
+    let t = Trial::new(&["ollama", "strata"]).await;
     let p = t.call("save_project", json!({"name":"Colours"})).await;
-    let ask = async |words: &str| {
-        let v = t.call("ask", json!({"projectId":p["id"], "text":words, "model":GEMMA,"effort":"off"})).await;
+    let ask = async |words: &str, model: &str| {
+        let v = t.call("ask", json!({"projectId":p["id"], "text":words, "model":model,"effort":"off"})).await;
         let id = v["chat"]["id"].as_str().unwrap();
         t.done(id).await;
         id.to_string()
     };
-    let id = ask("Character A is teal.").await;
+    let id = ask("Character A is teal.", GEMMA).await;
     let question = t.chat(&id).await["messages"][0]["id"].clone();
     again(&t, &question, Some("Character A is coral. write slowly")).await;
     let cut = stop(&t, &id).await;
     for (want, absent) in [("coral", "teal"), ("teal", "coral")] {
-        ask("What colour is Character A?").await;
-        let payload = t.world.state.questions("ollama").last().unwrap()["messages"].to_string();
-        assert!(payload.contains(want) && !payload.contains(absent), "{payload}");
+        // gemma3 knows no tools
+        let looks = ask("What colour is it? Use: search_conversations {\"words\":\"Character\"}", QWEN).await;
+        // the name of the conversation can still be the question it began with
+        let said = t.chat(&looks).await["messages"][1]["body"].to_string();
+        let found = said.split_once("the person: ").unwrap().1;
+        assert!(found.contains(want) && !found.contains(absent), "{found}");
+        // what it found is said there now, and would be found again
+        t.call("delete_chat", json!({"id":looks})).await;
         if want == "coral" {
             t.call("bring_back", json!({"id":cut["id"]})).await;
         }

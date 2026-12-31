@@ -4,7 +4,8 @@ import { told } from '../steps/say'
 import { text } from '../text'
 import type { Message } from '../types'
 import { Icon } from '../ui/Icon'
-import type { Item } from './items'
+import { ownTitle } from './find'
+import { isBuilt, type Item } from './items'
 import { isComponent, isSvg } from './page'
 import { useSources } from '../web/state'
 import { usePanel, useVersions } from './state'
@@ -15,6 +16,8 @@ export const ICONS = { web: 'web', diagram: 'diagram', code: 'code', document: '
 
 /** The model's name for it, or what it looks like. */
 export function titleOf(item: Item): string {
+  // people know it by its title, and not as index.html
+  if (isBuilt(item) && item.kind === 'web') return ownTitle(item.kind, item.versions.at(-1)!.content) ?? item.name!
   if (item.name) return item.name
   if (item.kind === 'code') return t.codeIn(item.language)
   const begins = item.kind === 'diagram' && /^\s*(?:%%.*\n\s*|---[\s\S]*?---\s*)*([a-z]+)/i.exec(item.versions.at(-1)!.content)?.[1]
@@ -29,7 +32,7 @@ export function whatIs(item: Item): string {
 }
 
 /** Stands in the answer for something that opens in the side panel. */
-function Card({ at }: { at: string }) {
+export function Card({ at }: { at: string }) {
   const { found, place, on, go } = usePanel()
   const versions = useVersions()
   const mine = found.places.get(at)

@@ -13,6 +13,14 @@ pub const NAME: &str = "make-a-game";
 /// game went wrong without it, see `trial/builds`.
 pub const OWN: &str = include_str!("own-game.md");
 
+/// The same where the model writes files, in a folder that Prometheus made or in that of a project.
+pub static IN_A_FOLDER: LazyLock<String> = LazyLock::new(|| {
+    let words = OWN.replace("\r\n", "\n");
+    let words = words.replace("as one ```html page that needs nothing from the internet. The mark ```html stands on a line of its own. Ask nothing.", "into index.html. It needs nothing from the internet. Ask nothing.");
+    let words = words.replace("Write only the lines that change, between SEARCH and REPLACE.", "Look at the file first, then change only the lines it takes.");
+    words.replace("\n\nIn a project with a folder write it to index.html.", "")
+});
+
 /// These words of the skill, from this version or an earlier one, tell of the kit.
 pub fn has_kit(words: &str) -> bool {
     words.contains("makeGame(")
@@ -40,11 +48,11 @@ pub fn fits_the_kit(text: &str, model: &Model) -> bool {
     /// A list of wishes, one on each line.
     static LIST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\s*(?:\d+[.)]|[-*•])\s+\S").unwrap());
     const SHORT: usize = 40;
-    tiny(model) || !(MORE.is_match(text) || LIST.is_match(text) || text.split_whitespace().count() > SHORT)
+    is_tiny(model) || !(MORE.is_match(text) || LIST.is_match(text) || text.split_whitespace().count() > SHORT)
 }
 
 /// Its name says that it is a small one. We tried 4B and 12B: neither writes a whole game without mistakes.
-fn tiny(model: &Model) -> bool {
+pub fn is_tiny(model: &Model) -> bool {
     static SIZE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?:^|[^a-z0-9.])(\d+(?:\.\d+)?)b(?:[^a-z0-9]|$)").unwrap());
     const BILLIONS: f64 = 13.0;
     [&model.id, &model.name].into_iter().find_map(|n| SIZE.captures(n)).and_then(|c| c[1].parse::<f64>().ok()).is_some_and(|b| b < BILLIONS)
@@ -87,6 +95,7 @@ mod tests {
     #[test]
     fn the_words_for_an_own_game_are_short_and_have_no_kit() {
         assert!(!has_kit(OWN) && OWN.len() < 2500, "{}", OWN.len());
+        assert!(IN_A_FOLDER.contains("into index.html") && !["```", "SEARCH", "a project with"].iter().any(|w| IN_A_FOLDER.contains(w)), "{}", *IN_A_FOLDER);
         let ready = super::super::ready::all().iter().find(|r| r.entry.name == NAME).unwrap();
         assert!(has_kit(&ready.skill.read.words) && has_kit(ready.short.as_deref().unwrap()));
     }

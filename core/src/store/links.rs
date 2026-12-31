@@ -121,7 +121,8 @@ pub(super) fn versions(db: &Connection, chat: &str) -> Result<Vec<Version>> {
     let known: HashSet<String> = out.iter().map(|v| v.file.clone()).collect();
     let mut others = db.prepare_cached(&format!(
         "SELECT {VERSION}, (SELECT m.chat_id FROM message_files x JOIN messages m ON m.id = x.message_id WHERE x.file_id = f.id ORDER BY m.rowid LIMIT 1)
-         FROM links l JOIN files f ON f.id = l.file_id JOIN messages home ON home.id = l.answer_id WHERE home.chat_id = ?1 AND l.act = 'changed' ORDER BY l.created_at",
+         FROM links l JOIN files f ON f.id = l.file_id JOIN messages home ON home.id = l.answer_id WHERE home.chat_id = ?1 AND l.act = 'changed'
+           AND NOT EXISTS (SELECT 1 FROM message_files x JOIN messages m ON m.id = x.message_id WHERE x.file_id = f.id AND m.chat_id = ?1) ORDER BY l.created_at",
     ))?;
     let others = others.query_map([chat], |r| version(r, None, r.get(11)?, None))?.collect::<rusqlite::Result<Vec<_>>>()?;
     out.extend(others.into_iter().filter(|v| !known.contains(&v.file)));

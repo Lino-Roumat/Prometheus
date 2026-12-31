@@ -8,7 +8,7 @@ pub use crate::store::StepState;
 pub use calculate::{Calculate, CALCULATE};
 pub use crate::wire::ToolSpec;
 
-use crate::agent::Agent;
+use crate::agent::{Agent, Session};
 use crate::github::GitHub;
 use crate::chat::MAX;
 use crate::models::{Model, Place};
@@ -223,23 +223,26 @@ pub struct Toolbox {
 }
 
 impl Toolbox {
-    /// Those for GitHub come apart.
-    pub fn offered(&self, chat: &Chat, model: &Model) -> Result<(Tools, Tools)> {
+    /// Those for GitHub come apart. With them, the work in the folder if there is one.
+    pub fn offered(&self, chat: &Chat, model: &Model) -> Result<(Tools, Tools, Option<Arc<Session>>)> {
         if !model.tools {
-            return Ok((vec![], vec![]));
+            return Ok((vec![], vec![], None));
         }
         let mut tools = self.always.clone();
         if chat.web {
             tools.extend(web::offered(&self.web, &self.store, model, chat.effort == MAX && model.place == Place::Local));
         }
         let project = chat.project_id.as_ref().map(|id| self.store.project(id)).transpose()?;
-        let session = project.as_ref().map(|p| self.agent.session(p)).transpose()?.flatten();
-        let place = project.as_ref().zip(session.as_ref());
-        if let Some((_, session)) = place {
+        let works = self.store.works_in(&chat.id)?;
+        let own = works.as_ref().is_some_and(|w| w.chat.is_none());
+        let session = works.map(|w| self.agent.session(w, model.place == Place::Local)).transpose()?;
+        if let Some(session) = &session {
             tools.extend(self.agent.tools(session, chat));
         }
+        // a copy from GitHub is the folder of the project, never the one of a chat
+        let place = project.as_ref().zip(session.as_ref()).filter(|_| own);
         let mut github = place.map_or(vec![], |(project, session)| self.github.tools(project, session));
         github.extend(self.github.keeping(place));
-        Ok((tools, github))
+        Ok((tools, github, session))
     }
 }

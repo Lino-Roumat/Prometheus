@@ -361,6 +361,14 @@ impl App {
         Ok(self.store.project(project)?.folder)
     }
 
+    /// The folder of a project, or the one a chat builds in, for the person to open.
+    pub fn folder_to_open(&self, id: &str) -> Result<Option<String>> {
+        match self.folder_of(id) {
+            Err(p) if p.code == "not_found" => Ok(self.store.works_in(id)?.map(|w| w.folder)),
+            folder => folder,
+        }
+    }
+
     /// Opens what the agent made. Only the PC can: a phone has no window for it there.
     /// Keeps a page for the sealed preview and returns its place there. `ask` is the question of a model that tries
     /// out a page of a project's folder, which then gets the files beside it.
