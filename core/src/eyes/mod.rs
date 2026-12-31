@@ -13,6 +13,7 @@
 
 mod games;
 mod look;
+pub(crate) mod names;
 mod screen;
 
 pub use games::{has_block, has_edit, has_game, has_page, is_game, MadePage};
@@ -103,7 +104,7 @@ impl Job {
         let Some(eyes) = bench.eyes.as_mut() else { return Ok(None) };
         eyes.played.insert(html.clone());
         let mut step = self.begin(bench, draft, PLAY, json!({ "name": name, "itself": true }))?;
-        let Some(tried) = self.all.toolbox.agent.pages.open(&self.all.tell, Page { html, beside: None, script: None }).await else {
+        let Some(tried) = self.all.toolbox.agent.pages.open(&self.all.tell, Page { html: html.clone(), beside: None, script: None }).await else {
             step.0.shown["unopened"] = json!(true);
             self.end(step, StepState::Failed)?;
             return Ok(None);
@@ -123,7 +124,7 @@ impl Job {
         if bench.plan.as_ref().is_some_and(|p| p.over) {
             return Ok(None);
         }
-        let what = format!("Prometheus played {name} for a few seconds, like somebody who tries it for the first time, and this went wrong:\n- {}", problems.join("\n- "));
+        let what = format!("Prometheus played {name} for a few seconds, like somebody who tries it for the first time, and this went wrong:\n- {}", problems.iter().map(|p| names::explained(p, &html)).collect::<Vec<_>>().join("\n- "));
         Ok(again(bench, &what, &format!("Find out why, and repair it now. {}", how(file))))
     }
 

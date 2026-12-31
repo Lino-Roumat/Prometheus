@@ -5,7 +5,7 @@ use super::look::{spec, walk, word};
 use super::place::Place;
 use super::session::Session;
 use super::show::is_page;
-use crate::eyes::{Page, Tried};
+use crate::eyes::{names, Page, Tried};
 use crate::preview::Beside;
 use crate::tools::{At, Deed, Missing, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
@@ -102,9 +102,9 @@ fn cut(text: &str, letters: usize) -> String {
 }
 
 /// A blocked request cannot explain away an independent error.
-fn told(page: &str, scripted: bool, t: &Tried) -> (String, bool) {
+fn told(page: &str, html: &str, scripted: bool, t: &Tried) -> (String, bool) {
     let mut out = vec![];
-    let trouble: String = t.trouble.iter().chain(&t.wrong).map(|w| format!("\n- {w}")).collect();
+    let trouble: String = t.trouble.iter().chain(&t.wrong).map(|w| format!("\n- {}", names::explained(w, html))).collect();
     let outside = t.blocked.join(", ");
     let well = t.well();
     if well && t.blocked.is_empty() {
@@ -176,12 +176,12 @@ impl Session {
         let scripted = script.is_some();
         let mut shown = json!({ "path": place.name });
         let beside = Beside { root: self.folder.root.clone(), page: place.name.clone(), open: false };
-        let Some(tried) = self.pages.open(&self.tell, Page { html, beside: Some(beside), script }).await else {
+        let Some(tried) = self.pages.open(&self.tell, Page { html: html.clone(), beside: Some(beside), script }).await else {
             shown["unopened"] = json!(true);
             self.state().checks.insert(place.name.clone(), Check::Unopened);
             return Ok((format!("{} could not be opened just now, so it is not known whether it works. Say so at the end.", place.name), shown, Check::Unopened));
         };
-        let (said, well) = told(&place.name, scripted, &tried);
+        let (said, well) = told(&place.name, &html, scripted, &tried);
         let result = if !well { Check::Failed } else if tried.blocked.is_empty() { Check::Passed } else { Check::Offline };
         match result {
             Check::Failed => { self.failed.lock().unwrap().insert(place.path.clone()); }
@@ -295,18 +295,18 @@ mod tests {
     #[test]
     fn the_model_hears_what_went_wrong_and_what_is_not_known() {
         let fine = Tried { seen: "Score: 0".into(), moves: Some(false), ..Tried::default() };
-        let (said, well) = told("game.html", false, &fine);
+        let (said, well) = told("game.html", "", false, &fine);
         assert!(well && said.contains("nothing broke. Its buttons") && said.contains("It shows: Score: 0") && said.contains("stood still") && said.contains("with script"), "{said}");
         let bad = Tried { trouble: vec!["x is not defined (game.js, line 3)".into()], ..Tried::default() };
-        let (said, well) = told("game.html", false, &bad);
+        let (said, well) = told("game.html", "", false, &bad);
         assert!(!well && said.contains("\n- x is not defined (game.js, line 3)") && said.ends_with("Repair it, then try it again."), "{said}");
         // without the internet it can't be judged
-        let (said, well) = told("map.html", false, &Tried { blocked: vec!["https://maps.example.com/a.js".into()], ..bad });
+        let (said, well) = told("map.html", "", false, &Tried { blocked: vec!["https://maps.example.com/a.js".into()], ..bad });
         assert!(!well && said.contains("offline test blocked") && !said.contains("nothing broke"), "{said}");
-        let (said, _) = told("map.html", false, &Tried { blocked: vec!["a.png".into()], ..Tried::default() });
+        let (said, _) = told("map.html", "", false, &Tried { blocked: vec!["a.png".into()], ..Tried::default() });
         assert!(said.contains("incomplete") && !said.contains("nothing broke"));
-        let (said, well) = told("game.html", true, &Tried { returned: Some("{\"score\":3}".into()), ..Tried::default() });
+        let (said, well) = told("game.html", "", true, &Tried { returned: Some("{\"score\":3}".into()), ..Tried::default() });
         assert!(well && said.contains("returned: {\"score\":3}") && !said.contains("pressed"), "{said}");
-        assert!(!told("game.html", true, &Tried { broke: Some("Nothing fits #go".into()), ..Tried::default() }).1);
+        assert!(!told("game.html", "", true, &Tried { broke: Some("Nothing fits #go".into()), ..Tried::default() }).1);
     }
 }
