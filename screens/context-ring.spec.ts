@@ -13,7 +13,7 @@ test('the composer shows the saved context for this chat and model only', async 
     const response = await route.fetch()
     const chat: OpenChat = await response.json()
     for (const m of chat.messages) if (m.role === 'assistant' && m.usage) {
-      m.usage = { ...m.usage, context: chat.messages[0]?.body === 'First context' ? 12400 : 28000, limit: 32768, inputGuessed: false, outputGuessed: false }
+      m.usage = { ...m.usage, context: chat.messages[0]?.body === 'First context' && chat.messages.length <= 2 ? 12400 : 28000, limit: 32768, inputGuessed: false, outputGuessed: false }
     }
     await route.fulfill({ response, json: chat })
   })
@@ -40,6 +40,11 @@ test('the composer shows the saved context for this chat and model only', async 
   await expect(page.locator('.bubble')).toHaveText('First context')
   await ring.hover()
   await expect(tip).toHaveText('Context used: 12,400 of 32,768 (38%)')
+  // Leave the pointer there: a longer warning must not grow down over its trigger.
+  await ask(page, 'Use more context')
+  await expect(ring).toHaveAttribute('data-full', 'true')
+  await ring.hover()
+  await expect(tip).toContainText('Nearly full.')
   await pickModel(page, 'qwen3:8b')
   await expect(ring).toHaveCount(0)
 })
