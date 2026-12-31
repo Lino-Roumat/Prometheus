@@ -62,9 +62,18 @@ test('only timed thoughts have a duration', () => {
 test('only the whole plain preface to the final question may move when the next answer arrives', () => {
   const lead = (body: string) => told({ body, steps: [{ round: 1, bodyAt: body.length, tool: 'ask_person' }] } as Message)
   expect(lead('First, two questions.').intro).toBe(0)
-  for (const content of ['```js widget.js\n1\n```', '[Source](https://one.test)', '<html>🧭</html>', 'Paragraph 1.\n\nParagraph 2.', 'word '.repeat(81)]) {
+  for (const content of ['```js widget.js\n1\n```', '[Source](https://one.test)', 'See www.example.com.', 'Email me@example.com.', 'Check the source 【1】.', '<html>🧭</html>', 'Paragraph 1.\n\nParagraph 2.', 'word '.repeat(81)]) {
     const t = lead(content)
     expect(t.intro).toBeUndefined()
     expect(t.answer).toBe(content.trimEnd())
+  }
+})
+
+test('a short unconfirmed delivery claim remains in the guarded answer body', () => {
+  for (const [body, attempted] of [['I opened the pull request.', false], ['Sent!', true]] as const) {
+    const earlier = attempted ? [{ tool: 'open_pull_request', round: 1, bodyAt: 0, state: 'failed' }] : []
+    const t = told({ body, steps: [...earlier, { tool: 'ask_person', round: 2, bodyAt: body.length }] } as Message)
+    expect(t.intro).toBeUndefined()
+    expect(t.answer).toBe(body)
   }
 })

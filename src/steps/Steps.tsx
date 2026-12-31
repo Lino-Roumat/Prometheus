@@ -139,7 +139,7 @@ export function Steps({ id, open, m, live, from, history: { parts, count, runnin
       </button>}
       <div id={history} hidden={from !== null ? !open : compact && !all}>
         {previous}
-        <StepRows m={m} live={live} edit={edit} without={without} parts={parts} />
+        <StepRows key={m.id} m={m} live={live} edit={edit} without={without} parts={parts} />
       </div>
       {live && running.map(s => <Group key={s.id} steps={[s]} />)}
       {from !== null && open && (total === 0 ? <Thoughts words={m.thinking.slice(from)} now />

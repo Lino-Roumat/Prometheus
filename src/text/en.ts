@@ -202,6 +202,7 @@ export const en = {
     },
     worked: (ms: number) => `Worked for ${seconds(ms)}`,
     finished: 'Finished',
+    earlierModel: (by: string) => by ? `Earlier work: ${by}` : 'Earlier work',
     thoughts: 'Its thoughts',
     showSteps: 'Show steps',
     hideSteps: 'Hide steps',

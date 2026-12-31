@@ -1,3 +1,4 @@
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../store'
 import { text } from '../text'
 import { isAsking } from '../cards/Cards'
@@ -16,7 +17,6 @@ import { usePopup } from '../ui/Popup'
 import { SentChip } from './FileChip'
 import { useGoing } from './Going'
 import { useStatus } from './status'
-import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { again, AnswerFooter, useAnswerActions } from './AnswerActions'
 import { AnswerContent } from './AnswerContent'
 import type { EarlierPart } from './continuations'
@@ -117,20 +117,30 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
   )
 }
 
-function EarlierSteps({ part, history, busy }: { part: EarlierPart; history: ReturnType<typeof historyOf>; busy: boolean }) {
+/** A reopened card can continue with a different model. Its Nano is not the author
+ * of earlier content. Keep that provenance even when the earlier usage is unknown. */
+function EarlierModel({ m, alias, current }: { m: Message; alias: string | null | undefined; current: Message }) {
+  if (m.model === current.model && m.place === current.place) return null
+  const by = [alias || m.modelName || m.model, m.place && text.place[m.place]].filter(Boolean).join(' · ')
+  return <small className="former-model muted">{t.earlierModel(by)}</small>
+}
+
+function EarlierSteps({ part, history, busy, current }: { part: EarlierPart; history: ReturnType<typeof historyOf>; busy: boolean; current: Message }) {
   const actions = useAnswerActions(part.m, busy)
   return <div onContextMenu={actions.contextMenu}>
     {actions.items(false)}
     {actions.going.dialog}
+    <EarlierModel m={part.m} alias={actions.alias} current={current} />
     <StepRows m={part.m} live={false} edit={null} without={actions.without} parts={history.parts}
       question={part.question} details={<AnswerFooter {...actions} />} />
   </div>
 }
 
-function EarlierContent({ m, busy }: { m: Message; busy: boolean }) {
+function EarlierContent({ m, busy, current }: { m: Message; busy: boolean; current: Message }) {
   const actions = useAnswerActions(m, busy)
   return <div className="earlier-record" data-message={m.id} onContextMenu={actions.contextMenu}>
     {actions.items(false)}
+    <EarlierModel m={m} alias={actions.alias} current={current} />
     <AnswerContent actions={actions} live={false} last={false} moves={false} introInHistory={told(m).intro !== undefined} />
   </div>
 }
@@ -169,11 +179,11 @@ export function Answer({ m, running, last, busy, earlier, before, after }: In) {
         </div>
         {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} all={all} toggle={toggleHistory} edit={last ? edit : null} without={live ? null : actions.without}
           previousCount={previous.reduce((total, p) => total + p.history.count, 0)}
-          previous={previous.map(({ part, history }) => <EarlierSteps key={part.m.id} part={part} history={history} busy={busy} />)} />}
+          previous={previous.map(({ part, history }) => <EarlierSteps key={part.m.id} part={part} history={history} busy={busy} current={m} />)} />}
       </ThoughtClock>
       {earlier.map(({ m: prior, marker }, i) => <Fragment key={prior.id}>
         {before(prior)}
-        <EarlierContent m={prior} busy={busy} />
+        <EarlierContent m={prior} busy={busy} current={m} />
         {after(prior, marker)}
         {before(marker)}
         {marker.told.length > 0 && <Question m={marker} busy={busy} />}

@@ -9,7 +9,7 @@ import { ToDo } from '../agent/ToDo'
 import { Asking, Quizzes } from '../cards/Cards'
 import { ASK } from '../cards/shapes'
 import { Built, Files } from '../files/Files'
-import { claimsSend, confirmed } from '../github/report'
+import { unconfirmedReply } from '../github/report'
 import { Work } from '../github/Work'
 import { Sent } from '../github/Sent'
 import { Did } from '../inside/Did'
@@ -60,8 +60,7 @@ function Resume({ m, words = RESUME }: { m: Message; words?: typeof RESUME }) {
 export function AnswerContent({ actions, live, last, moves, introInHistory = false }: { actions: AnswerActions; live: boolean; last: boolean; moves: boolean; introInHistory?: boolean }) {
   const { m, busy, going, redo, answer, sources } = actions
   const place = { m, busy, last }
-  const send = m.steps.findLast((s) => s.tool === 'open_pull_request')
-  const unconfirmed = send ? !confirmed(send) && !['asking', 'waiting', 'running'].includes(send.state) : !live && claimsSend(answer)
+  const unconfirmed = unconfirmedReply(m.steps, answer, live)
   const problem = m.problem && explain(m.problem)
   return <>
     <ToDo m={m} live={live} moves={moves} />

@@ -3,9 +3,14 @@
 // What it thought always stands among them, in front of the step it led to.
 
 import { ASK } from '../cards/shapes'
+import { unconfirmedReply } from '../github/report'
 import type { Message, Step } from '../types'
 
 const SHORT = 300
+// Be conservative: links, source marks and formatted text belong in the normal
+// Markdown renderer, even if they are as short as "www.example.com" or "【1】".
+const plainLead = (words: string) => /^[\p{L}\p{M}\p{N} ,.!?;:'"’‘“”…—–()-]+$/u.test(words)
+  && !/\bwww\.|^(?:-\s|\d+[.)]\s|---+$)/i.test(words)
 
 export interface Told {
   /** What was said before the step at this place. */
@@ -23,7 +28,13 @@ const read = new WeakMap<Message, Told>()
 /** Works on one message, which is a new object whenever something in it changes. */
 export function told(m: Message): Told {
   let t = read.get(m)
-  if (!t) read.set(m, (t = split(m.body, m.steps)))
+  if (!t) {
+    t = split(m.body, m.steps)
+    // An unsupported delivery claim is not ordinary narration: even a short
+    // introduction must stay in the guarded, explicitly unconfirmed body.
+    if (t.intro !== undefined && unconfirmedReply(m.steps, t.answer, false)) delete t.intro
+    read.set(m, t)
+  }
   return t
 }
 
@@ -80,12 +91,14 @@ function split(body: string, steps: Step[]): Told {
     if (!begins(steps, n) || afterTheEnd(body, steps, n)) return
     const words = body.slice(from, s.bodyAt).trim()
     from = Math.max(from, s.bodyAt)
-    if (words && words.length <= SHORT && !words.includes('```') && !leadsToEnd(body, steps, n)) before.set(n, words)
-    else if (words) {
-      // Only move the entire remaining answer when it is a plain lead-in. Leave
-      // rich content (including links, code, sources and Crafts) in AnswerBody.
-      if (!kept.length && words.length <= SHORT && !/[\n`<>\[\]{}*_~#$|]/.test(words) && !/https?:/.test(words) && leadsToEnd(body, steps, n)) intro = n
-      kept.push(words)
+    if (words) {
+      const short = words.length <= SHORT && !words.includes('```')
+      if (short && !leadsToEnd(body, steps, n)) before.set(n, words)
+      else {
+        // Leave rich content (links, code, sources and Crafts) in AnswerBody.
+        if (short && !kept.length && plainLead(words)) intro = n
+        kept.push(words)
+      }
     }
     if (itself(s)) tried.push(kept.join('\n\n').length)
   })

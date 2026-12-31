@@ -20,6 +20,13 @@ export function claimsSend(body: string) {
   return body.split('\n').some((line) => claim.test(line.replace(/^[\s*#✅-]+/, '')))
 }
 
+/** Keep an unsupported PR claim behind the same disclosure in the body and in
+ * question-card history. A still-open tool isn't a completed delivery. */
+export function unconfirmedReply(steps: Step[], answer: string, live: boolean) {
+  const send = steps.findLast(s => s.tool === 'open_pull_request')
+  return send ? !confirmed(send) && !['asking', 'waiting', 'running'].includes(send.state) : !live && claimsSend(answer)
+}
+
 export function delivery(s: Step) {
   const code = (value(s, 'problem') as Problem | undefined)?.code
   if (s.state === 'asking') return t.approval
