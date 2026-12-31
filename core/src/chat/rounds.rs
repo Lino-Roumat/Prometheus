@@ -8,14 +8,16 @@ use super::fit::{cost, described, fit, make_room, Hold};
 use super::job::{Desk, Job};
 use super::prompt;
 use crate::events::{Event, Phase};
+use crate::agent::Session;
 use crate::eyes::Eyes;
 use crate::models::Place;
+use crate::plan::Going;
 use crate::problem::Result;
 use crate::store::{new_id, StepState};
 use crate::threads;
 use crate::tools::{Missing, Next, Tools, CALCULATE};
 use crate::wire::{self, Ended, Request, ToolCall, Turn};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// How often the screen gets new words, and how often they are saved.
@@ -104,6 +106,10 @@ pub struct Bench {
     reminded: bool,
     /// None when the games of this answer are not played, see `core/src/eyes`.
     pub eyes: Option<Eyes>,
+    /// The list of what must work, when a game or an app is built, see `core/src/plan`.
+    pub plan: Option<Going>,
+    /// The folder a game or an app is built in.
+    pub session: Option<Arc<Session>>,
     pub desk: Desk,
     pub hold: Hold,
     pub count: Count,
@@ -146,7 +152,14 @@ impl Job {
     pub async fn write(&self, draft: &Mutex<Draft>, mut tools: Tools) -> Result<Written> {
         let mut bench = self.bench(&mut tools).await?;
         bench.eyes = (!self.review).then(Eyes::default);
-        let said = self.rounds(draft, &mut bench, tools, 1, &|hold, tools| self.read(hold, tools)).await?;
+        let plan = if self.review { None } else { self.plan(&mut bench, self.build, draft).await? };
+        let read = |hold: &Hold, tools: &Tools| {
+            let mut turns = self.read(hold, tools)?;
+            turns.last_mut().into_iter().zip(&plan).for_each(|(question, plan)| question.text += &format!("\n\n{plan}"));
+            Ok(turns)
+        };
+        let said = self.rounds(draft, &mut bench, tools, 1, &read).await?;
+        self.settle(&mut bench, draft).await?;
         Ok(Written { but: said.but(), next: said.next, desk: bench.desk })
     }
 
@@ -160,7 +173,7 @@ impl Job {
         let desk = self.sit_down().await?;
         make_room(tools, desk.route.memory);
         let hold = Hold::new(desk.route.memory, tools);
-        Ok(Bench { reminded: false, eyes: None, desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
+        Ok(Bench { reminded: false, eyes: None, plan: None, session: self.session.clone(), desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
     }
 
     /// Goes on until the model asks for nothing more. `patience` is how many times more rounds than usual it may take.
@@ -229,7 +242,7 @@ impl Job {
             };
             // it thinks it is done. A model without tools has no rounds, but it repairs a game in its words
             let over = last && (ended.is_some() || !tools.is_empty());
-            if wrote.calls.is_empty() && !over && !end.cut_short && !wrote.text.is_empty() && checks < CHECKS {
+            if wrote.calls.is_empty() && !over && !end.cut_short && !wrote.text.is_empty() && checks < if bench.plan.is_some() { 2 * CHECKS } else { CHECKS } {
                 if let Some((words, check)) = self.missing(&tools, &wrote.text, bench, &turns, draft).await? {
                     checks += usize::from(check);
                     keep(&wrote.text);
@@ -273,6 +286,7 @@ impl Job {
             self.more(&mut tools, bench);
             turns.push(Turn { calls: wrote.calls, thinking: wrote.thinking, sealed: wrote.sealed, ..Turn::new("assistant", wrote.text) });
             turns.extend(results.turns);
+            turns.extend(self.plan_late(&tools, bench, draft).await?.map(aside));
             failed = if results.failed { failed + 1 } else { 0 };
             if lost || failed >= FAILED {
                 ended = Some("in_circles");
@@ -316,7 +330,8 @@ impl Job {
                 }
             }
         }
-        Ok(self.watch(bench, draft).await?.map(|words| (words, true)))
+        // the plan has an end of its own
+        Ok(self.watch(bench, draft).await?.map(|words| (words, bench.plan.is_none())))
     }
 
     /// Adds the tools that waited until now.

@@ -215,6 +215,7 @@ impl Job {
         let history = self.all.store.messages_before(&self.answer)?;
         let chat = self.all.store.chat(&self.chat)?;
         self.review = super::review::requested(&history, chat.project_id.is_some());
+        self.build = crate::build::asked(&history, false);
         let direct = history.last().filter(|q| !self.review && self.model.place == Place::Local
             && q.is_from_person() && !q.copied && q.files.is_empty() && q.skill.is_none());
         if let Some((q, forget)) = direct.and_then(|q| super::after::request(&q.body).map(|forget| (q, forget))) {

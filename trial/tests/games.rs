@@ -52,7 +52,7 @@ async fn a_game_without_the_kit_hears_of_the_ready_pictures() {
     };
     let said = asked("Can the enemies look like skeletons?").await;
     assert!(said.contains("sprite is there already") && said.contains("pen.drawImage(sprite(") && said.contains("dragon") && said.ends_with("Can the enemies look like skeletons?\""), "{said}");
-    assert_eq!(asked("Make it faster").await, "\"Make it faster\"");
+    assert!(asked("Make it faster").await.starts_with("\"Make it faster\\n\\n(This is the plan"));
 
     // in the project's files as well
     let project = t.call("save_project", json!({ "name": "Tiny RPG" })).await["id"].clone();
@@ -74,7 +74,7 @@ async fn a_game_without_the_kit_hears_of_the_ready_sounds() {
     t.ask(Some(chat), QWEN, "I want to hear something when I find gold").await;
     t.done(chat).await;
     let asked = t.world.state.questions("strata").pop().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
-    assert!(asked.contains("\ngold += 5\nbecomes\nsound('coin'); gold += 5\n") && asked.ends_with("I want to hear something when I find gold"), "{asked}");
+    assert!(asked.contains("\ngold += 5\nbecomes\nsound('coin'); gold += 5\n") && asked.contains("I want to hear something when I find gold\n\n(This is the plan"), "{asked}");
 }
 
 /// Without its command, a small model wrote a game of its own that never ended.

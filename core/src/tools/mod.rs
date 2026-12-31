@@ -74,6 +74,11 @@ pub trait Tool: Send + Sync {
         false
     }
 
+    /// The work in a folder that this tool began.
+    fn began(&self) -> Option<Arc<Session>> {
+        None
+    }
+
     /// The person's files are its place to write, so whole files don't belong in the answer.
     fn writes_files(&self) -> bool {
         false

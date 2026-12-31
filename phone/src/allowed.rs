@@ -3,10 +3,10 @@
 
 use serde_json::Value;
 
-const ALLOWED: [&str; 88] = [
+const ALLOWED: [&str; 89] = [
     // conversations and answers
     "start", "chats", "chat", "search", "change_chat", "delete_chat", "ask", "ready", "again", "branch", "stop", "stop_threads", "resume_threads", "allow_changes",
-    "reply", "answer_card", "undo_step", "bring_back", "delete_message", "undo_changes", "see_change", "link_chat", "link_creation",
+    "reply", "answer_card", "undo_step", "bring_back", "change_plan", "delete_message", "undo_changes", "see_change", "link_chat", "link_creation",
     // projects and files
     "save_project", "delete_project", "forget_folder", "add_project_file", "change_file", "remove_project_file", "add_file", "add_zip_piece", "zip_files",
     "file_words", "picture", "shot", "apps", "close_app",

@@ -246,6 +246,7 @@ impl App {
                 crate::inside::undo(&self.answers, &given::<Id>(args)?.id).await?;
                 Ok(Value::Null)
             }
+            "change_plan" => self.change_plan(args),
             "bring_back" => self.bring_back(&given::<Id>(args)?.id),
             "delete_message" => self.delete_message(&given::<Id>(args)?.id).await,
             "add_file" => answer(store.add_file(given::<NewFile>(args)?)?),

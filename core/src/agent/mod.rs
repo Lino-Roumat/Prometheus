@@ -2,6 +2,7 @@
 //! this app is made for; ARCHITECTURE.md lists them.
 
 pub mod apps;
+mod best;
 mod build;
 mod change;
 pub mod kit;
@@ -23,6 +24,7 @@ mod unpack;
 pub mod undo;
 mod zips;
 
+pub use best::Files;
 pub use look::{number, spec, word, ROUNDS};
 pub(crate) use pages::TRY;
 pub use place::is_secret;
@@ -104,9 +106,12 @@ impl Agent {
             Arc::new(change::EditFile(session.clone())),
             Arc::new(change::WriteFile(session.clone())),
             Arc::new(change::Delete(session.clone())),
-            Arc::new(ToDo::new(self.store.clone(), true)),
             Arc::new(pages::TryPage(session.clone())),
         ];
+        // what a chat builds has its list of what must work instead, see core/src/plan
+        if session.build.is_none() {
+            tools.push(Arc::new(ToDo::new(self.store.clone(), true)));
+        }
         // a page that was built for the chat is beside it already
         if session.build.is_none() || session.runner.is_some() {
             tools.push(Arc::new(show::ShowApp(session.clone())));

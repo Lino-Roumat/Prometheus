@@ -18,6 +18,7 @@ import { max } from './max'
 import { memory } from './memory'
 import { panel } from './panel'
 import { phone } from './phone'
+import { plan } from './plan'
 import { play } from './play'
 import { projects } from './projects'
 import { skills } from './skills'
@@ -60,6 +61,7 @@ export const en = {
   memory,
   panel,
   phone,
+  plan,
   play,
   projects,
   skills,

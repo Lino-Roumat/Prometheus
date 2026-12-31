@@ -25,6 +25,8 @@ const PAUSE = 1200
 const BEGUN = 900
 /** A page that says nothing for this long is caught in a loop. */
 const STUCK = 12_000
+/** When only one point of a plan is gone through, the page is as soon ready as for a person who is quick. */
+const READY = 500
 /** A script of a model may wait for something to happen in a game. */
 const PLAYED = 40_000
 
@@ -41,6 +43,8 @@ interface Found {
   /** What was measured in the pictures of a game, and the pictures. */
   wrong: string[]
   shots: string[]
+  /** What the page kept, to be opened again with it. */
+  kept?: Record<string, string>
 }
 type Said = Record<string, unknown>
 interface Shot { picture: string; wrong: string[] }
@@ -57,10 +61,12 @@ interface How {
   script?: string | null
   /** Of a game. */
   pictures?: boolean
+  /** What the page kept before. Then nothing but the script is done, see core/src/plan. */
+  kept?: Record<string, string> | null
 }
 
 /** `lines` is what the numbers of lines in its messages are about. */
-async function openPage(address: string, lines: string, { script, pictures }: How = {}): Promise<Found> {
+async function openPage(address: string, lines: string, { script, pictures, kept }: How = {}): Promise<Found> {
   const frame = document.createElement('iframe')
   const [trouble, blocked] = [new Set<string>(), new Set<string>()]
   let hear: (said: Said) => void = () => {}
@@ -72,6 +78,12 @@ async function openPage(address: string, lines: string, { script, pictures }: Ho
       trouble.add(line ? t.inLine(said.trouble.slice(0, 300), line) : said.trouble.slice(0, 300))
     }
     if (typeof said.blocked === 'string' && blocked.size < TROUBLES) blocked.add(said.blocked.slice(0, 200))
+    if (kept && said.keep && typeof said.keep === 'object') {
+      for (const [k, v] of Object.entries(said.keep)) {
+        if (typeof v === 'string') kept[k] = v
+        else delete kept[k]
+      }
+    }
     if (said.pressed === true) hear(said)
   }
   /** Null when the page didn't answer in time. */
@@ -109,6 +121,11 @@ async function openPage(address: string, lines: string, { script, pictures }: Ho
     frame.className = 'try-out'
     document.body.append(frame)
     if (!(await Promise.race([loaded, wait(STUCK).then(() => false)]))) return found({}, t.stuck)
+    if (kept) {
+      await wait(READY)
+      const said = await tell({ play: script }, PLAYED)
+      return said ? found({ returned: words(said.returned, 4000), broke: words(said.broke, 400), kept }) : found({ kept }, t.stuck)
+    }
     let played: Partial<Found> = {}
     const isGame = !script && pictures === true && await playGame()
     for (const what of script ? [{ play: script }] : isGame ? [{ press: true }] : [{ press: true }, { press: true }]) {
@@ -151,9 +168,10 @@ async function tryOut({ chatId, messageId, body }: TryOut): Promise<string[] | n
   return trouble
 }
 
-async function tryPage({ ask, html, script, beside }: TryPage): Promise<Found> {
+async function tryPage({ ask, html, script, beside, kept }: TryPage): Promise<Found> {
   const page = withLibraries(html)
-  return openPage(await shell<string>('preview', { page: withKept(page, {}, await now(beside, true)), ask }), page.html, { script, pictures: true })
+  const how = await now(beside, !kept)
+  return openPage(await shell<string>('preview', { page: withKept(page, kept ?? {}, how), ask }), page.html, { script, pictures: !kept, kept: kept && { ...kept } })
 }
 
 const answer = async (what: TryOut | TryPage | Made) => {
