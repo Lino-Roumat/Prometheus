@@ -13,6 +13,7 @@ import { projectOf } from '../projects/state'
 import { useCommands } from '../skills/Commands'
 import { StaysAsk } from '../skills/StaysAsk'
 import { IconButton } from '../ui/parts'
+import { ContextRing } from './ContextRing'
 import { EffortMenu } from './EffortMenu'
 import { FileChip } from './FileChip'
 import { accepted, changeDraft, drafts, useDraft, whileSending, wordsLeft, type Draft } from './drafts'
@@ -194,7 +195,9 @@ export function Composer({ chatId, projectId, placeholder }: { chatId?: string; 
         <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.dataset.page && e.target.files?.[0]) setPage(e.target.files[0]); else attach([...e.target.files!]); e.target.value = '' }} />
         <Globe />
         <span className="space" />
-        {onPhone ? <ModelButton /> : <><EffortMenu /><ModelMenu /></>}
+        {!onPhone && <EffortMenu />}
+        <ContextRing chatId={chatId} model={model?.key} />
+        {onPhone ? <ModelButton /> : <ModelMenu />}
         {busy && !(question && draft.words.trim())
           ? <IconButton className="send" icon="stop" label={text.box.stop} onClick={() => void call('stop', { id: chatId }).catch(notify)} />
           : <IconButton className="send" icon="up" label={text.box.send} disabled={question ? sending : !ready} onClick={() => void send()} />}
