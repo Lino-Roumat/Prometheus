@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AwayChat } from '../archive/AwayBar'
 import { useApp } from '../store'
 import { text } from '../text'
@@ -8,6 +8,8 @@ import { Excerpt } from './SearchHit'
 import { talk } from './talk'
 import { Composer } from './Composer'
 import { Answer, Question } from './Messages'
+import { chatTurns } from './continuations'
+import type { Message } from '../types'
 
 /** Follows the answer as it grows, until the person scrolls away to read. */
 function useFollow(key: string, count: number) {
@@ -47,7 +49,10 @@ function useFollow(key: string, count: number) {
     const b = box.current!
     // off while it moves, or a growing answer would pull it back
     follow.current = false
-    b.querySelector(`[data-match="${id}"], [data-message="${id}"]`)?.scrollIntoView({ block: 'start' })
+    const key = CSS.escape(id)
+    const target = b.querySelector(`[data-match="${key}"]`) ?? b.querySelector(`[data-message="${key}"]`)
+    const anchor = target?.getClientRects().length ? target : b.querySelector(`[data-contains~="${key}"]`)
+    anchor?.scrollIntoView({ block: 'start' })
     follow.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40
   }
   return { box, inside, away, toEnd, toMessage }
@@ -57,8 +62,11 @@ export function ChatPage() {
   const open = useApp((s) => s.open)!
   const id = open.chat.id
   const busy = useApp((s) => s.busy.includes(id))
-  const { box, inside, away, toEnd, toMessage } = useFollow(id, open.messages.length)
+  const turns = useMemo(() => chatTurns(open.messages), [open.messages])
+  const { box, inside, away, toEnd, toMessage } = useFollow(id, turns.length)
   const hit = useApp((s) => s.hit?.chatId === id ? s.hit : undefined)
+  const before = (m: Message) => hit?.messageId === m.id && <Excerpt hit={hit} />
+  const after = (m: Message, next?: Message) => m.copied && !next?.copied && <Branched from={open.chat.branchOf} />
   useLayoutEffect(() => {
     if (hit?.messageId) toMessage(hit.messageId)
   }, [hit])
@@ -71,13 +79,13 @@ export function ChatPage() {
       <AwayChat chat={open.chat} />
       <div className="messages" ref={box} tabIndex={-1}>
         <div className="column" ref={inside}>
-          {open.messages.map((m, n) => (
-            <Fragment key={m.id}>
-              {hit?.messageId === m.id && <Excerpt hit={hit} />}
+          {turns.map(({ first, m, earlier, end }) => (
+            <Fragment key={first}>
               {m.role === 'user'
-                ? <Question m={m} busy={busy} />
-                : <Answer m={m} busy={busy} last={n === open.messages.length - 1} running={open.running?.messageId === m.id ? open.running : null} />}
-              {m.copied && !open.messages[n + 1]?.copied && <Branched from={open.chat.branchOf} />}
+                ? <>{before(m)}<Question m={m} busy={busy} /></>
+                : <Answer m={m} busy={busy} last={end === open.messages.length - 1} running={open.running?.messageId === m.id ? open.running : null}
+                    earlier={earlier} before={before} after={after} />}
+              {after(m, open.messages[end + 1])}
             </Fragment>
           ))}
         </div>

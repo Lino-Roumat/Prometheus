@@ -12,6 +12,7 @@ import { text } from '../text'
 import type { Message, Progress, Step } from '../types'
 import type { Mood } from '../ui/Nano'
 import { reads } from './reading'
+import type { EarlierPart } from './continuations'
 
 const t = text.chat
 
@@ -36,7 +37,7 @@ function step(s: Step): Status {
   return { mood: moodOf(kind, s), words: kind.now(s) }
 }
 
-export function useStatus(m: Message, running: Progress | null, asks: boolean): Status {
+export function useStatus(m: Message, running: Progress | null, asks: boolean, earlier: EarlierPart[]): Status {
   const saved = useJustSaved(m.id)
   const behind = useApp((s) => s.chats.find((c) => c.id === running?.behind)?.title)
   const { items } = useFound()
@@ -70,6 +71,11 @@ export function useStatus(m: Message, running: Progress | null, asks: boolean): 
   if (m.state === 'failed') return { mood: 'error', words: t.failed }
   if (m.state === 'stopped') return { mood: 'idle', words: t.stopped }
   if (m.state === 'interrupted') return { mood: 'idle', words: t.interrupted }
+  if (earlier.length && m.model) {
+    // Measured working time only. Waiting for the person is not part of it.
+    const ms = [m, ...earlier.map(p => p.m)].map(record => record.totalMs)
+    return { mood: 'idle', words: ms.every((n): n is number => n !== null) ? t.worked(ms.reduce((a, b) => a + b, 0)) : t.finished }
+  }
   // no model wrote it
   return { mood: 'idle', words: m.model ? t.worked(m.totalMs ?? 0) : text.games.ready }
 }

@@ -44,7 +44,10 @@
 .versions .icon-button:hover:enabled { background: var(--soft2); }
 .versions span { padding: 0 4px; font-size: .8125rem; white-space: nowrap; }
 
-.answer { display: flex; flex-direction: column; gap: 12px; }
+.former-model { display: block; font-size: .8125rem; }
+.steps .former-model { margin: 4px 0 2px 54px; }
+.earlier-record:empty { display: none; }
+.answer, .earlier-record { display: flex; flex-direction: column; gap: 12px; }
 .status { min-height: 48px; padding: 6px 0; display: flex; align-items: center; gap: 12px; font-size: .9375rem; color: var(--mu); }
 /* Nano sits a little low in its grid, so it is lifted to line up with the words */
 .status .nano { transform: translateY(-5px); }
