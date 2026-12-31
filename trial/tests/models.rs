@@ -5,6 +5,7 @@ use axum::Router;
 use common::*;
 use prometheus_trial::sim::{World, KEY};
 use serde_json::{json, Value};
+use std::sync::atomic::Ordering::SeqCst;
 
 fn source<'a>(all: &'a Value, id: &str) -> &'a Value {
     all.as_array().unwrap().iter().find(|s| s["id"] == id).unwrap_or_else(|| panic!("no {id}"))
@@ -29,6 +30,18 @@ async fn every_open_app_is_found_with_its_models() {
 async fn apps_that_are_not_here_are_not_shown() {
     let t = Trial::new(&[]).await;
     assert_eq!(t.call("sources", json!({})).await, json!([]));
+}
+
+#[tokio::test]
+async fn an_app_that_is_busy_keeps_its_models() {
+    let t = Trial::new(&["ollama"]).await;
+    t.world.state.late.store(true, SeqCst);
+    let all = t.call("sources", json!({})).await;
+    let ollama = source(&all, "ollama");
+    assert_eq!(names(ollama), ["gemma3", "qwen3:8b"]);
+    assert_eq!((&ollama["status"], &ollama["problem"]["code"]), (&json!("trouble"), &json!("timed_out")));
+    t.world.state.late.store(false, SeqCst);
+    assert_eq!(source(&t.call("sources", json!({})).await, "ollama")["status"], "ready");
 }
 
 #[tokio::test]

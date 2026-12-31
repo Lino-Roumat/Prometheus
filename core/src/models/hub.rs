@@ -1,4 +1,4 @@
-use super::{llamacpp::LlamaCpp, lmstudio::LmStudio, ollama::Ollama, online, strata::Strata, Addresses, App, Look, Model, Place, Route, Size};
+use super::{llamacpp::LlamaCpp, lmstudio::LmStudio, ollama::Ollama, online, strata::Strata, Addresses, App, Look, Model, Place, Route, Size, GLANCE};
 use crate::problem::{Problem, Result};
 use crate::secrets::Secrets;
 use crate::store::{Service, Store};
@@ -66,7 +66,9 @@ impl Hub {
     pub async fn sources(&self) -> Result<Vec<Source>> {
         let looks = join_all(self.apps.iter().map(|app| async move {
             let key = self.secrets.get(app.id()).unwrap_or(None);
-            (app, app.look(key.as_deref()).await)
+            let began = Instant::now();
+            let look = app.look(key.as_deref()).await;
+            (app, if began.elapsed() >= GLANCE { self.late(app.id(), look) } else { look })
         }))
         .await;
         let mut out = vec![];
@@ -86,16 +88,26 @@ impl Hub {
         Ok(self.store.chosen_models(&s.id)?.into_iter().map(|m| online::renewed(s, m)).collect())
     }
 
+    /// A closed app is known at once. One that was open a moment ago and now lets us wait is only busy, such as
+    /// while a large model fills the PC, so its models stay.
+    fn late(&self, app: &str, look: Look) -> Look {
+        let silent = look.models.is_empty() && look.problem.as_ref().is_none_or(|p| p.code == "unreachable");
+        if !silent || !self.at_once.lock().unwrap().contains_key(app) {
+            return look;
+        }
+        Look { running: true, installed: true, problem: Some(Problem::new("timed_out")), ..look }
+    }
+
     fn describe(&self, app: &dyn App, look: Look) -> Result<Source> {
         let seen = format!("seen:{}", app.id());
         let mut models = look.models;
         if look.running && look.problem.is_none() {
             self.at_once.lock().unwrap().insert(app.id().into(), look.at_once);
             self.store.set_setting(&seen, &json!(models))?;
-        } else if !look.running {
+        } else if !look.running || look.problem.as_ref().is_some_and(|p| p.code == "timed_out") {
             // a closed app cannot list its models, but it can be opened when one of them is chosen
             models = self.store.setting(&seen)?.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
-            models.iter_mut().for_each(|m: &mut Model| m.loaded = false);
+            models.iter_mut().for_each(|m: &mut Model| m.loaded &= look.running);
         }
         let status = match &look.problem {
             _ if !look.running => Status::Closed,
