@@ -3,8 +3,7 @@
 import type { ComponentType } from 'react'
 import type { View } from '../store'
 import { text } from '../text'
-import { Built } from './built'
-import { Calm } from './calm'
+import { Blocks, Built } from './built'
 import { Full } from './full'
 import { Tried } from './tried'
 
@@ -28,6 +27,13 @@ export interface Tour {
 
 export const tours: Tour[] = [
   {
+    version: '1.55.0',
+    stops: [
+      { words: t.blocks, picture: Blocks },
+      { words: t.oldKit, go: 'creations', at: 'creations' },
+    ],
+  },
+  {
     version: '1.54.0',
     stops: [
       { words: t.tried, picture: Tried },
@@ -39,13 +45,6 @@ export const tours: Tour[] = [
     stops: [
       { words: t.built, picture: Built },
       { words: t.apart, go: 'projects', at: 'projects' },
-    ],
-  },
-  {
-    version: '1.52.0',
-    stops: [
-      { words: t.calm, picture: Calm },
-      { words: t.full, go: 'creations', at: 'creations' },
     ],
   },
 ]

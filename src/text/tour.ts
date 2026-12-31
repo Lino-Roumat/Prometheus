@@ -25,9 +25,6 @@ export const tour = {
   game: 'Dragon cards',
   apart: ['Other chats only when you ask', 'Nothing from your other chats is added by itself any more. Ask for it, and the model looks there. A project now remembers only decisions that last.'],
 
-  calm: ['A calmer chat', 'You see only what a model is doing now. Finished steps, thoughts and answered questions fold away, and a click opens them.'],
-  /** The question in the picture, which was answered. */
-  asked: 'What kind of game should it be?',
-  said: 'A dungeon crawler',
-  full: ['The whole window for your game', 'Fill the window now hides every bar around a game or app. Escape, or the small handle at the top, brings them back.'],
+  blocks: ['Better pieces for building games', 'Ask for a dungeon crawler, card game, RPG or rogue-lite. Prometheus can use tested pieces for maps, turns, fights, cards, items, quests and saves.'],
+  oldKit: ['The old game kit is retired', 'Games that used the old engine no longer run here. Your code and saves are kept. New games use the pieces they need.'],
 } as const
