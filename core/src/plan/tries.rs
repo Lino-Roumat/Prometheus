@@ -54,6 +54,14 @@ fn named(code: &str) -> String {
     found.unwrap_or_default().chars().take(WHAT).collect()
 }
 
+/// The check that was written in the place of this one. Some models write all of them again, also those that were fine.
+pub fn instead(again: &mut Vec<(usize, String)>, point: usize, checks: &[String], at: usize) -> Option<String> {
+    let others: Vec<String> = checks.iter().enumerate().filter(|(n, _)| *n != at).map(|(_, c)| named(c)).collect();
+    let own = named(&checks[at]);
+    let found = again.iter().position(|(p, c)| *p == point && named(c) == own).or_else(|| again.iter().position(|(p, c)| *p == point && !others.contains(&named(c))))?;
+    Some(again.remove(found).1)
+}
+
 fn script(code: &str, now: Option<&Value>) -> String {
     // a "<" in what was read must not end the script it stands in
     let now = now.map(|v| v.to_string().replace('<', "\\u003c")).unwrap_or("undefined".into());
@@ -108,6 +116,18 @@ mod tests {
     fn a_check_says_what_it_is_about() {
         assert_eq!(named("check({ point: 1, what: 'The enemy\\'s health', read"), "The enemy's health");
         assert_eq!((named("check({ \"what\": \"A `potion`\" })"), named("check({})")), ("A `potion`".into(), String::new()));
+    }
+
+    #[test]
+    fn a_check_written_again_takes_the_place_of_its_own() {
+        let check = |what: &str, code: &str| format!("check({{ what: '{what}', {code} }})");
+        let checks = [check("it is played", "1"), check("it is shuffled", "2")];
+        let mut again = vec![(0, check("it is played", "3")), (0, check("it is shuffled", "4")), (1, check("other", "5"))];
+        assert_eq!(instead(&mut again, 0, &checks, 1), Some(check("it is shuffled", "4")));
+        // only the other one is left, which was fine
+        assert_eq!(instead(&mut again, 0, &checks, 1), None);
+        again.push((0, check("it is mixed", "6")));
+        assert_eq!(instead(&mut again, 0, &checks, 1), Some(check("it is mixed", "6")));
     }
 
     #[test]

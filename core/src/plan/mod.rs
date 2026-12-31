@@ -248,8 +248,7 @@ impl Job {
             let heard = !again.is_empty() || !words::faults_in(&said).is_empty();
             for (n, c, _) in &odd {
                 let p = &mut points[*n];
-                if let Some(at) = again.iter().position(|(p, _)| p == n) {
-                    let code = again.remove(at).1;
+                if let Some(code) = tries::instead(&mut again, *n, &p.checks, *c) {
                     let Some(came) = tries::twice(pages, tell, made, &code).await else { return Ok(false) };
                     // one that breaks off says less than what was measured and found in the code
                     if !came.broke || p.why.is_none() || p.saw[*c].is != Is::Broken {
