@@ -51,6 +51,20 @@
   }
   const said = (v) => words(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SAID)
 
+  /** Runs a script with what is inside of it at the outer level, or the way it was when that can't be, see
+      core/src/plan/open.rs. The first kind says that it began. */
+  __prometheus.open = (inside, whole, later) => {
+    const put = (words) => (document.currentScript?.parentNode ?? document.documentElement).append(Object.assign(document.createElement('script'), { textContent: words }))
+    const go = () => {
+      __prometheus.began = false
+      put(inside)
+      if (!__prometheus.began) put(whole)
+      delete __prometheus.began
+    }
+    if (later && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go)
+    else go()
+  }
+
   __prometheus.prove = {
     check: (what) => what,
     fill: async (what, value) => {

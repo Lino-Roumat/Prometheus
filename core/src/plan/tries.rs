@@ -1,6 +1,7 @@
 //! Going through the points in the page itself, each in a page that was just opened, so that none spoils the next. What
 //! is measured is decided in `core/src/eyes/prove.js`.
 
+use super::open;
 use super::points::{Is, Saw};
 use crate::events::Tell;
 use crate::eyes::{Page, Pages, Tried};
@@ -68,11 +69,21 @@ fn proof(t: &Tried) -> Proof {
     }
 }
 
+/// Once more when it did not come out as it should, because a game is full of luck. What nothing does stays so.
+pub async fn twice(pages: &Pages, tell: &Tell, made: &Made, code: &str) -> Option<Came> {
+    let first = run(pages, tell, made, code).await?;
+    if first.saw.is == Is::Works {
+        return Some(first);
+    }
+    let second = run(pages, tell, made, code).await?;
+    Some(if second.saw.is == Is::Works || first.broke { second } else { first })
+}
+
 /// None when no screen could open the page.
-pub async fn run(pages: &Pages, tell: &Tell, made: &Made, code: &str) -> Option<Came> {
+async fn run(pages: &Pages, tell: &Tell, made: &Made, code: &str) -> Option<Came> {
     let page = |now: Option<&Value>| Page {
-        html: made.html.clone(),
-        beside: made.folder.as_ref().map(|root| Beside { root: root.clone(), page: made.name.clone() }),
+        html: open::page_run(&made.html),
+        beside: made.folder.as_ref().map(|root| Beside { root: root.clone(), page: made.name.clone(), open: true }),
         script: Some(script(code, now)),
     };
     let first = pages.check(tell, page(None), BTreeMap::new()).await?;

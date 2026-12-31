@@ -85,7 +85,14 @@ impl Play {
     /// The screen goes through one point. Returns the script, and what the page finds from before.
     async fn proves(&self, came: Value) -> (String, BTreeMap<String, String>) {
         let Asked::Try { ask, script: Some(script), kept: Some(kept) } = self.next().await else { panic!("no point to go through: {:?}", self.all()) };
-        self.answers(ask, came).await;
+        self.answers(ask, came.clone()).await;
+        // it is tried once more, because it can have been bad luck
+        let said = came["returned"].to_string();
+        if said.contains("\\\"ok\\\":false") || said.contains("broke") {
+            let Asked::Try { ask, script: Some(again), .. } = self.next().await else { panic!("not tried again: {:?}", self.all()) };
+            assert_eq!(again, script);
+            self.answers(ask, came).await;
+        }
         (script, kept)
     }
 

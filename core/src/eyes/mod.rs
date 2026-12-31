@@ -20,7 +20,7 @@ pub use screen::{Page, Pages, Tried};
 
 use crate::chat::rounds::{Bench, LOOKED};
 use crate::chat::{held, Draft, Job, CHANGES};
-use crate::plan::Made;
+use crate::plan::{open, Made};
 use crate::events::Event;
 use crate::problem::Result;
 use crate::store::StepState;
@@ -95,7 +95,7 @@ impl Job {
             return Ok(Some(words));
         }
         let Some(MadePage { name, html, file, .. }) = last else { return Ok(None) };
-        self.go_through(bench, &Made { name, code: html.clone(), html, folder: None, how: how(file) }, draft).await
+        self.go_through(bench, &Made { name, code: open::page_read(&html), html, folder: None, how: how(file) }, draft).await
     }
 
     async fn play(&self, bench: &mut Bench, game: MadePage, draft: &Mutex<Draft>) -> Result<Option<String>> {

@@ -12,6 +12,7 @@
 //! It is only for models that can write a whole game, see `able`.
 
 mod going;
+pub(crate) mod open;
 mod points;
 mod tries;
 mod words;
@@ -226,7 +227,7 @@ impl Job {
             let knew = p.why.is_some();
             p.saw.clear();
             for (c, code) in p.checks.iter().enumerate() {
-                let Some(came) = tries::run(pages, tell, made, code).await else { return Ok(false) };
+                let Some(came) = tries::twice(pages, tell, made, code).await else { return Ok(false) };
                 if came.broke || (came.saw.is == Is::Broken && !knew) {
                     let note = came.saw.note.as_deref().unwrap_or("");
                     odd.push((n, c, if came.broke { format!("It broke off: {note}") } else { format!("Before: {}. After: {}. {note}", came.saw.before, came.saw.after) }));
@@ -238,16 +239,17 @@ impl Job {
             let asked: Vec<Odd> = odd.iter().map(|(n, c, happened)| Odd { point: *n, code: &points[*n].checks[*c], happened: happened.clone() }).collect();
             talk.push(Turn::new("user", words::ask_again(&asked)));
             let said = self.reply(bench, talk, "low", CHECKS).await?;
-            for (n, why) in words::faults_in(&said) {
+            let mut again = words::checks_in(&said);
+            // whoever repairs the check says that the page is fine, whatever else they write
+            for (n, why) in words::faults_in(&said).into_iter().filter(|(n, _)| !again.iter().any(|(p, _)| p == n)) {
                 if let Some(p) = points.get_mut(n) {
                     p.why = Some(why);
                 }
             }
-            let mut again = words::checks_in(&said);
             for (n, c, _) in &odd {
                 let Some(at) = again.iter().position(|(p, _)| p == n) else { continue };
                 let code = again.remove(at).1;
-                let Some(came) = tries::run(pages, tell, made, &code).await else { return Ok(false) };
+                let Some(came) = tries::twice(pages, tell, made, &code).await else { return Ok(false) };
                 // a second check that breaks off as well tells no more than the first
                 points[*n].saw[*c] = came.saw;
                 points[*n].checks[*c] = code;

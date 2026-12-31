@@ -175,7 +175,7 @@ impl Session {
         let html = read(&place)?;
         let scripted = script.is_some();
         let mut shown = json!({ "path": place.name });
-        let beside = Beside { root: self.folder.root.clone(), page: place.name.clone() };
+        let beside = Beside { root: self.folder.root.clone(), page: place.name.clone(), open: false };
         let Some(tried) = self.pages.open(&self.tell, Page { html, beside: Some(beside), script }).await else {
             shown["unopened"] = json!(true);
             self.state().checks.insert(place.name.clone(), Check::Unopened);

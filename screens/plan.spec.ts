@@ -76,6 +76,23 @@ test('what still does not work is on the list, and the person can change the lis
   await expect(list(page)).toContainText('2 of 4 points work')
 })
 
+test.describe('with a name that is there twice', () => {
+test.use({ broken: true })
+test('what is inside of one function can be reached', async ({ page, open }) => {
+  test.slow()
+  await open('strata')
+  // the second script has a name of the first one, so it can only run as it is
+  const [head, script] = cards(RIGHT).replace("read: () => document.querySelectorAll('button').length", 'read: () => document.title').replace("read: () => fight.enemy, act: async () => { await click('Strike') }", "start: () => { fight.enemy = 9 }, read: () => fight.enemy, act: async () => { await click('Strike') }").replace("act: () => wait(50), want: 'stays'", "want: () => document.title === 'Card Clash 1'").split('<script>') as [string, string]
+  const game = `${head}<script>(() => {\n'use strict'\n${script.replace('</script>', "})()</script><script>(() => { const card = 1; document.title += ' ' + card })()</script>")}`
+  await ask(page, `${WISH}Write this: Here.\n\n\`\`\`html cards.html\n${game}\n\`\`\``)
+  await expect(answer(page).locator('.under')).toBeVisible({ timeout: 90_000 })
+  await expect(list(page)).toContainText('All 4 points work')
+  await list(page).getByRole('button', { name: /What must work/ }).click()
+  await list(page).getByRole('button', { name: 'cards that hurt the enemy' }).click()
+  await expect(list(page)).toContainText('It went from “9” to “3”.')
+})
+})
+
 test('in a folder the file is repaired the same way', async ({ page, open }) => {
   test.slow()
   await open('strata,wide')
