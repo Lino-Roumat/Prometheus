@@ -147,7 +147,7 @@ export const agent = {
     undoing: 'Undoing',
     bring: 'Bring them back',
     bringing: 'Bringing them back',
-    undone: 'All changes undone. Your project is back as it was before this task.',
+    undone: 'All changes undone. Your files are back as they were before this task.',
     kept: (paths: string[]) => `Undone, except ${few(paths, (n) => `${n} files`)}, which you changed yourself.`,
     failed: (paths: string[]) => `${few(paths, (n) => `${n} files`)} could not be put back. Close the programs that use ${paths.length === 1 ? 'it' : 'them'}, then try again.`,
     halfUndone: 'Not everything is undone yet.',

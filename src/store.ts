@@ -238,6 +238,13 @@ function onEvent(e: CoreEvent) {
     if (open) void reload(e.chatId)
     return
   }
+  if (e.type === 'page') {
+    if (!open?.running) return
+    const known = open.running.page?.path === e.path ? open.running.page.text : ''
+    // some of it was missed
+    if (e.at > known.length) return void reload(e.chatId)
+    return put({ ...open, running: { ...open.running, page: { path: e.path, text: known.slice(0, e.at) + e.text } } })
+  }
   if (e.type === 'thoughts') return open && change(open, e.messageId, open.running, (m) => ({ ...m, thoughtTimes: e.times }))
   if (e.type === 'step') {
     heard++

@@ -40,6 +40,8 @@ pub enum Event {
     Thoughts { chat_id: String, message_id: String, times: Vec<(usize, i64)> },
     /// The model writes down what it wants a tool to do, which takes long for a file. The step comes after it.
     Calling { chat_id: String, message_id: String, #[serde(flatten)] calling: Calling },
+    /// New words of the page the model writes into a file of its build, and where they go. 0 begins it anew.
+    Page { chat_id: String, message_id: String, path: String, at: usize, text: String },
     /// A step that began, went on or ended.
     Step { chat_id: String, message_id: String, step: Step },
     /// Prometheus began an answer by itself, so a screen that shows the chat reads it again.

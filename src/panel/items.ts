@@ -2,7 +2,7 @@
 
 import { told } from '../steps/say'
 import type { Held } from '../links/types'
-import type { Message } from '../types'
+import type { Message, Progress } from '../types'
 import { changed, misfit, written, type Swap, type Written } from './edits'
 import { findPieces, ownTitle, type Kind, type Part, type Piece } from './find'
 
@@ -41,6 +41,8 @@ const BUILT = '/folder/'
 export const isBuilt = (item: Pick<Item, 'id'>) => item.id.includes(BUILT)
 /** The other parts of a page that was built. The page shows them, so nobody has to look for them. */
 export const isPart = (item: Item) => isBuilt(item) && item.kind === 'code'
+/** The page that an answer is writing into a file, or its version that came of it. */
+const writes = (messageId: string, path: string) => `now/${messageId}/${path}`
 /** The id of a version that no answer holds. */
 export const refOf = (file: string) => `file/${file}`
 export type Shown = { type: 'text'; text: string } | { type: 'card'; ref: string }
@@ -112,7 +114,7 @@ interface Changing {
 }
 
 /** Puts the creations of a chat together. `held` is what it holds besides its own words. */
-export function findItems(messages: Message[], running: string | null, held: Held[] = []): Found {
+export function findItems(messages: Message[], running: string | null, held: Held[] = [], page?: Progress['page']): Found {
   const items: Item[] = []
   const answers: Found['answers'] = new Map()
   const places: Found['places'] = new Map()
@@ -201,5 +203,12 @@ export function findItems(messages: Message[], running: string | null, held: Hel
     putIn(m.id === running)
   }
   elsewhere.forEach(bring)
+  if (page && running) {
+    let item = items.findLast((i) => isBuilt(i) && i.name === page.path)
+    if (!item) items.push((item = { id: running + BUILT + page.path, kind: 'web', name: page.path, named: true, language: 'html', versions: [], changing: false, missed: false }))
+    item.versions.push({ ref: writes(running, page.path), messageId: running, content: page.text, live: true, cut: false, at: at++ })
+  }
+  // whoever watched it being written goes on with the file
+  for (const item of items) if (isBuilt(item)) item.versions.forEach((v, version) => places.set(writes(v.messageId, item.name!), { item, version }))
   return { items, answers, places }
 }

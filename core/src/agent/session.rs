@@ -66,6 +66,11 @@ impl Session {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// It works in a folder that Prometheus made, and not in one of the person.
+    pub fn is_build(&self) -> bool {
+        self.build.is_some()
+    }
+
     /// A page was built in the folder already.
     pub fn is_there(&self) -> bool {
         exists(&self.folder.root.join("index.html")) || (self.build.is_some() && super::look::walk(&self.folder.root, None).next().is_some())

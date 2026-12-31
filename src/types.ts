@@ -189,6 +189,8 @@ export interface Progress {
   from: string[]
   /** The tool the model writes a call for, with what its step will show at first, as far as that is known. */
   calling: Pick<Step, 'tool' | 'shown'> | null
+  /** The page of a build that it writes into a file now, as far as it is there. */
+  page?: { path: string; text: string } | null
 }
 
 export interface OpenChat {
@@ -363,7 +365,8 @@ export interface Usage {
 export type CoreEvent =
   | Words
   | { type: 'thoughts'; chatId: string; messageId: string; times: [number, number][] }
-  | ({ type: 'phase'; chatId: string } & Omit<Progress, 'calling'>)
+  | ({ type: 'phase'; chatId: string } & Omit<Progress, 'calling' | 'page'>)
+  | { type: 'page'; chatId: string; messageId: string; path: string; at: number; text: string }
   | ({ type: 'calling'; chatId: string; messageId: string } & NonNullable<Progress['calling']>)
   | { type: 'step'; chatId: string; messageId: string; step: Step }
   | { type: 'begun'; chatId: string }
