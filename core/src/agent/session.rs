@@ -71,6 +71,11 @@ impl Session {
         exists(&self.folder.root.join("index.html")) || (self.build.is_some() && super::look::walk(&self.folder.root, None).next().is_some())
     }
 
+    /// The folder was made for a chat, and is not the one of a project, which can hold anything.
+    pub fn is_own(&self) -> bool {
+        self.build.is_some()
+    }
+
     /// What the model is told before it begins.
     pub fn hint(&self) -> String {
         if self.build.is_some() {

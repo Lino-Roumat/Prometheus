@@ -9,7 +9,7 @@ pub fn said(b: &Value) -> Option<String> {
     let all = b["messages"].as_array()?;
     let words = |m: &Value| m["content"].as_str().unwrap_or("").to_string();
     let system = words(all.first()?);
-    if system.starts_with("Somebody asks for a game or an app.") {
+    if system.starts_with("Somebody asks for a game or an app.") || system.starts_with("Somebody wants a change to their game or app.") {
         let wish = words(&all[1]);
         let points = wish.split_once("Points:").map_or("", |(_, p)| p.lines().next().unwrap_or(""));
         return Some(points.split('|').map(|p| format!("- {}\n", p.trim())).collect());

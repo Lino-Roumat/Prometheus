@@ -174,6 +174,51 @@ async fn the_best_version_comes_back_and_the_list_stays_true() {
     assert_eq!(list(&m)[2..], [("cards that hurt", Some("broken")), ("a purse that is kept", Some("works"))], "{m}");
 }
 
+/// With room for the tools and the files, so that a chat gets a folder.
+async fn with_files() -> Play {
+    let p = Play::new().await;
+    p.t.world.state.wide.store(32_768, std::sync::atomic::Ordering::Relaxed);
+    p.t.call("sources", json!({})).await;
+    p
+}
+fn edit(from: &str, to: &str) -> String {
+    format!("edit_file {}", json!({ "path": "index.html", "old_text": format!("id={from}>"), "new_text": format!("id={to}>") }))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn in_a_folder_the_files_of_the_best_version_come_back() {
+    let p = with_files().await;
+    let page = game("one", CHECKS, "PAGE 3: nothing happens\nPAGE 4: nothing is kept");
+    let write = |path: &str, text: &str| format!("write_file {}", json!({ "path": path, "text": text }));
+    let id = p.t.ask(None, QWEN, &format!("{ASKS}Use: {} when told {} then {} + {}", write("index.html", &page), edit("one", "two"), edit("two", "three"), write("more.js", "1"))).await;
+    for (n, purse) in ["5", "0", "0"].into_iter().enumerate() {
+        // it is tried first, as any page of a folder
+        let Asked::Try { ask, kept: None, .. } = p.next().await else { panic!("not tried: {:?}", p.all()) };
+        p.answers(ask, json!({})).await;
+        p.proves(proof(false, "30", "30")).await;
+        p.proves(proof(n == 0, "5", purse)).await;
+    }
+    let m = p.t.done(&id).await;
+    let folder = std::path::PathBuf::from(p.t.chat(&id).await["chat"]["folder"].as_str().unwrap());
+    assert!(std::fs::read_to_string(folder.join("index.html")).unwrap() == page && !folder.join("more.js").exists(), "{m}");
+    assert_eq!(list(&m)[2..], [("cards that hurt", Some("broken")), ("a purse that is kept", Some("works"))], "{m}");
+    assert!(p.told().contains("the best version from before them is there again"), "{}", p.told());
+    // what the panel shows is that version too
+    let versions = p.t.chat(&id).await["versions"].clone();
+    assert_eq!(versions.as_array().unwrap().iter().rfind(|v| v["name"] == "index.html").unwrap()["content"], page.as_str());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_the_model_begins_by_itself_gets_a_plan_too() {
+    let p = with_files().await;
+    let page = game("one", "check({ point: 1, what: 'It says when', read: () => 1, act: async () => {}, want: 'rises' })", "");
+    let id = p.t.ask(None, QWEN, &format!("My plants need water. Points: it says when\nUse: start_building {{\"name\":\"plants\"}} then write_file {}", json!({ "path": "index.html", "text": page }))).await;
+    let Asked::Try { ask, kept: None, .. } = p.next().await else { panic!("not tried: {:?}", p.all()) };
+    p.answers(ask, json!({})).await;
+    p.proves(proof(true, "1", "2")).await;
+    assert_eq!(list(&p.t.done(&id).await), [("it says when", Some("works"))]);
+}
+
 #[tokio::test]
 async fn the_person_changes_the_list_and_the_next_answer_goes_on_with_it() {
     let p = Play::new().await;

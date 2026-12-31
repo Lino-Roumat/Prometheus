@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// A longer list takes longer to go through than to play the game.
 pub const MOST: usize = 16;
 const LONG: usize = 220;
-/// A wish for a change this short is a point as it stands, in letters.
+/// A longer wish is no point as it stands. In letters.
 const SHORT: usize = 200;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,13 +88,17 @@ fn listed(line: &str) -> Option<&str> {
     (after.chars().filter(|c| c.is_alphanumeric()).count() > 2).then_some(after)
 }
 
+pub fn lines_of(text: &str) -> impl Iterator<Item = Point> + '_ {
+    text.lines().filter_map(listed).map(|l| Point::new(&l.replace("**", "")))
+}
+
 /// The points somebody wrote below each other. None when it is no list.
 pub fn of_list(text: &str) -> Option<Vec<Point>> {
-    let all: Vec<Point> = text.lines().filter_map(listed).map(|l| Point::new(&l.replace("**", ""))).take(MOST).collect();
+    let all: Vec<Point> = lines_of(text).take(MOST).collect();
     (all.len() > 1).then_some(all)
 }
 
-/// A wish that needs no list, such as "Add a shop on every second floor".
+/// The wish itself, when nobody could write a list, such as "Add a shop on every second floor".
 pub fn of_wish(text: &str) -> Option<Point> {
     let text = text.trim();
     (!text.is_empty() && text.chars().count() <= SHORT && !text.contains("```")).then(|| Point::new(text))

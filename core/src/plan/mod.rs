@@ -26,8 +26,9 @@ use crate::events::Event;
 use crate::problem::{Problem, Result};
 use crate::store::{Message, Step, StepState};
 use crate::wire::{self, Piece, Request, Turn};
-use crate::build::What;
+use crate::build::{Build, What};
 use crate::models::Model;
+use crate::tools::Tools;
 use crate::App;
 use going::{Best, Turnout};
 use points::Saw;
@@ -42,6 +43,8 @@ pub const CHECK: &str = "check_plan";
 /// Room for a short list, and for all of the checks together with what a model thinks about them.
 const LIST: u32 = 600;
 const CHECKS: u32 = 12_000;
+/// Less room than this for the checks is not worth a try.
+const ROOM: u64 = 5_000;
 
 fn points_of(shown: &Value) -> Vec<Point> {
     serde_json::from_value(shown["points"].clone()).unwrap_or_default()
@@ -58,31 +61,49 @@ fn able(model: &Model) -> bool {
     !crate::skills::is_tiny(model)
 }
 
+/// What the person asked for. A new game can be asked for in the message before, when the model wanted to know more.
+fn wish(history: &[Message], begins: bool) -> String {
+    let mut said = history.iter().rev().filter(|m| m.role == "user").map(|q| crate::skills::rest(&q.body, q.skill.as_ref()).trim());
+    let last = said.next().unwrap_or("");
+    match said.next().filter(|_| begins && !crate::build::is_new(last)) {
+        Some(first) => format!("{first}\n\n{last}"),
+        None => last.into(),
+    }
+}
+
+/// What the model can still hold besides this, in tokens. None when nobody knows.
+fn left(bench: &Bench, talk: &[Turn]) -> Option<u64> {
+    bench.hold.memory().map(|m| m.saturating_sub(talk.iter().map(|t| tokens(&t.text)).sum()))
+}
+
 impl Job {
     /// Writes the plan, before the first word. Returns what the model reads about it with the question.
-    pub(crate) async fn plan(&self, bench: &mut Bench, draft: &Mutex<Draft>) -> Result<Option<String>> {
+    pub(crate) async fn plan(&self, bench: &mut Bench, build: Option<Build>, draft: &Mutex<Draft>) -> Result<Option<String>> {
         let history = self.all.store.messages_before(&self.answer)?;
         if !able(&self.model) {
             return Ok(None);
         }
-        let Some((question, build)) = history.last().filter(|q| q.role == "user").zip(self.build) else { return Ok(None) };
-        let wish = crate::skills::rest(&question.body, question.skill.as_ref()).trim();
+        let Some(build) = build else { return Ok(None) };
         let before = last(&history).unwrap_or_default();
-        let begins = build.begins || before.is_empty();
-        let step = self.begin(bench, draft, PLAN, json!({ "points": [], "began": begins }))?;
-        let mut new = match points::of_list(wish) {
+        // the folder of a project can hold a whole program, where no page says whether a change works
+        if !build.begins && before.is_empty() && bench.session.as_ref().is_some_and(|s| !s.is_own()) {
+            return Ok(None);
+        }
+        let wish = wish(&history, build.begins);
+        let mut step = self.begin(bench, draft, PLAN, json!({ "points": [], "began": build.begins }))?;
+        let mut new = match points::of_list(&wish) {
             Some(all) => all,
-            None => match points::of_wish(wish).filter(|_| !build.begins) {
-                Some(one) => vec![one],
+            None => {
+                let ask = if build.begins { words::ask_for_points(&wish) } else { words::ask_what_changes(&wish, &before) };
                 // a model app that breaks down here must not cost the answer
-                None => words::points_in(&self.reply(bench, words::ask_for_points(wish), "off", LIST).await.unwrap_or_default()),
-            },
+                let said = words::points_in(&self.reply(bench, ask, "off", LIST).await.unwrap_or_default());
+                if said.is_empty() { points::of_wish(&wish).into_iter().collect() } else { said }
+            }
         };
         if build.begins && build.what == What::Game {
             new.splice(0..0, points::of_every_game());
         }
         let all = if build.begins { new } else { points::with(before, new) };
-        let mut step = step;
         step.0.shown["points"] = json!(all);
         let id = step.0.id.clone();
         self.end(step, if all.is_empty() { StepState::Failed } else { StepState::Done })?;
@@ -91,6 +112,16 @@ impl Job {
         }
         bench.plan = Some(Going::new(id));
         Ok(Some(words::before(&all, build.begins)))
+    }
+
+    /// The model found out by itself that this is something to build, see `core/src/build/start.rs`.
+    pub(crate) async fn plan_late(&self, tools: &Tools, bench: &mut Bench, draft: &Mutex<Draft>) -> Result<Option<String>> {
+        if bench.session.is_some() || bench.eyes.is_none() {
+            return Ok(None);
+        }
+        bench.session = tools.iter().find_map(|t| t.began());
+        let build = bench.session.is_some().then_some(Build { what: What::App, begins: true });
+        self.plan(bench, build, draft).await
     }
 
     /// The list as it is now. The person may have changed it meanwhile.
@@ -148,13 +179,13 @@ impl Job {
         let lost: Vec<usize> = (0..points.len()).filter(|n| going.rounds > 0 && points[*n].is == Some(Is::Broken) && before.get(*n).is_some_and(|b| b.is == Some(Is::Works))).collect();
         let quiet = going.over;
         let body = held(draft).body.len();
-        let files = self.session.as_ref().and_then(|s| s.keep());
+        let files = bench.session.as_ref().and_then(|s| s.keep());
         Ok(match going.next(Best { points: points.clone(), body, files, code: made.code.clone(), folder: made.folder.is_some() }) {
             Turnout::Done => None,
             Turnout::Repair => Some(words::repair(&made.name, &points, &lost, &made.how)),
             Turnout::Over(None) => Some(words::over(&points, false)),
             Turnout::Over(Some(best)) => {
-                let back = self.put_back(&best, draft).await?;
+                let back = self.put_back(bench, &best, draft).await?;
                 if back {
                     going.back_to(&best);
                 }
@@ -170,9 +201,9 @@ impl Job {
         let (pages, tell) = (&self.all.toolbox.agent.pages, &self.all.tell);
         let missing: Vec<usize> = (0..points.len()).filter(|n| points[*n].checks.is_empty()).collect();
         let mut talk = words::ask_for_checks(points, &if missing.is_empty() { (0..points.len()).collect::<Vec<_>>() } else { missing.clone() }, &made.code);
-        // reading the page takes more than half of what the model can remember
-        let fits = bench.hold.memory().is_none_or(|m| talk.iter().map(|t| tokens(&t.text)).sum::<u64>() < m / 2);
-        if !missing.is_empty() && fits {
+        // the model needs room for what it writes, too
+        let fits = |talk: &[Turn]| left(bench, talk).is_none_or(|l| l > ROOM);
+        if !missing.is_empty() && fits(&talk) {
             let said = self.reply(bench, talk.clone(), "low", CHECKS).await?;
             for (n, code) in words::checks_in(&said) {
                 if missing.contains(&n) {
@@ -198,7 +229,7 @@ impl Job {
                 p.saw.push(came.saw);
             }
         }
-        if !odd.is_empty() && fits {
+        if !odd.is_empty() && fits(&talk) {
             let asked: Vec<Odd> = odd.iter().map(|(n, c, happened)| Odd { point: *n, code: &points[*n].checks[*c], happened: happened.clone() }).collect();
             talk.push(Turn::new("user", words::ask_again(&asked)));
             let said = self.reply(bench, talk, "low", CHECKS).await?;
@@ -230,9 +261,9 @@ impl Job {
     }
 
     /// Puts the best version in the place of the last one. False when that can't be done.
-    async fn put_back(&self, best: &Best, draft: &Mutex<Draft>) -> Result<bool> {
+    async fn put_back(&self, bench: &Bench, best: &Best, draft: &Mutex<Draft>) -> Result<bool> {
         if best.folder {
-            let (Some(session), Some(files)) = (&self.session, &best.files) else { return Ok(false) };
+            let (Some(session), Some(files)) = (&bench.session, &best.files) else { return Ok(false) };
             return Ok(session.put_back(files.clone(), &self.chat, &self.answer).await);
         }
         let at = held(draft).back_to(best.body);
@@ -244,6 +275,8 @@ impl Job {
     /// Asks the model something of its own, which is no part of the answer.
     async fn reply(&self, bench: &Bench, turns: Vec<Turn>, effort: &str, most: u32) -> Result<String> {
         let route = &bench.desk.route;
+        // some apps refuse to begin when it might not fit
+        let most = left(bench, &turns).map_or(most, |l| most.min((l as u32).max(LIST)));
         let request = Request {
             dialect: route.dialect,
             url: route.url.clone(),

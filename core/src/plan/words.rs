@@ -8,12 +8,19 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 const POINTS: &str = include_str!("points.md");
+const CHANGED: &str = include_str!("changed.md");
 const CHECKS: &str = include_str!("checks.md");
 /// Checks of one point. More only take time.
-const EACH: usize = 3;
+const EACH: usize = 2;
 
 pub fn ask_for_points(wish: &str) -> Vec<Turn> {
     vec![Turn::new("system", POINTS), Turn::new("user", wish)]
+}
+
+/// A wish for a change is seldom what must work: "the potion does nothing" is the opposite of it.
+pub fn ask_what_changes(wish: &str, before: &[Point]) -> Vec<Turn> {
+    let known = if before.is_empty() { String::new() } else { format!("What works already:\n{}\n\n", list(before.iter().enumerate())) };
+    vec![Turn::new("system", CHANGED), Turn::new("user", format!("{known}What the person wants now:\n{wish}"))]
 }
 
 fn list<'a>(points: impl Iterator<Item = (usize, &'a Point)>) -> String {
@@ -48,7 +55,7 @@ pub fn ask_again(odd: &[Odd]) -> String {
 
 /// The lines of a list, as models write them.
 pub fn points_in(said: &str) -> Vec<Point> {
-    super::points::of_list(said).unwrap_or_default().into_iter().take(8).collect()
+    super::points::lines_of(said).take(8).collect()
 }
 
 /// Each check by itself, so that a mistake in one doesn't take the others along, and the point it is for.

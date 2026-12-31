@@ -148,7 +148,7 @@ impl Job {
         if let Some(words) = self.look(bench, &page, &shots, draft).await? {
             return Ok(Some(words));
         }
-        let Some((session, (html, code))) = self.session.as_ref().and_then(|s| Some((s, s.whole(&page)?))) else { return Ok(None) };
+        let Some((session, (html, code))) = bench.session.clone().and_then(|s| s.whole(&page).map(|w| (s, w))) else { return Ok(None) };
         let made = Made { name: page, html, code, folder: Some(session.folder.root.clone()), how: "Use edit_file for it.".into() };
         self.go_through(bench, &made, draft).await
     }

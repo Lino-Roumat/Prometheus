@@ -97,6 +97,8 @@ fn parts(b: &Value) -> (String, String) {
         v => v.as_str().unwrap_or("").to_string(),
     };
     // a thread does its own job, and not what the person asked elsewhere
+    // what must work is for a real model
+    let all = all.split("\n\n(This is the plan, which the person sees.").next().unwrap().to_string();
     let all = all.split_once("\", and only this one:\n").map_or(all.clone(), |(_, job)| job.into());
     // nothing in the words of a skill is a word for this pretend model
     all.split_once("Here is what I want:\n").filter(|(skill, _)| skill.contains("</instructions>")).map_or((String::new(), all.clone()), |(skill, wish)| (skill.into(), wish.into()))

@@ -94,6 +94,13 @@
     return found
   }
 
+  /** What a script writes when a value is missing. Nobody means these words. */
+  function slips() {
+    const own = (e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(' ')
+    const e = all('body *:not(script, style, code, pre, textarea)').find((e) => /(?:^|[\s:+/(])(?:undefined|NaN|\[object \w+\])(?:$|[\s:%/).,!])/.test(own(e)) && shown(e) && open(e))
+    return e ? [`It says "${short(own(e))}", because a value is missing there.`] : []
+  }
+
   /** The figures of a game made with Phaser, where we know what they are: all of the game kit, and else only the one
       the camera follows. */
   function figures(now) {
@@ -131,7 +138,7 @@
     const all = Object.assign(document.createElement('style'), { textContent: '* { pointer-events: auto !important }' })
     document.documentElement.append(all)
     try {
-      return [...size(now), ...figures(now), ...words(now)].slice(0, MOST)
+      return [...size(now), ...slips(), ...figures(now), ...words(now)].slice(0, MOST)
     } finally {
       all.remove()
     }

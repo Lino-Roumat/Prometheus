@@ -78,3 +78,10 @@ test('figures behind a dark window are fine, and hidden ones are found', async (
   expect(await game('#5b3a8a', '<div id="over"></div>')).toEqual([])
   expect(await game('#1d1433', '')).toEqual([expect.stringContaining('The hero can hardly be seen')])
 })
+
+test('a value that is missing is found where the person would read it', async ({ page }) => {
+  await show(page, '#off { display: none }', '<h1>Dungeon</h1><p id="hp">HP: undefined/10</p>')
+  expect(await wrong(page)).toEqual(['It says "HP: undefined/10", because a value is missing there.'])
+  await show(page, '#off { display: none }', '<h1>Undefined Realms</h1><p>Nan is your guide. An undefinedness lies here.</p><p id="off">NaN</p>')
+  expect(await wrong(page)).toEqual([])
+})
