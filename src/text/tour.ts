@@ -12,6 +12,12 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  calm: ['A calmer chat', 'You see only what a model is doing now. Finished steps, thoughts and answered questions fold away, and a click opens them.'],
+  /** The question in the picture, which was answered. */
+  asked: 'What kind of game should it be?',
+  said: 'A dungeon crawler',
+  full: ['The whole window for your game', 'Fill the window now hides every bar around a game or app. Escape, or the small handle at the top, brings them back.'],
+
   whole: ['Bigger games, written whole', 'Ask a local model for a rogue-lite, a card game or an RPG, with a list of what it needs. It now writes a game of its own instead of filling in a kit for simple games.'],
   /** What the person asks for in the picture, and the game that comes of it. */
   wish: 'Make me a rogue-lite with three upgrades after each room and one boss.',
@@ -22,8 +28,4 @@ export const tour = {
   /** The game in the picture, and what it said. */
   cards: 'Card battle',
   cardsError: 'log is not defined',
-
-  scan: ['Ask about a scan', 'Choose PDF page under + and enter a page number. Check where the picture will go and choose a model that can see it.'],
-  documents: ['Take a document with you', 'Open a finished document in Crafts. Use the arrow beside Save for editable Word text or PDF page images. Save keeps Markdown.'],
-  moreSearch: ['When free searches run out', 'You can let English Wikipedia receive search words when You.com runs out. This is off until you turn it on.'],
 } as const

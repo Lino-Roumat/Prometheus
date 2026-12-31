@@ -21,14 +21,14 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 | Step | Who | State |
 | --- | --- | --- |
 | **1. Measure today** | **Claude** | **Now** |
-| 3. One builder | Nobody yet | Next, waits for 1.51.0 |
+| 3. One builder | Nobody yet | Next, waits for 1 |
 | 4. Plan, check, repair | Nobody yet | Waits for 3 |
 | 2. Clear the table | Nobody yet | Waits for 4 |
 | 5. Game building blocks | Nobody yet | Waits for 2 |
 | 6. Good looks, and online help | Nobody yet | Waits for 5 |
 | 7. Bigger projects | Nobody yet | Waits for 6 |
 
-**Beside the steps:** "A calmer chat", small wishes for the screen, is ChatGPT's and comes after 1.51.0. Finished steps and thoughts fold away, answered questions move into the steps, the line under an open craft goes, full screen hides every bar, and a sent picture opens with a click.
+**Beside the steps:** "A calmer chat" and the repair of imports, both by ChatGPT, are in 1.52.0.
 
 ### 1. Measure today
 - **Goal:** know how good 1.50.0 really is at building, with real models instead of pretend ones.
@@ -49,6 +49,7 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
   - Only a project with a folder has the tools for files, programs and trying pages (`Agent::tools`). A plain chat gets tools that manage Prometheus instead.
   - Someone who asks for a small, simple game gets the kit with three kinds of games, anything larger is written without it (`core/src/skills/games.rs`). Since 1.51.0.
   - Every local model in a chat with a game counts as a small one (`small` in `core/src/chat/job.rs`), also one with 95 billion parameters.
+- **Also here:** no more passages of other chats that a project chat adds by itself ("Used another conversation", `before` in `core/src/threads/find.rs`). A model looks into other chats only when the person asks for it. The memory of a project keeps lasting decisions, not every small change.
 - **Done when:** all five test builds take the same path, no game is pushed into the kit, limits depend on what a model can really do, and old games still run.
 
 ### 4. Plan, check, repair
@@ -60,6 +61,7 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 ### 5. Game building blocks
 - **Goal:** good dungeon crawlers, card games, RPGs and rogue-lites.
 - **How:** small, tested pieces that a model picks and combines, instead of one template: turns, random maps, fights, items, decks, talking, quests, progress between runs, saving.
+- **The kit stays, as pieces.** Its pictures, sounds and saving become pieces like the others. Older games and "Make a game" still run on its engine.
 - **Done when:** the four test games can be played from start to end, and still work after one change.
 
 ### 6. Good looks, and online help

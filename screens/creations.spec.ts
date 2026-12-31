@@ -269,6 +269,23 @@ test('archiving an original leaves its saved project copy accessible', async ({ 
   await expect(page.locator('.panel-ways')).toBeVisible()
 })
 
+test('the way out of full screen covers no button of a game', async ({ page, open }) => {
+  await open('strata')
+  await make(page, '```html Corners\n<!doctype html>\n<style>body { margin: 0 } button { position: fixed; width: 90px; height: 50px }</style><button style="top:0;left:0">0</button><button style="top:0;right:0">0</button><button style="bottom:0;left:0">0</button><button style="bottom:0;right:0">0</button><script>for (const b of document.querySelectorAll("button")) b.onclick = () => b.textContent++</script>\n```')
+  await panel(page).getByRole('button', { name: 'Fill the window' }).click()
+  const exit = panel(page).getByRole('button', { name: 'Exit full screen' })
+  for (let n = 0; n < 4; n++) await inside(page).getByRole('button').nth(n).click()
+  await expect(inside(page).getByRole('button')).toHaveText(['1', '1', '1', '1'])
+  // only a handle while somebody plays, and a button again under the mouse
+  expect((await exit.boundingBox())!.height).toBeLessThan(10)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full-plays.png` })
+  await exit.hover()
+  await expect.poll(async () => (await exit.boundingBox())!.height).toBeGreaterThan(25)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full-hover.png` })
+  await exit.click()
+  await expect(page.locator('.panel-ways')).toBeVisible()
+})
+
 test('the blocked internet warning remains, even in a small window and full screen', async ({ page, open }) => {
   await page.setViewportSize({ width: 820, height: 600 })
   await open('strata')

@@ -105,4 +105,9 @@ button.panel-row:hover { background: var(--act); }
 .panel:has(> .leave-full) .panel-note, .panel:has(> .leave-full) .change-bar { display: none; }
 .panel:has(> .leave-full) { position: relative; flex-basis: 100%; border: 0; }
 .panel:has(> .leave-full) .panel-both .page { margin: 0; border: 0; border-radius: 0; }
-.panel .leave-full { position: absolute; top: 8px; right: 8px; background: var(--card); border: 1px solid var(--line); }
+/* A game can have buttons of its own in any corner. So this is only a small handle at the edge while somebody plays, and a
+   button when the mouse or the keyboard is on it. */
+.panel .leave-full { position: absolute; top: 0; left: 50%; translate: -50%; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; background: var(--card); }
+.panel .leave-full:not(:hover, :focus) { width: 64px; min-width: 0; height: 8px; min-height: 0; padding: 0; background: var(--mu); opacity: .6; }
+.panel .leave-full:not(:hover, :focus) > svg { display: none; }
+@media (pointer: coarse) { .panel .leave-full:not(:hover, :focus) { height: 14px; } }
