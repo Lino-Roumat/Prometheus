@@ -20,11 +20,7 @@ export const tour = {
   /** The model in the picture. */
   model: 'Qwen4 35B',
 
-  built: ['A folder for each game and app', 'Ask for a game or an app in any chat. It gets a folder in Documents, Prometheus, where the model writes, plays and repairs it. “Open the folder” is in the panel.'],
-  /** The game in the picture. */
-  game: 'Dragon cards',
-  apart: ['Other chats only when you ask', 'Nothing from your other chats is added by itself any more. Ask for it, and the model looks there. A project now remembers only decisions that last.'],
-
   blocks: ['Better pieces for building games', 'Ask for a dungeon crawler, card game, RPG or rogue-lite. Prometheus can use tested pieces for maps, turns, fights, cards, items, quests and saves.'],
   oldKit: ['The old game kit is retired', 'Games that used the old engine no longer run here. Your code and saves are kept. New games use the pieces they need.'],
+  timeline: ['A clearer activity timeline', 'The plan now stays in the work timeline. While thinking after earlier work, click the status to see every step, then open a thought or the plan.'],
 } as const
