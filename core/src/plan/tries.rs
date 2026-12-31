@@ -108,7 +108,13 @@ async fn run(pages: &Pages, tell: &Tell, made: &Made, code: &str) -> Option<Came
     let note = p.broke.map(|b| if p.at.is_empty() { b } else { format!("{} ({})", b, p.at) });
     let broke = note.is_some();
     let is = match p.ok { _ if broke => Is::Unclear, Some(true) => Is::Works, _ => Is::Broken };
-    let note = note.or_else(|| trouble.into_iter().next().filter(|_| is == Is::Broken));
+    let wrong = trouble.into_iter().next();
+    let note = match (note, wrong) {
+        // what the page itself complained about is why it never got that far
+        (Some(n), Some(w)) if !n.contains(&w) => Some(format!("{n}. Meanwhile this went wrong: {w}")),
+        (Some(n), _) => Some(n),
+        (None, w) => w.filter(|_| is == Is::Broken),
+    };
     Some(Came { saw: Saw { what: named(code), is, before: p.before, after: p.after, note }, broke, shows })
 }
 
