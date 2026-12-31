@@ -1,8 +1,8 @@
 // What must work is written down, tried on the real page, repaired, and shown as a list that is true. See core/src/plan.
-import { answer, ask, expect, test } from './run'
+import { answer, ask, expect, steps, test } from './run'
 import type { Page } from 'playwright/test'
 
-const list = (page: Page) => answer(page).getByRole('region', { name: 'What must work' })
+const list = (page: Page) => answer(page).locator('.steps').getByRole('region', { name: 'What must work' })
 
 /** A game of cards in which a rule does nothing, although the page has no mistake a browser could name. */
 const cards = (play: string) => `<!doctype html><html><head><title>Card Clash</title><style>
@@ -39,20 +39,36 @@ const written = (play: string, told = '') => `${WISH}Write this: Here is your ca
 test('a rule that does nothing is found in the page itself and repaired', async ({ page, open }) => {
   test.slow()
   await open('strata')
-  await ask(page, written(WRONG, `The damage had the wrong name.\n\n${change(WRONG, RIGHT)}`))
-  // the plan is there before the game
-  await expect(list(page)).toContainText('cards that hurt the enemy')
+  // Hold the first real preview result until the edit is in progress, rather
+  // than racing the simulated model or making the whole game stream slowly.
+  let resume!: () => void
+  const editing = new Promise<void>(resolve => { resume = resolve })
+  await page.route('**/api/call/page_tried', async route => { await editing; await route.continue() }, { times: 1 })
+  const draft = list(page).getByRole('textbox', { name: 'Point 1' })
+  try {
+    await ask(page, written(WRONG, `The damage had the wrong name.\n\n${change(WRONG, RIGHT)}`))
+    await answer(page).getByRole('button', { name: /steps? done$/ }).click()
+    await expect(list(page)).toContainText('cards that hurt the enemy')
+    await list(page).getByRole('button', { name: 'Change' }).click()
+    await expect(draft).toBeVisible()
+    await list(page).getByRole('button', { name: 'Save' }).click()
+    await list(page).getByRole('button', { name: 'Change' }).click()
+    await draft.fill('An unfinished edit')
+  } finally { resume() }
   await expect(answer(page).locator('.under')).toBeVisible({ timeout: 90_000 })
+  await expect(draft).toHaveValue('An unfinished edit')
+  await list(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(answer(page).getByRole('region', { name: 'What must work' })).toHaveCount(0)
+  const timeline = await steps(page)
   await expect(list(page)).toContainText('All 4 points work')
-  const line = answer(page).locator('.step-line')
-  if ((await line.getAttribute('aria-expanded')) === 'false') await line.click()
-  const steps = answer(page).locator('.steps')
-  await expect(steps).toContainText('Tried 4 points, 1 does not work')
-  await expect(steps).toContainText('Tried 4 points, all of them work')
-  await steps.getByRole('button', { name: 'does not work' }).click()
-  await steps.getByRole('button', { name: 'cards that hurt the enemy' }).click()
-  await expect(steps).toContainText('Playing Strike takes health from the enemy. It stayed at “30”.')
-  await expect(steps).toContainText('Strike asks for a damage that no card has.')
+  await expect(timeline).toContainText('Tried 4 points, 1 does not work')
+  await expect(timeline).toContainText('Tried 4 points, all of them work')
+  const failed = timeline.getByRole('button', { name: 'Tried 4 points, 1 does not work', exact: true })
+  await failed.click()
+  await expect(failed).toHaveAttribute('aria-expanded', 'true')
+  await timeline.getByRole('button', { name: 'cards that hurt the enemy' }).click()
+  await expect(timeline).toContainText('Playing Strike takes health from the enemy. It stayed at “30”.')
+  await expect(timeline).toContainText('Strike asks for a damage that no card has.')
 })
 
 test('what still does not work is on the list, and the person can change the list', async ({ page, open }) => {
@@ -60,6 +76,7 @@ test('what still does not work is on the list, and the person can change the lis
   await open('strata')
   await ask(page, written(WRONG))
   await expect(answer(page).locator('.under')).toBeVisible({ timeout: 90_000 })
+  await steps(page)
   await expect(list(page)).toContainText('3 of 4 points work')
   await list(page).getByRole('button', { name: 'cards that hurt the enemy (doesn’t work)' }).click()
   await expect(list(page)).toContainText('It stayed at “30”.')
@@ -86,6 +103,7 @@ test('what is inside of one function can be reached', async ({ page, open }) => 
   const game = `${head}<script>(() => {\n'use strict'\n${script.replace('</script>', "})()</script><script>(() => { const card = 1; document.title += ' ' + card })()</script>")}`
   await ask(page, `${WISH}Write this: Here.\n\n\`\`\`html cards.html\n${game}\n\`\`\``)
   await expect(answer(page).locator('.under')).toBeVisible({ timeout: 90_000 })
+  await steps(page)
   await expect(list(page)).toContainText('All 4 points work')
   await list(page).getByRole('button', { name: /What must work/ }).click()
   await list(page).getByRole('button', { name: 'cards that hurt the enemy' }).click()
@@ -100,8 +118,9 @@ test('in a folder the file is repaired the same way', async ({ page, open }) => 
   const game = cards(WRONG).replaceAll(' + ', '+')
   const use = (tool: string, inputs: object) => `${tool} ${JSON.stringify({ path: 'index.html', ...inputs })}`
   await ask(page, `${WISH}Use: ${use('write_file', { text: game })} when told ${use('edit_file', { old_text: WRONG, new_text: RIGHT })}`)
-  await expect(list(page)).toContainText('All 4 points work', { timeout: 90_000 })
-  await expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 20_000 })
+  await expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 90_000 })
+  await steps(page)
+  await expect(list(page)).toContainText('All 4 points work')
   const shown = page.getByRole('complementary', { name: 'Side panel' }).frameLocator('iframe')
   await shown.getByRole('button', { name: 'Strike' }).click()
   await expect(shown.getByText('Enemy HP 24')).toBeVisible()

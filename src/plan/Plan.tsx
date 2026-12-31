@@ -1,15 +1,15 @@
-// The list of what must work in a game or app, beside its answer. While it is built the person sees what is planned,
+// The list of what must work in a game or app, at its place in the activity timeline. While it is built the person sees what is planned,
 // and at the end what really works. They can change it at any time.
 
 import { useState } from 'react'
 import { call } from '../host'
 import { attempt } from '../store'
 import { text } from '../text'
-import type { Message, Step } from '../types'
+import type { Step } from '../types'
 import { Icon } from '../ui/Icon'
 import { Button, IconButton } from '../ui/parts'
 import { List } from './List'
-import { count, planOf, pointsOf, wordsOf, type Point } from './points'
+import { count, wordsOf, type Point } from './points'
 import './plan.css'
 
 const t = text.plan
@@ -42,26 +42,29 @@ function Edit({ step, points, close }: { step: Step; points: Point[]; close: () 
   )
 }
 
-export function Plan({ m, live, last }: { m: Message; live: boolean; last: boolean }) {
+export interface PlanEditor { editing: boolean; setEditing: (value: boolean) => void }
+
+export function Plan({ step, points, live, edit }: { step: Step; points: Point[]; live: boolean; edit: PlanEditor | null }) {
   const [choice, setOpen] = useState<boolean>()
-  const [editing, setEditing] = useState(false)
-  const step = planOf(m)
-  const points = step ? pointsOf(step) : []
-  if (!step || !points.length) return null
   const [works, tried] = [count(points, 'works'), points.some((p) => p.is)]
   // what is all right needs no room
-  const open = choice ?? (live || (last && works < points.length))
+  const open = choice ?? (edit?.editing || live || (!!edit && works < points.length))
+  const toggle = () => {
+    if (open && edit?.editing) edit.setEditing(false)
+    setOpen(!open)
+  }
   return (
-    <section className="plan-card" aria-label={t.title}>
-      <header>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <h2>{t.title}</h2>
-          <span className="muted">{tried ? t.works(works, points.length) : t.points(points.length)}</span>
-          <Icon name={open ? 'down' : 'right'} size={16} />
-        </button>
-        {open && last && !editing && <Button onClick={() => setEditing(true)}>{t.change}</Button>}
-      </header>
-      {open && (editing ? <Edit step={step} points={points} close={() => setEditing(false)} /> : <List points={points} />)}
+    <section className="plan-step" aria-label={t.title}>
+      <button type="button" className="step" aria-expanded={open} onClick={toggle}>
+        <Icon name="list" /><span>{t.title} · {tried ? t.works(works, points.length) : t.points(points.length)}</span>
+        <Icon name={open ? 'down' : 'right'} size={16} />
+      </button>
+      {open && <div className="step-more plan-card">
+        {edit?.editing ? <Edit step={step} points={points} close={() => edit.setEditing(false)} /> : <>
+          {edit && <div className="actions"><Button onClick={() => edit.setEditing(true)}>{t.change}</Button></div>}
+          <List points={points} />
+        </>}
+      </div>}
     </section>
   )
 }
