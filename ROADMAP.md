@@ -30,7 +30,8 @@ One at a time, in this order. A step is finished only when its "Done when" is tr
 
 ### 1. Measure today
 - **Goal:** know how good 1.50.0 really is at building, with real models instead of pretend ones.
-- **How:** the five test builds in [trial/builds/README.md](trial/builds/README.md), with Qwen4 and Mistral 5 Nano. No app code changes.
+- **How:** the five test builds in [trial/builds/README.md](trial/builds/README.md), with Qwen4 and Mistral 5 Nano. No app code changes, except repairs of faults that would hide what a model can do.
+- **So far:** Qwen4 built all four games on 1.50.0. Two faults they showed are repaired in 1.50.1: games made of buttons were never checked, and a change without its first line was lost.
 - **Done when:** all five ran on both models, each has a score and a list of what failed, and the target scores for the steps below are set.
 
 ### 2. Clear the table
@@ -48,7 +49,7 @@ One at a time, in this order. A step is finished only when its "Done when" is tr
 
 ### 4. Plan, check, repair
 - **Goal:** every build goes through plan, build, run, check and repair.
-- **How:** the plan is a short list of what must work, and the person can change it. The check goes through that list point by point. Repairs go on while the build gets better.
+- **How:** the plan is a short list of what must work, and the person can change it. The check goes through that list point by point. See "The loop" below for when it stops.
 - **Today:** a build is opened and looked over for errors, but nothing compares it with what was asked. A game in a chat gets two repairs at most (`REPAIRS` in `core/src/eyes/mod.rs`).
 - **Done when:** each test build ends with a true list of what works and what doesn't.
 
@@ -58,13 +59,28 @@ One at a time, in this order. A step is finished only when its "Done when" is tr
 - **Done when:** the four test games can be played from start to end, and still work after one change.
 
 ### 6. Good looks, and online help
-- **Goal:** each game or app has a style of its own, and a hard job can go to an online model.
+- **Goal:** each game or app has a style of its own, and a hard job can go to an online model. Sprites go through the loop too.
 - **Repair first:** online answers are stopped after two minutes without visible words (`core/src/wire/online.rs`), and long Claude answers are cut (`core/src/wire/native.rs`).
 - **Done when:** the person likes how all five builds look, and an online model can take over a build that is stuck.
 
 ### 7. Bigger projects
-- **Goal:** work that goes on for days, with GitHub.
+- **Goal:** work that goes on for days, with GitHub. Documents and scripts go through the loop too.
 - **Done when:** Prometheus makes one small, good change to itself, and Claude's review agrees.
+
+## The loop
+
+**Plan, build, check, repair**, and again until it is good. It starts with games and apps in step 4 and is then used for everything Prometheus makes. Only the check is different:
+
+| What it makes | How it checks its work | When |
+| --- | --- | --- |
+| Games and apps | Opens it, plays it, goes through the plan | Step 4 |
+| Sprites | Looks at them, and measures size, colours and edges | Step 6 |
+| Documents and scripts | Reads the document again against the request, runs the script | Step 7 |
+| Images | Looks at them and compares them with the request | Later |
+
+- **Real tests come before the model's opinion.** Small models saw mistakes in good games when they were shown pictures of them.
+- **It has an end.** It stops when everything on the plan works, or when it no longer gets better, and keeps the best version. The person can always stop it.
+- **Plain questions** still get a quick answer, without the loop.
 
 ## What happens to each feature
 
@@ -93,6 +109,7 @@ One at a time, in this order. A step is finished only when its "Done when" is tr
 
 ## Later
 
+- Making images, which needs a separate image model
 - Phone app with notices, connectors
 - Signed installer, a list of shortcuts, start with Windows
 - Tables, links and italics in Word and PDF export
