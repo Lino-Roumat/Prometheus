@@ -51,7 +51,7 @@ pub struct Odd<'a> {
 /// was none.
 pub fn ask_again(odd: &[Odd]) -> String {
     let all: Vec<String> = odd.iter().map(|o| format!("Point {}:\n```js\n{}\n```\n{}", o.point + 1, o.code, o.happened)).collect();
-    format!("These checks were made, and it did not come out as it should:\n\n{}\n\nFollow the code step by step for each, and find out what is wrong, the check or the page.\n- The check: only write it again, repaired.\n- The page, so that somebody who plays it misses the point as well: first write one line that begins with PAGE and the number of the point, and name the code, such as: PAGE 2: play() asks for card.id, but no card has an id. Then write a check that measures the same in another way, nearer to the rule itself, such as the variable instead of the words on the page.\nWrite these checks whole, in one ```js block, and none that is not above. Nothing else.", all.join("\n\n"))
+    format!("These checks were made, and it did not come out as it should:\n\n{}\n\nFollow the code step by step for each, from the start of the page to what was measured. Then answer in two parts.\n\nFirst one line for each point, which names the code that is to blame:\nPAGE 2: play() asks for card.id, but no card has an id.\nCHECK 3: it reads the shield before the card is played.\nPAGE means that somebody who plays the page misses the point as well. CHECK means that the page is fine and only the check was wrong.\n\nThen these checks once more, whole, in one ```js block, and none that is not above: repaired, or for a PAGE line one that measures the same in another way, nearer to the rule itself, such as the variable instead of the words on the page.", all.join("\n\n"))
 }
 
 /// The lines of a list, as models write them.
@@ -82,7 +82,7 @@ pub fn checks_in(said: &str) -> Vec<(usize, String)> {
 /// What is wrong in the page, by point. Some lines say in the end that it was the check.
 pub fn faults_in(said: &str) -> Vec<(usize, String)> {
     static FAULT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^[\s*-]*PAGE\s+(\d+)\s*[*:.–-]+\s*(\S.*)$").unwrap());
-    static NOT_IT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bthe (?:\w+ )?check\b").unwrap());
+    static NOT_IT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^CHECK\b|\bthe (?:\w+ )?check\b").unwrap());
     FAULT.captures_iter(said).filter(|c| !NOT_IT.is_match(&c[2])).filter_map(|c| Some((c[1].parse::<usize>().ok()?.checked_sub(1)?, c[2].trim_matches(['*', ' ']).chars().take(400).collect()))).collect()
 }
 
@@ -144,7 +144,7 @@ mod tests {
 
     #[test]
     fn what_is_wrong_in_the_page_is_read() {
-        assert_eq!(faults_in("PAGE 2: play() asks for card.id.\n**PAGE 3:** the sword hits nothing\nThe PAGE 4: no\nPAGE 5: it reshuffles, but the reshuffle check emptied the hand"), [(1, "play() asks for card.id.".into()), (2, "the sword hits nothing".into())]);
+        assert_eq!(faults_in("PAGE 2: play() asks for card.id.\n**PAGE 3:** the sword hits nothing\nThe PAGE 4: no\nPAGE 5: it reshuffles, but the reshuffle check emptied the hand\nPAGE 6: CHECK - energy is spent"), [(1, "play() asks for card.id.".into()), (2, "the sword hits nothing".into())]);
     }
 
     #[test]

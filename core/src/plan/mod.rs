@@ -230,7 +230,7 @@ impl Job {
                 let Some(came) = tries::twice(pages, tell, made, code).await else { return Ok(false) };
                 if came.broke || (came.saw.is == Is::Broken && !knew) {
                     let note = came.saw.note.as_deref().unwrap_or("");
-                    odd.push((n, c, if came.broke { format!("It broke off: {note}") } else { format!("Before: {}. After: {}. {note}", came.saw.before, came.saw.after) }));
+                    odd.push((n, c, if came.broke { format!("It broke off: {note}\nThe page showed then: {}", came.shows) } else { format!("Before: {}. After: {}. {note}", came.saw.before, came.saw.after) }));
                 }
                 p.saw.push(came.saw);
             }
@@ -245,7 +245,7 @@ impl Job {
                     p.why = Some(why);
                 }
             }
-            let heard = !again.is_empty() || !words::faults_in(&said).is_empty();
+            let heard = !said.trim().is_empty();
             for (n, c, _) in &odd {
                 let p = &mut points[*n];
                 if let Some(code) = tries::instead(&mut again, *n, &p.checks, *c) {

@@ -7,6 +7,8 @@
   /** What must not change is watched for this long. */
   const STAYS = 1000
   const SAID = 200
+  /** What stood on the page when a check broke off says why, such as a hand without cards. */
+  const SHOWS = 400
 
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
   const plain = (words) => String(words).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -49,7 +51,7 @@
     const all = Array.isArray(v) ? v.map(words) : Object.entries(v).map(([k, one]) => `${k}: ${words(one)}`)
     return all.join(', ') || 'nothing'
   }
-  const said = (v) => words(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SAID)
+  const said = (v, most = SAID) => words(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most)
 
   /** Runs a script with what is inside of it at the outer level, or the way it was when that can't be, see
       core/src/plan/open.rs. The first kind says that it began. */
@@ -102,7 +104,7 @@
         for (const from = Date.now(); Date.now() - from < (stays ? STAYS : SOON) && met(c.want, before, after) === stays; await wait(100)) after = copy(await c.read())
         return { ok: met(c.want, before, after), before: said(before), after: said(after) }
       } catch (e) {
-        return { broke: String(e?.message ?? e).slice(0, 300), at }
+        return { broke: String(e?.message ?? e).slice(0, 300), at, shows: said(document.body?.innerText, SHOWS) }
       }
     },
   }

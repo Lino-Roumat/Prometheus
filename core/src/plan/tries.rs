@@ -38,6 +38,7 @@ struct Proof {
     now: Option<Value>,
     broke: Option<String>,
     at: String,
+    shows: String,
 }
 
 /// How a check came out.
@@ -45,6 +46,8 @@ pub struct Came {
     pub saw: Saw,
     /// It broke off, so it says nothing about the page.
     pub broke: bool,
+    /// What stood on the page then.
+    pub shows: String,
 }
 
 /// What a check calls itself.
@@ -101,11 +104,12 @@ async fn run(pages: &Pages, tell: &Tell, made: &Made, code: &str) -> Option<Came
         p = proof(&second);
         trouble.extend(second.trouble);
     }
+    let shows = p.shows;
     let note = p.broke.map(|b| if p.at.is_empty() { b } else { format!("{} ({})", b, p.at) });
     let broke = note.is_some();
     let is = match p.ok { _ if broke => Is::Unclear, Some(true) => Is::Works, _ => Is::Broken };
     let note = note.or_else(|| trouble.into_iter().next().filter(|_| is == Is::Broken));
-    Some(Came { saw: Saw { what: named(code), is, before: p.before, after: p.after, note }, broke })
+    Some(Came { saw: Saw { what: named(code), is, before: p.before, after: p.after, note }, broke, shows })
 }
 
 #[cfg(test)]
