@@ -105,6 +105,14 @@ pub struct Progress {
     pub behind: Option<String>,
     pub from: Vec<String>,
     pub calling: Option<Calling>,
+    /// The page of a build it writes now, as far as it is there.
+    pub page: Option<PageSoFar>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct PageSoFar {
+    path: String,
+    text: String,
 }
 
 impl Answers {
@@ -203,6 +211,7 @@ impl Answers {
     pub fn catch_up(&self, chat: &str, messages: &mut [Message]) -> Option<Progress> {
         let all = self.running.lock().unwrap();
         let r = all.get(chat)?;
+        let page = held(&r.draft).page.clone().map(|(path, text)| PageSoFar { path, text });
         if let Some(m) = messages.iter_mut().find(|m| m.id == r.answer) {
             let d = held(&r.draft);
             m.body = d.body[..d.shown.0].into();
@@ -210,6 +219,6 @@ impl Answers {
             m.thinking_ms = d.thinking_ms;
             m.thought_times.clone_from(&d.thought_times);
         }
-        Some(Progress { message_id: r.answer.clone(), phase: r.phase, behind: r.behind.clone(), from: r.from.clone(), calling: r.calling.clone() })
+        Some(Progress { message_id: r.answer.clone(), phase: r.phase, behind: r.behind.clone(), from: r.from.clone(), calling: r.calling.clone(), page })
     }
 }

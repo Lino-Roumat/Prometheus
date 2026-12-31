@@ -58,7 +58,9 @@ impl App {
                 return Ok(None);
             }
             let used = self.skill_for(&format!("/{}", games::NAME), model, project, None, files).ok().flatten();
-            return Ok(used.map(|u| if games::fits_the_kit(text, model) { u } else { SkillUse { words: if files { games::IN_A_FOLDER.clone() } else { games::OWN.into() }, ..u } }));
+            // whoever can work with files is better off without the kit, whatever the game is
+            let kit = games::is_tiny(model) || !files && games::fits_the_kit(text, model);
+            return Ok(used.map(|u| if kit { u } else { SkillUse { words: if files { games::IN_A_FOLDER.clone() } else { games::OWN.into() }, ..u } }));
         };
         if let Some(used) = draft.map(|step| self.draft_use(step)).transpose()?.filter(|d| d.name == name) {
             return if used.stays && model.place == Place::Cloud { Err(Problem::new("skill_try_here").app(&name)) } else { Ok(Some(used)) };

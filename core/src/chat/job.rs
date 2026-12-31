@@ -10,7 +10,7 @@ use crate::problem::{Problem, Result};
 use crate::store::{Finish, NewAnswer, NewQuestion, State, ANSWERS, QUESTIONS};
 use crate::tools::more::{waiting, Kit};
 use crate::tools::{Deed, Next, Tools};
-use crate::wire::begun;
+use crate::wire::{begun, half};
 use crate::{build, cards, eyes, files, github, inside, skills, threads};
 use serde_json::Value;
 use std::sync::atomic::Ordering;
@@ -279,8 +279,9 @@ impl Job {
         }
         // a small one also asked again and again, or opened one kit after the other, instead of beginning. Told to make
         // the hero green, it asked which green. When the game is there, the person sees at once what they got
-        let small = game && self.model.place == Place::Local;
-        let local = small || self.model.place == Place::Local && self.all.store.works_in(&self.chat)?.is_some_and(|w| w.chat.is_some());
+        let here = self.model.place == Place::Local;
+        let small = game && here && !build::can(&self.model);
+        let local = here && (game || self.all.store.works_in(&self.chat)?.is_some_and(|w| w.chat.is_some()));
         tools.extend(ask.into_iter().filter(|_| !(small && (there || used.contains(cards::ASK)))).chain(files));
         let mut kits = vec![
             Kit { name: "github", about: github::about(&github), tools: github },
@@ -341,6 +342,32 @@ impl Job {
             thinking_ms,
         });
         true
+    }
+
+    /// Shows the page of a build while the model writes it into its file.
+    pub fn show_page(&self, draft: &Mutex<Draft>) {
+        if !self.session.as_ref().is_some_and(|s| s.is_build()) {
+            return;
+        }
+        let mut d = held(draft);
+        if d.calling.as_ref().is_none_or(|(tool, _)| tool != "write_file") {
+            return;
+        }
+        let Some((before, text)) = half(&d.inputs, "text") else { return };
+        let Some(path) = before["path"].as_str().map(|p| p.trim_start_matches("./").replace('\\', "/")) else { return };
+        // the rest of a page that was begun has no beginning of its own
+        let begins = text.trim_start().get(..5).is_some_and(|b| ["<!doc", "<html"].iter().any(|w| b.eq_ignore_ascii_case(w)));
+        if !begins || !(path.ends_with(".html") || path.ends_with(".htm")) {
+            return;
+        }
+        let known = d.page.as_ref().filter(|(p, t)| *p == path && text.starts_with(t.as_str())).map_or("", |(_, t)| t.as_str());
+        if known.len() == text.len() {
+            return;
+        }
+        let (at, new) = (js_len(known), text[known.len()..].to_string());
+        d.page = Some((path.clone(), text));
+        drop(d);
+        (self.all.tell)(Event::Page { chat_id: self.chat.clone(), message_id: self.answer.clone(), path, at, text: new });
     }
 
     /// Tells the screen what the model asks for while it still writes that down. After new words the screen takes the

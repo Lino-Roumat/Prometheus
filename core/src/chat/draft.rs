@@ -30,6 +30,10 @@ pub struct Draft {
     pub calling: Option<(String, String)>,
     /// The screen knows of it.
     pub calling_shown: bool,
+    /// All of its inputs so far.
+    pub inputs: String,
+    /// The page it writes into a file, as far as the screen has it: its path and its words.
+    pub page: Option<(String, String)>,
     sealed: Vec<Value>,
     thinking_from: Option<Instant>,
     pub thinking_ms: Option<i64>,
@@ -69,8 +73,12 @@ impl Draft {
             }
             Piece::Calling(name, inputs) => {
                 self.stop_thinking();
+                if self.calling.as_ref().is_none_or(|(n, i)| *n != name || !inputs.starts_with(i.as_str())) {
+                    self.inputs.clear();
+                }
                 (self.calling, self.calling_shown) = (Some((name, inputs)), false);
             }
+            Piece::Inputs(bit) => self.inputs.push_str(&bit),
             Piece::Call(c) => self.calls.push(c),
             Piece::Sealed(s) => self.sealed.extend(s),
         }
@@ -132,7 +140,8 @@ impl Draft {
 
     pub fn end_round(&mut self) -> Round {
         self.stop_thinking();
-        self.calling = None;
+        (self.calling, self.page) = (None, None);
+        self.inputs.clear();
         let (thinking, text) = std::mem::take(&mut self.now);
         let round = Round {
             text: text.trim().into(),

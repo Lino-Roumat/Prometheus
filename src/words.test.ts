@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import type { Message, Words } from './types'
-import { addWords, thoughtStart, timeThought } from './words'
+import type { Message, OpenChat, Words } from './types'
+import { addToPage, addWords, thoughtStart, timeThought } from './words'
 
 const m = { body: 'Hé', thinking: '' } as Message
 const w = (bodyAt: number, body: string) => ({ bodyAt, body, thinkingAt: 0, thinking: '', thinkingMs: null }) as unknown as Words
@@ -24,4 +24,10 @@ test('the live timer follows one thought even when the chat leaves the screen', 
   timeThought(part)
   timeThought({ type: 'finished', chatId: 'c', messageId: 'm' })
   expect(thoughtStart('m')).toBeUndefined()
+})
+
+test('a page grows while it is written, and a gap asks for the chat again', () => {
+  const add = (known: string | null, at: number, text: string, path = 'a.html') =>
+    addToPage({ running: { page: known === null ? undefined : { path: 'a.html', text: known } } } as OpenChat, { type: 'page', chatId: 'c', messageId: 'm', path, at, text })?.running?.page?.text
+  expect([add(null, 0, '<!doc'), add('<!doc', 5, 'type>'), add('<!doctype>', 0, '<!doc'), add('<!doc', 0, '<html', 'b.html'), add('<!doc', 9, 'x')]).toEqual(['<!doc', '<!doctype>', '<!doctype>', '<html', undefined])
 })

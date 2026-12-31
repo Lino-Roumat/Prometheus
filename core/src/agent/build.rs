@@ -187,6 +187,10 @@ impl Agent {
         let (Some(path), Some(owner)) = (built_path(creation), self.store.home_of(creation)?) else { return Ok(()) };
         let Some(folder) = self.store.chat(&owner)?.folder.and_then(|f| PathBuf::from(f).canonicalize().ok()) else { return Ok(()) };
         let place = Folder { root: folder, never: self.never.clone() }.find(path).map_err(refused)?;
+        // the paths can come from an import
+        if !place.inside {
+            return Err(Problem::new("bad_request"));
+        }
         if let Ok(now) = Text::read(&place.path, path).map(|t| (t.words == before).then_some(t)) {
             now.ok_or_else(|| Problem::new("file_changed"))?.with(words.to_string()).write(&place.path, path).map_err(refused)?;
         }

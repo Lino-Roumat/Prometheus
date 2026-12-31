@@ -4,6 +4,7 @@ mod common;
 
 use common::game::asking;
 use common::{builds, open, Trial, QWEN};
+use prometheus_core::events::Event;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
@@ -38,6 +39,11 @@ async fn begin(t: &Trial) -> String {
 
 async fn folder(t: &Trial, chat: &str) -> Option<PathBuf> {
     t.chat(chat).await["chat"]["folder"].as_str().map(PathBuf::from)
+}
+
+/// What the model was told last, all of it.
+fn told(t: &Trial) -> String {
+    t.world.state.questions("strata").last().unwrap()["messages"].to_string()
 }
 
 /// The path and the words of each version, the oldest first.
@@ -164,4 +170,93 @@ async fn a_project_without_a_folder_builds_in_the_same_way() {
     assert!(folder(&t, &id).await.unwrap().ends_with("Budget app"));
     let all = t.call("projects", json!({})).await;
     assert!(all.as_array().unwrap().iter().all(|p| p["folder"].is_null()), "{all}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_model_without_room_writes_it_in_its_answer() {
+    let t = Trial::new(&["strata"]).await;
+    let id = t.ask(None, QWEN, "Make me a card game with dragons. Write this: Well.").await;
+    t.done(&id).await;
+    let had = tools(&t);
+    assert!(folder(&t, &id).await.is_none() && !had.iter().any(|h| h == "start_building" || h == "write_file"), "{had:?}");
+    assert!(!builds(t.folder.path()).exists() || fs::read_dir(builds(t.folder.path())).unwrap().count() == 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_page_is_seen_while_it_is_written() {
+    let t = trial().await;
+    let id = t.ask(None, QWEN, &format!("Make me a card game. Use: slow write_file {}", page(PAGE))).await;
+    // whoever opens the chat meanwhile gets what there is
+    let half = async || {
+        let c = t.chat(&id).await;
+        c["running"]["page"].as_object().map(|p| (p["path"].clone(), p["text"].as_str().unwrap().to_string()))
+    };
+    common::wait_for("a part of the page", async || half().await.is_some_and(|(path, text)| path == "index.html" && PAGE.starts_with(&text))).await;
+    let m = t.done(&id).await;
+    let mut seen = String::new();
+    for e in t.events.lock().unwrap().iter() {
+        if let Event::Page { chat_id, message_id, path, at, text } = e {
+            assert_eq!((chat_id.as_str(), json!(message_id), path.as_str(), *at), (id.as_str(), m["id"].clone(), "index.html", seen.encode_utf16().count()));
+            seen += text;
+        }
+    }
+    assert!(seen.len() > 15 && PAGE.starts_with(&seen), "{seen}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_by_hand_goes_into_the_file() {
+    let t = trial().await;
+    let id = begin(&t).await;
+    let at = folder(&t, &id).await.unwrap().join("index.html");
+    let creation = t.chat(&id).await["versions"][0]["creation"].clone();
+    let by_hand = |before: &str, words: &str| json!({ "chatId": id, "title": "", "text": "I changed it.", "said": "Changed.", "built": { "id": creation, "before": before, "words": words } });
+    let mine = PAGE.replace("One", "Mine");
+    t.call("ready", by_hand(PAGE, &mine)).await;
+    assert_eq!((fs::read_to_string(&at).unwrap(), versions(&t, &id).await.pop().unwrap().1), (mine.clone(), mine.clone()));
+    // the file is another one by now, and nothing of it is lost
+    assert_eq!(t.code("ready", by_hand(PAGE, "other")).await, "file_changed");
+    assert_eq!(fs::read_to_string(&at).unwrap(), mine);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_chat_of_the_project_changes_the_same_file() {
+    let t = trial().await;
+    let project = t.call("save_project", json!({ "name": "Ideas" })).await["id"].clone();
+    let ask = async |text: String| t.call("ask", json!({ "projectId": project, "text": text, "model": QWEN, "effort": "off" })).await["chat"]["id"].as_str().unwrap().to_string();
+    let first = ask(format!("Make me a card game. {}", uses(&[("write_file", page(PAGE))]))).await;
+    t.done(&first).await;
+    let at = folder(&t, &first).await.unwrap().join("index.html");
+    let creation = t.chat(&first).await["versions"][0]["creation"].clone();
+    let second = ask(uses(&[("change_project_file", json!({ "name": "index.html", "old_text": "One", "new_text": "Two" }))])).await;
+    // stands for the screen, which knows what there is
+    let screen = async {
+        let mut n = 0;
+        loop {
+            let next = || t.events.lock().unwrap().iter().filter_map(|e| if let Event::Creations { ask, whole, .. } = e { Some((ask.clone(), whole.is_some())) } else { None }).nth(n);
+            common::wait_for("a question to the screen", async || next().is_some()).await;
+            let (ask, whole) = next().unwrap();
+            let page = json!({ "id": creation, "name": "index.html", "named": true, "kind": "Page", "is": "web", "language": "html", "chatId": first, "at": 1, "shared": true, "content": whole.then_some(PAGE) });
+            t.call("creations_found", json!({ "ask": ask, "all": [page] })).await;
+            n += 1;
+        }
+    };
+    let m = tokio::select! { m = t.done(&second) => m, () = screen => unreachable!() };
+    assert_eq!(m["steps"][0]["state"], "done", "{m}");
+    assert_eq!(fs::read_to_string(&at).unwrap(), PAGE.replace("One", "Two"));
+    t.call("undo_step", json!({ "id": m["steps"][0]["id"] })).await;
+    assert_eq!(fs::read_to_string(&at).unwrap(), PAGE);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_game_in_a_folder_is_pushed_into_the_kit() {
+    let t = trial().await;
+    for words in ["Make me a jumping game with a frog.", "Make me a dungeon crawler with quests."] {
+        let id = t.ask(None, QWEN, &format!("{words} {}", uses(&[("write_file", page(PAGE))]))).await;
+        t.done(&id).await;
+        assert!(told(&t).contains("into index.html") && !told(&t).contains("makeGame("), "{words}");
+    }
+    // the person can still ask for it by name
+    let id = t.ask(None, QWEN, "/make-a-game with a frog that jumps. Write this: Well.").await;
+    t.done(&id).await;
+    assert!(told(&t).contains("makeGame("));
 }

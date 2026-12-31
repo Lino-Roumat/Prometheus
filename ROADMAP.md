@@ -21,7 +21,7 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 | Step | Who | State |
 | --- | --- | --- |
 | **1. Measure today** | **Claude** | **Now** |
-| 3. One builder | Nobody yet | Next, waits for 1 |
+| **3. One builder** | **Claude** | **Built, waits for the test builds with real models** |
 | 4. Plan, check, repair | Nobody yet | Waits for 3 |
 | 2. Clear the table | Nobody yet | Waits for 4 |
 | 5. Game building blocks | Nobody yet | Waits for 2 |
@@ -45,11 +45,12 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 
 ### 3. One builder
 - **Goal:** ask for a game or an app in any chat, and it gets its own folder and the building tools.
-- **Today:**
-  - Only a project with a folder has the tools for files, programs and trying pages (`Agent::tools`). A plain chat gets tools that manage Prometheus instead.
-  - Someone who asks for a small, simple game gets the kit with three kinds of games, anything larger is written without it (`core/src/skills/games.rs`). Since 1.51.0.
-  - Every local model in a chat with a game counts as a small one (`small` in `core/src/chat/job.rs`), also one with 95 billion parameters.
-- **Also here:** no more passages of other chats that a project chat adds by itself ("Used another conversation", `before` in `core/src/threads/find.rs`). A model looks into other chats only when the person asks for it. The memory of a project keeps lasting decisions, not every small change.
+- **Built:**
+  - A new game or app in any chat gets a folder in Documents/Prometheus, and the tools for files, programs and trying pages. See "A game or an app gets a folder" in [ARCHITECTURE.md](ARCHITECTURE.md).
+  - Models that can build there never get the kit. The kit is left for those that can't: named under 13B, less than 16,000 tokens of memory, or without tools (`can` in `core/src/build/mod.rs`).
+  - Old games go on where they are, in the words of their chat.
+- **Also here:** no more passages of other chats that a project chat adds by itself ("Used another conversation"). A model looks into other chats only when the person asks for it. The memory of a project keeps lasting decisions, not every small change.
+- **Still to see:** the five test builds with Qwen4 and Mistral 5 Nano, because that needs the PC they run on.
 - **Done when:** all five test builds take the same path, no game is pushed into the kit, limits depend on what a model can really do, and old games still run.
 
 ### 4. Plan, check, repair

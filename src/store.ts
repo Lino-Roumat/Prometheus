@@ -9,7 +9,7 @@ import { onPhone } from './phone/on'
 import { makers, openers, phoneWatchers } from './ears'
 import type { GitHubStatus } from './github/types'
 import type { Chat, CoreEvent, Effort, Message, OpenChat, Problem, Progress, Question, SearchHit, Settings, Source, Start, Step } from './types'
-import { addWords, putStep, timeThought } from './words'
+import { addToPage, addWords, putStep, timeThought } from './words'
 
 export type View = 'home' | 'chat' | 'settings' | 'projects' | 'project' | 'memory' | 'creations' | 'skills' | 'archive'
 
@@ -175,7 +175,7 @@ const latest = new Map<string, Progress | 'finished'>()
 function withNews(open: OpenChat): OpenChat {
   const news = open.running && latest.get(open.running.messageId)
   if (!news) return open
-  if (news !== 'finished') return { ...open, running: news }
+  if (news !== 'finished') return { ...open, running: { ...news, page: open.running!.page } }
   void reload(open.chat.id)
   return open
 }
@@ -225,11 +225,7 @@ function onEvent(e: CoreEvent) {
   }
   const open = seen(e.chatId)
   if (e.type === 'begun') return void (open && reload(e.chatId))
-  if (e.type === 'memory') {
-    set({ justSaved: e.messageId })
-    if (open) void reload(e.chatId)
-    return
-  }
+  if (e.type === 'memory') return set({ justSaved: e.messageId }), void (open && reload(e.chatId))
   if (e.type === 'finished') {
     heard++
     latest.set(e.messageId, 'finished')
@@ -237,6 +233,10 @@ function onEvent(e: CoreEvent) {
     void refreshChats()
     if (open) void reload(e.chatId)
     return
+  }
+  if (e.type === 'page') {
+    const now = open && addToPage(open, e)
+    return now ? put(now) : void (open?.running && reload(e.chatId))
   }
   if (e.type === 'thoughts') return open && change(open, e.messageId, open.running, (m) => ({ ...m, thoughtTimes: e.times }))
   if (e.type === 'step') {

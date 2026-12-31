@@ -375,6 +375,7 @@ impl Job {
                     let new = self.show(draft);
                     timing.publish(false);
                     self.show_call(draft, tools, new);
+                    self.show_page(draft);
                     if looked.elapsed() > LOOK {
                         looked = Instant::now();
                         if held(draft).in_circles() {

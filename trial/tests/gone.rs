@@ -225,9 +225,9 @@ async fn stopped_edit_changes_the_decision_until_brought_back() {
     again(&t, &question, Some("Character A is coral. write slowly")).await;
     let cut = stop(&t, &id).await;
     for (want, absent) in [("coral", "teal"), ("teal", "coral")] {
-        ask("What colour is Character A?").await;
-        let payload = t.world.state.questions("ollama").last().unwrap()["messages"].to_string();
-        assert!(payload.contains(want) && !payload.contains(absent), "{payload}");
+        let looks = ask("What colour is it? Use: search_conversations {\"words\":\"Character\"}").await;
+        let found = t.chat(&looks).await["messages"][1]["steps"][0]["result"].to_string();
+        assert!(found.contains(want) && !found.contains(absent), "{found}");
         if want == "coral" {
             t.call("bring_back", json!({"id":cut["id"]})).await;
         }
