@@ -71,7 +71,7 @@ pub struct Used {
 
 /// Steps of a model with itself: it thought again, or calculated. And what Prometheus did by itself: it played a game,
 /// and had the model look at pictures of it. They tell nothing that is not in the answer.
-pub const ALONE: [&str; 4] = ["max", "calculate", "play_game", "look_at_game"];
+pub const ALONE: [&str; 6] = ["max", "calculate", "play_game", "look_at_game", "plan", "check_plan"];
 
 pub struct NewStep {
     pub tool: String,
@@ -139,6 +139,23 @@ impl Store {
         Ok(())
     }
 
+    /// Changes what a step shows, also while its answer is being written.
+    pub fn change_shown(&self, id: &str, how: impl FnOnce(&mut Value)) -> Result<Step> {
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        let mut step = tx.query_row("SELECT id, round, tool, state, shown, body_at, thinking_at, total_ms FROM steps WHERE id = ?1", [id], read)?;
+        how(&mut step.shown);
+        tx.execute("UPDATE steps SET shown = ?2 WHERE id = ?1", params![id, step.shown.to_string()])?;
+        tx.commit()?;
+        Ok(step)
+    }
+
+    /// The answer got shorter, so what stood behind its end stands at its end now.
+    pub fn steps_until(&self, message_id: &str, body_at: i64) -> Result<()> {
+        self.db().execute("UPDATE steps SET body_at = ?2 WHERE message_id = ?1 AND body_at > ?2", params![message_id, body_at])?;
+        Ok(())
+    }
+
     /// One step, and the answer it is in.
     pub fn step(&self, id: &str) -> Result<(String, Step)> {
         let sql = "SELECT id, round, tool, state, shown, body_at, thinking_at, total_ms, message_id FROM steps WHERE id = ?1";
@@ -160,8 +177,8 @@ impl Store {
     pub fn used(&self, message_id: &str) -> Result<Vec<Used>> {
         Ok(self
             .db()
-            .prepare_cached("SELECT id, round, tool, inputs, result, state, body_at FROM steps WHERE message_id = ?1 AND tool NOT IN (?2, ?3, ?4, ?5) ORDER BY position")?
-            .query_map([message_id, ALONE[0], ALONE[1], ALONE[2], ALONE[3]], |r| {
+            .prepare_cached("SELECT id, round, tool, inputs, result, state, body_at FROM steps WHERE message_id = ?1 AND tool NOT IN (?2, ?3, ?4, ?5, ?6, ?7) ORDER BY position")?
+            .query_map([message_id, ALONE[0], ALONE[1], ALONE[2], ALONE[3], ALONE[4], ALONE[5]], |r| {
                 let (result, state): (String, String) = (r.get(4)?, r.get(5)?);
                 let result = if state == "stopped" && result.is_empty() { "This was stopped before it finished.".into() } else { result };
                 Ok(Used { id: r.get(0)?, round: r.get(1)?, tool: r.get(2)?, inputs: r.get(3)?, result, body_at: r.get(6)? })

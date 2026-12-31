@@ -10,6 +10,7 @@ use super::prompt;
 use crate::events::{Event, Phase};
 use crate::eyes::Eyes;
 use crate::models::Place;
+use crate::plan::Going;
 use crate::problem::Result;
 use crate::store::{new_id, StepState};
 use crate::threads;
@@ -104,6 +105,8 @@ pub struct Bench {
     reminded: bool,
     /// None when the games of this answer are not played, see `core/src/eyes`.
     pub eyes: Option<Eyes>,
+    /// The list of what must work, when a game or an app is built, see `core/src/plan`.
+    pub plan: Option<Going>,
     pub desk: Desk,
     pub hold: Hold,
     pub count: Count,
@@ -146,7 +149,16 @@ impl Job {
     pub async fn write(&self, draft: &Mutex<Draft>, mut tools: Tools) -> Result<Written> {
         let mut bench = self.bench(&mut tools).await?;
         bench.eyes = (!self.review).then(Eyes::default);
-        let said = self.rounds(draft, &mut bench, tools, 1, &|hold, tools| self.read(hold, tools)).await?;
+        let plan = if self.review { None } else { self.plan(&mut bench, draft).await? };
+        let read = |hold: &Hold, tools: &Tools| {
+            let mut turns = self.read(hold, tools)?;
+            if let (Some(plan), Some(question)) = (&plan, turns.last_mut()) {
+                question.text = format!("{}\n\n{plan}", question.text);
+            }
+            Ok(turns)
+        };
+        let said = self.rounds(draft, &mut bench, tools, 1, &read).await?;
+        self.settle(&mut bench, draft).await?;
         Ok(Written { but: said.but(), next: said.next, desk: bench.desk })
     }
 
@@ -160,7 +172,7 @@ impl Job {
         let desk = self.sit_down().await?;
         make_room(tools, desk.route.memory);
         let hold = Hold::new(desk.route.memory, tools);
-        Ok(Bench { reminded: false, eyes: None, desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
+        Ok(Bench { reminded: false, eyes: None, plan: None, desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
     }
 
     /// Goes on until the model asks for nothing more. `patience` is how many times more rounds than usual it may take.
@@ -316,7 +328,9 @@ impl Job {
                 }
             }
         }
-        Ok(self.watch(bench, draft).await?.map(|words| (words, true)))
+        // the plan has an end of its own
+        let counts = bench.plan.is_none();
+        Ok(self.watch(bench, draft).await?.map(|words| (words, counts)))
     }
 
     /// Adds the tools that waited until now.

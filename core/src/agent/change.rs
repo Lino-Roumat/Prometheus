@@ -67,7 +67,7 @@ impl Written {
     }
 }
 
-fn ours(state: &State, name: &str, path: &Path) -> bool {
+pub(super) fn ours(state: &State, name: &str, path: &Path) -> bool {
     state.made.get(name).is_some_and(|w| w.matches(path))
 }
 

@@ -108,6 +108,17 @@ impl Draft {
         if self.body.trim().is_empty() { &self.best } else { &self.body }
     }
 
+    /// Takes back what was written after this place, in bytes. Returns how long it is now, as the screen counts.
+    pub fn back_to(&mut self, body: usize) -> usize {
+        self.body.truncate(self.body.floor_char_boundary(body));
+        let (len, now) = (self.body.len(), js_len(&self.body));
+        self.round.0 = len;
+        if self.shown.0 > len {
+            (self.shown.0, self.shown_js.0) = (len, now);
+        }
+        now
+    }
+
     pub fn stop_thinking(&mut self) {
         if let Some(from) = self.thinking_from.take() {
             let ms = from.elapsed().as_millis() as i64;

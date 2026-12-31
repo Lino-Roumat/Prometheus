@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub mod backup;
+mod build;
 mod calls;
 mod cards;
 mod chat;
@@ -12,6 +13,7 @@ mod export;
 mod files;
 mod inside;
 mod links;
+mod plan;
 pub mod github;
 pub mod models;
 pub mod preview;

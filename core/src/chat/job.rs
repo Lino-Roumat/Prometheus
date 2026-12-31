@@ -28,6 +28,9 @@ pub struct Job {
     pub waited: Mutex<Duration>,
     /// The other chats whose words are new to the model in its next round, for the screen.
     pub hears: Mutex<Vec<String>>,
+    /// What the question asks to be built, if it does, and the folder it is built in.
+    pub build: Option<crate::build::Build>,
+    pub session: Option<std::sync::Arc<crate::agent::Session>>,
 }
 
 /// The model app, ready and ours to use.
@@ -202,6 +205,7 @@ impl Job {
         let history = self.all.store.messages_before(&self.answer)?;
         let chat = self.all.store.chat(&self.chat)?;
         self.review = super::review::requested(&history, chat.project_id.is_some());
+        self.build = crate::build::asked(&history, false);
         let direct = history.last().filter(|q| !self.review && self.model.place == Place::Local
             && q.is_from_person() && !q.copied && q.files.is_empty() && q.skill.is_none());
         if let Some((q, forget)) = direct.and_then(|q| super::after::request(&q.body).map(|forget| (q, forget))) {

@@ -2,6 +2,7 @@
 //! this app is made for; ARCHITECTURE.md lists them.
 
 pub mod apps;
+mod best;
 mod change;
 pub mod kit;
 pub(crate) mod look;
@@ -22,6 +23,7 @@ mod unpack;
 pub mod undo;
 mod zips;
 
+pub use best::Files;
 pub use look::{number, spec, word, ROUNDS};
 pub(crate) use pages::TRY;
 pub use place::is_secret;

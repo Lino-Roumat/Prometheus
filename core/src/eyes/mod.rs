@@ -20,6 +20,7 @@ pub use screen::{Page, Pages, Tried};
 
 use crate::chat::rounds::{Bench, LOOKED};
 use crate::chat::{held, Draft, Job, CHANGES};
+use crate::plan::Made;
 use crate::events::Event;
 use crate::problem::Result;
 use crate::store::StepState;
@@ -37,6 +38,8 @@ const FINDING: Duration = Duration::from_secs(5);
 const MOST: usize = 2;
 /// How often a model may repair what it made, in one answer.
 const REPAIRS: usize = 2;
+/// The same when there is a plan to go through.
+const WITH_PLAN: usize = 4;
 /// As many letters of a change that has no place are said again.
 const LINES: usize = 600;
 
@@ -52,7 +55,25 @@ pub struct Eyes {
 impl Job {
     /// Plays the games of this answer that weren't played yet. Returns what the model is told when something is wrong.
     pub(crate) async fn watch(&self, bench: &mut Bench, draft: &Mutex<Draft>) -> Result<Option<String>> {
+        let said = self.watched(bench, draft).await?;
+        if let Some(plan) = &mut bench.plan {
+            plan.settled = said.is_none();
+        }
+        Ok(said)
+    }
+
+    /// An answer that was cut off, or ran out of steps, still ends with a true list.
+    pub(crate) async fn settle(&self, bench: &mut Bench, draft: &Mutex<Draft>) -> Result<()> {
+        if let Some(plan) = bench.plan.as_mut().filter(|p| !p.settled) {
+            plan.over = true;
+            self.watched(bench, draft).await?;
+        }
+        Ok(())
+    }
+
+    async fn watched(&self, bench: &mut Bench, draft: &Mutex<Draft>) -> Result<Option<String>> {
         let Some(eyes) = &bench.eyes else { return Ok(None) };
+        let planned = bench.plan.is_some();
         let steps = self.all.store.message(&self.answer)?.steps;
         let (files, body) = (games::changed(&steps), held(draft).body.clone());
         if !games::has_change(&steps) && !games::has_page(&body) {
@@ -60,14 +81,21 @@ impl Job {
         }
         let event = |ask| Event::Made { ask, chat_id: self.chat.clone(), message_id: self.answer.clone(), body, files };
         let made = self.all.made.ask(&self.all.tell, FINDING, event).await.unwrap_or_default();
-        let new: Vec<MadePage> = made.into_iter().filter(|p| games::to_play(&p.html) && (p.lost.is_some() || !eyes.played.contains(&p.html))).take(MOST).collect();
+        // an app is opened as well, when there is a plan for it
+        let to_try = |p: &MadePage| planned || games::to_play(&p.html);
+        let last = made.iter().rfind(|p| to_try(p)).cloned();
+        let new: Vec<MadePage> = made.into_iter().filter(|p| to_try(p) && (p.lost.is_some() || !eyes.played.contains(&p.html))).take(MOST).collect();
         for game in new {
             let said = if game.lost.is_some() { self.not_in(bench, game, draft)? } else { self.play(bench, game, draft).await? };
             if let Some(words) = said {
                 return Ok(Some(words));
             }
         }
-        self.look_in_folder(bench, &steps, draft).await
+        if let Some(words) = self.look_in_folder(bench, &steps, draft).await? {
+            return Ok(Some(words));
+        }
+        let Some(MadePage { name, html, file, .. }) = last else { return Ok(None) };
+        self.go_through(bench, &Made { name, code: html.clone(), html, folder: None, how: how(file) }, draft).await
     }
 
     async fn play(&self, bench: &mut Bench, game: MadePage, draft: &Mutex<Draft>) -> Result<Option<String>> {
@@ -92,13 +120,16 @@ impl Job {
         if problems.is_empty() {
             return self.look(bench, &name, &pictures, draft).await;
         }
+        if bench.plan.as_ref().is_some_and(|p| p.over) {
+            return Ok(None);
+        }
         let what = format!("Prometheus played {name} for a few seconds, like somebody who tries it for the first time, and this went wrong:\n- {}", problems.join("\n- "));
         Ok(again(bench, &what, &format!("Find out why, and repair it now. {}", how(file))))
     }
 
     /// A change that has no place leaves the game as it was, and the model thinks that it is done.
     fn not_in(&self, bench: &mut Bench, game: MadePage, draft: &Mutex<Draft>) -> Result<Option<String>> {
-        if bench.eyes.as_ref().is_none_or(|e| e.repairs > REPAIRS) {
+        if bench.plan.as_ref().is_some_and(|p| p.over) || bench.eyes.as_ref().is_none_or(|e| e.repairs > repairs(bench)) {
             return Ok(None);
         }
         let step = self.begin(bench, draft, PLAY, json!({ "name": game.name, "itself": true, "lost": true }))?;
@@ -113,17 +144,28 @@ impl Job {
     async fn look_in_folder(&self, bench: &mut Bench, steps: &[crate::store::Step], draft: &Mutex<Draft>) -> Result<Option<String>> {
         let Some(step) = steps.iter().rfind(|s| s.tool == crate::agent::TRY && s.state == StepState::Done) else { return Ok(None) };
         let shots: Vec<Vec<u8>> = step.shown["shots"].as_array().into_iter().flatten().filter_map(|id| self.all.store.shot(id.as_str()?).ok()).collect();
-        self.look(bench, step.shown["path"].as_str().unwrap_or("the game"), &shots, draft).await
+        let page = step.shown["path"].as_str().unwrap_or("the game").to_string();
+        if let Some(words) = self.look(bench, &page, &shots, draft).await? {
+            return Ok(Some(words));
+        }
+        let Some((session, (html, code))) = self.session.as_ref().and_then(|s| Some((s, s.whole(&page)?))) else { return Ok(None) };
+        let made = Made { name: page, html, code, folder: Some(session.folder.root.clone()), how: "Use edit_file for it.".into() };
+        self.go_through(bench, &made, draft).await
     }
+}
+
+fn repairs(bench: &Bench) -> usize {
+    if bench.plan.is_some() { WITH_PLAN } else { REPAIRS }
 }
 
 /// What the model is told, as long as it may still repair something.
 fn again(bench: &mut Bench, what: &str, how: &str) -> Option<String> {
+    let most = repairs(bench);
     let eyes = bench.eyes.as_mut()?;
     eyes.repairs += 1;
     match eyes.repairs {
-        ..=REPAIRS => Some(format!("{LOOKED} {what}\n\n{how}")),
-        n if n == REPAIRS + 1 => Some(format!("{LOOKED} {what}\n\nDon't change it any more now. Say in one or two short sentences what doesn't work yet.")),
+        n if n <= most => Some(format!("{LOOKED} {what}\n\n{how}")),
+        n if n == most + 1 => Some(format!("{LOOKED} {what}\n\nDon't change it any more now. Say in one or two short sentences what doesn't work yet.")),
         _ => None,
     }
 }
