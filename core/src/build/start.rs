@@ -153,6 +153,10 @@ impl Tool for Start {
         std::mem::take(&mut self.now().fresh)
     }
 
+    fn began(&self) -> Option<Arc<Session>> {
+        self.now().session.clone()
+    }
+
     async fn ended(&self, message_id: &str) {
         let Some(session) = self.now().session.take() else { return };
         if let Err(problem) = session.end(message_id).await {

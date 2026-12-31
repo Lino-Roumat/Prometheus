@@ -90,8 +90,14 @@ impl Trial {
         self.call("chat", json!({ "id": id })).await
     }
 
-    /// Waits for a chat's answer to end and returns it.
+    /// Waits for a chat's answer to end and returns it, without the list of what must work, see plan.rs.
     pub async fn done(&self, id: &str) -> Value {
+        let mut m = self.whole(id).await;
+        m["steps"].as_array_mut().unwrap().retain(|s| s["tool"] != "plan" && s["tool"] != "check_plan");
+        m
+    }
+
+    pub async fn whole(&self, id: &str) -> Value {
         self.until(id, |m, running| !running && m["state"] != "waiting").await
     }
 

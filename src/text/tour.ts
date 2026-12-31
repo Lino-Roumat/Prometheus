@@ -12,6 +12,14 @@ export const tour = {
   done: 'Done',
   notes: 'Read more',
 
+  tried: ['It checks its own work', 'Ask for a game or an app, and Prometheus writes down what must work. It tries each point, repairs what fails and shows what really works. You can change the list.'],
+  /** The points in the picture, and what was measured for the one that doesn't work. */
+  points: ['Cards are dealt at the start', 'The stairs lead to the next floor', 'A potion heals the hero', 'The boss is hard, but fair'],
+  floor: 'Floor 1',
+  ring: ['See how full the chat is', 'The ring beside the model shows how much of its memory this chat fills. When it turns red, answers may get worse, and a new chat helps.'],
+  /** The model in the picture. */
+  model: 'Qwen4 35B',
+
   built: ['A folder for each game and app', 'Ask for a game or an app in any chat. It gets a folder in Documents, Prometheus, where the model writes, plays and repairs it. “Open the folder” is in the panel.'],
   /** The game in the picture. */
   game: 'Dragon cards',
@@ -22,10 +30,4 @@ export const tour = {
   asked: 'What kind of game should it be?',
   said: 'A dungeon crawler',
   full: ['The whole window for your game', 'Fill the window now hides every bar around a game or app. Escape, or the small handle at the top, brings them back.'],
-
-  whole: ['Bigger games, written whole', 'Ask a local model for a rogue-lite, a card game or an RPG, with a list of what it needs. It now writes a game of its own instead of filling in a kit for simple games.'],
-  /** What the person asks for in the picture, and the game that comes of it. */
-  wish: 'Make me a rogue-lite with three upgrades after each room and one boss.',
-  rogue: 'Ash Halls',
-  kept: ['What you make shows up', 'Games and apps now open also when a model begins the code right behind a sentence. A small change no longer lands inside a longer number or word.'],
 } as const

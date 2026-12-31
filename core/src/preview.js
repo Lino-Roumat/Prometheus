@@ -65,7 +65,8 @@
     tell({ trouble: words, line: Math.max(0, line), own })
   }
   addEventListener('error', (e) => {
-    if (!e.message) return
+    // one that could not begin is run in another way, see core/src/eyes/prove.js
+    if (!e.message || __prometheus.began === false) return
     const file = e.filename && !e.filename.startsWith('blob:') && nameOf(e.filename)
     if (file) return trouble(`${e.message} (${file}, line ${e.lineno})`)
     // a script that was put together while the page runs counts its own lines

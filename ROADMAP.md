@@ -22,20 +22,21 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 | --- | --- | --- |
 | **1. Measure today** | **Claude** | **Now** |
 | **3. One builder** | **Claude** | **In 1.53.0, waits for the test builds with real models** |
-| 4. Plan, check, repair | Nobody yet | Waits for 3 |
+| **4. Plan, check, repair** | **Claude** | **In 1.54.0, waits for the test builds with real models** |
 | 2. Clear the table | Nobody yet | Waits for 4 |
 | 5. Game building blocks | Nobody yet | Waits for 2 |
 | 6. Good looks, and online help | Nobody yet | Waits for 5 |
 | 7. Bigger projects | Nobody yet | Waits for 6 |
 
-**Beside the steps:** "A calmer chat" and the repair of imports, both by ChatGPT, are in 1.52.0.
+**Beside the steps:** "A calmer chat" and the repair of imports, both by ChatGPT, are in 1.52.0. The ring that shows how full a chat is, also by ChatGPT, is in 1.54.0.
 
 ### 1. Measure today
 - **Goal:** know how good 1.50.0 really is at building, with real models instead of pretend ones.
 - **How:** the five test builds in [trial/builds/README.md](trial/builds/README.md), with Qwen4 and Mistral 5 Nano. No app code changes, except repairs of faults that would hide what a model can do.
 - **So far:** on 1.50.1 with all settings as they come, Mistral 5 Nano got 45 of 50 points. Qwen4 got 5 of 20 in two builds: Prometheus lost one app, and in the other game no card did anything. The table is in [trial/builds/README.md](trial/builds/README.md).
 - **Repaired in 1.51.0:** pages and changes that got lost, the kit given to games it doesn't fit, false alarms when a game is looked over, and models that took another chat's game for their own.
-- **Next:** the same builds again on 1.53.0, which holds those repairs and step 3. They set the target scores.
+- **On 1.52.0:** Qwen4 got 33 of 50 in all five builds. Three games were lost through one small wrong line each, while the answer said that everything works.
+- **Next:** the same builds again on 1.53.0, and on 1.54.0 with both models. They set the target scores.
 - **Done when:** all five ran on both models, each has a score and a list of what failed, and the target scores for the steps below are set.
 
 ### 2. Clear the table
@@ -56,14 +57,15 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 ### 4. Plan, check, repair
 - **Goal:** every build goes through plan, build, run, check and repair.
 - **How:** the plan is a short list of what must work, and the person can change it. The check goes through that list point by point. See "The loop" below for when it stops.
-- **Today:** a build is opened and looked over for errors, but nothing compares it with what was asked. A game in a chat gets two repairs at most (`REPAIRS` in `core/src/eyes/mod.rs`).
+- **Built:** the list, a check that measures each point in the page, and repairs for as long as they help. See "Plan, check, repair" in [ARCHITECTURE.md](ARCHITECTURE.md).
+- **Still to see:** the five test builds with Qwen4 and Mistral 5 Nano in the installed app.
 - **Done when:** each test build ends with a true list of what works and what doesn't.
 
 ### 5. Game building blocks
 - **Goal:** good dungeon crawlers, card games, RPGs and rogue-lites.
 - **How:** small, tested pieces that a model picks and combines, instead of one template: turns, random maps, fights, items, decks, talking, quests, progress between runs, saving.
-- **The kit stays, as pieces.** Its pictures, sounds and saving become pieces like the others. Older games and "Make a game" still run on its engine.
-- **Done when:** the four test games can be played from start to end, and still work after one change.
+- **The old kit goes completely** (decided by Lino, 2026-12-31). First its useful parts, such as pictures, sounds and saving, become pieces like the others. Then its engine, the "Make a game" button and the way out for small models are removed.
+- **Done when:** the four test games can be played from start to end, and still work after one change. Nothing of the old kit is left.
 
 ### 6. Good looks, and online help
 - **Goal:** each game or app has a style of its own, and a hard job can go to an online model. Sprites go through the loop too.
@@ -95,7 +97,7 @@ One at a time, from the top of the table to the bottom. Steps 3 and 4 come befor
 | --- | --- |
 | **Perfect** | Chat, coding agent, preview with versions and pointing, sprite and sound makers, local models |
 | **Keep as it is** | Online models, projects, Crafts, GitHub, web search, files, search, memory, backups, updates, everything for safety |
-| **Replace** | The game kit with three kinds. Games made with it keep working |
+| **Replace** | The game kit with three kinds, by the pieces of step 5. After that it is removed, with the "Make a game" button |
 | **Hide** | Skills page, Office and PDF skills, quizzes, the AI managing Prometheus, conversations that message each other |
 | **Pause** | Phone app (it keeps working), connectors |
 

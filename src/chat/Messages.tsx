@@ -14,6 +14,7 @@ import { claimsSend, confirmed } from '../github/report'
 import { Work } from '../github/Work'
 import { Sent } from '../github/Sent'
 import { Did } from '../inside/Did'
+import { Plan } from '../plan/Plan'
 import { Played } from '../play/Apps'
 import { MemoryNote } from '../memory/Step'
 import { SaveCards } from '../skills/SaveCard'
@@ -209,6 +210,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       </div>}
       {steps && open && <Steps m={m} live={live} thinking={thinking} asked={!!asked} last={last} busy={busy} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
       <ToDo m={m} live={live} moves={!['ask', 'wait'].includes(status.mood)} />
+      <Plan m={m} live={live} last={last} />
       {live && canTake(m) && <p className="note">{text.max.hint}</p>}
       {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}
       {m.memory && <MemoryNote m={m} step={m.memory} />}

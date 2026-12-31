@@ -14,7 +14,7 @@
 //! Asked what to remember, it answers with what follows "Learn this:", with a new line for each "|".
 //! In the system message, "Reply with only: " supplies the answer. The last such line wins.
 
-use super::{eyes, max, Shared, State};
+use super::{eyes, max, plan, Shared, State};
 use axum::body::Body;
 use axum::http::{header::AUTHORIZATION, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -73,7 +73,7 @@ const DECIDED: &str = "[The answer from the chat that gave you this job:]";
 /// core/src/chat/prompt.rs. The question before it is still the one to answer.
 fn is_aside(m: &Value) -> bool {
     let said = bare(m["content"].as_str().unwrap_or(""));
-    ["Now answer my question", "Your call of ", "You were cut off", "That was the last step", "These calls keep repeating", "My answers:", "I have answered your questions", "While you worked, another conversation", DECIDED, "Nobody could answer your question"].iter().chain(&MISSING).chain(&max::ASIDES).any(|a| said.starts_with(a))
+    ["(This is the plan", "Now answer my question", "Your call of ", "You were cut off", "That was the last step", "These calls keep repeating", "My answers:", "I have answered your questions", "While you worked, another conversation", DECIDED, "Nobody could answer your question"].iter().chain(&MISSING).chain(&max::ASIDES).any(|a| said.starts_with(a))
 }
 
 /// More than a model with this memory can hold, counted less kindly than Prometheus does.
@@ -97,6 +97,8 @@ fn parts(b: &Value) -> (String, String) {
         v => v.as_str().unwrap_or("").to_string(),
     };
     // a thread does its own job, and not what the person asked elsewhere
+    // what must work is for a real model
+    let all = all.split("\n\n(This is the plan, which the person sees.").next().unwrap().to_string();
     let all = all.split_once("\", and only this one:\n").map_or(all.clone(), |(_, job)| job.into());
     // nothing in the words of a skill is a word for this pretend model
     all.split_once("Here is what I want:\n").filter(|(skill, _)| skill.contains("</instructions>")).map_or((String::new(), all.clone()), |(skill, wish)| (skill.into(), wish.into()))
@@ -167,6 +169,9 @@ fn uses(b: &Value, q: &str) -> Option<Vec<Line>> {
 }
 
 fn answer(b: &Value, thinks: bool, state: &Shared) -> (Vec<Line>, u64) {
+    if let Some(said) = plan::said(b) {
+        return (vec![Line::Text(said), Line::End("stop")], 1);
+    }
     let q = last_question(b);
     if let Some(said) = max::said(b, &q, state) {
         return (vec![Line::Think("I look closely.".into()), Line::Text(said), Line::End("stop")], if q.contains("slowly") { 400 } else { 1 });

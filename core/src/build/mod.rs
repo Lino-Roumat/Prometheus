@@ -12,7 +12,7 @@
 mod start;
 mod wants;
 
-pub(crate) use start::{asked, in_files, prepare, Build, Start};
+pub(crate) use start::{asked, in_files, prepare, Build, Start, What};
 pub(crate) use wants::{changes, is_new, name, tidy};
 
 use crate::models::Model;

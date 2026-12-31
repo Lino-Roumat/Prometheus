@@ -147,7 +147,7 @@
       await wait(20)
     },
     click: async (what, x, y) => {
-      const found = what instanceof Element ? what : document.querySelector(what)
+      const found = __prometheus.find(what)
       if (!found) throw new Error(`Nothing on the page fits ${what}`)
       const at = found.getBoundingClientRect()
       if (found.matches('canvas') || x !== undefined) touch(found, at.x + (x ?? at.width / 2), at.y + (y ?? at.height / 2))
@@ -163,10 +163,11 @@
   async function play(script) {
     const said = []
     const log = (...words) => void said.push(words.map(written).join(' '))
-    const names = [...Object.keys(HELP), 'console']
+    const help = { ...HELP, ...__prometheus.prove }
+    const names = [...Object.keys(help), 'console']
     const Script = Object.getPrototypeOf(async () => {}).constructor
     try {
-      const back = await new Script(...names, script)(...Object.values(HELP), { ...console, log, info: log, warn: log, error: log })
+      const back = await new Script(...names, script)(...Object.values(help), { ...console, log, info: log, warn: log, error: log })
       const returned = [...said, ...[written(back)].filter((w) => w !== null)].join('\n')
       return { returned: (returned || 'nothing').slice(0, RETURNED) }
     } catch (e) {

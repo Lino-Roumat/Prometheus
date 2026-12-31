@@ -6,6 +6,7 @@ use crate::store::{Chat, Project, Step};
 use crate::update::Update;
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// What is happening before the first word.
@@ -71,7 +72,8 @@ pub enum Event {
     /// The coding agent wants to know whether a page of the project works. A screen opens it, with `script` to play
     /// it, and answers with `page_tried`.
     /// `beside` when it is a page of a folder, which also gets the files there.
-    TryPage { ask: String, html: String, script: Option<String>, beside: bool },
+    /// `kept` when only one point of a plan is gone through, with what the page kept before it was closed.
+    TryPage { ask: String, html: String, script: Option<String>, beside: bool, kept: Option<BTreeMap<String, String>> },
     /// Prometheus wants to play the games of an answer: those in its words so far, and the project's `files` it
     /// changed. A screen puts the pages together and answers with `creation_pages`.
     Made { ask: String, chat_id: String, message_id: String, body: String, files: Vec<String> },

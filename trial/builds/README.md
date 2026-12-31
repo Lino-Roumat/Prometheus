@@ -91,8 +91,9 @@ Write down also, without points: does it look good, was it fun, and did the last
 | 1.50.0, without the skill make-a-game | Qwen4 35B | 3 | 0 | 7 | 10 | – | 20 of 40 |
 | 1.50.1 | Qwen4 35B | – | 5 | – | – | 0 | 5 of 20 |
 | 1.50.1 | Mistral 5 Nano | 10 | 9 | 10 | 6 | 10 | 45 of 50 |
+| 1.52.0 | Qwen4 35B | 7 | 3 | 4 | 10 | 9 | 33 of 50 |
 
-Each build was done once, at the level High, so part of a difference can be luck. On 1.50.0 and for both card games on 1.50.1 the change was "Add a thorns effect with two cards that use it.", because poison was there already.
+Each build was done once, at the level High, so part of a difference can be luck. On 1.50.0, on 1.52.0 and for both card games on 1.50.1 the change was "Add a thorns effect with two cards that use it.", because poison was there already.
 
 What cost points on 1.50.1, and is repaired in 1.51.0:
 
@@ -101,3 +102,10 @@ What cost points on 1.50.1, and is repaired in 1.51.0:
 - **Cards, Mistral (9):** it looked for its game in the other chats and tried to change that one.
 
 Not repaired: in the card game of Qwen4 (5) no card did anything, and Prometheus said that all was fine. That belongs to step 4.
+
+What cost points on 1.52.0. Each game looked right, showed no error, and its answer said that everything works:
+
+- **Cards (3):** the deck never goes into the draw pile, so no card is ever dealt.
+- **RPG (4):** a guard stands on the only square before the cave. One step aside, and a bot finishes the game.
+- **Dungeon (7):** the stairs count as a wall, so nobody leaves floor 1. Its first version crashed because of a name written in two ways, `ITYPES` and `ITIES`. Qwen4 misread the message, so two repairs didn't fit.
+- **Budget (9):** a new repeating expense also shows up in the months before it.

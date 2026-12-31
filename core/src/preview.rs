@@ -19,7 +19,9 @@
 //!
 //! screens/seal.spec.ts tries to get out, and screens/installed-seal.ts does so in the installed app.
 
+use crate::agent::kit;
 use crate::agent::page::{file, plain as file_name};
+use crate::plan::open;
 use crate::store::new_id;
 use regex::Regex;
 use std::collections::VecDeque;
@@ -53,7 +55,7 @@ pub const NO_CALLS: &str = include_str!("no_calls.js");
 /// Runs before the page. What a sealed page cannot have would stop many of them at their first line,
 /// so it gets stand-ins. What it keeps and what goes wrong in it is told to the screen, which believes only
 /// the few shapes it knows.
-const FIRST: &str = concat!(include_str!("preview.js"), ";\n", include_str!("tryout.js"), ";\n", include_str!("eyes/camera.js"), ";\n", include_str!("eyes/measure.js"), ";\n", include_str!("point.js"));
+const FIRST: &str = concat!(include_str!("preview.js"), ";\n", include_str!("tryout.js"), ";\n", include_str!("eyes/prove.js"), ";\n", include_str!("eyes/camera.js"), ";\n", include_str!("eyes/measure.js"), ";\n", include_str!("point.js"));
 
 /// How many pages stay ready to be shown.
 const KEPT: usize = 12;
@@ -62,6 +64,8 @@ const KEPT: usize = 12;
 pub struct Beside {
     pub root: PathBuf,
     pub page: String,
+    /// What is inside of its scripts can be reached, see `core/src/plan/open.rs`.
+    pub open: bool,
 }
 
 struct Kept {
@@ -126,6 +130,8 @@ impl Previews {
         };
         let rest = file_name(rest)?;
         let (body, kind) = if rest == beside.page { (with_libraries(&page, library).into_bytes(), "text/html; charset=utf-8") } else { file(&beside.root, &rest)? };
+        let opened = (beside.open && rest.ends_with(".js") && kit::is(&rest).is_empty()).then_some(&body).and_then(|b| open::run(std::str::from_utf8(b).ok()?));
+        let body = opened.map_or(body, String::into_bytes);
         let mut headers: Vec<_> = headers.collect();
         for (name, value) in &mut headers {
             match *name {
@@ -190,7 +196,7 @@ mod tests {
             std::fs::write(root.join(name), words).unwrap();
         }
         let (p, address) = (Previews::default(), "http://preview.localhost");
-        let beside = Arc::new(Beside { root, page: "my site/index.html".into() });
+        let beside = Arc::new(Beside { root, page: "my site/index.html".into(), open: false });
         let way = p.add_beside(&format!("{PAGE}{{}})</script><SCRIPT src=game.js></SCRIPT>"), &beside);
         let get = |way: &str| p.answer(way, address, |_| None).map(|a| (String::from_utf8(a.body).unwrap(), a.headers));
         let (page, headers) = get(&format!("/{way}")).unwrap();

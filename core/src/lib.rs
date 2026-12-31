@@ -13,6 +13,7 @@ mod export;
 mod files;
 mod inside;
 mod links;
+mod plan;
 pub mod github;
 pub mod models;
 pub mod preview;

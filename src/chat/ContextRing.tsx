@@ -12,6 +12,14 @@ export function ContextRing({ chatId, model }: { chatId?: string; model?: string
   return usage && <Ring usage={usage} />
 }
 
+export const Circle = ({ share }: { share: number }) => (
+  <svg viewBox="0 0 20 20" width="18" height="18" fill="none" strokeWidth="2.5" aria-hidden="true">
+    <circle cx="10" cy="10" r="7" stroke="var(--line2)" />
+    <circle cx="10" cy="10" r="7" stroke="currentColor" transform="rotate(-90 10 10)" pathLength="100"
+      strokeDasharray={`${Math.min(1, share) * 100} 100`} />
+  </svg>
+)
+
 function Ring({ usage }: { usage: Usage }) {
   const value = contextUsed(usage)!
   const [shown, show] = useState(false)
@@ -24,11 +32,7 @@ function Ring({ usage }: { usage: Usage }) {
       onPointerLeave={e => e.pointerType !== 'touch' && !wrap.current?.contains(document.activeElement) && show(false)}>
       <button type="button" className="icon-button" aria-label={text.usage.context} aria-describedby={shown ? id : undefined}
         onFocus={() => show(true)} onBlur={() => show(false)} onClick={() => show(true)} data-full={value.full}>
-        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" strokeWidth="2.5" aria-hidden="true">
-          <circle cx="10" cy="10" r="7" stroke="var(--line2)" />
-          <circle cx="10" cy="10" r="7" stroke="currentColor" transform="rotate(-90 10 10)" pathLength="100"
-            strokeDasharray={`${Math.min(1, value.share) * 100} 100`} />
-        </svg>
+        <Circle share={value.share} />
       </button>
       {shown && <div ref={tip} id={id} role="tooltip" className="usage-card context-tip">
         {text.usage.contextSummary(value.used, value.limit, Math.round(value.share * 100))}

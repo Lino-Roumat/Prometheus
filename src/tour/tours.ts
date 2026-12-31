@@ -5,7 +5,8 @@ import type { View } from '../store'
 import { text } from '../text'
 import { Built } from './built'
 import { Calm } from './calm'
-import { Whole } from './whole'
+import { Full } from './full'
+import { Tried } from './tried'
 
 const t = text.tour
 
@@ -27,6 +28,13 @@ export interface Tour {
 
 export const tours: Tour[] = [
   {
+    version: '1.54.0',
+    stops: [
+      { words: t.tried, picture: Tried },
+      { words: t.ring, picture: Full },
+    ],
+  },
+  {
     version: '1.53.0',
     stops: [
       { words: t.built, picture: Built },
@@ -38,13 +46,6 @@ export const tours: Tour[] = [
     stops: [
       { words: t.calm, picture: Calm },
       { words: t.full, go: 'creations', at: 'creations' },
-    ],
-  },
-  {
-    version: '1.51.0',
-    stops: [
-      { words: t.whole, picture: Whole },
-      { words: t.kept, go: 'creations', at: 'creations' },
     ],
   },
 ]

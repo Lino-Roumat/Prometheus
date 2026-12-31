@@ -7,7 +7,7 @@ use crate::preview::Beside;
 use crate::screens::Screens;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -38,6 +38,8 @@ pub struct Tried {
     pub wrong: Vec<String>,
     /// Those pictures, in the order they were taken.
     pub shots: Vec<String>,
+    /// What the page kept to find it again later.
+    pub kept: BTreeMap<String, String>,
 }
 
 impl Tried {
@@ -102,6 +104,15 @@ impl Pages {
 
     /// None when no screen could open it.
     pub async fn open(&self, tell: &Tell, page: Page) -> Option<Tried> {
+        self.ask(tell, page, None).await
+    }
+
+    /// Only does what the script says, without pictures. The page finds what it `kept` before.
+    pub async fn check(&self, tell: &Tell, page: Page, kept: BTreeMap<String, String>) -> Option<Tried> {
+        self.ask(tell, page, Some(kept)).await
+    }
+
+    async fn ask(&self, tell: &Tell, page: Page, kept: Option<BTreeMap<String, String>>) -> Option<Tried> {
         /// Closes the folder again, also when the person presses Stop meanwhile.
         struct Open<'a>(&'a Pages, String);
         impl Drop for Open<'_> {
@@ -116,7 +127,7 @@ impl Pages {
             let in_folder = beside.is_some();
             self.now().insert(ask.clone(), Trying { beside, heard: heard.clone() });
             open = Some(Open(self, ask.clone()));
-            Event::TryPage { ask, html, script, beside: in_folder }
+            Event::TryPage { ask, html, script, beside: in_folder, kept }
         };
         let nobody = async {
             tokio::time::sleep(HEARD).await;

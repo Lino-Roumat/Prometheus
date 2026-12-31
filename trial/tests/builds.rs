@@ -68,7 +68,7 @@ async fn a_game_in_a_plain_chat_gets_its_own_folder() {
     assert_eq!(fs::read_to_string(at.join("index.html")).unwrap(), PAGE);
     assert_eq!(versions(&t, &id).await, [("index.html".into(), PAGE.into())]);
     let had = tools(&t);
-    assert!(["read_file", "edit_file", "try_page", "to_do", "run"].iter().all(|n| had.iter().any(|h| h == n)) && !had.iter().any(|h| h == "start_building"), "{had:?}");
+    assert!(["read_file", "edit_file", "try_page", "run"].iter().all(|n| had.iter().any(|h| h == n)) && !had.iter().any(|h| h == "start_building" || h == "to_do"), "{had:?}");
     // a change in the next question goes into the same file, and is the next version of it
     t.ask(Some(&id), QWEN, &uses(&[("edit_file", json!({ "path": "index.html", "old_text": "One", "new_text": "Two" }))])).await;
     let m = t.done(&id).await;
