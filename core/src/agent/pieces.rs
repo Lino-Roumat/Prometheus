@@ -27,6 +27,11 @@ pub fn is(file: &str) -> &'static str {
     FILES.iter().find(|f| name.eq_ignore_ascii_case(f.0)).map_or("", |f| f.1)
 }
 
+/// Supplied files, including those in older folders, are not the author's source.
+pub fn supplied(file: &str) -> bool {
+    !is(file).is_empty() || file.rsplit('/').next().is_some_and(|n| n.eq_ignore_ascii_case("game-kit.js"))
+}
+
 fn used(what: &str, guide: &str) -> String {
     format!("/*!\n{what} of Prometheus. Don't change this file. How to use it:\n\n{}\n*/\n", guide.replace("*/", "* /"))
 }
@@ -105,6 +110,8 @@ mod tests {
         assert_eq!(made.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["game-turns.js", "lib/game-fight.js", "ready-sounds.js"]);
         assert_eq!(std::fs::read_to_string(&made[0].path).unwrap(), "/* libraries/game-turns.js */");
         assert!(is("my-game-map.js").is_empty());
+        assert!(supplied("lib/Game-Kit.js") && supplied("game-map.js") && !supplied("my-game-map.js"));
+        assert!(wanted(r#"<script src="game-kit.js"></script>"#).next().is_none());
     }
 
     #[test]

@@ -96,6 +96,9 @@ test('old pages show only a readable notice, leaving unrelated games and source 
     expect(html).toContain('older engine')
     expect(html).not.toContain('<script')
   }
-  const own = '<script>function makeGame() {} makeGame({})</script>'
-  expect(withLibraries(own)).toEqual({ html: own, marks: '' })
+  for (const own of [
+    '<script>function makeGame() {} makeGame({})</script>',
+    '<script>studio.makeGame({})</script>',
+    '<!-- <script src="game-kit.js"></script><script src="game-map.js"></script> -->',
+  ]) expect(withLibraries(own)).toEqual({ html: own, marks: '' })
 })

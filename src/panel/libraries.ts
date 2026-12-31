@@ -115,7 +115,7 @@ export function withLibraries(html: string, missing?: (address: string) => void)
   // Render a notice instead of running any part of an obsolete page. The source stays in its version.
   const scripts = html.replace(/<!--[\s\S]*?-->/g, '').match(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi) ?? []
   if (scripts.some(tag => /(?:^|\/)game-kit(?:\.js)?(?:[?#]|$)/i.test(attribute(tag.split('>')[0]!, 'src') ?? '') ||
-      (/\bmakeGame\s*\(\s*\{/.test(tag) && !own('makeGame').test(html)))) {
+      (/(?<![.\w$])makeGame\s*\(\s*\{/.test(tag) && !own('makeGame').test(html)))) {
     return { marks: '', html: `<style>body{color-scheme:light dark;font:16px/1.5 system-ui;padding:2rem}</style><p>${games.retired}</p>` }
   }
   const load = new Set<string>()
@@ -148,7 +148,8 @@ export function withLibraries(html: string, missing?: (address: string) => void)
     return gone(tag)
   })
   let jsx = false
-  html = html.replace(/(<script\b[^>]*>)([\s\S]*?)<\/script\s*>/gi, (tag, open: string, code: string) => {
+  html = html.replace(/<!--[\s\S]*?-->|(<script\b[^>]*>)([\s\S]*?)<\/script\s*>/gi, (tag, open: string, code: string) => {
+    if (!open) return tag
     const src = attribute(open, 'src')
     if (src) return take(src) ? gone(tag) : tag
     const type = attribute(open, 'type') ?? ''

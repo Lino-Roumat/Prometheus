@@ -255,8 +255,8 @@ impl Job {
         let there = eyes::has_game(&history);
         // asked for a card game, a model on this PC looked for one in the other chats, took that for its own, and changed
         // it instead of the one it had just written
-        let begins = self.model.place == Place::Local && history.last().is_some_and(|q| q.is_from_person() && skills::wants_a_game(&q.body));
-        let game = there || begins || history.iter().any(|q| q.is_from_person() && skills::wants_a_game(&q.body));
+        let here = self.model.place == Place::Local;
+        let game = there || here && history.iter().rev().any(|q| q.is_from_person() && skills::wants_a_game(&q.body));
         let folder = tools.iter().any(|t| t.writes_files());
         if !folder {
             tools.extend(build::Start::offered(&self.all, &chat, &self.model, &history)?);
@@ -279,7 +279,6 @@ impl Job {
         }
         // a small one also asked again and again, or opened one kit after the other, instead of beginning. Told to make
         // the hero green, it asked which green. When the game is there, the person sees at once what they got
-        let here = self.model.place == Place::Local;
         let small = game && here && !build::can(&self.model);
         let local = here && (game || self.all.store.works_in(&self.chat)?.is_some_and(|w| w.chat.is_some()));
         tools.extend(ask.into_iter().filter(|_| !(small && (there || used.contains(cards::ASK)))).chain(files));
@@ -299,7 +298,7 @@ impl Job {
             kits.retain(|k| !local || !["prometheus", "quiz"].contains(&k.name) || k.tools.iter().any(|t| used.contains(t.spec().name)));
             tools.extend(waiting(kits, &used));
         }
-        // it has its skill. Another one that fits a word such as "add" would lead it away
+        // it has the single-page instructions. A skill matching a word such as "add" would lead it away
         if !small {
             tools.extend(self.skills(&tools)?);
         }

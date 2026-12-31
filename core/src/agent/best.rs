@@ -83,7 +83,7 @@ impl Session {
         for c in BESIDE.captures_iter(&html) {
             let name = format!("{folder}{}", c[1].trim_start_matches("./"));
             // the pieces are ours, and their guides say what they do
-            let Some(file) = self.folder.find(&name).ok().filter(|p| p.inside && matters(&p.name) && super::pieces::is(&p.name).is_empty()) else { continue };
+            let Some(file) = self.folder.find(&name).ok().filter(|p| p.inside && matters(&p.name) && !super::pieces::supplied(&p.name)) else { continue };
             if let Ok(text) = Text::read(&file.path, &name) {
                 all.push_str(&format!("\n\n/* {} */\n{}", file.name, open::read(&text.words)));
             }

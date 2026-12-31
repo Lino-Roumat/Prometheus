@@ -49,7 +49,7 @@ fn files(root: &Path) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for (path, dir) in walk(root, Some(8)) {
         let name = slashes(path.strip_prefix(root).unwrap_or(&path));
-        if dir || path.is_symlink() || what(&name).is_none() || is_secret(&name) || name.rsplit('/').next() == Some("game-kit.js") || !pieces::is(&name).is_empty() || path.metadata().is_ok_and(|m| m.len() > BIGGEST) {
+        if dir || path.is_symlink() || what(&name).is_none() || is_secret(&name) || pieces::supplied(&name) || path.metadata().is_ok_and(|m| m.len() > BIGGEST) {
             continue;
         }
         if let Some(words) = fs::read(&path).ok().and_then(|b| String::from_utf8(b).ok()) {
