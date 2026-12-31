@@ -156,6 +156,26 @@ async fn a_check_that_is_wrong_is_repaired_and_not_the_page() {
 }
 
 #[tokio::test]
+async fn what_nobody_confirms_is_no_mistake_of_the_page() {
+    let p = Play::new().await;
+    let page = game("fine", CHECKS, "PAGE 4: buy() forgets to save the purse");
+    let id = p.t.ask(None, QWEN, &answer("<canvas></canvas>", "<canvas id=second></canvas>")).await;
+    p.plays(&page).await;
+    p.proves(proof(false, "30", "30")).await;
+    p.proves(proof(false, "5", "0")).await;
+    p.plays(&game("second", CHECKS, "")).await;
+    let told = p.told();
+    // the check nobody could confirm is written anew
+    p.proves(proof(true, "5", "5")).await;
+    p.proves(proof(true, "30", "24")).await;
+    let m = p.t.whole(&id).await;
+    assert!(told.contains("4. a purse that is kept") && !told.contains("3. cards that hurt"), "{told}");
+    let first = m["steps"].as_array().unwrap().iter().find(|s| s["tool"] == "check_plan").unwrap();
+    assert_eq!((&first["shown"]["points"][2]["is"], &first["shown"]["points"][3]["is"]), (&json!("unclear"), &json!("broken")));
+    assert_eq!(list(&m)[2..], [("cards that hurt", Some("works")), ("a purse that is kept", Some("works"))], "{m}");
+}
+
+#[tokio::test]
 async fn the_best_version_comes_back_and_the_list_stays_true() {
     let p = Play::new().await;
     let page = |name: &str| game(name, CHECKS, "PAGE 3: nothing happens\nPAGE 4: nothing is kept");

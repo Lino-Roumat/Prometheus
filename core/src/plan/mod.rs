@@ -246,8 +246,15 @@ impl Job {
                     p.why = Some(why);
                 }
             }
+            let heard = !again.is_empty() || !words::faults_in(&said).is_empty();
             for (n, c, _) in &odd {
-                let Some(at) = again.iter().position(|(p, _)| p == n) else { continue };
+                let Some(at) = again.iter().position(|(p, _)| p == n) else {
+                    // a false alarm makes the builder break what is fine, so what nobody confirms stays open
+                    if heard && points[*n].why.is_none() {
+                        points[*n].saw[*c].is = Is::Unclear;
+                    }
+                    continue;
+                };
                 let code = again.remove(at).1;
                 let Some(came) = tries::twice(pages, tell, made, &code).await else { return Ok(false) };
                 // a second check that breaks off as well tells no more than the first
