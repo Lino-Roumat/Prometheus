@@ -11,7 +11,7 @@ const POINTS: &str = include_str!("points.md");
 const CHANGED: &str = include_str!("changed.md");
 const CHECKS: &str = include_str!("checks.md");
 /// Checks of one point. More only take time.
-const EACH: usize = 2;
+const EACH: usize = 3;
 
 pub fn ask_for_points(wish: &str) -> Vec<Turn> {
     vec![Turn::new("system", POINTS), Turn::new("user", wish)]
