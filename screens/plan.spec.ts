@@ -75,3 +75,17 @@ test('what still does not work is on the list, and the person can change the lis
   await expect(list(page).getByRole('listitem')).toHaveText([/You can move or act/, /After the end a new game can begin/, /cards that hurt the enemy/, /a boss at the end/])
   await expect(list(page)).toContainText('2 of 4 points work')
 })
+
+test('in a folder the file is repaired the same way', async ({ page, open }) => {
+  test.slow()
+  await open('strata,wide')
+  // " + " stands between two tools for the pretend model
+  const game = cards(WRONG).replaceAll(' + ', '+')
+  const use = (tool: string, inputs: object) => `${tool} ${JSON.stringify({ path: 'index.html', ...inputs })}`
+  await ask(page, `${WISH}Use: ${use('write_file', { text: game })} when told ${use('edit_file', { old_text: WRONG, new_text: RIGHT })}`)
+  await expect(list(page)).toContainText('All 4 points work', { timeout: 90_000 })
+  await expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 20_000 })
+  const shown = page.getByRole('complementary', { name: 'Side panel' }).frameLocator('iframe')
+  await shown.getByRole('button', { name: 'Strike' }).click()
+  await expect(shown.getByText('Enemy HP 24')).toBeVisible()
+})

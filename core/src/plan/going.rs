@@ -47,6 +47,8 @@ pub struct Going {
     best: Option<Best>,
     /// The page as it was gone through last.
     seen: Option<String>,
+    /// An earlier version was better than that one.
+    worse: bool,
     /// Nothing is repaired any more. What changes now is only gone through once more.
     pub over: bool,
     /// The list says how the page is now.
@@ -55,7 +57,7 @@ pub struct Going {
 
 impl Going {
     pub fn new(plan: String) -> Going {
-        Going { plan, rounds: 0, stale: 0, best: None, seen: None, over: false, settled: false }
+        Going { plan, rounds: 0, stale: 0, best: None, seen: None, worse: false, over: false, settled: false }
     }
 
     pub fn is_new(&mut self, code: &str) -> bool {
@@ -67,6 +69,13 @@ impl Going {
     /// This version is there again.
     pub fn back_to(&mut self, best: &Best) {
         self.seen = Some(best.code.clone());
+        self.worse = false;
+    }
+
+    /// It has to repair something and changed nothing. The version to go back to, when an earlier one was better.
+    pub fn given_up(&mut self) -> Option<Best> {
+        self.over |= self.worse;
+        self.best.clone().filter(|_| std::mem::take(&mut self.worse))
     }
 
     pub fn next(&mut self, now: Best) -> Turnout {
@@ -76,6 +85,7 @@ impl Going {
         self.rounds += 1;
         self.stale = if better { 0 } else { self.stale + 1 };
         let worse = self.best.as_ref().is_some_and(|b| now.score() < b.score());
+        self.worse = worse;
         if better {
             self.best = Some(now);
         }
@@ -127,6 +137,10 @@ mod tests {
     fn the_same_page_is_not_gone_through_twice() {
         let mut g = Going::new("p".into());
         assert!(g.is_new("a") && !g.is_new("a") && g.is_new("b"));
+        // it was told to repair it, and made it worse and then nothing more
+        assert!(matches!(g.next(version(&[Is::Works, Is::Broken])), Turnout::Repair) && g.given_up().is_none());
+        assert!(matches!(g.next(version(&[Is::Broken, Is::Broken])), Turnout::Repair) && g.given_up().is_some() && g.given_up().is_none());
+        let mut g = Going::new("p".into());
         // it was told to change nothing more and did it anyway
         g.over = true;
         assert!(matches!(g.next(version(&[Is::Broken])), Turnout::Done) && matches!(g.next(version(&[Is::Works])), Turnout::Done));

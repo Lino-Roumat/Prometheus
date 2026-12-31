@@ -120,7 +120,7 @@ async fn each_point_is_tried_and_what_does_not_work_is_repaired() {
     p.proves(proof(true, "30", "24")).await;
     assert!(told.contains("Not done yet.") && told.contains("3. cards that hurt\n   Tried: A card hurts the enemy. Before: 30. After: 30.\n   Probably: play() asks for an id") && !told.contains("4. a purse"), "{told}");
     p.proves(proof(true, "5", "5")).await;
-    let m = p.t.done(&id).await;
+    let m = p.t.whole(&id).await;
     assert_eq!(steps(&m), [("plan", "done"), ("play_game", "done"), ("check_plan", "failed"), ("play_game", "done"), ("check_plan", "done")], "{m}");
     assert_eq!(list(&m)[2..], [("cards that hurt", Some("works")), ("a purse that is kept", Some("works"))]);
     // nobody wrote a check for what every game needs, so nobody says that it works
@@ -141,7 +141,7 @@ async fn a_check_that_is_wrong_is_repaired_and_not_the_page() {
     p.proves(proof(true, "5", "5")).await;
     let (script, _) = p.proves(proof(true, "30", "24")).await;
     assert!(script.contains("enemy.hp"), "{script}");
-    let m = p.t.done(&id).await;
+    let m = p.t.whole(&id).await;
     assert_eq!(steps(&m), [("plan", "done"), ("play_game", "done"), ("check_plan", "done")], "{m}");
     assert_eq!(list(&m)[2].1, Some("works"));
     let asked = p.t.world.state.questions("strata").last().unwrap().to_string();
@@ -168,7 +168,7 @@ async fn the_best_version_comes_back_and_the_list_stays_true() {
     let told = p.told();
     p.proves(proof(false, "30", "30")).await;
     p.proves(proof(false, "5", "0")).await;
-    let m = p.t.done(&id).await;
+    let m = p.t.whole(&id).await;
     assert!(!m["body"].as_str().unwrap().contains("id=worse") && m["body"].as_str().unwrap().contains("Here it is."), "{m}");
     assert!(told.contains("the best version from before them is there again") && told.contains("- cards that hurt") && !told.contains("- a purse"), "{told}");
     assert_eq!(list(&m)[2..], [("cards that hurt", Some("broken")), ("a purse that is kept", Some("works"))], "{m}");
@@ -191,14 +191,15 @@ async fn in_a_folder_the_files_of_the_best_version_come_back() {
     let page = game("one", CHECKS, "PAGE 3: nothing happens\nPAGE 4: nothing is kept");
     let write = |path: &str, text: &str| format!("write_file {}", json!({ "path": path, "text": text }));
     let id = p.t.ask(None, QWEN, &format!("{ASKS}Use: {} when told {} then {} + {}", write("index.html", &page), edit("one", "two"), edit("two", "three"), write("more.js", "1"))).await;
-    for (n, purse) in ["5", "0", "0"].into_iter().enumerate() {
+    // it does both repairs at once, and then nothing more
+    for (n, purse) in ["5", "0"].into_iter().enumerate() {
         // it is tried first, as any page of a folder
         let Asked::Try { ask, kept: None, .. } = p.next().await else { panic!("not tried: {:?}", p.all()) };
         p.answers(ask, json!({})).await;
         p.proves(proof(false, "30", "30")).await;
         p.proves(proof(n == 0, "5", purse)).await;
     }
-    let m = p.t.done(&id).await;
+    let m = p.t.whole(&id).await;
     let folder = std::path::PathBuf::from(p.t.chat(&id).await["chat"]["folder"].as_str().unwrap());
     assert!(std::fs::read_to_string(folder.join("index.html")).unwrap() == page && !folder.join("more.js").exists(), "{m}");
     assert_eq!(list(&m)[2..], [("cards that hurt", Some("broken")), ("a purse that is kept", Some("works"))], "{m}");
@@ -216,7 +217,7 @@ async fn a_build_the_model_begins_by_itself_gets_a_plan_too() {
     let Asked::Try { ask, kept: None, .. } = p.next().await else { panic!("not tried: {:?}", p.all()) };
     p.answers(ask, json!({})).await;
     p.proves(proof(true, "1", "2")).await;
-    assert_eq!(list(&p.t.done(&id).await), [("it says when", Some("works"))]);
+    assert_eq!(list(&p.t.whole(&id).await), [("it says when", Some("works"))]);
 }
 
 #[tokio::test]
@@ -233,7 +234,7 @@ async fn the_person_changes_the_list_and_the_next_answer_goes_on_with_it() {
     assert_eq!(step["shown"]["points"].as_array().unwrap().iter().map(|p| p["text"].as_str().unwrap()).collect::<Vec<_>>(), ["cards that hurt", "a map"]);
     p.answers(ask, json!({})).await;
     p.proves(proof(true, "30", "24")).await;
-    let m = p.t.done(&id).await;
+    let m = p.t.whole(&id).await;
     assert_eq!(list(&m), [("cards that hurt", Some("works")), ("a map", Some("unclear"))]);
     assert_eq!(p.t.code("change_plan", json!({ "id": m["steps"][1]["id"], "points": [] })).await, "bad_request");
 
@@ -249,7 +250,7 @@ async fn the_person_changes_the_list_and_the_next_answer_goes_on_with_it() {
 async fn a_plain_question_gets_no_plan() {
     let p = Play::new().await;
     let id = p.t.ask(None, QWEN, "Write this: The tides.").await;
-    assert_eq!(steps(&p.t.done(&id).await), []);
+    assert_eq!(steps(&p.t.whole(&id).await), []);
     // and the smallest models get none, because they only fill in a kit
     assert_eq!(p.all().len(), 0);
 }

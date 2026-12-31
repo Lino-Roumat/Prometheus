@@ -148,9 +148,11 @@ impl Job {
     }
 
     async fn try_points(&self, going: &mut Going, bench: &mut Bench, made: &Made, draft: &Mutex<Draft>) -> Result<Option<String>> {
+        let quiet = going.over;
         // the model looked at it again and left it as it is
         if !going.is_new(&made.code) {
-            return Ok(None);
+            let Some(best) = going.given_up() else { return Ok(None) };
+            return self.go_back(going, bench, best, self.points(&going.plan)?, quiet, draft).await;
         }
         let before = self.points(&going.plan)?;
         let mut points = before.clone();
@@ -177,23 +179,26 @@ impl Job {
         self.end(step, if count(Is::Broken) == 0 { StepState::Done } else { StepState::Failed })?;
 
         let lost: Vec<usize> = (0..points.len()).filter(|n| going.rounds > 0 && points[*n].is == Some(Is::Broken) && before.get(*n).is_some_and(|b| b.is == Some(Is::Works))).collect();
-        let quiet = going.over;
         let body = held(draft).body.len();
         let files = bench.session.as_ref().and_then(|s| s.keep());
         Ok(match going.next(Best { points: points.clone(), body, files, code: made.code.clone(), folder: made.folder.is_some() }) {
             Turnout::Done => None,
             Turnout::Repair => Some(words::repair(&made.name, &points, &lost, &made.how)),
             Turnout::Over(None) => Some(words::over(&points, false)),
-            Turnout::Over(Some(best)) => {
-                let back = self.put_back(bench, &best, draft).await?;
-                if back {
-                    going.back_to(&best);
-                }
-                let points = if back { best.points } else { points };
-                self.know(&going.plan, &points)?;
-                (!quiet).then(|| words::over(&points, back))
-            }
+            Turnout::Over(Some(best)) => self.go_back(going, bench, best, points, quiet, draft).await?,
         })
+    }
+
+    /// The best version again, with what is known about it. `points` belong to the last one, which stays when it can't
+    /// be put back.
+    async fn go_back(&self, going: &mut Going, bench: &Bench, best: Best, points: Vec<Point>, quiet: bool, draft: &Mutex<Draft>) -> Result<Option<String>> {
+        let back = self.put_back(bench, &best, draft).await?;
+        if back {
+            going.back_to(&best);
+        }
+        let points = if back { best.points } else { points };
+        self.know(&going.plan, &points)?;
+        Ok((!quiet).then(|| words::over(&points, back)))
     }
 
     /// False when no screen could open the page.

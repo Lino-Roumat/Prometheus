@@ -142,7 +142,7 @@ impl Job {
 
     /// The same for a game in the folder of a project, which `try_page` has played already.
     async fn look_in_folder(&self, bench: &mut Bench, steps: &[crate::store::Step], draft: &Mutex<Draft>) -> Result<Option<String>> {
-        let Some(step) = steps.iter().rfind(|s| s.tool == crate::agent::TRY && s.state == StepState::Done) else { return Ok(None) };
+        let Some(step) = steps.iter().rfind(|s| s.tool == crate::agent::TRY && s.state == StepState::Done && s.shown["unopened"] != true) else { return Ok(None) };
         let shots: Vec<Vec<u8>> = step.shown["shots"].as_array().into_iter().flatten().filter_map(|id| self.all.store.shot(id.as_str()?).ok()).collect();
         let page = step.shown["path"].as_str().unwrap_or("the game").to_string();
         if let Some(words) = self.look(bench, &page, &shots, draft).await? {
