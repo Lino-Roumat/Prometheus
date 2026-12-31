@@ -12,7 +12,7 @@ use crate::inside::names::plain;
 use crate::inside::Back;
 use crate::models::{Model, Place};
 use crate::problem::Result;
-use crate::store::{Act, Chat, Copy, Store};
+use crate::store::{built_path, Act, Chat, Copy, Store};
 use crate::threads::speaks_of;
 use crate::tools::{At, Outcome};
 use serde_json::{json, Value};
@@ -35,7 +35,7 @@ pub(super) async fn in_project(all: &Answers, chat: &Chat, project: &str, cloud:
     }
     let ask = |ask| Event::Creations { ask, project_id: Some(project.into()), whole: None };
     let mut there = all.creations.ask(&all.tell, SHORT, ask).await.unwrap_or_default();
-    there.retain(|c| !c.archived);
+    there.retain(|c| !c.archived && !(c.chat_id == chat.id && built_path(&c.id).is_some()));
     there.sort_by_key(|c| c.chat_id != chat.id);
     let names: Vec<String> = there.iter().map(|c| plain(&c.name)).collect();
     let mut out = vec![];
@@ -59,7 +59,8 @@ pub(super) async fn in_project(all: &Answers, chat: &Chat, project: &str, cloud:
 /// `room` is for all of it together, in tokens.
 pub(crate) fn news(store: &Store, chat: &str, model: &Model, tools: bool, room: u64) -> Result<String> {
     let mut all = store.changed_elsewhere(chat)?;
-    all.retain(|(_, local)| model.place == Place::Local || !local);
+    // the model has its own build in its folder, and reads it there
+    all.retain(|(v, local)| built_path(&v.creation).is_none() && (model.place == Place::Local || !local));
     if all.is_empty() {
         return Ok(String::new());
     }
@@ -141,6 +142,8 @@ impl Shelf {
             return Ok(Outcome::done(format!("{name} already says exactly this."), shown));
         }
         let changed = Changed::new(&before.content, &now, times);
+        // a build lies in the folder of the chat it was made in
+        self.all.toolbox.agent.pass_on(&before.id, &before.content, &now).map_err(|p| if p.code == "file_changed" { super::AGAIN.into() } else { format!("This did not work ({}). Tell the person.", p.code) })?;
         let version = self.keep(&Copy { content: now, ..before }, Act::Changed, at)?;
         let mut shown = shown(&name, "change", &version);
         let said = changed.said(&name, &mut shown);

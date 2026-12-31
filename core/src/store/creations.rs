@@ -89,7 +89,7 @@ pub struct Makers {
 const CHANGES: &str = "<<<<";
 
 /// Makes sure there is a row for a creation. The first part of its id is the answer it is in.
-fn known(tx: &Transaction, id: &str) -> Result<()> {
+pub(super) fn known(tx: &Transaction, id: &str) -> Result<()> {
     // one that outlived the chat it was made in belongs to a chat that has it
     let sql = "SELECT chat_id FROM messages WHERE id = ?1
         UNION ALL SELECT m.chat_id FROM links l JOIN message_files x ON x.file_id = l.file_id JOIN messages m ON m.id = x.message_id WHERE l.creation_id = ?2 LIMIT 1";

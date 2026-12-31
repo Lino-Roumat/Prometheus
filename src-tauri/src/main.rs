@@ -344,8 +344,11 @@ fn main() {
             let phones = Phones::new(Arc::new(keys::WindowsKeys), Ways::Everywhere, Arc::new(Tailscale::default()), Arc::new(move |e| drop(handle.emit_to("main", "core", e))));
             app.manage(phones.clone());
             let (hears, windows, files) = (phones.clone(), app.handle().clone(), app.handle().clone());
+            // where people look for what they made. Without such a folder, in the one of the person
+            let documents = app.path().document_dir().or_else(|_| app.path().home_dir())?;
             let config = Config {
                 folder,
+                builds: documents.join("Prometheus"),
                 secrets: Arc::new(keys::WindowsKeys),
                 addresses: Addresses::default(),
                 tell: Arc::new(move |e| {

@@ -131,6 +131,7 @@ async fn main() {
     let fence = Arc::new(Unfenced { on: (!apps.contains("closed")).into() });
     let config = Config {
         folder: folder.path().into(),
+        builds: tempfile::tempdir().unwrap().keep().join("Prometheus"),
         secrets,
         addresses: world.addresses.clone(),
         tell: Arc::new(move |e| hears.heard(e)),

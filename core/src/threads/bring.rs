@@ -122,12 +122,15 @@ impl Answers {
             self.store.check_undo(id, expected)?;
         }
         let waited = self.store.givers(id)?;
+        let folder = self.store.chat(id)?.folder;
         self.leaving.lock().unwrap().insert(id.to_string());
         self.stop_and_wait(id).await;
         let gone = self.store.delete_chat(id, original);
         self.leaving.lock().unwrap().remove(id);
         gone?;
         self.toolbox.agent.zips.tidy(&self.store);
+        // the folder stays on the PC, with everything in it
+        self.toolbox.agent.left(folder)?;
         // it may have been the last one another chat waited for
         waited.iter().for_each(|m| self.share(m));
         Ok(())
@@ -136,11 +139,13 @@ impl Answers {
     /// Deletes a project with everything in it, once the answers in its chats have ended.
     pub(crate) async fn delete_project(&self, id: &str) -> Result<()> {
         let folder = self.store.project(id)?.folder;
+        let built = self.store.folders_in(id)?;
         let mut leaving = HashSet::new();
         let gone = self.empty_project(id, &mut leaving).await;
         self.leaving.lock().unwrap().retain(|c| !leaving.contains(c));
         let waited = gone?;
         self.toolbox.agent.deleted(id, folder).await?;
+        built.into_iter().try_for_each(|f| self.toolbox.agent.left(Some(f)))?;
         // chats elsewhere may have waited for one that was in it
         waited.iter().for_each(|m| self.share(m));
         Ok(())

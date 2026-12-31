@@ -100,8 +100,13 @@ impl Apps {
     fn find(&self, step: &str) -> Result<(Opened, PathBuf, Option<Program>)> {
         let gone = || Problem::new("app_gone");
         let (message, s) = self.store.step(step).map_err(|_| gone())?;
-        let project = self.store.chat(&self.store.message(&message)?.chat_id)?.project_id.ok_or_else(gone)?;
-        let root = PathBuf::from(self.store.project(&project)?.folder.ok_or_else(gone)?).canonicalize().map_err(|_| gone())?;
+        let chat = self.store.chat(&self.store.message(&message)?.chat_id)?;
+        let works = self.store.works_in(&chat.id)?.ok_or_else(gone)?;
+        let project = match works.chat {
+            Some(own) => of_chat(&own),
+            None => chat.project_id.ok_or_else(gone)?,
+        };
+        let root = PathBuf::from(works.folder).canonicalize().map_err(|_| gone())?;
         // a link in the project can lead anywhere
         let inside = |p: &str| root.join(p).canonicalize().ok().filter(|p| p.starts_with(&root)).ok_or_else(gone);
         if s.tool != SHOW || s.state != StepState::Done {
@@ -256,6 +261,11 @@ impl Apps {
 }
 
 /// Whether anything listens there.
+/// Where the apps a chat built keep what is theirs, like the id of a project for its own.
+pub fn of_chat(chat: &str) -> String {
+    format!("chat-{chat}")
+}
+
 async fn answers(port: u16) -> bool {
     for place in ["127.0.0.1", "::1"] {
         if matches!(tokio::time::timeout(Duration::from_millis(500), TcpStream::connect((place, port))).await, Ok(Ok(_))) {

@@ -32,6 +32,8 @@ pub struct Chat {
     pub last: Option<State>,
     /// The person put it away.
     pub archived: bool,
+    /// The folder Prometheus made for what is built in it, see `core/src/build`.
+    pub folder: Option<String>,
 }
 
 impl Chat {
@@ -76,7 +78,7 @@ pub(super) const COLUMNS: &str = concat!(
     include_str!("waits.sql"),
     ", (SELECT state FROM messages WHERE id = chats.head), archived,
      EXISTS (SELECT 1 FROM jobs WHERE thread_id = chats.id AND brought = 0) AND EXISTS (
-       SELECT 1 FROM messages m JOIN steps s ON s.message_id = m.id WHERE m.id = chats.head AND m.state = 'done' AND s.tool = 'ask_coordinator' AND s.state = 'done')"
+       SELECT 1 FROM messages m JOIN steps s ON s.message_id = m.id WHERE m.id = chats.head AND m.state = 'done' AND s.tool = 'ask_coordinator' AND s.state = 'done'), folder"
 );
 
 pub(super) fn read(r: &Row) -> rusqlite::Result<Chat> {
@@ -98,6 +100,7 @@ pub(super) fn read(r: &Row) -> rusqlite::Result<Chat> {
         last: r.get::<_, Option<String>>(14)?.map(|s| State::parse(&s)),
         archived: r.get(15)?,
         asks: r.get(16)?,
+        folder: r.get(17)?,
     })
 }
 

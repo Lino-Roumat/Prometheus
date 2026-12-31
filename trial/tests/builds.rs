@@ -1,0 +1,167 @@
+//! A game or an app that is built in a plain chat: it gets a folder of its own, and the tools of a project.
+
+mod common;
+
+use common::game::asking;
+use common::{builds, open, Trial, QWEN};
+use serde_json::{json, Value};
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::Ordering::Relaxed;
+
+const PAGE: &str = "<!DOCTYPE html>\n<title>Dragon cards</title>\n<p>One</p>\n";
+
+/// With models that have room for the tools and the files.
+async fn trial() -> Trial {
+    let t = Trial::new(&["strata"]).await;
+    t.world.state.wide.store(32_768, Relaxed);
+    t.call("sources", json!({})).await;
+    t
+}
+
+fn uses(steps: &[(&str, Value)]) -> String {
+    let all: Vec<String> = steps.iter().map(|(name, inputs)| format!("{name} {inputs}")).collect();
+    format!("Use: {}", all.join(" then "))
+}
+
+fn page(words: &str) -> Value {
+    json!({ "path": "index.html", "text": words })
+}
+
+/// Asks for a new card game, whose page the model writes.
+async fn begin(t: &Trial) -> String {
+    let id = t.ask(None, QWEN, &format!("Make me a card game with dragons. {}", uses(&[("write_file", page(PAGE))]))).await;
+    let m = t.done(&id).await;
+    assert_eq!((m["state"].as_str(), m["steps"][0]["tool"].as_str()), (Some("done"), Some("write_file")), "{m}");
+    id
+}
+
+async fn folder(t: &Trial, chat: &str) -> Option<PathBuf> {
+    t.chat(chat).await["chat"]["folder"].as_str().map(PathBuf::from)
+}
+
+/// The path and the words of each version, the oldest first.
+async fn versions(t: &Trial, chat: &str) -> Vec<(String, String)> {
+    let c = t.chat(chat).await;
+    c["versions"].as_array().unwrap().iter().map(|v| (v["name"].as_str().unwrap().into(), v["content"].as_str().unwrap().into())).collect()
+}
+
+fn tools(t: &Trial) -> Vec<String> {
+    let all = t.world.state.asked.lock().unwrap();
+    all.iter().rfind(|(_, b)| b["tools"].is_array()).map_or(vec![], |(_, b)| b["tools"].as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap().into()).collect())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_game_in_a_plain_chat_gets_its_own_folder() {
+    let t = trial().await;
+    let id = begin(&t).await;
+    let at = folder(&t, &id).await.unwrap();
+    assert_eq!(at, builds(t.folder.path()).canonicalize().unwrap().join("Card game"));
+    assert_eq!(fs::read_to_string(at.join("index.html")).unwrap(), PAGE);
+    assert_eq!(versions(&t, &id).await, [("index.html".into(), PAGE.into())]);
+    let had = tools(&t);
+    assert!(["read_file", "edit_file", "try_page", "to_do", "run"].iter().all(|n| had.iter().any(|h| h == n)) && !had.iter().any(|h| h == "start_building"), "{had:?}");
+    // a change in the next question goes into the same file, and is the next version of it
+    t.ask(Some(&id), QWEN, &uses(&[("edit_file", json!({ "path": "index.html", "old_text": "One", "new_text": "Two" }))])).await;
+    let m = t.done(&id).await;
+    assert_eq!(m["steps"][0]["state"], "done", "{m}");
+    let now = PAGE.replace("One", "Two");
+    assert_eq!(fs::read_to_string(at.join("index.html")).unwrap(), now);
+    assert_eq!(versions(&t, &id).await, [("index.html".to_string(), PAGE.to_string()), ("index.html".into(), now.clone())]);
+    // the person takes the change back, and wants it again
+    t.call("undo_changes", json!({ "id": m["id"], "edited": "ask" })).await;
+    assert_eq!((fs::read_to_string(at.join("index.html")).unwrap(), versions(&t, &id).await.len()), (PAGE.into(), 1));
+    t.call("undo_changes", json!({ "id": m["id"], "back": true, "edited": "ask" })).await;
+    assert_eq!((fs::read_to_string(at.join("index.html")).unwrap(), versions(&t, &id).await.pop().unwrap().1), (now.clone(), now));
+    // the files stay when the chat goes
+    t.call("delete_chat", json!({ "id": id })).await;
+    assert!(at.join("index.html").exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_that_nothing_came_into_goes_again() {
+    let t = trial().await;
+    let id = t.ask(None, QWEN, "Make me a card game. Write this: Which cards do you like?").await;
+    t.done(&id).await;
+    assert_eq!((folder(&t, &id).await, fs::read_dir(builds(t.folder.path())).unwrap().count()), (None, 0));
+    // the answer to what the model wanted to know begins it as well
+    t.ask(Some(&id), QWEN, &format!("Dragons. {}", uses(&[("write_file", page(PAGE))]))).await;
+    t.done(&id).await;
+    assert!(folder(&t, &id).await.unwrap().join("index.html").exists());
+    // other questions have nothing to do with it
+    let id = t.ask(None, QWEN, "What is a good card game?").await;
+    t.done(&id).await;
+    assert!(folder(&t, &id).await.is_none() && tools(&t).contains(&"start_building".into()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_model_can_begin_one_by_itself() {
+    let t = trial().await;
+    let id = t.ask(None, QWEN, &format!("My plants need water. {}", uses(&[("start_building", json!({ "name": "plant: helper" })), ("write_file", page(PAGE))]))).await;
+    let m = t.done(&id).await;
+    assert_eq!((m["steps"][0]["state"].as_str(), m["steps"][1]["state"].as_str()), (Some("done"), Some("done")), "{m}");
+    let at = folder(&t, &id).await.unwrap();
+    assert!(at.ends_with("Plant helper") && at.join("index.html").exists());
+    assert_eq!((versions(&t, &id).await.len(), m["changes"]["changes"].as_array().unwrap().len()), (1, 1));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_branch_goes_on_in_a_folder_of_its_own() {
+    let t = trial().await;
+    let id = begin(&t).await;
+    let first = folder(&t, &id).await.unwrap();
+    let last = t.chat(&id).await["messages"].as_array().unwrap().last().unwrap()["id"].clone();
+    let branch = t.call("branch", json!({ "id": last })).await["chat"]["id"].as_str().unwrap().to_string();
+    assert!(folder(&t, &branch).await.is_none());
+    t.ask(Some(&branch), QWEN, &uses(&[("edit_file", json!({ "path": "index.html", "old_text": "One", "new_text": "Three" }))])).await;
+    let m = t.done(&branch).await;
+    assert_eq!(m["steps"][0]["state"], "done", "{m}");
+    let own = folder(&t, &branch).await.unwrap();
+    assert!(own != first && fs::read_to_string(own.join("index.html")).unwrap().contains("Three"));
+    assert_eq!(fs::read_to_string(first.join("index.html")).unwrap(), PAGE);
+    assert_eq!((versions(&t, &branch).await.len(), versions(&t, &id).await.len()), (2, 1));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_that_is_gone_comes_back_with_its_files() {
+    let mut t = trial().await;
+    let id = begin(&t).await;
+    let at = folder(&t, &id).await.unwrap();
+    fs::remove_dir_all(&at).unwrap();
+    t.app.close().await;
+    t.app = open(t.folder.path(), &t.world, &t.events);
+    t.call("sources", json!({})).await;
+    t.ask(Some(&id), QWEN, &uses(&[("read_file", json!({ "path": "index.html" }))])).await;
+    let m = t.done(&id).await;
+    assert_eq!(m["steps"][0]["state"], "done", "{m}");
+    assert_eq!(fs::read_to_string(folder(&t, &id).await.unwrap().join("index.html")).unwrap(), PAGE);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_deleted_file_is_put_away_and_can_come_back() {
+    let t = trial().await;
+    let id = begin(&t).await;
+    t.ask(Some(&id), QWEN, &uses(&[("write_file", json!({ "path": "old.js", "text": "1" }))])).await;
+    t.done(&id).await;
+    t.ask(Some(&id), QWEN, &uses(&[("delete", json!({ "path": "old.js", "why": "not used" }))])).await;
+    let m = t.until(&id, |m, _| asking(m).is_some()).await;
+    t.call("reply", json!({ "id": asking(&m).unwrap()["id"], "yes": true })).await;
+    let m = t.done(&id).await;
+    let away = async || t.call("creations", json!({ "from": 0 })).await["marked"].as_array().unwrap().iter().filter(|c| c["deleted"] == true).count();
+    assert_eq!(away().await, 1);
+    t.call("undo_changes", json!({ "id": m["id"], "edited": "ask" })).await;
+    assert!(folder(&t, &id).await.unwrap().join("old.js").exists());
+    assert_eq!(away().await, 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_project_without_a_folder_builds_in_the_same_way() {
+    let t = trial().await;
+    let project = t.call("save_project", json!({ "name": "Ideas" })).await["id"].clone();
+    let text = format!("Build me a budget app. {}", uses(&[("write_file", page(PAGE))]));
+    let id = t.call("ask", json!({ "projectId": project, "text": text, "model": QWEN, "effort": "off" })).await["chat"]["id"].as_str().unwrap().to_string();
+    t.done(&id).await;
+    assert!(folder(&t, &id).await.unwrap().ends_with("Budget app"));
+    let all = t.call("projects", json!({})).await;
+    assert!(all.as_array().unwrap().iter().all(|p| p["folder"].is_null()), "{all}");
+}

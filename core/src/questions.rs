@@ -1,5 +1,6 @@
 //! Asking, asking again, and opening a chat. Part of `call`, see calls.rs.
 
+use crate::build::in_files;
 use crate::calls::answer;
 use crate::chat::{first_title, review};
 use crate::models::Model;
@@ -74,7 +75,7 @@ impl App {
         let model = r.model.as_ref().and_then(|key| self.hub.model(key).ok());
         let project = r.project_id.as_ref().map(|id| self.store.project(id)).transpose()?;
         // one that is off, or that this model can't use, is no reason to give nothing
-        let skill = model.as_ref().and_then(|m| self.skill_for(text, m, project.as_ref(), None).ok().flatten());
+        let skill = model.as_ref().and_then(|m| self.skill_for(text, m, project.as_ref(), None, in_files(&self.store, r.chat_id.as_deref(), m).unwrap_or(false)).ok().flatten());
         let question = NewQuestion { body: text, skill: skill.as_ref(), ..NewQuestion::default() };
         let goes = match &r.chat_id {
             Some(chat) => {
@@ -132,7 +133,7 @@ impl App {
             (None, new) => new.clone(),
         };
         let project = project.map(|id| self.store.project(&id)).transpose()?;
-        let skill = self.skill_for(text, &model, project.as_ref(), a.skill_draft.as_deref())?;
+        let skill = self.skill_for(text, &model, project.as_ref(), a.skill_draft.as_deref(), in_files(&self.store, a.chat_id.as_deref(), &model)?)?;
         let file = a.files.first().map(|f| self.store.file(f)).transpose()?;
         // a list of chats that all begin with "/grill-me" says little
         let said = Some(crate::skills::rest(text, skill.as_ref())).filter(|r| !r.is_empty()).unwrap_or(text);
@@ -164,7 +165,7 @@ impl App {
             Some(text) => {
                 self.check_pictures(&model, &old.files.iter().map(|f| f.id.clone()).collect::<Vec<_>>())?;
                 let project = self.store.chat(&old.chat_id)?.project_id.map(|id| self.store.project(&id)).transpose()?;
-                let skill = self.skill_for(text, &model, project.as_ref(), None)?;
+                let skill = self.skill_for(text, &model, project.as_ref(), None, in_files(&self.store, Some(&old.chat_id), &model)?)?;
                 self.store.edit_question(&a.message_id, text, skill.as_ref(), &new)?
             }
             None => self.store.answer_again(&a.message_id, &new)?,
