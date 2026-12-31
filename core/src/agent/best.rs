@@ -82,8 +82,8 @@ impl Session {
         let mut all = open::page_read(&html);
         for c in BESIDE.captures_iter(&html) {
             let name = format!("{folder}{}", c[1].trim_start_matches("./"));
-            // the kits are ours, and their guides say what they do
-            let Some(file) = self.folder.find(&name).ok().filter(|p| p.inside && matters(&p.name) && super::kit::is(&p.name).is_empty()) else { continue };
+            // the pieces are ours, and their guides say what they do
+            let Some(file) = self.folder.find(&name).ok().filter(|p| p.inside && matters(&p.name) && super::pieces::is(&p.name).is_empty()) else { continue };
             if let Ok(text) = Text::read(&file.path, &name) {
                 all.push_str(&format!("\n\n/* {} */\n{}", file.name, open::read(&text.words)));
             }

@@ -101,8 +101,7 @@
     return e ? [`It says "${short(own(e))}", because a value is missing there.`] : []
   }
 
-  /** The figures of a game made with Phaser, where we know what they are: all of the game kit, and else only the one
-      the camera follows. */
+  /** Identify visible Phaser actors by name or camera target. */
   function figures(now) {
     const found = new Map()
     for (const game of __prometheus.games) for (const scene of game.scene.getScenes(true)) {
@@ -110,9 +109,8 @@
       const at = game.canvas.getBoundingClientRect()
       const by = at.width / game.scale.width
       for (const o of scene.children.list) {
-        const kit = o.piece && (o.name === 'hero' || o.piece.solid || (o.piece.is ?? o.name) === 'enemy')
         const hero = o.name === 'hero' || o === camera._follow
-        if (!(kit || hero) || !o.visible || o.alpha < 0.9 || !o.getBounds) continue
+        if (!(hero || o.name === 'enemy' || o.name === 'wall') || !o.visible || o.alpha < 0.9 || !o.getBounds) continue
         const b = o.getBounds()
         const [x, y] = [at.left + (b.x - camera.worldView.x) * camera.zoom * by, at.top + (b.y - camera.worldView.y) * camera.zoom * by]
         const [w, h] = [b.width * camera.zoom * by, b.height * camera.zoom * by]
@@ -125,7 +123,7 @@
         const [first] = sides.filter(Boolean)
         if (!inside || !first) continue
         const behind = most(Uint8ClampedArray.from(sides.filter(Boolean).flatMap((s) => [...s]))).colour
-        const name = o.piece?.solid ? 'wall' : hero ? 'hero' : o.name
+        const name = hero ? 'hero' : o.name
         found.set(name, (found.get(name) ?? false) || unlike(inside, behind) > FIGURE)
       }
     }

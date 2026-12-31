@@ -4,7 +4,7 @@ import { call } from '../host'
 import { isBuilt, type Item } from '../panel/items'
 import { answered, attempt, get } from '../store'
 import type { OpenChat } from '../types'
-import { swapOf, written } from './numbers'
+import { swapOf, written } from './swap'
 
 interface Change {
   item: Item

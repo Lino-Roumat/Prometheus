@@ -1,3 +1,4 @@
+import { savedGame } from './game-page'
 // The sound maker: what is heard in a game, changed without a model. And that games are silent while they are only tried.
 import type { Page } from 'playwright/test'
 import { tellPc } from './phones'
@@ -22,19 +23,16 @@ const listen = (page: Page) => page.addInitScript(() => {
 const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: Heard[] }).heard.splice(0))
 const heardInside = (page: Page) => inside(page).locator('body').evaluate(() => (window as unknown as { heard: Heard[] }).heard.splice(0))
 
-test('a jump gets another sound, changed by ear, and the game plays it', async ({ page, open }) => {
+test('a coin gets another sound, changed by ear, and the game plays it', async ({ page, open }) => {
   await listen(page)
-  await open('')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
-  await page.getByRole('button', { name: 'Make a game' }).click()
-  await page.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Jumping game' }).click()
+  await savedGame(page, await open(''), 'Coin Hop')
   const start = inside(page).getByRole('button', { name: 'Start', exact: true })
   await start.click()
   // the music goes round, and the sound of the start is heard once
   await expect.poll(async () => (await heardInside(page)).map((h) => h.round).sort()).toEqual([false, true])
 
   await panel(page).getByRole('button', { name: 'Change the sounds' }).click()
-  await button(page, 'Coin coin').click()
+  await button(page, 'score goes up coin').click()
   await expect.poll(() => heard(page)).toHaveLength(1)
   await expect(button(page, 'Keep it in the game')).toBeDisabled()
   await button(page, 'laser').click()
@@ -46,19 +44,16 @@ test('a jump gets another sound, changed by ear, and the game plays it', async (
   const [usual] = await heard(page)
   expect(long!.long).toBeGreaterThan(usual!.long * 2)
   await maker(page).getByRole('slider', { name: 'Height' }).fill('-40')
-  await expect(maker(page).getByLabel('Sound for “Coin”')).toHaveValue('my-laser')
+  await expect(maker(page).getByLabel('Sound for “score goes up”')).toHaveValue('my-laser')
   await button(page, 'Another one like it').click()
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sound-maker.png` })
   await button(page, 'Keep it in the game').click()
   await expect(maker(page)).toHaveCount(0)
   await expect(panel(page)).toContainText('2 of 2')
-  await expect(page.locator('.bubble').last()).toHaveText('Use the sound “my-laser” for “Coin” in “Coin Hop”.')
+  await expect(page.locator('.bubble').last()).toHaveText('Use the sound “my-laser” for “score goes up” in “Coin Hop”.')
   await start.click()
   await expect.poll(async () => (await heardInside(page)).length).toBeGreaterThan(0)
-  await inside(page).locator('body').evaluate(() => {
-    const { game } = window as unknown as { game: { all(name: string): object[]; remove(one: object): void } }
-    game.remove(game.all('coin')[0]!)
-  })
+  await inside(page).getByRole('button', { name: 'Collect' }).click()
   await expect.poll(async () => (await heardInside(page)).some((h) => !h.round && h.loud > 0)).toBe(true)
 
   await panel(page).getByRole('button', { name: 'Change the sounds' }).click()
@@ -74,7 +69,7 @@ test('a jump gets another sound, changed by ear, and the game plays it', async (
   await expect.poll(async () => (await heardInside(page)).map((h) => h.round)).toEqual([false])
 })
 
-/** The way models write one without the kit. */
+/** The way models write one without any pieces. */
 const DUNGEON = `<!doctype html><title>Tiny RPG</title><canvas id="map" width="320" height="320"></canvas><p id="life"></p>
 <script>
 const hero = { x: 2, hp: 10 }

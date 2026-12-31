@@ -247,6 +247,10 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
     let memory = if tools.is_empty() { memory } else { memory.map(|m| m / 4 * 3) };
     // before the files, which measure how much room is left
     let topic = history.iter().rev().find(|m| m.is_from_person()).map_or("", |m| m.body.as_str());
+    if !review && model.place == Place::Local && skills::wants_a_game(topic) {
+        let guide = if folder { skills::IN_A_FOLDER.as_str() } else { skills::OWN };
+        system.text.push_str(&format!("\n\n{guide}"));
+    }
     let facts = recall::add(&mut system.text, store, project.as_ref().map(|p| p.id.as_str()), model, memory, tools, topic)?;
     // Both local and online chats get these before project instructions and before files are fitted.
     if let Some(serde_json::Value::String(words)) = store.setting("instructions")? {
@@ -299,12 +303,9 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
         let last = out.len() - 1;
         tools.iter().filter_map(|t| t.about(&q.body)).for_each(|words| out[last].text.push_str(&format!("\n\n{words}")));
         if !review {
-            // a game from before there was a kit, or one that lies in the project
-            let (alone, cloud) = (!skills::knows_the_kit(&history), model.place == Place::Cloud);
             let pages = || files.words().chain(out[1..].iter().map(|t| t.text.as_str()));
-            let looks = alone.then(|| skills::pictures::hint(&q.body, pages(), cloud, folder)).flatten();
-            // the short form of the skill has no room for them
-            let noises = (alone || !cloud).then(|| skills::sounds::hint(&q.body, pages(), folder)).flatten();
+            let looks = skills::pictures::hint(&q.body, pages(), model.place == Place::Cloud, folder);
+            let noises = skills::sounds::hint(&q.body, pages(), folder);
             for words in [looks, noises].into_iter().flatten() {
                 out[last].text.insert_str(0, &format!("{words}\n\n"));
             }

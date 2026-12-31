@@ -77,7 +77,7 @@ pub fn changed(steps: &[Step]) -> Vec<String> {
 
 /// It is made with a library for games. Or it draws and listens to keys, or listens to keys and speaks like a game.
 pub fn is_game(html: &str) -> bool {
-    static MADE_WITH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bmakeGame\s*\(|\bPhaser\s*\.\s*Game\b|\bkaboom\s*\(|\bkaplay\s*\(|\bgame-kit\.js\b").unwrap());
+    static MADE_WITH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bPhaser\s*\.\s*Game\b|\bkaboom\s*\(|\bkaplay\s*\(|\bgame-(?:map|turns|fight|deck|items|story)\.js\b").unwrap());
     static KEYS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bon?key(?:down|up|press)\b|\bkey(?:down|up|press)\b").unwrap());
     static TOUCH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:on)?(?:pointer|mouse|touch)(?:down|start|move)\b|\b(?:on)?click\b").unwrap());
     static DRAWS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<canvas\b|createElement\(\s*.canvas|\bTHREE\.").unwrap());
@@ -113,7 +113,7 @@ mod tests {
     #[test]
     fn games_are_told_from_other_pages() {
         for game in [
-            "<script src=\"game-kit.js\"></script><script>makeGame({ kind: 'jump' })</script>",
+            "<script src=\"game-map.js\"></script><script>GameMap.create(3)</script>",
             "<script>new Phaser.Game({})</script>",
             "<canvas id=c></canvas><script>addEventListener('keydown', go)</script>",
             // a dungeon made of plain boxes

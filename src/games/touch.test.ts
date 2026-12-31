@@ -29,5 +29,5 @@ test('the buttons stand at the end of the page', () => {
 
 test('a game that only listens to keys is none for a phone', () => {
   const keys = "addEventListener('keydown', go)"
-  expect([keys, `${keys}; addEventListener('touchstart', go)`, `${keys}; touchKeys('a')`, 'makeGame({})', 'onclick = go', 'this.input.keyboard.createCursorKeys()'].map(forFingers)).toEqual([false, true, true, true, true, false])
+  expect([keys, `${keys}; addEventListener('touchstart', go)`, `${keys}; touchKeys('a')`, 'onpointerdown = go', 'onclick = go', 'this.input.keyboard.createCursorKeys()'].map(forFingers)).toEqual([false, true, true, true, true, false])
 })

@@ -1,7 +1,4 @@
-//! The kit that games are made with (`libraries/kit`), as a file of the project, and the ready pictures and
-//! sounds for games without the kit (`libraries/sprites`, `libraries/sounds`). A page of a project may only use what lies beside it, and a model can't write
-//! files of this size. So when it writes a page that counts on one of them, that one comes along by itself. The kit
-//! holds Phaser too, so the game runs anywhere, also without Prometheus and without internet.
+//! Offline scripts supplied alongside pages that explicitly request them.
 
 use super::place::{Folder, Place};
 use crate::skills::{pictures, sounds};
@@ -9,33 +6,26 @@ use regex::Regex;
 use std::sync::{Arc, LazyLock};
 
 /// The files, what each is put together from, and what it is.
-const FILES: [(&str, &[&str], &str); 11] = [
-    ("game-kit.js", &["phaser", "game-kit"], "the kit and Phaser 4"),
-    ("ready-sprites.js", &["ready-sprites"], "the ready pictures"),
-    ("ready-sounds.js", &["ready-sounds"], "the ready sounds"),
-    ("game-map.js", &["game-map"], "rooms and paths"),
-    ("game-turns.js", &["game-turns"], "turn order and actions"),
-    ("game-fight.js", &["game-fight"], "health and effects"),
-    ("game-deck.js", &["game-deck"], "cards and piles"),
-    ("game-items.js", &["game-items"], "inventory and shops"),
-    ("game-story.js", &["game-story"], "talk and quests"),
-    ("game-save.js", &["game-save"], "runs and lasting progress"),
-    ("touch-keys.js", &["touch-keys"], "the buttons for a touch screen"),
+const FILES: [(&str, &str); 10] = [
+    ("ready-sprites.js", "the ready pictures"),
+    ("ready-sounds.js", "the ready sounds"),
+    ("game-map.js", "rooms and paths"),
+    ("game-turns.js", "turn order and actions"),
+    ("game-fight.js", "health and effects"),
+    ("game-deck.js", "cards and piles"),
+    ("game-items.js", "inventory and shops"),
+    ("game-story.js", "talk and quests"),
+    ("game-save.js", "runs and lasting progress"),
+    ("touch-keys.js", "the buttons for a touch screen"),
 ];
 /// Finds a file of the interface, where the libraries are.
 pub type ScreenFile = Arc<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
 
 /// What was put there, in words for the model.
 pub fn is(file: &str) -> &'static str {
-    FILES.iter().find(|f| file.rsplit('/').next().is_some_and(|n| n.eq_ignore_ascii_case(f.0))).map_or("", |f| f.2)
+    let name = file.rsplit('/').next().unwrap_or(file);
+    FILES.iter().find(|f| name.eq_ignore_ascii_case(f.0)).map_or("", |f| f.1)
 }
-
-/// Its guide goes on top, for whoever goes on with the game in another program.
-static GUIDE: LazyLock<String> = LazyLock::new(|| {
-    let skill = include_str!("../../skills/make-a-game/SKILL.md").replace("\r\n", "\n");
-    let guide = skill.split_once("\n# The kit\n").map_or("", |(_, g)| g).trim().replace("*/", "* /");
-    format!("/*!\nThe game kit of Prometheus, with Phaser 4 inside. Don't change this file. How to use it:\n\n{guide}\n\n\nPhaser:\n{}*/\n", include_str!("../../skills/make-a-game/PHASER-LICENSE").replace("\r\n", "\n"))
-});
 
 fn used(what: &str, guide: &str) -> String {
     format!("/*!\n{what} of Prometheus. Don't change this file. How to use it:\n\n{}\n*/\n", guide.replace("*/", "* /"))
@@ -45,7 +35,6 @@ const TOUCH: &str = "touchKeys('ArrowLeft', 'ArrowRight', 'Space') at the end of
 
 fn guide(name: &str) -> String {
     match name {
-        "game-kit.js" => GUIDE.clone(),
         "ready-sounds.js" => used("Ready sounds and music", &sounds::GUIDE),
         "touch-keys.js" => used("Buttons on a touch screen for a game that listens to keys", TOUCH),
         "ready-sprites.js" => used("Ready pixel pictures", &pictures::GUIDE),
@@ -73,14 +62,14 @@ pub fn beside(folder: &Folder, screen: &ScreenFile, page: &Place, words: &str) -
     let home = page.name.rsplit_once('/').map_or(String::new(), |(f, _)| format!("{f}/"));
     for (asked, name) in wanted(words) {
         let place = folder.find(&format!("{home}{asked}"))?;
-        let Some((name, parts, _)) = FILES.iter().find(|f| f.0.eq_ignore_ascii_case(name)) else { continue };
+        let Some((name, _)) = FILES.iter().find(|f| f.0.eq_ignore_ascii_case(name)) else { continue };
         if !place.inside || super::session::exists(&place.path) {
             continue;
         }
-        let Some(parts) = parts.iter().map(|p| screen(&format!("libraries/{p}.js"))).collect::<Option<Vec<_>>>() else {
+        let Some(parts) = screen(&format!("libraries/{name}")) else {
             return Err(format!("{asked} is missing here, so the game can't run in this project."));
         };
-        let all = [guide(name).into_bytes(), parts.join(&b"\n"[..])].concat();
+        let all = [guide(name).into_bytes(), parts].concat();
         let written = place.path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&place.path, all));
         written.map_err(|e| super::text::why(&place.name, &e))?;
         out.push(place);
@@ -95,9 +84,9 @@ mod tests {
     #[test]
     fn only_a_page_that_asks_for_it_gets_it() {
         let one = |page| wanted(page).map(|w| w.0).collect::<Vec<_>>();
-        assert_eq!(one("<title>x</title>\n<script src=\"game-kit.js\"></script>"), ["game-kit.js"]);
-        assert_eq!(one("<SCRIPT defer src='./lib/game-kit.js'></SCRIPT><script src=ready-sprites.js></script>"), ["lib/game-kit.js", "ready-sprites.js"]);
-        for no in ["<script src=\"https://x.org/game-kit.js\"></script>", "<script src=\"../game-kit.js\"></script>", "<script src=\"/game-kit.js\"></script>", "<p>game-kit.js</p>", "<script src=\"my-game-kit.json\"></script>", "<script src=\"sprites.js\"></script>"] {
+        assert_eq!(one("<title>x</title>\n<script src=\"game-map.js\"></script>"), ["game-map.js"]);
+        assert_eq!(one("<SCRIPT defer src='./lib/game-map.js'></SCRIPT><script src=ready-sprites.js></script>"), ["lib/game-map.js", "ready-sprites.js"]);
+        for no in ["<script src=\"https://x.org/game-map.js\"></script>", "<script src=\"../game-map.js\"></script>", "<script src=\"/game-map.js\"></script>", "<p>game-map.js</p>", "<script src=\"my-game-map.json\"></script>", "<script src=\"sprites.js\"></script>"] {
             assert!(one(no).is_empty(), "{no}");
         }
     }
@@ -123,14 +112,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let folder = Folder { root: dir.path().canonicalize().unwrap(), never: vec![] };
         let screen: ScreenFile = Arc::new(|name| Some(format!("/* {name} */").into_bytes()));
-        let words = "<script src=\"game-kit.js\"></script>";
+        let words = "<script src=\"game-map.js\"></script>";
         std::fs::create_dir(folder.root.join("frog")).unwrap();
         let page = folder.find("frog/index.html").unwrap();
         let made = beside(&folder, &screen, &page, words).unwrap().remove(0);
-        assert_eq!(made.name, "frog/game-kit.js");
+        assert_eq!(made.name, "frog/game-map.js");
         let text = std::fs::read_to_string(&made.path).unwrap();
-        assert!(text.starts_with("/*!\nThe game kit") && text.contains("makeGame({") && text.contains("Richard Davey"), "{}", &text[..200]);
-        assert!(text.ends_with("*/\n/* libraries/phaser.js */\n/* libraries/game-kit.js */") && text.matches("*/").count() == 3);
+        assert_eq!(text, "/* libraries/game-map.js */");
         assert!(beside(&folder, &screen, &page, words).unwrap().is_empty(), "it is there already");
         assert!(beside(&folder, &screen, &folder.find("notes.md").unwrap(), words).unwrap().is_empty());
         let made = beside(&folder, &screen, &page, "<script src='ready-sprites.js'></script>").unwrap().remove(0);

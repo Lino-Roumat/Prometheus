@@ -15,7 +15,7 @@ import { text } from '../text'
 import { Icon } from '../ui/Icon'
 import { Button, Dialog, IconButton, Pick } from '../ui/parts'
 import { keepIn } from './keep'
-import { drawingOf, hasKit, madeIn, usesIn, withPicture, type Use } from './pictures'
+import { drawingOf, madeIn, usesIn, withPicture, type Use } from './pictures'
 import { drawn, EMPTY, filled, isEven, nameFrom, NOTHING, readyOf, type Drawing } from './pixels'
 import { Face, Pixels, Walking } from './Canvas'
 import './sprites.css'
@@ -109,7 +109,7 @@ export function SpriteMaker({ item, code, title, onClose }: { item: Item; code: 
                   <span>{nameOf(u)}</span>
                 </button>
               ))}
-              {!hasKit(code) && <button type="button" aria-pressed={!use} onClick={() => take(now, undefined)}><Icon name="plus" size={24} /><span>{t.else}</span></button>}
+              <button type="button" aria-pressed={!use} onClick={() => take(now, undefined)}><Icon name="plus" size={24} /><span>{t.else}</span></button>
             </div>
           </section>}
           <section aria-label={t.ready}>

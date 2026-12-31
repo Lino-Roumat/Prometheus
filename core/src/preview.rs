@@ -19,7 +19,7 @@
 //!
 //! screens/seal.spec.ts tries to get out, and screens/installed-seal.ts does so in the installed app.
 
-use crate::agent::kit;
+use crate::agent::pieces;
 use crate::agent::page::{file, plain as file_name};
 use crate::plan::open;
 use crate::store::new_id;
@@ -130,7 +130,7 @@ impl Previews {
         };
         let rest = file_name(rest)?;
         let (body, kind) = if rest == beside.page { (with_libraries(&page, library).into_bytes(), "text/html; charset=utf-8") } else { file(&beside.root, &rest)? };
-        let opened = (beside.open && rest.ends_with(".js") && kit::is(&rest).is_empty()).then_some(&body).and_then(|b| open::run(std::str::from_utf8(b).ok()?));
+        let opened = (beside.open && rest.ends_with(".js") && pieces::is(&rest).is_empty()).then_some(&body).and_then(|b| open::run(std::str::from_utf8(b).ok()?));
         let body = opened.map_or(body, String::into_bytes);
         let mut headers: Vec<_> = headers.collect();
         for (name, value) in &mut headers {

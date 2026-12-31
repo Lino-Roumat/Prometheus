@@ -1,6 +1,4 @@
-//! Ready pixel pictures (`libraries/sprites`) for games that were not begun with the skill, such as those from before
-//! there was a kit. A model only hears of them when there is a game and the question is about how it looks: every
-//! extra word leads a small model away.
+//! Ready pixel pictures for questions about the look of a game.
 
 use crate::eyes::is_game;
 use regex::Regex;
@@ -96,11 +94,7 @@ pub fn hint<'a>(question: &str, pages: impl DoubleEndedIterator<Item = &'a str>,
         return None;
     }
     let game = game_in(pages)?;
-    let how = if game.contains("makeGame(") {
-        "[In looks of makeGame each piece can be a ready pixel picture, with a colour if you like, such as hero: 'knight', enemy: 'slime purple' or back: 'floor black'.".into()
-    } else {
-        steps(game, question, folder)
-    };
+    let how = steps(game, question, folder);
     let own = if able { format!("\n\n{}", own()) } else { String::new() };
     Some(format!("{how}\n{}\n{}{own}]", paragraph("Ready pictures:"), paragraph("Colours:")))
 }
@@ -128,7 +122,6 @@ mod tests {
             assert_eq!(ask(no, OLD), None, "{no}");
         }
         assert_eq!(ask("Use the ready sprites", "<p>A page about cats</p>"), None);
-        assert!(ask("Make the hero a knight", "<script>makeGame({ kind: 'jump' })</script>").is_some_and(|w| w.contains("looks of makeGame") && !w.contains("already")));
         assert!(hint("Draw a frog picture", [OLD].into_iter(), true, false).unwrap().contains("sprite.make"));
         // in the words of the game
         let of = |page: &str| hint("Use sprites", [page].into_iter(), false, false).unwrap();

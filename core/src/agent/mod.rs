@@ -5,7 +5,7 @@ pub mod apps;
 mod best;
 mod build;
 mod change;
-pub mod kit;
+pub mod pieces;
 pub(crate) mod look;
 mod open;
 pub mod page;
@@ -50,7 +50,7 @@ pub struct Agent {
     store: Arc<Store>,
     undo: Arc<Undo>,
     runner: Option<Arc<dyn Runner>>,
-    screen: kit::ScreenFile,
+    screen: pieces::ScreenFile,
     /// What the person opened with Play.
     pub apps: Arc<Apps>,
     /// The pages that are being tried out.
@@ -65,7 +65,7 @@ pub struct Agent {
 }
 
 impl Agent {
-    pub fn new(store: Arc<Store>, data: PathBuf, builds: PathBuf, runner: Option<Arc<dyn Runner>>, screen: kit::ScreenFile, tell: Tell) -> Agent {
+    pub fn new(store: Arc<Store>, data: PathBuf, builds: PathBuf, runner: Option<Arc<dyn Runner>>, screen: pieces::ScreenFile, tell: Tell) -> Agent {
         let mut never = vec![data.clone()];
         for name in ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData"] {
             never.extend(std::env::var_os(name).map(PathBuf::from));

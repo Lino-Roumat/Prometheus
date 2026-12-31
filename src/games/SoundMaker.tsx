@@ -33,7 +33,7 @@ const MIDDLE: Record<Slider, number> = { higher: 0, longer: 0, louder: 0 }
 /** What has no sound yet begins with one that fits. */
 const fits = ({ at, name }: Heard) => (at === 'jump' ? 'jump' : at === 'down' ? (/^(?:hero|player|hp|health|li[fv]es?)/i.test(name) ? 'hurt' : 'hit') : /(?:hp|health|lives|hearts?)$/i.test(name) ? 'heal' : /(?:level|stage|floor|depth|wave)$/i.test(name) ? 'level' : 'coin')
 
-const wordsFor = ({ at, name }: Heard) => (at === 'music' ? t.music : at === 'up' ? t.up(name) : at === 'down' ? t.down(name) : at === 'jump' ? t.jump(name) : at === 'played' ? name : (t.kit[name] ?? name))
+const wordsFor = ({ at, name }: Heard) => (at === 'music' ? t.music : at === 'up' ? t.up(name) : at === 'down' ? t.down(name) : at === 'jump' ? t.jump(name) : name)
 
 export function SoundMaker({ item, code, title, onClose }: { item: Item; code: string; title: string; onClose: () => void }) {
   const { all, made } = useMemo(() => ({ all: heardIn(code), made: madeSounds(code) }), [code])

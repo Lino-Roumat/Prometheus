@@ -76,7 +76,7 @@
     const words = document.body?.innerText ?? ''
     const [draws, speaks] = [drawings().some(seen), /\b(?:score|high ?score|game ?over|enem(?:y|ies)|dungeon|player|lives|hp)\b/i.test(words)]
     const keys = __prometheus.keys?.() || [window, document, document.body].some((e) => e?.onkeydown || e?.onkeyup || e?.onkeypress)
-    return window.makeGame !== undefined || ofButtons(words) || __prometheus.games.length > 0 || [draws, speaks, keys].filter(Boolean).length > 1
+    return ['GameMap', 'GameTurns', 'GameFight', 'GameDeck', 'GameItems', 'GameStory'].some(name => window[name]) || ofButtons(words) || __prometheus.games.length > 0 || [draws, speaks, keys].filter(Boolean).length > 1
   }
 
   /** Begins a game as somebody would: the buttons that lead into it, a click on it, and the usual keys. */

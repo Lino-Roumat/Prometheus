@@ -5,9 +5,8 @@
 //! - `tongue.rs` puts the words for the tools there are here. `command.rs` and `tool.rs` start one, `taught.rs` tells
 //!   the model about it.
 //! - `ready.rs` holds those that come with Prometheus, `programs.rs` lets one run its own programs.
-//! - `games.rs` starts the one for games when somebody asks for a game, and says whether its kit fits.
-//! - `pictures.rs` and `sounds.rs` tell of the ready pictures and sounds for games, mostly in chats where the skill for
-//!   games was not used.
+//! - `games.rs` recognises a game request and keeps the guides for each destination.
+//! - `pictures.rs` and `sounds.rs` tell of the ready pictures and sounds for games.
 //! - `make.rs` is for the person's own, and those a model writes for them.
 //!
 //! A skill gives a model words and never a right: whatever it does goes through the same tools and the same
@@ -35,11 +34,11 @@ pub(crate) fn portable_file(path: &str) -> bool {
 pub(crate) fn portable_words(file: &str, name: &str) -> String {
     read::read(file, name).words
 }
-pub(crate) use games::{is_tiny, wanted as wants_a_game, NAME as GAME};
+pub(crate) use games::{is_tiny, wanted as wants_a_game, IN_A_FOLDER, OWN};
 pub(crate) use make::{card, Card};
 pub(crate) use read::command as command_for;
 pub(crate) use ready::give;
-pub(crate) use taught::{knows_the_kit, makes_a_game, Taught};
+pub(crate) use taught::Taught;
 pub(crate) use tongue::USE;
 pub(crate) use tool::offered;
 

@@ -24,7 +24,7 @@ test('the addresses models write from habit', () => {
     'https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js': 'phaser',
     'https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js': 'phaser',
     '//cdn.jsdelivr.net/npm/phaser@4': 'phaser',
-    './game-kit.js': 'phaser',
+    './game-fight.js': 'game-fight',
     three: 'three',
   })) expect(is(address), address).toBe(library)
   for (const address of ['https://example.com/react.js', './react.js', '/three.js', 'https://cdn.jsdelivr.net/npm/pixi.js@8', 'lib/game-kit.js', 'constructor', 'vue', '@/components/ui/card']) expect(is(address), address).toBeUndefined()
@@ -84,4 +84,18 @@ test('the ready sounds come without the line that asks for them', () => {
   for (const code of ["sound('coin')", "music('dungeon')", "if (won) { readySound('win') }", "sound.make('zap', [1, , 900])"]) expect(marks(code)).toBe('<script library="ready-sounds"></script>')
   for (const code of ["this.sound.play('coin')", "const sound = (n) => n; sound('a')", "function music(n) {} music('a')", "playSound('coin')", 'sound(x)']) expect(marks(code)).toBe('')
   expect(withLibraries(`<script src="game-kit.js"></script><script>sound('coin')</script>`).marks).not.toContain('ready-sounds')
+})
+
+test('old pages show only a readable notice, leaving unrelated games and source alone', () => {
+  for (const original of [
+    '<script src="./lib/game-kit.js?v=1"></script><script>throw Error()</script>',
+    '<script>makeGame({})</script>',
+  ]) {
+    const { html, marks } = withLibraries(original)
+    expect(marks).toBe('')
+    expect(html).toContain('older engine')
+    expect(html).not.toContain('<script')
+  }
+  const own = '<script>function makeGame() {} makeGame({})</script>'
+  expect(withLibraries(own)).toEqual({ html: own, marks: '' })
 })

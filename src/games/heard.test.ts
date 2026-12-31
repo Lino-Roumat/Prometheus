@@ -2,19 +2,6 @@ import { expect, test } from 'vitest'
 import type { Sound } from '../../libraries/sounds/set'
 import { heardIn, madeSounds, withSound } from './heard'
 
-const KIT = `<!doctype html>
-<title>Coin Hop</title>
-<script src="game-kit.js"></script>
-<script>
-makeGame({
-  kind: 'jump',
-  music: 'adventure',
-  looks: { back: '#a5d8ff', hero: 'knight' },
-  sounds: { coin: 'gem', 'big-boss': "growl low" },
-  pieces: { T: { name: 'treasure', look: 'chest', sound: 'chest', touch(game, me) { game.remove(me) } }, B: { name: 'big-boss', look: 'dragon' }, F: { name: 'frog', look: '🐸' } },
-  levels: ['ready'],
-})
-</script>`
 const OLD = `<canvas id="c"></canvas>
 <script>
 const hero = { hp: 10, vy: 0 }
@@ -36,40 +23,17 @@ const LASER: Sound = [1.2, undefined, 900, 0.01]
 const LOADS = '<script src="ready-sounds.js"></script>\n'
 const use = (code: string, name: string) => heardIn(code).find((h) => h.name === name)!
 
-test('a game of the kit says what is heard when', () => {
-  const all = Object.fromEntries(heardIn(KIT).map((h) => [h.name, [h.sound, h.at]]))
-  expect(all).toMatchObject({ jump: ['jump', 'kit'], coin: ['gem', 'kit'], enemy: ['squash', 'kit'], treasure: ['chest', 'piece'], 'big-boss': ['growl low', 'kit'], frog: ['coin', 'kit'], music: ['adventure', 'music'] })
-  expect(all.step).toBeUndefined()
-  expect(heardIn(KIT.replace("kind: 'jump'", "kind: 'puzzle'")).some((h) => h.name === 'step')).toBe(true)
-})
-
-test('another sound only changes the word for it', () => {
-  const as = (name: string, sound: string) => withSound(KIT, sound, use(KIT, name))!
-  expect(as('coin', 'bell')).toBe(KIT.replace("'gem'", "'bell'"))
-  expect(as('big-boss', 'zap')).toBe(KIT.replace('"growl low"', "'zap'"))
-  expect(as('treasure', 'key')).toBe(KIT.replace("sound: 'chest'", "sound: 'key'"))
-  expect(as('treasure', '')).toBe(KIT.replace("sound: 'chest'", "sound: 'off'"))
-  expect(as('jump', 'spring')).toBe(KIT.replace(`"growl low" }`, `"growl low", jump: 'spring' }`))
-  expect(as('music', 'boss')).toBe(KIT.replace("'adventure'", "'boss'"))
-  expect(as('music', '')).toBe(KIT.replace("'adventure'", "''"))
-  const bare = KIT.replace(/ {2}(?:sounds|music):.*\n/g, '')
-  expect(withSound(bare, 'zap', use(bare, 'coin'))).toBe(bare.replace("hero: 'knight' },", "hero: 'knight' },\n  sounds: { coin: 'zap' },"))
-  expect(withSound(bare, 'happy', use(bare, 'music'))).toBe(bare.replace("hero: 'knight' },", "hero: 'knight' },\n  music: 'happy',"))
-  const off = KIT.replace(/sounds: \{.*\},\n/, 'sounds: false,\n')
-  expect(withSound(off, 'zap', use(off, 'coin'))).toContain("sounds: { coin: 'zap' },\n")
-})
-
 test('a sound of its own stands in the code as numbers, once', () => {
-  const once = withSound(KIT, 'my-laser', use(KIT, 'coin'), LASER)!
+  const once = withSound(OLD, 'my-laser', use(OLD, 'gold'), LASER)!
   expect(once).toContain("sound.make('my-laser', [1.2, , 900, 0.01])\n")
-  expect(once).toContain("coin: 'my-laser'")
-  expect(once.indexOf('sound.make')).toBeLessThan(once.indexOf('makeGame'))
+  expect(once).toContain("sound('my-laser'); gold")
+  expect(once.indexOf('sound.make')).toBeLessThan(once.indexOf('function hit'))
   expect(madeSounds(once)).toEqual(new Map([['my-laser', LASER]]))
-  const again = withSound(once, 'my-laser', use(once, 'coin'), [1, undefined, 400])!
+  const again = withSound(once, 'my-laser', use(once, 'gold'), [1, undefined, 400])!
   expect(again.match(/sound\.make/g)).toHaveLength(1)
   expect(madeSounds(again)).toEqual(new Map([['my-laser', [1, undefined, 400]]]))
   const tune: Sound = { speed: 300, higher: 2, soft: true, lead: 'c5 - e5 .' }
-  const played = withSound(KIT, 'my-win', use(KIT, 'win'), tune)!
+  const played = withSound(OLD, 'my-win', use(OLD, 'foe.hp'), tune)!
   expect(madeSounds(played)).toEqual(new Map([['my-win', tune]]))
 })
 

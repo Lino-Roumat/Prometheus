@@ -155,3 +155,36 @@ fn inaccessible_or_newer_copies_are_not_replaced_and_clock_changes_keep_today() 
     assert!(!daily(&store, &dir, day).unwrap());
     fs::set_permissions(&to, original).unwrap();
 }
+
+#[test]
+fn a_retired_game_restores_verbatim_without_offering_the_old_skill() {
+    let source = tempfile::tempdir().unwrap();
+    let file = source.path().join("prometheus.db");
+    let store = Store::open(&file).unwrap();
+    let db = Connection::open(&file).unwrap();
+    let code = "```html\n<script src='game-kit.js'></script><script>makeGame({})</script>\n```";
+    db.execute_batch("
+        INSERT INTO chats(id,title,effort,head,created_at,updated_at) VALUES('c','Cave','off','a',1,1);
+        INSERT INTO messages(id,chat_id,role,body,state,created_at) VALUES('q','c','user','Play','done',1);
+        INSERT INTO skill_uses(message_id,name,words,stays) VALUES('q','make-a-game','makeGame({})',0);
+        INSERT INTO skills(id,name,about,use_when,words,maker,icon,origin,needs,alone,stays,created_at,changed_at)
+            VALUES('old','make-a-game','','','makeGame({})','Prometheus','game','{\"is\":\"ready\"}','',1,0,1,1);
+    ").unwrap();
+    db.execute("INSERT INTO messages(id,chat_id,parent_id,role,body,state,created_at) VALUES('a','c','q','assistant',?1,'done',2)", [code]).unwrap();
+    db.execute_batch("INSERT INTO creations(id,chat_id) VALUES('a/0','c'); INSERT INTO kept VALUES('a/0','gold','42');").unwrap();
+    let clean = tempfile::tempdir().unwrap();
+    let dir = clean.path().join("copies");
+    make(&store, &dir, "2026-03-01T1").unwrap();
+    let backup = copies(&dir).pop().unwrap();
+    let original = fs::read(&backup).unwrap();
+    let path = clean.path().join("prometheus.db");
+    let (fresh, notice) = open_or_restore(&path, &dir).unwrap();
+    assert_eq!(notice.unwrap().code, "restored");
+    let history = fresh.messages("c").unwrap();
+    assert_eq!(history[0].skill.as_ref().unwrap().words, "makeGame({})");
+    assert_eq!(history[1].body, code);
+    assert!(fresh.skill_named("make-a-game").unwrap().is_none());
+    assert!(!fresh.skills().unwrap().iter().any(|s| s.name == "make-a-game"));
+    assert_eq!(Connection::open(path).unwrap().query_row("SELECT value FROM kept", [], |r| r.get::<_, String>(0)).unwrap(), "42");
+    assert_eq!(fs::read(backup).unwrap(), original);
+}

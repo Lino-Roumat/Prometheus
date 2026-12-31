@@ -1,3 +1,4 @@
+import { savedGame } from './game-page'
 // A game as one file: what is saved is opened by itself, without Prometheus and without internet.
 import { writeFileSync } from 'node:fs'
 import type { Page } from 'playwright/test'
@@ -17,13 +18,10 @@ async function saved(page: Page): Promise<{ name: string; text: string }> {
 }
 
 test('a game that is shared runs from its one file, with everything in it', async ({ page, open, browser }, info) => {
-  await open('')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
-  await page.getByRole('button', { name: 'Make a game' }).click()
-  await page.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Jumping game' }).click()
+  await savedGame(page, await open(''), 'Coin Hop')
   await expect(inside(page).getByRole('button', { name: 'Start', exact: true })).toBeVisible()
   await panel(page).getByRole('button', { name: 'Share your game' }).click()
-  await expect(share(page)).toContainText(' MB')
+  await expect(share(page)).toContainText(' KB')
   await expect(share(page)).toContainText('No outside files detected')
   await expect(share(page)).not.toContainText('keyboard')
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/share.png` })

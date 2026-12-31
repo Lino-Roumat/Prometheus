@@ -256,7 +256,7 @@ impl Job {
         // asked for a card game, a model on this PC looked for one in the other chats, took that for its own, and changed
         // it instead of the one it had just written
         let begins = self.model.place == Place::Local && history.last().is_some_and(|q| q.is_from_person() && skills::wants_a_game(&q.body));
-        let game = there || begins || skills::makes_a_game(&history);
+        let game = there || begins || history.iter().any(|q| q.is_from_person() && skills::wants_a_game(&q.body));
         let folder = tools.iter().any(|t| t.writes_files());
         if !folder {
             tools.extend(build::Start::offered(&self.all, &chat, &self.model, &history)?);

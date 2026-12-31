@@ -37,8 +37,8 @@ export function keysIn(code: string): string[] {
   return [...found].sort((a, b) => place(a) - place(b)).slice(0, MOST)
 }
 
-/** It can be played with a finger. A game of the kit has buttons for that. */
-export const forFingers = (page: string) => /\bmakeGame\s*\(|\btouch(?:start|end|move)\b|\bpointer(?:down|up|move)\b|\.input\.on\(/.test(page) || touchesKeys(page) || !/\bkey(?:down|up|press)\b|\bcreateCursorKeys\b|\.addKeys?\(/i.test(page)
+/** It can be played with a finger. */
+export const forFingers = (page: string) => /\btouch(?:start|end|move)\b|\bpointer(?:down|up|move)\b|\.input\.on\(/.test(page) || touchesKeys(page) || !/\bkey(?:down|up|press)\b|\bcreateCursorKeys\b|\.addKeys?\(/i.test(page)
 
 /** The code with buttons for these keys. Null when we don't know any. */
 export function withTouch(code: string, keys: string[]): string | null {

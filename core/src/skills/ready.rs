@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn all_of_them_are_whole_and_say_what_they_need() {
-        assert_eq!(all().len(), 18);
+        assert_eq!(all().len(), 17);
         for r in all() {
             let (e, o) = (&r.entry, &r.skill);
             assert_eq!(o.read.name, e.name);

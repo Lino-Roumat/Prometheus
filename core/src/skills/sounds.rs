@@ -1,6 +1,4 @@
-//! Ready sounds and music for games (`libraries/sounds`). A game made with the kit has them by itself. A model hears of
-//! the others when the question is about something to be heard and there is a game, as with the pictures in
-//! `pictures.rs`: every extra word leads a small model away.
+//! Ready sounds and music for questions about what can be heard in a game.
 
 use super::pictures::{game_in, paragraph, script_of};
 use regex::Regex;
@@ -92,18 +90,6 @@ fn first_line(game: &str) -> Option<&str> {
     (line.len() < 300 && !line.contains("</script") && game.matches(line).count() == 1).then_some(line)
 }
 
-/// Where sounds and music stand in a game of the kit, shown with a line of this game.
-fn in_kit(game: &str) -> String {
-    let line = |what: &str| game.lines().map(str::trim).find(|l| l.starts_with(what) && l.ends_with(','));
-    let (sounds, music, looks) = (line("sounds:"), line("music:"), line("looks:"));
-    let open = sounds.and_then(|l| Some(l.strip_suffix("},")?.trim_end().trim_end_matches(','))).filter(|l| l.starts_with("sounds: {"));
-    match (sounds, music.or(looks)) {
-        (Some(now), _) if let Some(open) = open => format!("To give the door a sound, its line\n{now}\nbecomes\n{open}{} door: 'bell' }},", if open.ends_with('{') { "" } else { "," }),
-        (None, Some(now)) => format!("To give a sound to a coin and to the door, its line\n{now}\nbecomes these two lines\n{now}\nsounds: {{ coin: 'gem', door: 'bell' }},"),
-        _ => "In makeGame, next to looks, stands sounds: { coin: 'gem', door: 'bell' }, and music: 'dungeon',".into(),
-    }
-}
-
 /// The game has something of its own with this name.
 fn own(game: &str, name: &str) -> bool {
     Regex::new(&format!(r"\b(?:function|const|let|var|class)\s+{name}\b")).unwrap().is_match(game)
@@ -117,9 +103,6 @@ pub fn hint<'a>(question: &str, pages: impl DoubleEndedIterator<Item = &'a str>,
     }
     let game = game_in(pages)?;
     let names = paragraph("Ready sounds:");
-    if game.contains("makeGame(") {
-        return Some(format!("[Prometheus has ready sounds and music, and this game plays them by itself. {}\nA sound can be given to start, jump, coin, heart, key, enemy, hurt, spring, door, closed, step, box, goal, win, lose, and to the names of the game's own pieces. 'off' is silence. In code, sound('laser') plays one.\nMusic is dungeon, adventure, boss, village, mystery or happy, or '' for none.\n{names}]", in_kit(game)));
-    }
     let (sound, music) = if own(game, "sound") { ("readySound", "readyMusic") } else { ("sound", if own(game, "music") { "readyMusic" } else { "music" }) };
     let mut out = format!("[Sounds and music for this game are ready. Load no file and make none with AudioContext. {sound}('coin') plays a sound, once each time it is called. {}", MUSIC.replace("music(", &format!("{music}(")));
     if folder && !game.contains("ready-sounds.js") {
@@ -156,10 +139,6 @@ mod tests {
             assert_eq!(ask(no), None, "{no}");
         }
         assert_eq!(hint("Add music", ["<p>A page about cats</p>"].into_iter(), false), None);
-        assert!(hint("Add music", ["<script>makeGame({})</script>"].into_iter(), false).unwrap().contains("next to looks"));
-        let kit = |lines: &str| in_kit(&format!("<script>\nmakeGame({{\n  {lines}\n}})</script>"));
-        assert!(kit("music: 'happy',").ends_with("\nmusic: 'happy',\nbecomes these two lines\nmusic: 'happy',\nsounds: { coin: 'gem', door: 'bell' },"));
-        assert!(kit("music: 'happy',\n  sounds: { coin: 'gem' },").ends_with("\nsounds: { coin: 'gem' },\nbecomes\nsounds: { coin: 'gem', door: 'bell' },"));
         assert!(GUIDE.contains("sound.make('meow'") && GUIDE.contains("Ready sounds: jump"));
     }
 

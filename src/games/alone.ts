@@ -5,7 +5,7 @@ import { pieces, withLibraries } from '../panel/libraries'
 
 const MARK = /<script library="([a-z\d-]+)"><\/script>/g
 /** These stand by themselves. The others put themselves into something the preview has. */
-const FREE = new Set([...pieces, 'phaser', 'game-kit', 'ready-sprites', 'ready-sounds', 'touch-keys'])
+const FREE = new Set([...pieces, 'phaser', 'ready-sprites', 'ready-sounds', 'touch-keys'])
 
 async function library(name: string): Promise<string> {
   const answer = await fetch(`/libraries/${name}.js`)

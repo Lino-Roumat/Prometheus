@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Tried } from '../games/Tried'
 import { shell } from '../host'
 import { onPhone } from '../phone/on'
 import { chosenModel } from '../chosen'
@@ -49,8 +48,8 @@ function Repair({ item, trouble, lines, repairs }: { item: Item; trouble: Troubl
 }
 
 /** One page, running where it can reach nothing. The seal itself is in core/src/preview.rs. */
-function Running({ page, item, code, title, repairs, half, pointing: { frame, point, ready } }: { page: Page; item: Item; code: string; title: string; repairs: boolean; half: boolean; pointing: Pointing }) {
-  const { kept, trouble, blocked, numbers } = useCreation(item.id, frame, point)
+function Running({ page, item, title, repairs, half, pointing: { frame, point, ready } }: { page: Page; item: Item; title: string; repairs: boolean; half: boolean; pointing: Pointing }) {
+  const { kept, trouble, blocked } = useCreation(item.id, frame, point)
   const [address, setAddress] = useState<string | null>(null)
   useEffect(() => {
     if (!kept) return
@@ -68,7 +67,6 @@ function Running({ page, item, code, title, repairs, half, pointing: { frame, po
   return (
     <>
       {trouble && <Repair item={item} trouble={trouble} lines={lines} repairs={repairs} />}
-      {repairs && <Tried item={item} numbers={numbers} code={code} title={title} />}
       <div className="page">
         {address && <iframe key={address} ref={frame} onLoad={ready} title={title} src={address} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" allow="" />}
       </div>
@@ -86,5 +84,5 @@ export function PageView({ items, item, version, title, repairs, pointing }: { i
   if (!page) return live ? <Wait mood="run" words={t.pageSoon} /> : <Wait mood="idle" words={t.stopped} />
   if (half) return <Drawn page={page} title={title} />
   // the items are new ones each time the chat changes, and that alone must not open the page again
-  return <Running key={page.marks + page.html} page={page} item={item} code={content} title={title} repairs={repairs} half={cut && (item.kind === 'diagram' || isComponent(item))} pointing={pointing} />
+  return <Running key={page.marks + page.html} page={page} item={item} title={title} repairs={repairs} half={cut && (item.kind === 'diagram' || isComponent(item))} pointing={pointing} />
 }

@@ -10,7 +10,7 @@ export const sprites = {
   else: 'Other',
   ready: 'Ready sprites',
   empty: 'Begin with an empty one',
-  /** The pieces of the kit. Others keep the name the game gives them. */
+  /** Common names for the shapes and sprites a game draws. */
   pieces: {
     hero: 'Hero', enemy: 'Enemy', coin: 'Coin', door: 'Door', key: 'Key', wall: 'Wall', back: 'Ground', spike: 'Spike', box: 'Box', goal: 'Goal', spring: 'Spring', heart: 'Heart',
   } as Record<string, string>,
