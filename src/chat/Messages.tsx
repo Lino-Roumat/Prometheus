@@ -162,8 +162,8 @@ export function Answer({ m, running, last, busy, earlier, before, after }: In) {
   const asked = useAskedSkill(m)
   const steps = earlier.length > 0 || !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
   const activityId = useId()
-  const { from, since, history, open, show, toggle, all, edit, toggleHistory } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking, earlier.length > 0)
-  const previous = show ? earlier.map(part => ({ part, history: previousHistory(part.m, part.skill) })) : []
+  const { from, since, history, open, show, toggle, edit } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking, earlier.length > 0)
+  const previous = open ? earlier.map(part => ({ part, history: previousHistory(part.m, part.skill) })) : []
   return (
     <article className="answer" aria-label={actions.alias || m.modelName || undefined} data-message={m.id}
       data-contains={earlier.length ? earlier.flatMap(p => [p.m.id, p.marker.id]).join(' ') : undefined} onContextMenu={actions.contextMenu}>
@@ -172,12 +172,12 @@ export function Answer({ m, running, last, busy, earlier, before, after }: In) {
         <div className="status" role="status">
           <Nano mood={from !== null ? 'think' : status.mood} size={52} place={m.place ?? 'local'} />
           {steps
-            ? <button type="button" className="step-line" data-live={live} aria-expanded={open} aria-controls={show ? activityId : undefined} onClick={toggle}>
+            ? <button type="button" className="step-line" data-live={live} aria-expanded={open} aria-controls={open ? activityId : undefined} onClick={toggle}>
                 {from !== null ? <ThinkingTime /> : status.words}<Icon name={open ? 'down' : 'right'} size={16} />
               </button>
             : <span data-live={live}>{status.words}</span>}
         </div>
-        {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} all={all} toggle={toggleHistory} edit={last ? edit : null} without={live ? null : actions.without}
+        {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} edit={last ? edit : null} without={live ? null : actions.without}
           previousCount={previous.reduce((total, p) => total + p.history.count, 0)}
           previous={previous.map(({ part, history }) => <EarlierSteps key={part.m.id} part={part} history={history} busy={busy} current={m} />)} />}
       </ThoughtClock>

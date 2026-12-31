@@ -9,7 +9,6 @@ export const steps = {
   worked: 'Used a tool',
   failed: 'Tried something that didn’t work',
   stopped: 'stopped',
-  done: (n: number) => n === 1 ? '1 step done' : `${n} steps done`,
   thought: (ms?: number) => ms == null ? 'Thoughts' : `Thought for ${duration(ms)}`,
   thinking: (ms: number) => `Thinking for ${duration(ms)}`,
 }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from 'react'
 import { Chosen, startsSkill, WithoutIt, type Without } from '../skills/Used'
 import { text } from '../text'
 import { onPhone } from '../phone/on'
@@ -153,8 +153,6 @@ interface Work {
   live: boolean
   from: number | null
   history: ReturnType<typeof historyOf>
-  all: boolean
-  toggle: () => void
   edit: PlanEditor | null
   without: Without
 }
@@ -188,20 +186,16 @@ export function StepRows({ m, live, edit, without, parts, question, questionMenu
   </>
 }
 
-/** While working, keep just the current activity and one disclosure for the history. */
-export function Steps({ id, open, m, live, from, history: { parts, count, running }, all, toggle, edit, without, previous, previousCount = 0 }: Work & { previous?: ReactNode; previousCount?: number }) {
-  const history = useId()
-  const compact = live && from === null
+/** The status opens the full history. While it is folded, only the running tools
+ * can remain; the current thought is disclosed separately inside the open history. */
+export function Steps({ id, open, m, live, from, history: { parts, count, running }, edit, without, previous, previousCount = 0 }: Work & { previous?: ReactNode; previousCount?: number }) {
   const total = count + previousCount
   return (
-    <div className="steps" id={id}>
-      {compact && total > 0 && <button type="button" className="step" aria-expanded={all} aria-controls={history} onClick={toggle}>
-        <Icon name="history" /><span>{t.done(total)}</span><Icon name={all ? 'down' : 'right'} size={16} />
-      </button>}
-      <div id={history} hidden={from !== null ? !open : compact && !all}>
+    <div className="steps" id={open ? id : undefined}>
+      {open && <>
         {previous}
         <StepRows key={m.id} m={m} live={live} edit={edit} without={without} parts={parts} />
-      </div>
+      </>}
       {live && running.map(s => <Group key={s.id} steps={[s]} />)}
       {from !== null && open && (total === 0 ? <Thoughts words={m.thinking.slice(from)} now />
         : <Row key={m.id + from} icon="bulb" now words={<ThinkingTime />} more={<Thoughts words={m.thinking.slice(from)} now />} />)}
