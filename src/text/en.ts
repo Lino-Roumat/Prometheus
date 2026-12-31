@@ -224,16 +224,15 @@ export const en = {
   },
 
   usage: {
-    title: 'Token usage',
+    latest: 'Latest saved measurement',
     speed: (n: string) => `${n} tokens/s`,
     perSecond: 'tokens per second',
     amount: (n: number, guessed: boolean) => `${guessed ? '≈' : ''}${n.toLocaleString('en')}`,
-    of: (part: string, whole: number) => `${part} / ${whole.toLocaleString('en')}`,
+    of: (part: string, whole: number, percent: number) => `${part} / ${whole.toLocaleString('en')} (${percent}%)`,
     context: 'Context used',
     contextSummary: (used: string, limit: number, percent: number) => `Context used: ${used} of ${limit.toLocaleString('en')} (${percent}%)`,
     nearlyFull: 'Nearly full. Answers may get worse. A new chat helps.',
     room: 'There is room for a longer conversation.',
-    full: 'The memory is nearly full. Older rounds are shortened from here on.',
     used: 'Tokens used',
     usedAbout: (given: string, written: string) => `Grey is what you and the project gave: ${given}. Blue is what the model wrote: ${written}.`,
     worked: 'Worked for',

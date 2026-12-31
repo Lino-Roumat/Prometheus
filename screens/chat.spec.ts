@@ -54,7 +54,7 @@ test('what it thinks is right under Thinking, and the newest words stay in view'
   await answer(page).getByRole('button', { name: /^Thought for / }).click()
   await expect(thoughts).toContainText('Thought 60.')
   expect((await hidden()).above).toBe(0)
-  await answer(page).getByRole('button', { name: /Token usage|tokens\/s/ }).hover()
+  await page.getByRole('button', { name: 'Context used' }).hover()
   await expect(page.getByRole('tooltip')).toContainText(/Thought for[\d.]+ s/)
 })
 

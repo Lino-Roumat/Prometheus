@@ -9,7 +9,7 @@ import { CopyButton, IconButton } from '../ui/parts'
 import { withSources } from '../web/sources'
 import { useSources } from '../web/state'
 import { usePopup } from '../ui/Popup'
-import { UsageCard } from './UsageCard'
+import { AnswerSpeed } from './UsageCard'
 import { useGoing } from './Going'
 import type { MouseEvent } from 'react'
 
@@ -52,7 +52,7 @@ export function AnswerFooter({ m, busy, redo, alias, answer, sources }: AnswerAc
       {answer.trim() && <CopyButton value={withSources(answer, sources)} label={t.copyAnswer} />}
       <IconButton icon="redo" label={t.again} disabled={busy} onClick={redo} />
       <IconButton icon="branch" label={text.threads.branchHere} onClick={() => void branch(m.id)} />
-      <UsageCard m={m} />
+      <AnswerSpeed usage={m.usage} />
       <small className="muted">{alias || m.modelName}</small>
     </div>
   )
