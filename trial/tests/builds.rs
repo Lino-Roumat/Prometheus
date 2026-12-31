@@ -62,7 +62,9 @@ async fn a_game_in_a_plain_chat_gets_its_own_folder() {
     let t = trial().await;
     let id = begin(&t).await;
     let at = folder(&t, &id).await.unwrap();
-    assert_eq!(at, builds(t.folder.path()).canonicalize().unwrap().join("Card game"));
+    assert_eq!(at.canonicalize().unwrap(), builds(t.folder.path()).canonicalize().unwrap().join("Card game"));
+    // written the way people do, also on Windows
+    assert!(!at.to_string_lossy().starts_with(r"\\?\"));
     assert_eq!(fs::read_to_string(at.join("index.html")).unwrap(), PAGE);
     assert_eq!(versions(&t, &id).await, [("index.html".into(), PAGE.into())]);
     let had = tools(&t);
