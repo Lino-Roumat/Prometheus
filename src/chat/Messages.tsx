@@ -14,7 +14,6 @@ import { claimsSend, confirmed } from '../github/report'
 import { Work } from '../github/Work'
 import { Sent } from '../github/Sent'
 import { Did } from '../inside/Did'
-import { Plan } from '../plan/Plan'
 import { Played } from '../play/Apps'
 import { MemoryNote } from '../memory/Step'
 import { SaveCards } from '../skills/SaveCard'
@@ -27,7 +26,8 @@ import { Started } from '../threads/Started'
 import { branch, giverOf } from '../threads/state'
 import { canTake } from '../steps/max'
 import { told } from '../steps/say'
-import { Steps, Thinking } from '../steps/Steps'
+import { Steps, ThinkingTime, Thoughts } from '../steps/Steps'
+import { useActivity } from '../steps/useActivity'
 import type { Message, OpenChat, Progress } from '../types'
 import { Icon } from '../ui/Icon'
 import { Nano } from '../ui/Nano'
@@ -175,17 +175,13 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
   const menu = usePopup()
   const going = useGoing(m)
   const redo = () => going.replace(() => again(m.id))
-  const expand = useApp(s => s.settings.expandWork ?? true)
-  const [choice, setOpen] = useState<boolean>()
-  const open = choice ?? (!!running && expand)
   const alias = useApp(s => m.model && s.settings.aliases?.[m.model])
   const place = { m, last, busy }
   const status = useStatus(m, running, isAsking(place))
   const live = !!running
   const asked = useAskedSkill(m)
   const steps = !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
-  const thoughtStart = m.thoughtTimes?.at(-1)?.[0] ?? 0
-  const thinking = live && m.thinking.length > thoughtStart && (!!m.thoughtTimes || status.words === t.thinking)
+  const { from, since, first, history, open, toggle, all, toggleHistory } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking)
   const answer = told(m).answer
   const send = m.steps.findLast((s) => s.tool === 'open_pull_request')
   const unconfirmed = send ? !confirmed(send) && !['asking', 'waiting', 'running'].includes(send.state) : !live && claimsSend(answer)
@@ -198,19 +194,21 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       }}>
       {menu.render(<>
         <button className="item" onClick={() => void navigator.clipboard.writeText(window.getSelection()?.toString() || withSources(answer, sources))} disabled={!answer && menu.shown && !window.getSelection()?.toString()}>{text.copy}</button>
-        {steps && <button className="item" onClick={() => setOpen(!open)}>{open ? t.hideSteps : t.showSteps}</button>}
+        {steps && <button className="item" onClick={toggle}>{open ? t.hideSteps : t.showSteps}</button>}
         {!live && <button className="item" disabled={busy} onClick={redo}>{t.again}</button>}
         {!live && <button className="item" onClick={() => void branch(m.id)}>{text.threads.branchHere}</button>}
       </>)}
-      {thinking ? <Thinking key={thoughtStart} m={m} from={thoughtStart} /> : <div className="status" role="status">
-        <Nano mood={status.mood} size={52} place={m.place ?? 'local'} />
+      <div className="status" role="status">
+        <Nano mood={from !== null ? 'think' : status.mood} size={52} place={m.place ?? 'local'} />
         {steps
-          ? <button type="button" className="step-line" data-live={live} aria-expanded={open} onClick={() => setOpen(!open)}>{status.words}<Icon name={open ? 'down' : 'right'} size={16} /></button>
+          ? <button type="button" className="step-line" data-live={live} aria-expanded={open} onClick={toggle}>
+              {from !== null ? <ThinkingTime since={since} /> : status.words}<Icon name={open ? 'down' : 'right'} size={16} />
+            </button>
           : <span data-live={live}>{status.words}</span>}
-      </div>}
-      {steps && open && <Steps m={m} live={live} thinking={thinking} asked={!!asked} last={last} busy={busy} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
+      </div>
+      {first && open && from !== null && <div className="steps"><Thoughts words={m.thinking.slice(from)} now /></div>}
+      {!first && steps && open && history && <Steps m={m} live={live} from={from} since={since} history={history} all={all} toggle={toggleHistory} last={last} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
       <ToDo m={m} live={live} moves={!['ask', 'wait'].includes(status.mood)} />
-      <Plan m={m} live={live} last={last} />
       {live && canTake(m) && <p className="note">{text.max.hint}</p>}
       {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}
       {m.memory && <MemoryNote m={m} step={m.memory} />}
