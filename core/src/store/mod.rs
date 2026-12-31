@@ -30,7 +30,7 @@ pub use chats::{Chat, ChatChange, NewChat};
 pub use creations::CreationMark;
 pub(crate) use files::extracted;
 pub use files::{FileInfo, NewFile, StoredFile};
-pub use found::{Said, Scope, Source, Spot};
+pub use found::{Said, Scope};
 pub use gone::Gone;
 pub use links::{Act, Copy, Link};
 pub use memory::{Fact, Kind, Lesson, Memory, MemoryStep};

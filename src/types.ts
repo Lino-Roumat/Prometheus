@@ -1,7 +1,7 @@
 // The shapes the core sends. They mirror the Rust ones in core/src.
 
 import type { FileInfo } from './files/types'
-import type { Brought, Elsewhere, Held, Told, Wanted } from './links/types'
+import type { Brought, Held, Told, Wanted } from './links/types'
 import type { Skill } from './skills/types'
 
 export type { FileInfo, ZipFiles } from './files/types'
@@ -170,8 +170,6 @@ export interface Message {
   skill: { name: string } | null
   /** The skills this answer had to do without. */
   without: string[]
-  /** Other conversations of the project that were told of with the question. */
-  found: Elsewhere[]
   /** What another chat told this one, which went along with this question. */
   told: Told[]
 }

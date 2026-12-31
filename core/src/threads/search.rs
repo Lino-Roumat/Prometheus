@@ -1,4 +1,5 @@
-//! Looking in the other conversations of the project, for more than what goes along with a question by itself.
+//! Looking in the other conversations of the project. Nothing of them goes along with a question by itself: what they say
+//! about something else led models away, so the person has to ask for it.
 
 use super::{by_name, find, told};
 use crate::chat::{cut, Answers};
@@ -101,7 +102,7 @@ impl Tool for Search {
         ToolSpec {
             name: SEARCH,
             // no names here: they change all the time, and a local model would read the whole chat again each time
-            about: "Searches what was said and decided in the other conversations of this project. Give the words to look for. To read one conversation, give its name instead. With neither, it lists them.".into(),
+            about: "Searches what was said in the other conversations of this project. Only for when the person asks about another conversation, or about something said before that is not in this one. Give the words to look for. To read one conversation, give its name instead. With neither, it lists them.".into(),
             inputs: json!({ "type": "object", "properties": { "words": { "type": "string" }, "name": { "type": "string" } } }),
         }
     }

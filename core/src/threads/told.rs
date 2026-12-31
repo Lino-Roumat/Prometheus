@@ -161,14 +161,6 @@ fn cut_short(question: &str) -> String {
     if line.chars().count() <= 100 { line } else { line.chars().take(99).collect::<String>() + "…" }
 }
 
-/// What comes before a question by itself, see find.rs. `trial/src/sim/script.rs` knows how this begins.
-pub fn found(all: &[Passage]) -> String {
-    if all.is_empty() {
-        return String::new();
-    }
-    format!("[Found in other conversations of this project, for the question below. Newest first. Prefer later corrections by the person. If several games fit, ask which one. Use what fits, and say nothing about it when it does not fit.\n{}]\n\n", passages(all))
-}
-
 fn open(asked: &str) -> String {
     format!("[Threads you started need a decision before they can go on:]\n{asked}\n\n{DECIDE}")
 }

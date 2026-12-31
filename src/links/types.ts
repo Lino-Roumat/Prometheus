@@ -36,16 +36,6 @@ export interface Wanted {
   whole: string | null
 }
 
-/** A conversation whose words went to the model with a question, and those words. */
-export interface Elsewhere {
-  chatId: string
-  messageId: string
-  title: string
-  /** The person said it, and not a model. */
-  byPerson: boolean
-  excerpt: string
-}
-
 /** What a chat told another one of its project, such as a decision that changed. */
 export interface Told {
   chatId: string

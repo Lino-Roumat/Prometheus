@@ -208,7 +208,6 @@ impl Job {
             let (text, changed) = self.explicit(q, &chat, forget).await?;
             return Ok(Plan::Memory(text, changed));
         }
-        threads::find::before(&self.all.store, &chat, &self.answer, &history, &self.model)?;
         if !self.model.tools || self.all.no_tools.lock().unwrap().contains(&self.model.key) {
             return Ok(Plan::Answer(vec![]));
         }
