@@ -351,7 +351,7 @@ impl Job {
         let answer = store.message(&self.answer)?;
         let told = answer.parent_id.as_ref().map(|id| store.message(id)).transpose()?.map_or(vec![], |q| q.told);
         let cloud = self.model.place == Place::Cloud;
-        let hears = answer.found.iter().map(|f| f.chat_id.clone()).chain(told.into_iter().filter(|n| !(cloud && n.local)).map(|n| n.chat_id));
+        let hears = told.into_iter().filter(|n| !(cloud && n.local)).map(|n| n.chat_id);
         *self.hears.lock().unwrap() = hears.collect();
         let (mut turns, left) = prompt::turns(store, &answer, &self.model, hold.memory(), tools, self.review)?;
         let left_out = fit(&mut turns, hold.memory())?;

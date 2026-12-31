@@ -16,8 +16,7 @@ pub fn place(store: &Store, message: &str, path: &str) -> Result<PathBuf> {
     if !looked_at || !changes.iter().any(|c| c["path"] == path && c["kind"] != "deleted") {
         return Err(gone());
     }
-    let project = store.chat(&m.chat_id)?.project_id.ok_or_else(gone)?;
-    let root = Path::new(&store.project(&project)?.folder.ok_or_else(gone)?).canonicalize().map_err(|_| gone())?;
+    let root = Path::new(&store.works_in(&m.chat_id)?.ok_or_else(gone)?.folder).canonicalize().map_err(|_| gone())?;
     // a link in the project can lead anywhere
     root.join(path).canonicalize().ok().filter(|p| p.starts_with(&root) && p.is_file()).ok_or_else(gone)
 }

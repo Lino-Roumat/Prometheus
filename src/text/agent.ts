@@ -13,6 +13,8 @@ export const agent = {
     copying: 'Saving a copy of the project first',
     waits: 'Waiting until another chat is done with the folder',
     copied: 'Saved a copy of the project, so everything can be undone',
+    starting: 'Making a folder for it',
+    started: (name: string) => (name ? `Made the folder “${name}” for it` : 'Made a folder for it'),
     looking: 'Looking at the files',
     looked: 'Looked at the files',
     lookedFor: (pattern: string) => `Looked for ${pattern}`,

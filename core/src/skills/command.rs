@@ -50,14 +50,15 @@ pub fn rest<'a>(body: &'a str, used: Option<&SkillUse>) -> &'a str {
 
 impl App {
     /// The skill a question names, if there is one and it can be used here. Refused before anything is saved, so the
-    /// person's text stays in the message box. `draft` is a skill that is only being tried.
-    pub(crate) fn skill_for(&self, text: &str, model: &Model, project: Option<&Project>, draft: Option<&str>) -> Result<Option<SkillUse>> {
+    /// person's text stays in the message box. `draft` is a skill that is only being tried. `files` when
+    /// what the model makes goes into a folder.
+    pub(crate) fn skill_for(&self, text: &str, model: &Model, project: Option<&Project>, draft: Option<&str>, files: bool) -> Result<Option<SkillUse>> {
         let Some((name, _)) = split(text) else {
             if model.place != Place::Local || !games::wanted(text) {
                 return Ok(None);
             }
-            let used = self.skill_for(&format!("/{}", games::NAME), model, project, None).ok().flatten();
-            return Ok(used.map(|u| if games::fits_the_kit(text, model) { u } else { SkillUse { words: games::OWN.into(), ..u } }));
+            let used = self.skill_for(&format!("/{}", games::NAME), model, project, None, files).ok().flatten();
+            return Ok(used.map(|u| if games::fits_the_kit(text, model) { u } else { SkillUse { words: if files { games::IN_A_FOLDER.clone() } else { games::OWN.into() }, ..u } }));
         };
         if let Some(used) = draft.map(|step| self.draft_use(step)).transpose()?.filter(|d| d.name == name) {
             return if used.stays && model.place == Place::Cloud { Err(Problem::new("skill_try_here").app(&name)) } else { Ok(Some(used)) };

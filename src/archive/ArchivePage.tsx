@@ -57,7 +57,7 @@ export function ArchivePage() {
     }))],
     [t.groups.chats, chats.filter((c) => c.archived).map((c) => ({
       id: c.id, name: c.title, about: [inProject(c.projectId), own.when(c.updatedAt)].filter(Boolean).join(', '), icon: <Icon name="speech" />,
-      open: () => void openChat(c.id), back: () => void archiveChat(c, false), remove: { title: side.removeAsk, about: side.removeAbout(c.title), do: () => void deleteChat(c) },
+      open: () => void openChat(c.id), back: () => void archiveChat(c, false), remove: { title: side.removeAsk, about: side.removeAbout(c.title, c.folder), do: () => void deleteChat(c) },
     }))],
     [t.groups.creations, made.map((c) => ({
       id: c.item.id, name: titleOf(c.item), about: [whatIs(c.item), own.when(c.at)].join(', '), icon: <Icon name={ICONS[c.item.kind]} />,

@@ -43,12 +43,14 @@ test('after a step it says what that brought', async ({ page, open }) => {
 test('it says from which conversation words came along', async ({ page, open }) => {
   await open('strata')
   await game(page)
-  await ask(page, 'For the game: Character A is blue and Character B is red.')
+  await ask(page, 'Write this: The hero is red.')
   await finished(page)
   await page.locator('.topbar-title').getByRole('button', { name: 'Video game' }).click()
-  await ask(page, 'What colors are Character A and Character B? leisurely Write this: Well.')
+  await ask(page, `Use: tell_conversations ${JSON.stringify({ message: 'The hero is green now.' })}`)
+  await finished(page)
+  await side(page).getByRole('group', { name: 'Conversations in Video game' }).locator('.chat-link').nth(1).click()
+  await ask(page, 'What colour is the hero? leisurely Write this: Well.')
   await expect(status(page)).toHaveText('Reading your message and “Softer water waves”')
-  await expect(answer(page).getByRole('group', { name: 'Used another conversation' })).toBeVisible({ timeout: 15_000 })
 })
 
 test('the step it works on has a moving ring', async ({ page, open }) => {

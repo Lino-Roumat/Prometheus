@@ -55,7 +55,7 @@ fn last(history: &[Message]) -> Option<Vec<Point>> {
 
 /// The smallest ones fill in a kit, and what they write down to be checked is mostly wrong.
 fn able(model: &Model) -> bool {
-    !crate::skills::tiny(model)
+    !crate::skills::is_tiny(model)
 }
 
 impl Job {

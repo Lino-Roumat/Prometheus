@@ -43,6 +43,8 @@ pub struct State {
     /// What LM Studio was asked to load, and how much the loaded model holds.
     pub loads: Mutex<Vec<Value>>,
     pub holds: AtomicU64,
+    /// How much the models of Strata hold. 0 is 8192, too little to build with files.
+    pub wide: AtomicU64,
     /// The most a model may hold before there is no room for it in Ollama and LM Studio. 0 is no limit.
     pub room: AtomicU64,
     /// LM Studio gives a model no more than this, whatever it was asked for. 0 is no limit.

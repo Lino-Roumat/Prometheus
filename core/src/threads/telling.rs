@@ -1,5 +1,5 @@
-//! Which words of a question tell what it is about, and which part of a message they are in. No model is asked: this
-//! runs before every answer in a project, so it has to take no time and nothing of the model's memory.
+//! Which words of a question tell what it is about, and which part of a message they are in. No model is asked, so it
+//! takes no time and nothing of the model's memory.
 
 use crate::chat::bare;
 use std::ops::Range;
@@ -241,8 +241,6 @@ pub struct Part {
     pub share: f64,
     /// The same for the name of the conversation, when it is about that.
     pub topic: Option<f64>,
-    /// How many of the terms.
-    pub terms: usize,
     /// Somebody asked this, and there may be no answer in it.
     pub question: bool,
 }
@@ -292,22 +290,21 @@ impl Reading<'_> {
         let topic = self.topic();
         let letters = |from: usize, to: usize| text[all[from].at.start..all[to].at.end].chars().count();
         // the shortest run of sentences with the most of what was asked
-        let mut best: Option<(f64, usize, usize, usize)> = None;
+        let mut best: Option<(f64, usize, usize)> = None;
         for from in (0..all.len()).filter(|n| useful[*n]) {
             let mut have = vec![false; self.terms.len()];
             for to in (from..all.len()).take_while(|to| useful[*to] && (*to == from || letters(from, *to) <= self.letters)) {
                 have.iter_mut().zip(&has[to]).for_each(|(h, new)| *h |= new);
-                let count = have.iter().filter(|h| **h).count();
-                if count == 0 && topic.is_none() {
+                if !have.contains(&true) && topic.is_none() {
                     continue;
                 }
                 let share = self.sum(&have) / total;
                 if best.is_none_or(|(b, ..)| share > b + 1e-9) {
-                    best = Some((share, count, from, to));
+                    best = Some((share, from, to));
                 }
             }
         }
-        let (share, terms, first, last) = best?;
+        let (share, first, last) = best?;
         // a little of what is around it makes it easier to understand
         let (mut from, mut to) = (first, last);
         let short = self.letters * 2 / 3;
@@ -318,7 +315,7 @@ impl Reading<'_> {
             from -= 1;
         }
         let at = if letters(from, to) <= self.letters { all[from].at.start..all[to].at.end } else { self.around(text, &all[first]) };
-        Some(Part { at, share, topic, terms, question: (first..=last).all(|n| all[n].question) })
+        Some(Part { at, share, topic, question: (first..=last).all(|n| all[n].question) })
     }
 
     /// The part of a long sentence that begins a little before the first word that was asked for.

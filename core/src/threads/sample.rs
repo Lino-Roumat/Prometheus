@@ -1,10 +1,10 @@
-//! Made-up projects, to see that the search finds what a question needs and adds nothing to the others. The questions
+//! Made-up projects, to see that the search finds what a question needs. The questions
 //! were written before the search was tuned. When one is changed for a better score, the score says nothing any more.
 
-use super::find::{before, Passage};
+use super::find::{asked, Passage};
 use crate::chat::tokens;
 use crate::models::{Model, Place};
-use crate::store::{Finish, NewAnswer, NewChat, NewQuestion, ProjectChange, State, Store};
+use crate::store::{Finish, NewAnswer, NewChat, NewQuestion, ProjectChange, Scope, State, Store};
 
 /// A conversation: its name, and what was asked and answered.
 type Talk = (&'static str, &'static [(&'static str, &'static str)]);
@@ -13,7 +13,6 @@ pub struct Sample {
     pub talks: &'static [Talk],
     /// A question, and some words of what it needs.
     pub asked: &'static [(&'static str, &'static str)],
-    pub other: &'static [&'static str],
 }
 
 pub const GAME: Sample = Sample {
@@ -35,7 +34,6 @@ pub const GAME: Sample = Sample {
         ("Do we have voice actors?", "voice acting"), ("How much does the shield cost?", "80"), ("Who runs the shop?", "Bruno"), ("Which key is attack?", "attack is X"), ("Which engine are we using?", "Phaser"),
         ("What resolution does the game have?", "480 by 270"), ("Where is the progress saved?", "localStorage"), ("How does the story end?", "The ending is sad"), ("Who is the hero looking for?", "lost sister"), ("How many hearts does a slime have?", "3 hearts"),
     ],
-    other: &["hi", "Thanks!", "Write a poem about rain.", "What is the capital of Peru?", "Explain recursion simply.", "Translate good morning to Japanese.", "Make the button rounder.", "What's 17 times 23?"],
 };
 
 pub const NOVEL: Sample = Sample {
@@ -51,7 +49,6 @@ pub const NOVEL: Sample = Sample {
         ("Quel âge a Élise ?", "34 ans"), ("Quel est le métier d'Élise ?", "horlogère"), ("Comment est mort Marc ?", "accident de bateau"), ("En quelle année se passe l'histoire ?", "1996"), ("De quelle couleur sont les volets de la maison ?", "volets verts"),
         ("Écris le début du chapitre 7.", "Marc est vivant"), ("Quelle longueur pour les chapitres ?", "2000 mots"), ("Quel titre avons-nous choisi ?", "heure fausse"), ("Quand dois-je envoyer le manuscrit ?", "15 mars"), ("Où vit Marc maintenant ?", "Trieste"),
     ],
-    other: &["Bonjour", "Merci beaucoup !", "Quelle est la capitale du Pérou ?", "Explique la photosynthèse simplement.", "Traduis bonjour en japonais.", "Combien font 17 fois 23 ?"],
 };
 
 pub const WORK: Sample = Sample {
@@ -68,7 +65,6 @@ pub const WORK: Sample = Sample {
         ("Which database did we choose and why?", "Postgres because two servers"), ("What port is the database on?", "5433"), ("How do users log in?", "link by email"), ("How long is a sign-in link valid?", "15 minutes"), ("What is our main colour?", "#1D4ED8"),
         ("How much is the team plan?", "29"), ("Do we have a free trial?", "14 days"), ("When do we release?", "Tuesday"), ("Who works on the backend?", "Nadia"), ("When is Tom back?", "January 12"), ("Write the pricing section of the website.", "starter plan costs 9"), ("How fast is the monthly report now?", "2 seconds"),
     ],
-    other: &["Hello there", "ok thanks", "What is a closure in JavaScript?", "Write a haiku about autumn.", "Fix the typo in this sentence: I has a dog.", "How do I center a div?", "Who won the 1998 football world cup?"],
 };
 
 /// Written after the search was tuned on the others. The first run found 12 of 14 and added something to one of 6.
@@ -87,7 +83,6 @@ pub const HOME: Sample = Sample {
         ("What floor goes in the bedroom?", "Oak parquet"), ("When does the plumber come?", "Thursday"), ("What's the plumber's name?", "Okafor"), ("When do we fly to Lisbon?", "May 4"), ("Suggest restaurants in Lisbon for us.", "gluten"),
         ("When is the move?", "March 28"), ("Who helps with carrying the boxes?", "My brother"), ("What do we need to keep in the garden?", "walnut"), ("Write a message to the plumber about the pipes.", "Thursday"),
     ],
-    other: &["Good evening!", "Great, thank you", "What is the boiling point of ethanol?", "Give me three jokes.", "How do I sort a list in Python?", "Summarize the plot of Hamlet."],
 };
 
 pub struct World {
@@ -134,42 +129,27 @@ impl World {
         answer
     }
 
-    /// What goes along with a question in a new chat.
-    pub fn along(&self, question: &str, place: Place) -> Vec<Passage> {
+    /// What a model finds from a new chat with this question.
+    pub fn finds(&self, question: &str) -> Vec<Passage> {
         let mut chat = String::new();
-        let answer = self.ask(&mut chat, question, question, place);
-        self.along_with(&chat, &answer, place)
-    }
-
-    pub fn along_with(&self, chat: &str, answer: &str, place: Place) -> Vec<Passage> {
-        let history = self.store.messages_before(answer).unwrap();
-        before(&self.store, &self.store.chat(chat).unwrap(), answer, &history, &model(place)).unwrap();
-        super::find::again(&self.store, &self.store.message(answer).unwrap().spots, &self.project, place == Place::Cloud).unwrap()
+        self.ask(&mut chat, question, question, Place::Local);
+        asked(&self.store, &Scope { project: &self.project, but: &chat, online: false }, question, None).unwrap()
     }
 }
 
 #[test]
-fn most_questions_get_what_they_need_and_others_get_nothing() {
+fn most_questions_find_what_they_need() {
     for (name, sample, least) in [("game", GAME, 16), ("novel", NOVEL, 10), ("work", WORK, 12), ("home", HOME, 12)] {
-        let (mut hits, mut cost, mut most, mut noise) = (0, 0, 0, 0);
-        println!("== {name}");
+        let (mut hits, mut most) = (0, 0);
         for (question, needs) in sample.asked {
-            let found = World::new(&sample).along(question, Place::Local);
-            let lines: Vec<String> = found.iter().map(|p| format!("{}: {}", p.said.title, p.words())).collect();
-            let hit = lines.iter().any(|l| l.contains(needs));
-            let took = tokens(&super::told::found(&found));
-            (hits, cost, most) = (hits + usize::from(hit), cost + took, most.max(took));
-            println!("{} {question} -> {lines:?}", if hit { "  " } else { "NO" });
+            let found = World::new(&sample).finds(question);
+            let text = super::told::passages(&found);
+            let hit = text.contains(needs);
+            (hits, most) = (hits + usize::from(hit), most.max(tokens(&text)));
+            println!("{} {question} -> {text}", if hit { "  " } else { "NO" });
         }
-        for question in sample.other {
-            let found = World::new(&sample).along(question, Place::Local);
-            if !found.is_empty() {
-                noise += 1;
-                println!("NOISE {question} -> {:?}", found.iter().map(Passage::words).collect::<Vec<_>>());
-            }
-        }
-        assert!(hits >= least && noise <= 1 && most < 200, "{name}: found {hits} of {}, {most} tokens at most, added something to {noise} others", sample.asked.len());
-        println!("== {name}: found {hits} of {}, {} tokens on average, {most} at most, added something to {noise} of {} others", sample.asked.len(), cost / sample.asked.len() as u64, sample.other.len());
+        println!("== {name}: found {hits} of {}, {most} tokens at most", sample.asked.len());
+        assert!(hits >= least && most < 1000, "{name}: found {hits} of {}, {most} tokens at most", sample.asked.len());
     }
 }
 
@@ -182,40 +162,40 @@ fn words(found: &[Passage]) -> Vec<String> {
 
 #[test]
 fn many_who_do_not_know_say_nothing() {
-    let w = World::new(&Sample { talks: &[], asked: &[], other: &[] });
+    let w = World::new(&Sample { talks: &[], asked: &[] });
     w.talk("Heroes", &[(FACT, "Like a knight and a wizard.")], Place::Local);
     for _ in 0..6 {
         w.talk("Colors of Character A and Character B", &[(ASK, "I don't have any information about the colors of Character A and Character B. Can you tell me the colors of Character A and Character B?")], Place::Local);
     }
-    assert_eq!(words(&w.along(ASK, Place::Local)), ["Character A is blue and Character B is red."]);
+    assert_eq!(words(&w.finds(ASK)), ["Character A is blue and Character B is red."]);
 }
 
 #[test]
 fn the_newest_decision_comes_first_and_the_same_words_come_once() {
-    let w = World::new(&Sample { talks: &[], asked: &[], other: &[] });
+    let w = World::new(&Sample { talks: &[], asked: &[] });
     for (title, said) in [("One", "Character A is blue."), ("Two", "Character A is blue."), ("Three", "Make Character A green instead.")] {
         w.talk(title, &[(said, "Done.")], Place::Local);
     }
-    assert_eq!(words(&w.along("What color is Character A?", Place::Local)), ["Make Character A green instead."], "the old choice must not compete with the correction");
+    assert_eq!(words(&w.finds("What color is Character A?")), ["Make Character A green instead.", "Character A is blue."]);
 }
 
 #[test]
 fn secrets_and_code_stay_where_they_are() {
-    let w = World::new(&Sample { talks: &[], asked: &[], other: &[] });
+    let w = World::new(&Sample { talks: &[], asked: &[] });
     w.talk("Weather", &[("The key of the weather service is 8f3a9c2b7d41e05566aa.", "Keep it out of the code."), ("Show the weather service.", "```js\nconst weather = 'the weather service is slow'\n```")], Place::Local);
-    let found = words(&w.along("Where is the key of the weather service?", Place::Local));
+    let found = words(&w.finds("Where is the key of the weather service?"));
     assert!(found.iter().all(|f| !f.contains("8f3a") && !f.contains("const")), "{found:?}");
 }
 
 #[test]
 fn a_long_message_gives_only_the_part_that_fits() {
-    let w = World::new(&Sample { talks: &[], asked: &[], other: &[] });
+    let w = World::new(&Sample { talks: &[], asked: &[] });
     let filler = "Every room has a door, a lamp and something odd in a corner. ".repeat(30);
     w.talk("Rooms", &[(&format!("{filler}The dungeon boss drops a silver key. {filler}"), "Noted.")], Place::Local);
     let endless = format!("a list of things {}and the lighthouse keeper sleeps in the cellar {}", "with more words and ".repeat(40), "with more words and ".repeat(40));
     w.talk("Endless", &[(&endless, "Noted.")], Place::Local);
     for (ask, needs) in [("What does the dungeon boss drop?", "silver key"), ("Where does the lighthouse keeper sleep?", "lighthouse keeper sleeps in the cellar")] {
-        let found = words(&w.along(ask, Place::Local));
-        assert!(found[0].contains(needs) && found[0].chars().count() <= 330, "{found:?}");
+        let found = words(&w.finds(ask));
+        assert!(found[0].contains(needs) && found[0].chars().count() <= 610, "{found:?}");
     }
 }

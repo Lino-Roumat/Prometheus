@@ -113,7 +113,7 @@ async fn cloud_models_get_nothing_until_the_switch_is_on_and_never_learn() {
 async fn a_project_fact_stays_in_its_project_and_goes_with_it() {
     let t = Trial::new(&["ollama"]).await;
     let p = t.call("save_project", json!({ "name": "Shader" })).await["id"].as_str().unwrap().to_string();
-    let v = t.call("ask", json!({ "projectId": p, "text": "Learn this: decided: The water stays calm.|you: You use Windows.", "model": GEMMA, "effort": "off" })).await;
+    let v = t.call("ask", json!({ "projectId": p, "text": "Learn this: decided: The water always stays calm.|you: You use Windows.", "model": GEMMA, "effort": "off" })).await;
     let id = v["chat"]["id"].as_str().unwrap().to_string();
     t.done(&id).await;
     wait_for("a fact", async || told(&t) == 1).await;
@@ -121,14 +121,14 @@ async fn a_project_fact_stays_in_its_project_and_goes_with_it() {
     assert!(look["messages"][0]["content"].as_str().unwrap().contains("their project \"Shader\""));
 
     let inside = system(&t, "ollama", GEMMA, Some(&p)).await;
-    assert!(inside.contains("About this project:\n- The water stays calm.") && inside.contains("You use Windows."));
+    assert!(inside.contains("About this project:\n- The water always stays calm.") && inside.contains("You use Windows."));
     t.call("set", json!({ "key": "lookAcross", "value": false })).await;
-    assert!(!system(&t, "ollama", GEMMA, Some(&p)).await.contains("The water stays calm."));
+    assert!(!system(&t, "ollama", GEMMA, Some(&p)).await.contains("The water always stays calm."));
     t.call("set", json!({ "key": "lookAcross", "value": true })).await;
     t.call("change_chat", json!({ "id": id, "archived": true })).await;
-    assert!(!system(&t, "ollama", GEMMA, Some(&p)).await.contains("The water stays calm."));
+    assert!(!system(&t, "ollama", GEMMA, Some(&p)).await.contains("The water always stays calm."));
     t.call("change_chat", json!({ "id": id, "archived": false })).await;
-    assert!(system(&t, "ollama", GEMMA, Some(&p)).await.contains("The water stays calm."));
+    assert!(system(&t, "ollama", GEMMA, Some(&p)).await.contains("The water always stays calm."));
     let outside = system(&t, "ollama", GEMMA, None).await;
     assert!(!outside.contains("calm") && outside.contains("You use Windows."));
 

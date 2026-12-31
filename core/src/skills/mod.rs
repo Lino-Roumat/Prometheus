@@ -35,7 +35,7 @@ pub(crate) fn portable_file(path: &str) -> bool {
 pub(crate) fn portable_words(file: &str, name: &str) -> String {
     read::read(file, name).words
 }
-pub(crate) use games::{tiny, wanted as wants_a_game};
+pub(crate) use games::{is_tiny, wanted as wants_a_game, NAME as GAME};
 pub(crate) use make::{card, Card};
 pub(crate) use read::command as command_for;
 pub(crate) use ready::give;

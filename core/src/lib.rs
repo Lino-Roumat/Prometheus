@@ -41,6 +41,8 @@ use store::Store;
 pub struct Config {
     /// Where chats and copies are kept.
     pub folder: PathBuf,
+    /// Where it makes a folder for each game or app that is built in a chat, such as "Documents/Prometheus".
+    pub builds: PathBuf,
     pub secrets: Arc<dyn Secrets>,
     pub addresses: Addresses,
     pub tell: Tell,
@@ -85,7 +87,7 @@ impl App {
         let web = Arc::new(web::Web::new(store.clone(), c.addresses.web.clone()));
         let github = Arc::new(github::GitHub::new(store.clone(), c.secrets.clone(), c.addresses.github.clone(), c.folder.clone(), c.tell.clone()));
         let hub = Arc::new(Hub::new(store.clone(), c.secrets, c.addresses));
-        let agent = Arc::new(agent::Agent::new(store.clone(), c.folder.clone(), c.runner, c.screen, c.tell.clone()));
+        let agent = Arc::new(agent::Agent::new(store.clone(), c.folder.clone(), c.builds, c.runner, c.screen, c.tell.clone()));
         agent.pick_up();
         let answers = chat::Answers::new(store.clone(), hub.clone(), c.tell.clone(), tools::Toolbox { always: c.tools, web: web.clone(), store: store.clone(), agent: agent.clone(), github: github.clone(), updates: c.updates });
         let checked = Arc::new(backup::Checked::default());

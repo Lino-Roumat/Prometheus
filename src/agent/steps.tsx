@@ -83,6 +83,7 @@ function pageResult(s: Step) {
 const code = (s: Step) => value(s, 'code')
 
 export const agentKinds: Record<string, Kind> = {
+  start_building: { mood: 'build', icon: 'folder', now: () => t.starting, line: line((s) => t.started(field(s, 'name') ?? '')) },
   list_files: {
     mood: 'search',
     icon: 'folder',

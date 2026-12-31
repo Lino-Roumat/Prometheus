@@ -118,6 +118,11 @@ impl App {
         for store in left(&self.copies_dir)? {
             all.extend(store.project_ids()?);
         }
+        // the apps a chat built have a place of their own for what they keep
+        for store in left(&self.copies_dir)?.iter().chain([self.store.as_ref()]) {
+            // one from before there were any has none
+            all.extend(store.building_chats().unwrap_or_default().iter().map(|c| crate::agent::apps::of_chat(c)));
+        }
         Ok(all)
     }
 }

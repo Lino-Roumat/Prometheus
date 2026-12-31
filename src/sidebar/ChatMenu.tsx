@@ -59,7 +59,7 @@ export function useChatMenu(chat: Chat, rename?: () => void) {
       </>, chat.title, [project, text.projects.when(chat.updatedAt)].filter(Boolean).join(', '))}
       {open === 'name' && <RenameDialog chat={chat} onClose={close} />}
       {open === 'move' && <MoveDialog chat={chat} onMove={(projectId) => void changeChat(chat.id, { projectId })} onClose={close} />}
-      {open === 'delete' && <Ask title={t.removeAsk} about={t.removeAbout(chat.title)} yes={t.remove} onYes={() => void deleteChat(chat)} onClose={close} />}
+      {open === 'delete' && <Ask title={t.removeAsk} about={t.removeAbout(chat.title, chat.folder)} yes={t.remove} onYes={() => void deleteChat(chat)} onClose={close} />}
     </>
   )
   return { ...menu, content }

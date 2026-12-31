@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react'
 import { call } from '../host'
-import { findItems, type Item, type Version } from '../panel/items'
+import { findItems, isBuilt, isPart, type Item, type Version } from '../panel/items'
 import { titleOf, whatIs } from '../panel/Card'
 import { scan } from './scan'
 import { newest } from './newest'
@@ -41,7 +41,7 @@ interface Makers {
 }
 
 /** Code without a name of its own is only an example now and then. Everything else that a model makes is listed. */
-const isShown = (item: Item) => item.kind !== 'code' || (item.named && !!item.name)
+const isShown = (item: Item) => !isPart(item) && (item.kind !== 'code' || (item.named && !!item.name))
 
 function inChats(chats: Makers['chats']): Made[] {
   return chats.flatMap(({ chatId, answers, versions }) => {
@@ -49,7 +49,7 @@ function inChats(chats: Makers['chats']): Made[] {
     const { items } = findItems(answers.map((a) => ({ ...a, role: 'assistant', state: a.ended ? 'done' : 'stopped' }) as unknown as Message), null, versions)
     const own = new Set(answers.filter((a) => !a.copied).map((a) => a.id))
     // what came from another chat is listed there, as long as that exists
-    const isHere = ({ held, messageId }: Version) => (held ? held.gone && held.changed && !!held.message : own.has(messageId))
+    const isHere = ({ held, messageId }: Version) => (held ? (held.gone && held.changed && !!held.message) || (isBuilt({ id: held.creation }) && own.has(messageId)) : own.has(messageId))
     return items.filter((item) => isShown(item) && item.versions.some(isHere)).map((item) => {
       const last = item.versions.at(-1)!
       return { item, chatId, at: last.held?.at ?? when.get(last.messageId)! }

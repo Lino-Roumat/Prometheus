@@ -20,16 +20,24 @@ pub fn routes(s: Shared) -> Router {
         .with_state(s)
 }
 
+/// How much a model holds, in tokens.
+fn holds(s: &Shared) -> u64 {
+    match s.wide.load(SeqCst) {
+        0 => 8192,
+        n => n,
+    }
+}
+
 async fn native(State(s): State<Shared>) -> Json<Value> {
     let ids = ["qwen4-35b", "gemma4-12b", "broken-7b"];
     let running: Vec<Value> = ids
         .iter()
         .filter(|id| s.is_loaded(APP, id))
-        .map(|id| json!({ "id": "i1", "model": id, "status": "ready", "context": 8192, "apiModelId": id, "vision": *id == "gemma4-12b" }))
+        .map(|id| json!({ "id": "i1", "model": id, "status": "ready", "context": holds(&s), "apiModelId": id, "vision": *id == "gemma4-12b" }))
         .collect();
     let failed = s.is_loaded("failed", "broken-7b");
     Json(json!({
-        "installed": { "models": ids.iter().map(|id| json!({ "model": id, "ready": true, "context": 8192 })).collect::<Vec<_>>() },
+        "installed": { "models": ids.iter().map(|id| json!({ "model": id, "ready": true, "context": holds(&s) })).collect::<Vec<_>>() },
         "catalog": { "families": [
             { "family": "qwen4-35b-a3b", "title": "Qwen 4", "sizes": [{ "id": "qwen4-35b", "model": "35B" }] },
             { "family": "gemma4", "title": "Gemma 4", "sizes": [{ "id": "gemma4-12b", "model": "12B", "images": true }] },
@@ -57,7 +65,7 @@ async fn chat(State(s): State<Shared>, Json(b): Json<Value>) -> Response {
     if !s.is_ready(APP, &b) {
         return script::no_model();
     }
-    if let Some(no) = script::too_long(&b, 8192) {
+    if let Some(no) = script::too_long(&b, holds(&s) as usize) {
         s.too_long.fetch_add(1, SeqCst);
         return no;
     }

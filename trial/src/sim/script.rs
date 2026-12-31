@@ -60,7 +60,6 @@ impl Drop for Writing {
 /// other chats said about it, which stands behind the files of the project. Behind it, that it names a conversation.
 fn bare(q: &str) -> &str {
     let q = q.rsplit_once("\n\n(\"").filter(|(_, note)| note.contains("of this project. Only to have work done")).map_or(q, |(q, _)| q);
-    let q = q.split_once("[Found in other conversations of this project").and_then(|(_, q)| q.split_once("]\n\n")).map_or(q, |(_, q)| q);
     ["[Changed in another conversation", "[The threads you started now:", "[Another conversation of this project told this one"].iter().fold(q, |q, a| q.strip_prefix(a).and_then(|q| q.split_once("]\n\n")).map_or(q, |(_, q)| q))
 }
 

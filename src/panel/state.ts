@@ -9,7 +9,7 @@ import { attempt, get, goTo, openChat, openProject, saveSetting, useApp } from '
 import { text } from '../text'
 import type { Model, OpenChat } from '../types'
 import { contentsOf, type Contents } from './contents'
-import { findItems, refOf, type Found, type Place } from './items'
+import { findItems, isBuilt, isPart, refOf, type Found, type Place } from './items'
 
 /** What the panel is open at. */
 export type At =
@@ -204,7 +204,7 @@ export function usePanel() {
       const watched = running ?? now.watched
       if (now.picked) return change(chatId, { picked: false, watched, mine: watched })
       // a short piece can be finished before it was ever seen being written
-      const made = found.items.flatMap((i) => i.versions).filter((v) => v.messageId === watched && !(running && v.held)).sort((a, b) => a.at - b.at).map((v): [string, At] => [v.ref, { is: 'piece', ref: v.ref, latest: true }])
+      const made = found.items.filter((i) => !isPart(i)).flatMap((i) => i.versions).filter((v) => v.messageId === watched && !(running && v.held && !isBuilt({ id: v.held.creation }))).sort((a, b) => a.at - b.at).map((v): [string, At] => [v.ref, { is: 'piece', ref: v.ref, latest: true }])
       const steps = get().open?.messages.find((m) => m.id === watched)?.steps ?? []
       // while an answer is at work its files stay out of the way. They open with the answer, as their cards do
       const files = running ? [] : steps.filter(opensFile).map((s): [string, At] => [s.id, versionIn(s) ? { is: 'piece', ref: refOf(versionIn(s)!), latest: true } : { is: 'file', id: fileIn(s)!, own: true }])

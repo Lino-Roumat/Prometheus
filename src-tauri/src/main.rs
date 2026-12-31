@@ -124,10 +124,10 @@ async fn download_repo(calls: State<'_, Calls>, app: AppHandle, core_: State<'_,
     core(&core_)?.download_repo(&id, &repo, &parent).await.map(Some)
 }
 
-/// Shows the project's folder in the file explorer.
+/// Shows the folder of a project, or of what a chat builds, in the file explorer.
 #[tauri::command]
 fn open_folder(app: AppHandle, core_: State<'_, Core>, id: String) -> Result<()> {
-    let folder = core(&core_)?.folder_of(&id)?.ok_or_else(|| Problem::new("folder_missing"))?;
+    let folder = core(&core_)?.folder_to_open(&id)?.ok_or_else(|| Problem::new("folder_missing"))?;
     app.opener().open_path(folder, None::<&str>).map_err(|e| Problem::new("folder_missing").detail(e.to_string()))
 }
 
@@ -344,8 +344,11 @@ fn main() {
             let phones = Phones::new(Arc::new(keys::WindowsKeys), Ways::Everywhere, Arc::new(Tailscale::default()), Arc::new(move |e| drop(handle.emit_to("main", "core", e))));
             app.manage(phones.clone());
             let (hears, windows, files) = (phones.clone(), app.handle().clone(), app.handle().clone());
+            // where people look for what they made. Without such a folder, in the one of the person
+            let documents = app.path().document_dir().or_else(|_| app.path().home_dir())?;
             let config = Config {
                 folder,
+                builds: documents.join("Prometheus"),
                 secrets: Arc::new(keys::WindowsKeys),
                 addresses: Addresses::default(),
                 tell: Arc::new(move |e| {

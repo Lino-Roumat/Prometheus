@@ -3,6 +3,7 @@
 use super::draft::{held, js_len, Draft};
 use super::rounds::Written;
 use super::{gate, Answers};
+use crate::agent::Session;
 use crate::events::{Calling, Event, Phase};
 use crate::models::{Model, Place, Route};
 use crate::problem::{Problem, Result};
@@ -10,10 +11,10 @@ use crate::store::{Finish, NewAnswer, NewQuestion, State, ANSWERS, QUESTIONS};
 use crate::tools::more::{waiting, Kit};
 use crate::tools::{Deed, Next, Tools};
 use crate::wire::begun;
-use crate::{cards, eyes, files, github, inside, skills, threads};
+use crate::{build, cards, eyes, files, github, inside, skills, threads};
 use serde_json::Value;
 use std::sync::atomic::Ordering;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
@@ -28,9 +29,12 @@ pub struct Job {
     pub waited: Mutex<Duration>,
     /// The other chats whose words are new to the model in its next round, for the screen.
     pub hears: Mutex<Vec<String>>,
-    /// What the question asks to be built, if it does, and the folder it is built in.
-    pub build: Option<crate::build::Build>,
-    pub session: Option<std::sync::Arc<crate::agent::Session>>,
+    /// A folder was made for what this question asks for.
+    pub begun: bool,
+    /// The question asks for a game or an app, or for a change to it. Known once the tools are.
+    pub build: Option<build::Build>,
+    /// The work of this answer in the folder of its chat or project. A build that `start_building` began is not here.
+    pub session: Option<Arc<Session>>,
 }
 
 /// The model app, ready and ours to use.
@@ -92,6 +96,12 @@ impl Job {
         };
         for t in &tools {
             t.ended(&self.answer).await;
+        }
+        // nothing was written into it. After an answer to a card the model goes on
+        if self.begun && !matches!(&end, Some(Ok(w)) if w.next == Next::Anew) {
+            if let Err(problem) = self.all.store.chat(&self.chat).and_then(|c| self.all.toolbox.agent.drop_empty(&c)) {
+                (self.all.tell)(Event::Problem { problem });
+            }
         }
         let (best, mut body, thinking, thinking_ms, usage) = {
             let mut d = held(draft);
@@ -212,11 +222,15 @@ impl Job {
             let (text, changed) = self.explicit(q, &chat, forget).await?;
             return Ok(Plan::Memory(text, changed));
         }
-        threads::find::before(&self.all.store, &chat, &self.answer, &history, &self.model)?;
         if !self.model.tools || self.all.no_tools.lock().unwrap().contains(&self.model.key) {
             return Ok(Plan::Answer(vec![]));
         }
-        let (mut tools, github) = self.all.toolbox.offered(&chat, &self.model)?;
+        if !self.review {
+            self.begun = build::prepare(&self.all, &chat, &self.model, &history)?;
+        }
+        let (mut tools, github, session) = self.all.toolbox.offered(&chat, &self.model)?;
+        self.build = build::asked(&history, session.as_ref().is_some_and(|s| s.is_there())).filter(|_| !self.review);
+        self.session = session;
         let files = files::offered(&self.all, &chat, &self.model, self.review).await?;
         tools.extend(threads::searching(&self.all, &chat, &self.model)?);
         tools.extend(threads::ask::offered(&self.all, &chat, &self.model, &history)?);
@@ -244,6 +258,9 @@ impl Job {
         let begins = self.model.place == Place::Local && history.last().is_some_and(|q| q.is_from_person() && skills::wants_a_game(&q.body));
         let game = there || begins || skills::makes_a_game(&history);
         let folder = tools.iter().any(|t| t.writes_files());
+        if !folder {
+            tools.extend(build::Start::offered(&self.all, &chat, &self.model, &history)?);
+        }
         // Max takes its time anyway, and has to know all of its tools
         if self.is_max() || !(game || folder) {
             tools.extend([github, cards, files, threads, inside].into_iter().flatten());
@@ -263,6 +280,7 @@ impl Job {
         // a small one also asked again and again, or opened one kit after the other, instead of beginning. Told to make
         // the hero green, it asked which green. When the game is there, the person sees at once what they got
         let small = game && self.model.place == Place::Local;
+        let local = small || self.model.place == Place::Local && self.all.store.works_in(&self.chat)?.is_some_and(|w| w.chat.is_some());
         tools.extend(ask.into_iter().filter(|_| !(small && (there || used.contains(cards::ASK)))).chain(files));
         let mut kits = vec![
             Kit { name: "github", about: github::about(&github), tools: github },
@@ -276,6 +294,8 @@ impl Job {
             kits.retain(|k| k.name == threads::KIT || k.tools.iter().any(|t| used.contains(t.spec().name)));
             tools.extend(kits.into_iter().flat_map(|k| k.tools));
         } else {
+            // building is all it does there, and a model that saw them changed Prometheus instead of the game
+            kits.retain(|k| !local || !["prometheus", "quiz"].contains(&k.name) || k.tools.iter().any(|t| used.contains(t.spec().name)));
             tools.extend(waiting(kits, &used));
         }
         // it has its skill. Another one that fits a word such as "add" would lead it away

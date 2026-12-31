@@ -153,8 +153,12 @@ async fn take(all: &Answers, back: Back) -> Result<()> {
             }
         }
         Back::Version { version } => {
+            let (creation, was) = store.version_says(&version)?;
             if !store.take_back_version(&version)? {
                 return Err(late());
+            }
+            if let Some(now) = store.newest_words(&creation)? {
+                all.toolbox.agent.pass_on(&creation, &was, &now)?;
             }
         }
         Back::Facts { before, now } => {

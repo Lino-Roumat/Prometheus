@@ -170,7 +170,7 @@ impl Answers {
         self.running.lock().unwrap().insert(chat.clone(), running);
         let me = self.clone();
         tokio::spawn(async move {
-            let job = Job { review: false, all: me.clone(), chat: chat.clone(), answer, model, effort, waited: Mutex::default(), hears: Mutex::default(), build: None, session: None };
+            let job = Job { review: false, all: me.clone(), chat: chat.clone(), answer, model, effort, waited: Mutex::default(), hears: Mutex::default(), begun: false, build: None, session: None };
             job.run(stop, &draft).await;
         });
     }

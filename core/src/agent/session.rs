@@ -23,6 +23,8 @@ const NOTES: usize = 6000;
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
 
 pub struct Session {
+    /// None in the folder of a project.
+    pub build: Option<super::build::Own>,
     pub folder: Folder,
     pub store: Arc<Store>,
     pub undo: Arc<Undo>,
@@ -64,8 +66,16 @@ impl Session {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// A page was built in the folder already.
+    pub fn is_there(&self) -> bool {
+        exists(&self.folder.root.join("index.html")) || (self.build.is_some() && super::look::walk(&self.folder.root, None).next().is_some())
+    }
+
     /// What the model is told before it begins.
     pub fn hint(&self) -> String {
+        if self.build.is_some() {
+            return self.build_hint();
+        }
         let programs = if self.runner.is_some() {
             "\n- After a change, check that it works: try a page or game with try_page, and run the project's tests, its build or the program itself with run. Repair what breaks. A test says what is wanted, so repair the program and not the test."
         } else {
@@ -85,6 +95,12 @@ impl Session {
             }
         }
         out
+    }
+
+    /// The same where Prometheus made the folder for the chat.
+    fn build_hint(&self) -> String {
+        let run = if self.runner.is_some() { " You can also run programs there with run." } else { "" };
+        format!("{}\n\n{}{run}", crate::build::HINT.replace("{folder}", &plain(&self.folder.root)).trim(), crate::build::ALWAYS.trim())
     }
 
     /// Finds a file that may be opened, asking the person when the rules say so. `Err` ends the step.
@@ -163,7 +179,7 @@ impl Session {
                 }
             }
         };
-        let me = self.clone();
+        let (me, message) = (self.clone(), at.message_id.to_string());
         let did = tokio::task::spawn_blocking(move || {
             let mut state = me.state();
             if state.over {
@@ -173,6 +189,7 @@ impl Session {
             if first {
                 shown["copied"] = json!(true);
             }
+            me.keep_build(&message);
             Ok((said, shown))
         });
         match did.await {
@@ -206,6 +223,8 @@ impl Session {
             if let Some(Err(problem)) = me.runner.as_ref().map(|r| r.rest(&me.folder.root)) {
                 (me.tell)(Event::Problem { problem });
             }
+            // a program may have changed something as well
+            me.keep_build(&message);
             match state.task.take() {
                 Some(task) => finish(&me.undo, &me.store, &message, &task),
                 None => Ok(()),

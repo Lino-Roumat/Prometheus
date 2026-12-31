@@ -25,14 +25,16 @@ pub const EXAMPLES: [Example; 10] = [
     (&["Vous êtes infirmière.", "Vous avez un bateau."], "Oublie que j'ai un bateau.", "forget: Vous avez un bateau."),
     (&["You are a nurse."], "Great, now make it a bit longer.", "none"),
 ];
-pub const IN_A_PROJECT: [Example; 3] = [
+pub const IN_A_PROJECT: [Example; 5] = [
     (&[], "Let's use green for all the buttons, that's final. Can you change them?", "decided: All the buttons are green."),
     (&["All the buttons are green."], "Make the door a bit wider and paint it red, please.", "none"),
+    (&["All the buttons are green."], "Let's use the second icon instead of the first one for the menu.", "none"),
     (&["All the buttons are green."], "Can you add a search box to the page?", "none"),
+    (&["All the buttons are green."], "From now on we don't use any libraries in this project.", "decided: No libraries are used."),
 ];
 
 fn instructions(project: Option<&str>) -> String {
-    let line = project.map(|name| format!("\ndecided: a rule for all further work on their project \"{}\", when they say it is settled", name.replace('"', "'"))).unwrap_or_default();
+    let line = project.map(|name| format!("\ndecided: a rule that all further work on their project \"{}\" has to keep to, when they say it is settled. To ask for a change, or to choose one thing instead of another, is not a rule", name.replace('"', "'"))).unwrap_or_default();
     format!(
         "You look after the memory of an assistant. You read what a person wrote and decide if it tells something lasting about them: their work, home, family, skills, what they own, use or learn, or how they want to be answered. Most messages are only questions, or ask you to do or change something. Then you reply \"none\".\n\n\
          Otherwise reply with one line for each new fact:\n\
