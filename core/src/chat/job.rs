@@ -278,8 +278,9 @@ impl Job {
         }
         // a small one also asked again and again, or opened one kit after the other, instead of beginning. Told to make
         // the hero green, it asked which green. When the game is there, the person sees at once what they got
-        let small = game && self.model.place == Place::Local;
-        let local = small || self.model.place == Place::Local && self.all.store.works_in(&self.chat)?.is_some_and(|w| w.chat.is_some());
+        let here = self.model.place == Place::Local;
+        let small = game && here && !build::can(&self.model);
+        let local = here && (game || self.all.store.works_in(&self.chat)?.is_some_and(|w| w.chat.is_some()));
         tools.extend(ask.into_iter().filter(|_| !(small && (there || used.contains(cards::ASK)))).chain(files));
         let mut kits = vec![
             Kit { name: "github", about: github::about(&github), tools: github },

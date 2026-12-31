@@ -41,6 +41,11 @@ async fn folder(t: &Trial, chat: &str) -> Option<PathBuf> {
     t.chat(chat).await["chat"]["folder"].as_str().map(PathBuf::from)
 }
 
+/// What the model was told last, all of it.
+fn told(t: &Trial) -> String {
+    t.world.state.questions("strata").last().unwrap()["messages"].to_string()
+}
+
 /// The path and the words of each version, the oldest first.
 async fn versions(t: &Trial, chat: &str) -> Vec<(String, String)> {
     let c = t.chat(chat).await;
@@ -238,4 +243,18 @@ async fn another_chat_of_the_project_changes_the_same_file() {
     assert_eq!(fs::read_to_string(&at).unwrap(), PAGE.replace("One", "Two"));
     t.call("undo_step", json!({ "id": m["steps"][0]["id"] })).await;
     assert_eq!(fs::read_to_string(&at).unwrap(), PAGE);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_game_in_a_folder_is_pushed_into_the_kit() {
+    let t = trial().await;
+    for words in ["Make me a jumping game with a frog.", "Make me a dungeon crawler with quests."] {
+        let id = t.ask(None, QWEN, &format!("{words} {}", uses(&[("write_file", page(PAGE))]))).await;
+        t.done(&id).await;
+        assert!(told(&t).contains("into index.html") && !told(&t).contains("makeGame("), "{words}");
+    }
+    // the person can still ask for it by name
+    let id = t.ask(None, QWEN, "/make-a-game with a frog that jumps. Write this: Well.").await;
+    t.done(&id).await;
+    assert!(told(&t).contains("makeGame("));
 }

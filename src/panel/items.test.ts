@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Held } from '../links/types'
 import type { Message } from '../types'
-import { findItems } from './items'
+import { findItems, isPart } from './items'
 import { fileName, wholePage } from './page'
 
 let n = 0
@@ -238,4 +238,22 @@ test('half of a name does not make a new thing', () => {
   expect(findItems([one, m], m.id).items).toHaveLength(1)
   const n = answer('```html Tides\n<!doc')
   expect(findItems([one, n], n.id).items).toMatchObject([{ name: 'Tide table' }, { name: 'Tides', versions: [{ live: true }] }])
+})
+
+test('a page in the folder of the chat is watched while it is written, and stays what it is when it is done', () => {
+  const [a, b] = [at(answer('It is ready.'), 1), at(answer('Changed.'), 5)]
+  const built = (m: Message, path: string, content: string, kind = 'web') => held(`${a.id}/folder/${path}`, `${m.id}-${path}`, content, m.createdAt + 1, { message: m.id, chat: a.id, name: path, kind } as Partial<Held>)
+  const first = [built(a, 'index.html', '<p>1</p>'), built(a, 'game.js', 'let a', 'code')]
+  const now = (text: string) => ({ path: 'index.html', text })
+  // before there is a file, only what is written so far can be shown
+  const begun = findItems([a], a.id, [], now('<!doc'))
+  expect(begun.items).toMatchObject([{ id: `${a.id}/folder/index.html`, versions: [{ ref: `now/${a.id}/index.html`, live: true }] }])
+  const done = findItems([a], null, first)
+  expect(done.items.map(isPart)).toEqual([false, true])
+  expect(done.places.get(`now/${a.id}/index.html`)).toEqual({ item: done.items[0], version: 0 })
+  const again = findItems([a, b], b.id, first, now('<p>'))
+  expect(again.items[0]!.versions).toMatchObject([{ content: '<p>1</p>', live: false }, { content: '<p>', live: true }])
+  // what an answer writes in its words is not about the file, even with the same name
+  const c = at(answer('```html index.html\n<!doctype html>\n<title>Sea</title>\n<h1>2</h1>\n```'), 9)
+  expect(findItems([a, c], null, first).items).toHaveLength(3)
 })
