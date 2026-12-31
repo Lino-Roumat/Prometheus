@@ -47,10 +47,11 @@ pub struct Odd<'a> {
 }
 
 /// Small mistakes of a check look like mistakes of the game, and a repair of what is fine breaks it. So whoever wrote
-/// the checks looks at both once more.
+/// the checks looks at both once more, and measures it again in any case: asked only for the culprit, a model named one that
+/// was none.
 pub fn ask_again(odd: &[Odd]) -> String {
     let all: Vec<String> = odd.iter().map(|o| format!("Point {}:\n```js\n{}\n```\n{}", o.point + 1, o.code, o.happened)).collect();
-    format!("These checks were made, and it did not come out as it should:\n\n{}\n\nFind out for each whether the page is wrong or the check, by following the code step by step.\n- The page is wrong, so that somebody who plays it misses the point as well: write one line that begins with PAGE and the number of the point, and name the code, such as: PAGE 2: play() asks for card.id, but no card has an id.\n- The check is wrong: write the whole check again, repaired, in a ```js block.\nNothing else.", all.join("\n\n"))
+    format!("These checks were made, and it did not come out as it should:\n\n{}\n\nFollow the code step by step for each, and find out whether the page is wrong or the check. Then write every one of these checks once more, whole, in one ```js block:\n- The check was wrong: repair it.\n- The page is wrong: measure the same in another way, nearer to the rule itself, such as the variable instead of the words on the page. Write one line above the block that begins with PAGE and the number of the point, and name the code, such as: PAGE 2: play() asks for card.id, but no card has an id.\nNothing else.", all.join("\n\n"))
 }
 
 /// The lines of a list, as models write them.

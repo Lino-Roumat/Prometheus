@@ -240,8 +240,7 @@ impl Job {
             talk.push(Turn::new("user", words::ask_again(&asked)));
             let said = self.reply(bench, talk, "low", CHECKS).await?;
             let mut again = words::checks_in(&said);
-            // whoever repairs the check says that the page is fine, whatever else they write
-            for (n, why) in words::faults_in(&said).into_iter().filter(|(n, _)| !again.iter().any(|(p, _)| p == n)) {
+            for (n, why) in words::faults_in(&said) {
                 if let Some(p) = points.get_mut(n) {
                     p.why = Some(why);
                 }
@@ -257,7 +256,10 @@ impl Job {
                 };
                 let code = again.remove(at).1;
                 let Some(came) = tries::twice(pages, tell, made, &code).await else { return Ok(false) };
-                // a second check that breaks off as well tells no more than the first
+                // one that breaks off says less than what was measured and found in the code
+                if came.broke && points[*n].why.is_some() && points[*n].saw[*c].is == Is::Broken {
+                    continue;
+                }
                 points[*n].saw[*c] = came.saw;
                 points[*n].checks[*c] = code;
             }
