@@ -1,0 +1,77 @@
+// What must work is written down, tried on the real page, repaired, and shown as a list that is true. See core/src/plan.
+import { answer, ask, expect, test } from './run'
+import type { Page } from 'playwright/test'
+
+const list = (page: Page) => answer(page).getByRole('region', { name: 'What must work' })
+
+/** A game of cards in which a rule does nothing, although the page has no mistake a browser could name. */
+const cards = (play: string) => `<!doctype html><html><head><title>Card Clash</title><style>
+body { margin: 0; padding: 24px; background: #14182a; color: #eee; font: 16px sans-serif; text-align: center; }
+button { padding: 24px 12px; margin: 6px; background: #2b3358; color: #fff; border: 1px solid #6b7bd0; border-radius: 8px; }
+</style></head><body><h1>Card Clash</h1><p id="enemy"></p><p id="gold"></p><button id="strike">Strike</button><button id="shop">Sell a card</button>
+<script>
+/*checks
+check({ point: 1, what: 'The hand can be played', read: () => document.querySelectorAll('button').length, act: () => wait(50), want: 'stays' })
+check({ point: 2, what: 'A new fight begins fresh', start: async () => { await click('Strike') }, read: () => fight.enemy, act: async () => { begin() }, want: () => fight.enemy === 30 })
+check({ point: 3, what: 'Playing Strike takes health from the enemy', read: () => fight.enemy, act: async () => { await click('Strike') }, want: 'falls' })
+check({ point: 4, what: 'Gold is still there after closing the game', read: () => document.getElementById('gold').textContent, act: async () => { await click('Sell a card') }, reopen: async () => {} })
+*/
+/*again
+PAGE 3: Strike asks for a damage that no card has.
+*/
+let fight, gold = Number(localStorage.getItem('gold') ?? 0)
+const card = { name: 'Strike', hits: 6 }
+function begin() { fight = { enemy: 30 }; show() }
+function show() {
+  document.getElementById('enemy').textContent = 'Enemy HP ' + fight.enemy
+  document.getElementById('gold').textContent = 'Gold ' + gold
+}
+document.getElementById('strike').onclick = () => { ${play}; show() }
+document.getElementById('shop').onclick = () => { gold += 5; localStorage.setItem('gold', gold); show() }
+begin()
+</script></body></html>`
+const WRONG = 'fight.enemy -= card.damage || 0'
+const RIGHT = 'fight.enemy -= card.hits'
+const WISH = 'Make me a card battle game. It needs:\n- cards that hurt the enemy\n- gold that is kept when I close it\n\n'
+const change = (from: string, to: string) => `\`\`\`html cards.html\n<<<<<<< SEARCH\ndocument.getElementById('strike').onclick = () => { ${from}; show() }\n=======\ndocument.getElementById('strike').onclick = () => { ${to}; show() }\n>>>>>>> REPLACE\n\`\`\``
+const written = (play: string, told = '') => `${WISH}Write this: Here is your card game.\n\n\`\`\`html cards.html\n${cards(play)}\n\`\`\`${told && `\nwhen told\n${told}`}`
+
+test('a rule that does nothing is found in the page itself and repaired', async ({ page, open }) => {
+  test.slow()
+  await open('strata')
+  await ask(page, written(WRONG, `The damage had the wrong name.\n\n${change(WRONG, RIGHT)}`))
+  // the plan is there before the game
+  await expect(list(page)).toContainText('cards that hurt the enemy')
+  await expect(answer(page).locator('.under')).toBeVisible({ timeout: 90_000 })
+  await expect(list(page)).toContainText('All 4 points work')
+  const line = answer(page).locator('.step-line')
+  if ((await line.getAttribute('aria-expanded')) === 'false') await line.click()
+  const steps = answer(page).locator('.steps')
+  await expect(steps).toContainText('Tried 4 points, 1 does not work')
+  await expect(steps).toContainText('Tried 4 points, all of them work')
+  await steps.getByRole('button', { name: 'does not work' }).click()
+  await steps.getByRole('button', { name: 'cards that hurt the enemy' }).click()
+  await expect(steps).toContainText('Playing Strike takes health from the enemy. It stayed at “30”.')
+  await expect(steps).toContainText('Strike asks for a damage that no card has.')
+})
+
+test('what still does not work is on the list, and the person can change the list', async ({ page, open }) => {
+  test.slow()
+  await open('strata')
+  await ask(page, written(WRONG))
+  await expect(answer(page).locator('.under')).toBeVisible({ timeout: 90_000 })
+  await expect(list(page)).toContainText('3 of 4 points work')
+  await list(page).getByRole('button', { name: 'cards that hurt the enemy (doesn’t work)' }).click()
+  await expect(list(page)).toContainText('It stayed at “30”.')
+  if (process.env.SHOTS) for (const colorScheme of ['light', 'dark'] as const) { await page.emulateMedia({ colorScheme }); await page.screenshot({ path: `${process.env.SHOTS}/plan-${colorScheme}.png` }) }
+
+  await list(page).getByRole('button', { name: 'Change' }).click()
+  await expect(list(page).getByRole('textbox', { name: 'Point 1' })).toHaveValue('You can move or act right after the start')
+  await list(page).getByRole('button', { name: 'Remove “gold that is kept when I close it”' }).click()
+  await list(page).getByRole('button', { name: 'Add a point' }).click()
+  await page.keyboard.type('a boss at the end')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/plan-edit.png` })
+  await list(page).getByRole('button', { name: 'Save' }).click()
+  await expect(list(page).getByRole('listitem')).toHaveText([/You can move or act/, /After the end a new game can begin/, /cards that hurt the enemy/, /a boss at the end/])
+  await expect(list(page)).toContainText('2 of 4 points work')
+})

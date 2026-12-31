@@ -42,7 +42,14 @@
     if (want === 'changes') return !same(a, b)
     throw new Error(`want can't be ${JSON.stringify(want)}`)
   }
-  const said = (v) => (typeof v === 'string' ? v : JSON.stringify(v) ?? 'nothing').replace(/\s+/g, ' ').trim().slice(0, SAID)
+  /** The person reads it as well. */
+  const words = (v) => {
+    if (v === null || v === undefined || v === '') return 'nothing'
+    if (typeof v !== 'object') return String(v)
+    const all = Array.isArray(v) ? v.map(words) : Object.entries(v).map(([k, one]) => `${k}: ${words(one)}`)
+    return all.join(', ') || 'nothing'
+  }
+  const said = (v) => words(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SAID)
 
   __prometheus.prove = {
     check: (what) => what,
