@@ -5,7 +5,7 @@ use crate::calls::answer;
 use crate::chat::{first_title, review};
 use crate::models::Model;
 use crate::problem::{Problem, Result};
-use crate::store::{built_path, Goes, NewAnswer, NewChat, NewQuestion};
+use crate::store::{built_path, Goes, NewAnswer, NewChat, NewQuestion, State};
 use crate::App;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -121,6 +121,10 @@ impl App {
         let chat = self.store.chat(id)?;
         let mut messages = self.store.messages(id)?;
         let running = self.answers.catch_up(id, &mut messages);
+        // it ended between the two looks, so its last words and what it changed are missing here
+        if running.is_none() && messages.iter().any(|m| matches!(m.state, State::Running | State::Waiting)) {
+            messages = self.store.messages(id)?;
+        }
         let read_only = review::requested(&messages, chat.project_id.is_some());
         answer(json!({ "chat": chat, "messages": messages, "running": running, "versions": self.store.shown_versions(id)?, "readOnly": read_only }))
     }
