@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 
 /** Position a usage tooltip against its trigger without making the message row grow. */
-export function useUsageTip(shown: boolean) {
+export function useUsageTip(shown: boolean, aboveComposer = false) {
   const card = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const box = card.current
@@ -9,7 +9,8 @@ export function useUsageTip(shown: boolean) {
     const place = () => {
       const r = box.parentElement!.getBoundingClientRect()
       box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, r.left)) + 'px'
-      const top = r.top > box.offsetHeight + 8 ? r.top - box.offsetHeight : r.bottom
+      const edge = (aboveComposer && box.closest('.composer')?.getBoundingClientRect()) || r
+      const top = edge.top > box.offsetHeight + 8 ? edge.top - box.offsetHeight : edge.bottom
       box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, top)) + 'px'
     }
     place()
@@ -23,6 +24,6 @@ export function useUsageTip(shown: boolean) {
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
-  }, [shown])
+  }, [shown, aboveComposer])
   return card
 }

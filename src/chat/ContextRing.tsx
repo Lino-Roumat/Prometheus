@@ -17,7 +17,7 @@ function Ring({ usage }: { usage: Usage }) {
   const [shown, show] = useState(false)
   const id = useId()
   const wrap = useAway(shown, () => show(false))
-  const tip = useUsageTip(shown)
+  const tip = useUsageTip(shown, true)
   return (
     <div className="context-ring" ref={wrap}
       onPointerEnter={e => e.pointerType !== 'touch' && show(true)}

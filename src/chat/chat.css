@@ -77,6 +77,9 @@
 .context-ring .icon-button[data-full='true'] { color: var(--bad); }
 .context-tip { width: max-content; max-width: min(20rem, calc(100vw - 16px)); padding: .625rem .875rem; font-size: .8125rem; }
 .context-tip small { margin: .25rem 0 0; }
+@media (max-width: 400px) {
+  [data-on='phone'] .context-ring + .popover .box-button { gap: 2px; padding-inline: 2px; }
+}
 /* when there is little room, the name of the model gets shorter */
 .box-row > .popover:nth-last-child(2) { min-width: 0; }
 .box-button { height: 2.5rem; padding: 0 10px; border-radius: 6px; display: flex; align-items: center; gap: 8px; white-space: nowrap; min-width: 0; }
