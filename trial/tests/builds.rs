@@ -230,12 +230,14 @@ async fn another_chat_of_the_project_changes_the_same_file() {
     let second = ask(uses(&[("change_project_file", json!({ "name": "index.html", "old_text": "One", "new_text": "Two" }))])).await;
     // stands for the screen, which knows what there is
     let screen = async {
-        for n in 0.. {
+        let mut n = 0;
+        loop {
             let next = || t.events.lock().unwrap().iter().filter_map(|e| if let Event::Creations { ask, whole, .. } = e { Some((ask.clone(), whole.is_some())) } else { None }).nth(n);
             common::wait_for("a question to the screen", async || next().is_some()).await;
             let (ask, whole) = next().unwrap();
             let page = json!({ "id": creation, "name": "index.html", "named": true, "kind": "Page", "is": "web", "language": "html", "chatId": first, "at": 1, "shared": true, "content": whole.then_some(PAGE) });
             t.call("creations_found", json!({ "ask": ask, "all": [page] })).await;
+            n += 1;
         }
     };
     let m = tokio::select! { m = t.done(&second) => m, () = screen => unreachable!() };
