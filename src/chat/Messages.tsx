@@ -1,56 +1,30 @@
-import { send } from './send'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { call } from '../host'
-import { chosenEffort, chosenModel, webOn } from '../chosen'
-import { answered, attempt, get, goTo, notify, useApp } from '../store'
-import { canGoOn, explain, inSettings, text } from '../text'
-import { AskCard } from '../agent/AskCard'
-import { Changed } from '../agent/Changed'
-import { ToDo } from '../agent/ToDo'
-import { Asking, isAsking, Quizzes } from '../cards/Cards'
-import { ASK } from '../cards/shapes'
-import { Built, Files } from '../files/Files'
-import { claimsSend, confirmed } from '../github/report'
-import { Work } from '../github/Work'
-import { Sent } from '../github/Sent'
-import { Did } from '../inside/Did'
-import { Played } from '../play/Apps'
-import { MemoryNote } from '../memory/Step'
-import { SaveCards } from '../skills/SaveCard'
+import { useApp } from '../store'
+import { text } from '../text'
+import { isAsking } from '../cards/Cards'
 import { useAskedSkill } from '../skills/Used'
-import { AnswerBody } from '../panel/Card'
 import { readParts } from '../panel/pointed'
 import { onPhone } from '../phone/on'
-import { Asked, Back, Closed, Decided, Told, Wondering } from '../threads/Between'
-import { Started } from '../threads/Started'
-import { branch, giverOf } from '../threads/state'
-import { canTake } from '../steps/max'
-import { told } from '../steps/say'
-import { Steps, ThinkingTime, ThoughtClock } from '../steps/Steps'
+import { Back, Closed, Decided, Told, Wondering } from '../threads/Between'
+import { giverOf } from '../threads/state'
+import { StepRows, Steps, ThinkingTime, ThoughtClock } from '../steps/Steps'
 import { useActivity } from '../steps/useActivity'
-import type { Message, OpenChat, Progress } from '../types'
+import type { Message, Progress } from '../types'
 import { Icon } from '../ui/Icon'
 import { Nano } from '../ui/Nano'
-import { Button, CopyButton, Dialog, IconButton } from '../ui/parts'
-import { Sources, WebNote } from '../web/SourceList'
-import { withSources } from '../web/sources'
-import { useSources } from '../web/state'
+import { Button, CopyButton, IconButton } from '../ui/parts'
 import { usePopup } from '../ui/Popup'
-import { UsageCard } from './UsageCard'
 import { SentChip } from './FileChip'
 import { useGoing } from './Going'
 import { useStatus } from './status'
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { again, AnswerFooter, useAnswerActions } from './AnswerActions'
+import { AnswerContent } from './AnswerContent'
+import type { EarlierPart } from './continuations'
+import { historyOf, previousHistory } from '../steps/history'
+import { told } from '../steps/say'
 
 const t = text.chat
 const { between } = text.threads
-
-async function again(messageId: string, words?: string, without?: string) {
-  const model = chosenModel(get())
-  if (!model) return
-  const open = await attempt(call<OpenChat>('again', { messageId, text: words ?? null, without: without ?? null, model: model.key, effort: chosenEffort(get()), web: webOn(get()) }))
-  if (open) answered(open)
-  return open
-}
 
 /** The words of a question. Long ones are cut, with a button for the rest. */
 function Bubble({ words }: { words: string }) {
@@ -143,62 +117,47 @@ export function Question({ m, busy }: { m: Message; busy: boolean }) {
   )
 }
 
-const RESUME = { label: text.github.start.resume, request: text.github.start.request }
-const GO_ON = { label: text.going.goOn, request: text.going.goOn }
-
-function Resume({ m, words = RESUME }: { m: Message; words?: typeof RESUME }) {
-  const model = useApp(chosenModel)
-  const [pending, setPending] = useState(false)
-  const [confirm, setConfirm] = useState(false)
-  const resume = async () => {
-    setConfirm(false)
-    if (!model || pending) return
-    setPending(true)
-    try { await send({ chatId: m.chatId, text: words.request, model }) }
-    catch (e) { notify(e) } finally { setPending(false) }
-  }
-  const disabled = !model || pending || (m.place === 'local' && model.place === 'cloud')
-  return <>
-    <Button disabled={disabled} onClick={() => m.earlier ? setConfirm(true) : void resume()}>{words.label}</Button>
-    {confirm && <Dialog title={text.going.resumeTitle} onClose={() => setConfirm(false)}>
-      <h2>{text.going.resumeTitle}</h2>
-      <p>{text.going.resumeAbout}</p>
-      <div className="actions">
-        <Button autoFocus onClick={() => setConfirm(false)}>{text.cancel}</Button>
-        <Button kind="danger" disabled={disabled} onClick={() => void resume()}>{words.label}</Button>
-      </div>
-    </Dialog>}
-  </>
+function EarlierSteps({ part, history, busy }: { part: EarlierPart; history: ReturnType<typeof historyOf>; busy: boolean }) {
+  const actions = useAnswerActions(part.m, busy)
+  return <div onContextMenu={actions.contextMenu}>
+    {actions.items(false)}
+    {actions.going.dialog}
+    <StepRows m={part.m} live={false} edit={null} without={actions.without} parts={history.parts}
+      question={part.question} details={<AnswerFooter {...actions} />} />
+  </div>
 }
 
-export function Answer({ m, running, last, busy }: { m: Message; running: Progress | null; last: boolean; busy: boolean }) {
-  const menu = usePopup()
-  const going = useGoing(m)
-  const redo = () => going.replace(() => again(m.id))
-  const alias = useApp(s => m.model && s.settings.aliases?.[m.model])
-  const place = { m, last, busy }
-  const status = useStatus(m, running, isAsking(place))
+function EarlierContent({ m, busy }: { m: Message; busy: boolean }) {
+  const actions = useAnswerActions(m, busy)
+  return <div className="earlier-record" data-message={m.id} onContextMenu={actions.contextMenu}>
+    {actions.items(false)}
+    <AnswerContent actions={actions} live={false} last={false} moves={false} introInHistory={told(m).intro !== undefined} />
+  </div>
+}
+
+interface In {
+  m: Message
+  running: Progress | null
+  last: boolean
+  busy: boolean
+  earlier: EarlierPart[]
+  before: (m: Message) => ReactNode
+  after: (m: Message, next?: Message) => ReactNode
+}
+
+export function Answer({ m, running, last, busy, earlier, before, after }: In) {
+  const actions = useAnswerActions(m, busy)
   const live = !!running
+  const status = useStatus(m, running, isAsking({ m, last, busy }), earlier)
   const asked = useAskedSkill(m)
-  const steps = !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
+  const steps = earlier.length > 0 || !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
   const activityId = useId()
-  const { from, since, history, open, show, toggle, all, edit, toggleHistory } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking)
-  const answer = told(m).answer
-  const send = m.steps.findLast((s) => s.tool === 'open_pull_request')
-  const unconfirmed = send ? !confirmed(send) && !['asking', 'waiting', 'running'].includes(send.state) : !live && claimsSend(answer)
-  const sources = useSources(m)
-  const problem = m.problem && explain(m.problem)
+  const { from, since, history, open, show, toggle, all, edit, toggleHistory } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking, earlier.length > 0)
+  const previous = show ? earlier.map(part => ({ part, history: previousHistory(part.m, part.skill) })) : []
   return (
-    <article className="answer" aria-label={alias || m.modelName || undefined}
-      onContextMenu={e => {
-        if (!(e.target as Element).closest('dialog')) menu.open(e)
-      }}>
-      {menu.render(<>
-        <button className="item" onClick={() => void navigator.clipboard.writeText(window.getSelection()?.toString() || withSources(answer, sources))} disabled={!answer && menu.shown && !window.getSelection()?.toString()}>{text.copy}</button>
-        {steps && <button className="item" onClick={toggle}>{open ? t.hideSteps : t.showSteps}</button>}
-        {!live && <button className="item" disabled={busy} onClick={redo}>{t.again}</button>}
-        {!live && <button className="item" onClick={() => void branch(m.id)}>{text.threads.branchHere}</button>}
-      </>)}
+    <article className="answer" aria-label={actions.alias || m.modelName || undefined} data-message={m.id}
+      data-contains={earlier.length ? earlier.flatMap(p => [p.m.id, p.marker.id]).join(' ') : undefined} onContextMenu={actions.contextMenu}>
+      {actions.items(live, steps ? { open, toggle } : undefined)}
       <ThoughtClock since={since}>
         <div className="status" role="status">
           <Nano mood={from !== null ? 'think' : status.mood} size={52} place={m.place ?? 'local'} />
@@ -208,60 +167,21 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
               </button>
             : <span data-live={live}>{status.words}</span>}
         </div>
-        {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} all={all} toggle={toggleHistory} edit={last ? edit : null} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
+        {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} all={all} toggle={toggleHistory} edit={last ? edit : null} without={live ? null : actions.without}
+          previousCount={previous.reduce((total, p) => total + p.history.count, 0)}
+          previous={previous.map(({ part, history }) => <EarlierSteps key={part.m.id} part={part} history={history} busy={busy} />)} />}
       </ThoughtClock>
-      <ToDo m={m} live={live} moves={!['ask', 'wait'].includes(status.mood)} />
-      {live && canTake(m) && <p className="note">{text.max.hint}</p>}
-      {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}
-      {m.memory && <MemoryNote m={m} step={m.memory} />}
-      {m.leftOut > 0 && <p className="note">{t.leftOut(m.leftOut)}</p>}
-      {m.filesLeft && <p className="note">{text.projects.left(m.filesLeft)}</p>}
-      {m.factsLeft > 0 && <p className="note">{text.memory.left(m.factsLeft)}</p>}
-      <WebNote m={m} />
-      {!live && <Work m={m} />}
-      {answer.trim() && (unconfirmed
-        ? <details className="repo-response"><summary>{text.github.work.model}</summary><AnswerBody m={m} /></details>
-        : <AnswerBody m={m} />)}
-      <Built m={m} />
-      {!live && <Files m={m} />}
-      <Asking {...place} />
-      <Quizzes {...place} />
-      <SaveCards m={m} />
-      {!live && answer.trim() && sources.length > 0 && <Sources list={sources} />}
-      {problem && (
-        <div className="problem" role="alert">
-          <p>{problem.text}</p>
-          {problem.detail && <small>{problem.detail}</small>}
-          <div className="actions">
-            {inSettings(m.problem!) && <Button onClick={() => goTo('settings')}>{text.models.openSettings}</Button>}
-            {canGoOn(m.problem!) && last && !busy && !live && <Resume m={m} words={GO_ON} />}
-            {m.state === 'failed' && last && <Button disabled={busy} onClick={redo}>{t.again}</Button>}
-          </div>
-        </div>
-      )}
-      {!live && last && m.earlier && (
-        <div className="earlier">
-          <p className="note">{text.going.earlier}</p>
-          <Button disabled={busy} onClick={going.bringBack}>{text.going.bringBack}</Button>
-        </div>
-      )}
-      {last && !busy && !live && ['interrupted', 'failed', 'stopped'].includes(m.state) && <Resume m={m} />}
-      {going.dialog}
-      <Asked m={m} last={last} />
-      <Started m={m} />
-      {!live && <Played m={m} />}
-      {!live && <Did m={m} />}
-      {!live && <Sent m={m} />}
-      {!live && m.changes && <Changed m={m} changes={m.changes} busy={busy} />}
-      {!live && (
-        <div className="under">
-          {answer.trim() && <CopyButton value={withSources(answer, sources)} label={t.copyAnswer} />}
-          <IconButton icon="redo" label={t.again} disabled={busy} onClick={redo} />
-          <IconButton icon="branch" label={text.threads.branchHere} onClick={() => void branch(m.id)} />
-          <UsageCard m={m} />
-          <small className="muted">{alias || m.modelName}</small>
-        </div>
-      )}
+      {earlier.map(({ m: prior, marker }, i) => <Fragment key={prior.id}>
+        {before(prior)}
+        <EarlierContent m={prior} busy={busy} />
+        {after(prior, marker)}
+        {before(marker)}
+        {marker.told.length > 0 && <Question m={marker} busy={busy} />}
+        {after(marker, earlier[i + 1]?.m ?? m)}
+      </Fragment>)}
+      {before(m)}
+      <AnswerContent key={m.id} actions={actions} live={live} last={last} moves={!['ask', 'wait'].includes(status.mood)} />
+      {!live && <AnswerFooter {...actions} />}
     </article>
   )
 }

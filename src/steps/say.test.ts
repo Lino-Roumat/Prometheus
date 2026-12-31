@@ -58,3 +58,13 @@ test('only timed thoughts have a duration', () => {
   expect(steps.thinking(60000)).toBe('Thinking for 1 min')
   expect(steps.thought(61000)).toBe('Thought for 1 min')
 })
+
+test('only the whole plain preface to the final question may move when the next answer arrives', () => {
+  const lead = (body: string) => told({ body, steps: [{ round: 1, bodyAt: body.length, tool: 'ask_person' }] } as Message)
+  expect(lead('First, two questions.').intro).toBe(0)
+  for (const content of ['```js widget.js\n1\n```', '[Source](https://one.test)', '<html>🧭</html>', 'Paragraph 1.\n\nParagraph 2.', 'word '.repeat(81)]) {
+    const t = lead(content)
+    expect(t.intro).toBeUndefined()
+    expect(t.answer).toBe(content.trimEnd())
+  }
+})

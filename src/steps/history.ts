@@ -19,8 +19,9 @@ interface Part {
 }
 
 /** Everything in the order it happened. Steps of the same kind that follow each other are one, as long as there were no words between them. */
-export function historyOf(m: Message, lastAnswer: boolean, busy: boolean, asked: boolean, from: number | null) {
-  const said = told(m).before
+export function historyOf(m: Message, lastAnswer: boolean, busy: boolean, asked: boolean, from: number | null, continued = false) {
+  const body = told(m)
+  const said = body.before
   const thoughts = thoughtsIn(m)
   // Remove only the active thought, before Max can tuck it inside a completed pass.
   if (from !== null) {
@@ -37,7 +38,7 @@ export function historyOf(m: Message, lastAnswer: boolean, busy: boolean, asked:
     previous.wrote = thought
   }
   asItIsNow(m.steps).forEach((s, at) => {
-    const words = { thought: alone(at), said: said.get(at) }
+    const words = { thought: alone(at), said: continued && at === body.intro ? body.answer : said.get(at) }
     const quiet = !words.thought && !words.said
     // one that asks has a card of its own, and so has the list of steps
     const apart = s.state === 'waiting' || s.state === 'asking' || onlyTicks(s) || (s.tool === ASK && stillOpen(m, s, lastAnswer, busy))
@@ -53,4 +54,15 @@ export function historyOf(m: Message, lastAnswer: boolean, busy: boolean, asked:
   const count = parts.reduce((n, p) => n + p.steps.length + (p.thought?.length ?? 0) + Number(!!p.said), Number(asked) + Number(!!m.without.length))
   const running = m.steps.filter(s => !ended(s) && (kindOf(s).doing || (from !== null && isPass(s))))
   return { parts, count, running }
+}
+
+// During a streamed continuation only its newest record changes. Avoid rescanning
+// every completed step for each token; a refreshed record gets a new identity.
+const previous = new WeakMap<Message, { skill: boolean; work: ReturnType<typeof historyOf> }>()
+export function previousHistory(m: Message, skill: boolean) {
+  const cached = previous.get(m)
+  if (cached?.skill === skill) return cached.work
+  const work = historyOf(m, false, false, skill, null, true)
+  previous.set(m, { skill, work })
+  return work
 }

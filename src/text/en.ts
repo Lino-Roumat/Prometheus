@@ -201,6 +201,7 @@ export const en = {
       change: (name: string | null) => (name ? `Changing “${name}”` : 'Making changes'),
     },
     worked: (ms: number) => `Worked for ${seconds(ms)}`,
+    finished: 'Finished',
     thoughts: 'Its thoughts',
     showSteps: 'Show steps',
     hideSteps: 'Hide steps',

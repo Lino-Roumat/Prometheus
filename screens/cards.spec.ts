@@ -21,7 +21,7 @@ const quiz = (page: Page) => page.getByRole('region', { name: 'Quiz' })
 /** A card takes no clicks in its first moment, and Playwright waits for that. */
 const choose = (where: Locator, name: string | RegExp) => where.getByRole('button', { name }).click()
 
-test('it asks one question at a time, and goes on with the answers in a new answer', async ({ page, open }) => {
+test('it asks one question at a time, and goes on in the same visible answer', async ({ page, open }) => {
   await open('strata')
   await ask(page, TRIP)
   await expect(card(page).getByRole('heading')).toHaveText('Who is coming along?')
@@ -56,24 +56,34 @@ test('it asks one question at a time, and goes on with the answers in a new answ
   await expect(card(page).getByRole('heading')).toHaveText('How full should the days be?')
   await choose(card(page), 'You decide')
 
-  // The answers are tucked into the steps of the question that asked them.
-  const [first, next] = [page.getByRole('article').first(), page.getByRole('article').nth(1)]
-  await expect(next).toContainText('I found: The person answered')
-  await expect(next.getByRole('button', { name: 'Copy answer' })).toBeAttached()
+  // The core continues in a new record; the person sees one answer and one status.
+  const turn = page.getByRole('article')
+  await expect(turn).toHaveCount(1)
+  await expect(turn).toContainText('I found: The person answered')
+  await expect(turn.getByRole('button', { name: 'Copy answer' })).toBeAttached()
+  await expect(turn.locator('.status')).toHaveCount(1)
   await expect(card(page)).toHaveCount(0)
-  await expect(said(next)).toHaveCount(0)
-  await expect(first).toContainText('Let me look.')
   await expect(said(page)).toHaveCount(0)
-  await first.getByRole('button', { name: /^Worked for/ }).click()
-  const questions = first.getByRole('button', { name: 'Asked you 3 questions' })
+  await expect(turn.getByText('Let me look.', { exact: true })).not.toBeVisible()
+  await turn.getByRole('button', { name: /^Worked for/ }).click()
+  const questions = turn.getByRole('button', { name: 'Asked you 3 questions' })
+  await expect(turn.locator('.steps')).toContainText('Let me look.')
   await expect(questions).toHaveAttribute('aria-expanded', 'false')
   await questions.press('Enter')
-  await expect(said(first)).toHaveCSS('border-top-width', '0px')
+  await expect(said(turn)).toHaveCSS('border-top-width', '0px')
   await expect(page.locator('.question')).toHaveCount(1)
   await expect(said(page).locator('dt')).toHaveText(['Who is coming along?', 'What should the trip be about?', 'How full should the days be?'])
   await expect(said(page).locator('dd')).toHaveText(['Two of us', 'Nature and walking, old boats', 'Left to Prometheus'])
+  if (process.env.SHOTS) await turn.screenshot({ path: `${process.env.SHOTS}/question-continuation-finished.png` })
   await questions.click()
   await expect(said(page)).toHaveCount(0)
+  await page.reload()
+  await side.locator('.chat-row').first().getByRole('button').first().click()
+  await expect(turn).toHaveCount(1)
+  await expect(turn).toContainText('I found: The person answered')
+  await ask(page, 'Write this: A separate reply.')
+  await expect(turn).toHaveCount(2)
+  await expect(turn.last()).toContainText('A separate reply.')
 })
 
 test('what is typed in the message box is the answer too, and Stop ends the questions', async ({ page, open }) => {
@@ -148,7 +158,9 @@ onPhones('questions and quizzes on the phone, in step with the PC', async ({ pag
   await see(card(phone)).toContainText('3 of 3')
   await card(phone).getByRole('button', { name: /^Calm/ }).tap()
   for (const screen of [phone, pc]) {
-    const first = screen.getByRole('article').first()
+    const first = screen.getByRole('article')
+    await see(first).toHaveCount(1)
+    await see(first).toContainText('I found: The person answered')
     await first.getByRole('button', { name: /^Worked for/ }).click()
     await see(said(screen)).toHaveCount(0)
     await first.getByRole('button', { name: 'Asked you 3 questions' }).click()

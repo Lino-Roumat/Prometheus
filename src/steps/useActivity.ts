@@ -6,11 +6,13 @@ import { historyOf } from './history'
 
 /** A live thought uses the same history disclosure as the previous tool. The first
  * thought has no history to disclose; opening its text is a separate choice. */
-export function useActivity(m: Message, live: boolean, last: boolean, busy: boolean, asked: boolean, thinkingStatus: boolean) {
+export function useActivity(m: Message, live: boolean, last: boolean, busy: boolean, asked: boolean, thinkingStatus: boolean, continued = false) {
   const expand = useApp(s => s.settings.expandWork ?? true)
   const [choice, setChoice] = useState<boolean>()
   const [all, setAll] = useState(false)
-  const [editing, setEditing] = useState(false)
+  const [editingId, setEditingId] = useState<string>()
+  const editing = editingId === m.id
+  const setEditing = (next: boolean) => setEditingId(next ? m.id : undefined)
   const [direct, setDirect] = useState<number | null>(null)
   // Untimed (older) answers still have step boundaries: never show the entire
   // accumulated reasoning as though it belonged to the latest thought.
@@ -21,7 +23,7 @@ export function useActivity(m: Message, live: boolean, last: boolean, busy: bool
   const workOpen = choice ?? ((last && editing) || (live && (expand || all)))
   const needed = from !== null || workOpen
   const history = useMemo(() => needed ? historyOf(m, last, busy, asked, from) : null, [needed, m, last, busy, asked, from])
-  const first = from !== null && history?.count === 0
+  const first = from !== null && !continued && history?.count === 0
   const open = first ? direct === from : from !== null ? all && choice !== false : workOpen
   const toggle = () => {
     if (open) setEditing(false)

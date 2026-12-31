@@ -31,7 +31,7 @@ function Row({ icon, now = false, words, more, side }: { icon: IconName; now?: b
   )
 }
 
-function Group({ steps, wrote, side }: { steps: Step[]; wrote?: Thought[]; side?: ReactNode }) {
+function Group({ steps, wrote, side, details }: { steps: Step[]; wrote?: Thought[]; side?: ReactNode; details?: ReactNode }) {
   const s = steps.at(-1)!
   const kind = kindOf(s)
   // what did not work says so in front already
@@ -40,7 +40,7 @@ function Group({ steps, wrote, side }: { steps: Step[]; wrote?: Thought[]; side?
   const words = s.state === 'running' ? doing : s.state === 'stopped' ? `${doing}, ${t.stopped}` : steps.length > 1 ? kind.together!(steps) : kind.line(s)
   const inside = steps.length > 1 ? steps.map((one) => <Group key={one.id} steps={[one]} />) : kind.more?.(s)
   const card = s.tool === ASK ? askedIn(s) : null
-  const more = card?.answers.length ? <Answered {...card} /> : wrote ? <>{inside}<Past list={wrote} /></> : inside
+  const more = card?.answers.length ? <><Answered {...card} />{details}</> : wrote ? <>{inside}<Past list={wrote} /></> : inside
   const reused = steps.filter((one) => value(one, 'reused') === true).length
   return <Row icon={icon} now={!ended(s)} words={reused ? <>{words} · {t.reused(reused)}</> : words} more={more} side={side} />
 }
@@ -98,37 +98,52 @@ interface Work {
   without: Without
 }
 
-/** While working, keep just the current activity and one disclosure for the history. */
-export function Steps({ id, open, m, live, from, history: { parts, count, running }, all, toggle, edit, without }: Work) {
-  const history = useId()
-  const compact = live && from === null
+type Rows = Pick<Work, 'm' | 'live' | 'edit' | 'without'> & {
+  parts: Work['history']['parts']
+  question?: string
+  details?: ReactNode
+}
+
+/** Render a segment with the offsets, skills, plans and actions of its own saved answer. */
+export function StepRows({ m, live, edit, without, parts, question, details }: Rows) {
   const planId = planOf(m)?.id
   const side = (s: Step) => {
     const skill = startsSkill(m, s)
     return skill && <WithoutIt name={skill} without={without} />
   }
+  return <>
+    <Chosen m={m} without={without} />
+    {parts.map((p) => {
+      const s = p.steps[0]
+      const points = s?.tool === PLAN && s.state === 'done' ? pointsOf(s) : []
+      return <div key={p.at}>
+        {p.thought && <Past list={p.thought} />}
+        {p.said && <p className="said">{p.said}</p>}
+        {p.steps.some((s) => value(s, 'copied')) && <Row icon="history" words={text.agent.steps.copied} more={null} />}
+        {s && (points.length ? <Plan step={s} points={points} live={live} edit={s.id === planId ? edit : null} />
+          : <Group steps={p.steps} wrote={p.wrote} side={side(s)} details={s.id === question ? details : undefined} />)}
+      </div>
+    })}
+  </>
+}
+
+/** While working, keep just the current activity and one disclosure for the history. */
+export function Steps({ id, open, m, live, from, history: { parts, count, running }, all, toggle, edit, without, previous, previousCount = 0 }: Work & { previous?: ReactNode; previousCount?: number }) {
+  const history = useId()
+  const compact = live && from === null
+  const total = count + previousCount
   return (
     <div className="steps" id={id}>
-      {compact && count > 0 && <button type="button" className="step" aria-expanded={all} aria-controls={history} onClick={toggle}>
-        <Icon name="history" /><span>{t.done(count)}</span><Icon name={all ? 'down' : 'right'} size={16} />
+      {compact && total > 0 && <button type="button" className="step" aria-expanded={all} aria-controls={history} onClick={toggle}>
+        <Icon name="history" /><span>{t.done(total)}</span><Icon name={all ? 'down' : 'right'} size={16} />
       </button>}
       <div id={history} hidden={from !== null ? !open : compact && !all}>
-        <Chosen m={m} without={without} />
-        {parts.map((p) => {
-          const s = p.steps[0]
-          const points = s?.tool === PLAN && s.state === 'done' ? pointsOf(s) : []
-          return <div key={p.at}>
-            {p.thought && <Past list={p.thought} />}
-            {p.said && <p className="said">{p.said}</p>}
-            {p.steps.some((s) => value(s, 'copied')) && <Row icon="history" words={text.agent.steps.copied} more={null} />}
-            {s && (points.length ? <Plan step={s} points={points} live={live} edit={s.id === planId ? edit : null} />
-              : <Group steps={p.steps} wrote={p.wrote} side={side(s)} />)}
-          </div>
-        })}
+        {previous}
+        <StepRows m={m} live={live} edit={edit} without={without} parts={parts} />
       </div>
       {live && running.map(s => <Group key={s.id} steps={[s]} />)}
-      {from !== null && open && (count === 0 ? <Thoughts words={m.thinking.slice(from)} now />
-        : <Row key={from} icon="bulb" now words={<ThinkingTime />} more={<Thoughts words={m.thinking.slice(from)} now />} />)}
+      {from !== null && open && (total === 0 ? <Thoughts words={m.thinking.slice(from)} now />
+        : <Row key={m.id + from} icon="bulb" now words={<ThinkingTime />} more={<Thoughts words={m.thinking.slice(from)} now />} />)}
     </div>
   )
 }

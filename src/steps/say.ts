@@ -10,6 +10,8 @@ const SHORT = 300
 export interface Told {
   /** What was said before the step at this place. */
   before: Map<number, string>
+  /** A short, plain introduction to the final question card. It can move to that step once answered. */
+  intro?: number
   /** The answer without it. */
   answer: string
   /** Where the words begin in it that were written after Prometheus tried what was made until then. */
@@ -72,17 +74,23 @@ function split(body: string, steps: Step[]): Told {
   const before = new Map<number, string>()
   const kept: string[] = []
   const tried: number[] = []
+  let intro: number | undefined
   let from = 0
   steps.forEach((s, n) => {
     if (!begins(steps, n) || afterTheEnd(body, steps, n)) return
     const words = body.slice(from, s.bodyAt).trim()
     from = Math.max(from, s.bodyAt)
     if (words && words.length <= SHORT && !words.includes('```') && !leadsToEnd(body, steps, n)) before.set(n, words)
-    else if (words) kept.push(words)
+    else if (words) {
+      // Only move the entire remaining answer when it is a plain lead-in. Leave
+      // rich content (including links, code, sources and Crafts) in AnswerBody.
+      if (!kept.length && words.length <= SHORT && !/[\n`<>\[\]{}*_~#$|]/.test(words) && !/https?:/.test(words) && leadsToEnd(body, steps, n)) intro = n
+      kept.push(words)
+    }
     if (itself(s)) tried.push(kept.join('\n\n').length)
   })
   const rest = body.slice(from)
   if (!steps.length) return { before, answer: body, tried }
   if (rest.trim()) kept.push(rest.trimStart())
-  return { before, answer: kept.join('\n\n'), tried }
+  return { before, answer: kept.join('\n\n'), tried, intro }
 }
