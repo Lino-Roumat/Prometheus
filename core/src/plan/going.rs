@@ -82,9 +82,10 @@ impl Going {
         if was_over {
             return if worse { Turnout::Over(self.best.clone()) } else { Turnout::Done };
         }
-        if !broken && !worse {
+        if !broken {
+            // where nothing can be tried any more, there is nothing to repair either
             self.over = true;
-            return Turnout::Done;
+            return if worse { Turnout::Over(self.best.clone()) } else { Turnout::Done };
         }
         if self.stale >= STALE || self.rounds > MOST {
             self.over = true;
@@ -117,7 +118,7 @@ mod tests {
         assert_eq!(goes(&[&[w, b], &[w, b], &[w, b]]), "RRO");
         assert_eq!(goes(&[&[w, b], &[b, b], &[b, b]]), "RRB");
         // nothing is known to be broken, but less is known to work
-        assert_eq!(goes(&[&[w, w, b], &[w, u, u], &[w, w, w]]), "RRD");
+        assert_eq!(goes(&[&[w, w, b], &[w, u, u]]), "RB");
         let slow: Vec<Vec<Is>> = (0..8).map(|n| (0..9).map(|i| if i < n { w } else { b }).collect()).collect();
         assert_eq!(goes(&slow.iter().take(7).map(Vec::as_slice).collect::<Vec<_>>()), "RRRRRRO");
     }

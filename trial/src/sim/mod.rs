@@ -9,6 +9,7 @@ mod max;
 mod ollama;
 mod online;
 mod openai;
+mod plan;
 mod runner;
 mod script;
 mod shop;

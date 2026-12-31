@@ -14,7 +14,7 @@
 //! Asked what to remember, it answers with what follows "Learn this:", with a new line for each "|".
 //! In the system message, "Reply with only: " supplies the answer. The last such line wins.
 
-use super::{eyes, max, Shared, State};
+use super::{eyes, max, plan, Shared, State};
 use axum::body::Body;
 use axum::http::{header::AUTHORIZATION, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -168,6 +168,9 @@ fn uses(b: &Value, q: &str) -> Option<Vec<Line>> {
 }
 
 fn answer(b: &Value, thinks: bool, state: &Shared) -> (Vec<Line>, u64) {
+    if let Some(said) = plan::said(b) {
+        return (vec![Line::Text(said), Line::End("stop")], 1);
+    }
     let q = last_question(b);
     if let Some(said) = max::said(b, &q, state) {
         return (vec![Line::Think("I look closely.".into()), Line::Text(said), Line::End("stop")], if q.contains("slowly") { 400 } else { 1 });

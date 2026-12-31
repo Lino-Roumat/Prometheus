@@ -2,6 +2,7 @@
 //! of `checks.md` were tried with Qwen4 35B on the games in `trial/builds`.
 
 use super::points::{Is, Point};
+use crate::chat::rounds::LOOKED;
 use crate::wire::Turn;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -102,14 +103,14 @@ pub fn repair(name: &str, points: &[Point], lost: &[usize], how: &str) -> String
         [] => String::new(),
         all => format!("\n\nBefore your last change, this still worked: {}.", all.iter().map(|n| format!("point {}", n + 1)).collect::<Vec<_>>().join(", ")),
     };
-    format!("Prometheus tried each point of the plan in {name}. These don't work:\n\n{}{lost}\n\nFind out why, and repair all of it now without changing what works. {how}", broken(points))
+    format!("{LOOKED} Prometheus tried each point of the plan in {name}. These don't work:\n\n{}{lost}\n\nFind out why, and repair all of it now without changing what works. {how}", broken(points))
 }
 
 /// It does not get better any more. `back` when an earlier version was put back.
 pub fn over(points: &[Point], back: bool) -> String {
     let back = if back { "Your last changes made it worse, so the best version from before them is there again. " } else { "" };
     let left: Vec<String> = points.iter().filter(|p| p.is == Some(Is::Broken)).map(|p| format!("- {}", p.text)).collect();
-    format!("{back}These points of the plan don't work yet:\n{}\n\nDon't change anything more now, and don't write code. Say in one or two short sentences what is there and what doesn't work yet.", left.join("\n"))
+    format!("{LOOKED} {back}These points of the plan don't work yet:\n{}\n\nDon't change anything more now, and don't write code. Say in one or two short sentences what is there and what doesn't work yet.", left.join("\n"))
 }
 
 #[cfg(test)]
