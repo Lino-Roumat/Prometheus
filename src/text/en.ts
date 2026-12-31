@@ -225,6 +225,8 @@ export const en = {
     amount: (n: number, guessed: boolean) => `${guessed ? '≈' : ''}${n.toLocaleString('en')}`,
     of: (part: string, whole: number) => `${part} / ${whole.toLocaleString('en')}`,
     context: 'Context used',
+    contextSummary: (used: string, limit: number, percent: number) => `Context used: ${used} of ${limit.toLocaleString('en')} (${percent}%)`,
+    nearlyFull: 'Nearly full. Answers may get worse. A new chat helps.',
     room: 'There is room for a longer conversation.',
     full: 'The memory is nearly full. Older rounds are shortened from here on.',
     used: 'Tokens used',
