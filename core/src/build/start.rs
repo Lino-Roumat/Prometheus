@@ -8,7 +8,7 @@ use crate::eyes;
 use crate::models::{Model, Place};
 use crate::problem::Result;
 use crate::skills;
-use crate::store::{Chat, Message, Store};
+use crate::store::{Chat, Message};
 use crate::tools::{At, Outcome, Tool, ToolSpec, Tools};
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -21,12 +21,6 @@ const ABOUT: &str = "Begins a new app, game or website for the person: makes a f
 /// Something was made in the words of an answer. That chat goes on in this way.
 pub(crate) fn in_words(history: &[Message]) -> bool {
     history.iter().any(|m| m.role == "assistant" && eyes::has_page(&m.body))
-}
-
-/// The model writes files in this chat, or will when a new game or app is asked for.
-pub(crate) fn in_files(store: &Store, chat: Option<&str>, model: &Model) -> Result<bool> {
-    let Some(chat) = chat else { return Ok(can(model)) };
-    Ok(model.tools && store.works_in(chat)?.is_some() || can(model) && !in_words(&store.messages(chat)?))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,7 +38,7 @@ pub struct Build {
 }
 
 fn new_game(q: &Message) -> bool {
-    skills::wants_a_game(&q.body) || q.skill.as_ref().is_some_and(|s| s.name == skills::GAME)
+    skills::wants_a_game(&q.body)
 }
 
 /// None for a question that asks for no work on a build, also where one is. `there` when the chat has a folder with it.

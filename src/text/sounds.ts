@@ -13,12 +13,6 @@ export const sounds = {
   ready: 'Ready sounds',
   music: 'Music',
   silent: 'Silent',
-  /** What happens in a game of the kit. Pieces of the game's own keep the name it gives them. */
-  kit: {
-    start: 'Game starts', jump: 'Hero jumps', coin: 'Coin', heart: 'Heart', key: 'Key', enemy: 'Enemy beaten', hurt: 'Hero is hurt', spring: 'Spring',
-    door: 'Next level', closed: 'Closed door', step: 'Step', box: 'Box is pushed', goal: 'Box in place', win: 'You win', lose: 'Game over',
-  } as Record<string, string>,
-  /** The same for any other game, with the name of the number that changes there. */
   up: (what: string) => `${what} goes up`,
   down: (what: string) => `${what} goes down`,
   jump: (who: string) => (who ? `${who} jumps` : 'Jump'),

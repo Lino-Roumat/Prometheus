@@ -1,37 +1,32 @@
-import { menu, say, test, wishes } from './phones'
+import { gamePage } from './game-page'
+import { say, test, wishes } from './phones'
 import { expect } from './run'
 
-test('a phone begins a game, plays it by touch, and keeps its numbers', async ({ add }) => {
+test('a phone begins a game, and plays it by touch', async ({ add }) => {
   const { phone } = await add('strata')
-  await menu(phone, 'Crafts')
-  await phone.getByRole('button', { name: 'Make a game' }).tap()
-  await phone.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Jumping game' }).tap()
-  await phone.getByRole('button', { name: 'Coin Hop' }).tap()
-  const game = phone.frameLocator('iframe')
+  await say(phone, gamePage('Coin Hop'))
+  await expect(phone.getByRole('article').last().getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 15_000 })
+  await phone.getByRole('button', { name: /^Coin Hop/ }).tap()
+  const game = phone.getByRole('complementary', { name: 'Side panel' }).frameLocator('iframe')
   await expect(game.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
   await expect(game.getByText('Arrow keys')).toBeHidden()
   await game.getByRole('button', { name: 'Start', exact: true }).tap()
-  await expect(game.locator('.kit-bar')).toContainText('Lives 3')
+  await expect(game.locator('#statusLine')).toContainText('Lives 3')
   // a finger that stays on the button walks on
   await game.getByRole('button', { name: 'right', exact: true }).hover()
   await phone.mouse.down()
-  await expect(game.locator('.kit-bar')).toContainText(/Score [1-9]/)
+  await expect(game.locator('#statusLine')).toContainText(/Score [1-9]/)
   await phone.mouse.up()
-  await game.getByRole('button', { name: 'Show the sliders' }).tap()
-  await game.getByRole('slider', { name: 'Speed 220' }).fill('300')
-  await phone.getByRole('button', { name: 'Keep it in the game' }).tap()
-  await expect(phone.getByRole('group', { name: 'Versions' })).toContainText('2 of 2')
 })
 
 test('a phone draws a sprite with a finger', async ({ add }) => {
   const { phone } = await add('strata')
-  await menu(phone, 'Crafts')
-  await phone.getByRole('button', { name: 'Make a game' }).tap()
-  await phone.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Seen from above' }).tap()
-  await phone.getByRole('button', { name: 'Lost Key' }).tap()
+  await say(phone, gamePage('Lost Key'))
+  await expect(phone.getByRole('article').last().getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 15_000 })
+  await phone.getByRole('button', { name: /^Lost Key/ }).tap()
   await phone.getByRole('button', { name: 'Change the sprites' }).tap()
   const maker = phone.getByRole('dialog', { name: 'Sprite maker' })
-  await expect(maker.getByLabel('Name of the sprite for “Hero”')).toHaveValue('knight')
+  await expect(maker.getByLabel('Name of the sprite for “knight”')).toHaveValue('knight')
   // nothing sticks out but the row that scrolls sideways, and a finger finds everything
   const wrong = await maker.evaluate((d) => [...d.querySelectorAll('button, input')].flatMap((e) => {
     const r = (e.closest('label') ?? e).getBoundingClientRect()
@@ -52,13 +47,12 @@ test('a phone draws a sprite with a finger', async ({ add }) => {
 
 test('a phone chooses a sound with a finger, and shares the game', async ({ add }) => {
   const { phone } = await add('strata')
-  await menu(phone, 'Crafts')
-  await phone.getByRole('button', { name: 'Make a game' }).tap()
-  await phone.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Seen from above' }).tap()
-  await phone.getByRole('button', { name: 'Lost Key' }).tap()
+  await say(phone, gamePage('Lost Key'))
+  await expect(phone.getByRole('article').last().getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 15_000 })
+  await phone.getByRole('button', { name: /^Lost Key/ }).tap()
   await phone.getByRole('button', { name: 'Change the sounds' }).tap()
   const maker = phone.getByRole('dialog', { name: 'Sound maker' })
-  await maker.getByRole('button', { name: 'Coin coin' }).tap()
+  await maker.getByRole('button', { name: 'score goes up coin' }).tap()
   const wrong = await maker.evaluate((d) => [...d.querySelectorAll('button, input')].flatMap((e) => {
     const r = (e.closest('label') ?? e).getBoundingClientRect()
     return r.right > innerWidth + 1 || r.left < -1 || r.height < 43 || r.width < 43 ? [`${e.getAttribute('aria-label') ?? e.textContent} ${Math.round(r.width)} by ${Math.round(r.height)}`] : []
@@ -75,7 +69,7 @@ test('a phone chooses a sound with a finger, and shares the game', async ({ add 
   expect(await row('Share your game')).toBe(await row('Close the panel'))
   await phone.getByRole('button', { name: 'Share your game' }).tap()
   const share = phone.getByRole('dialog', { name: 'Share your game' })
-  await expect(share).toContainText(' MB')
+  await expect(share).toContainText(' KB')
   if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/share-phone.png` })
   await share.getByRole('button', { name: 'Save the game' }).tap()
   await expect(share.getByRole('button', { name: 'Saved' })).toBeVisible()

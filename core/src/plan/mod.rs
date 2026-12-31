@@ -57,7 +57,7 @@ fn last(history: &[Message]) -> Option<Vec<Point>> {
     Some(points_of(&step.shown)).filter(|p| !p.is_empty())
 }
 
-/// The smallest ones fill in a kit, and what they write down to be checked is mostly wrong.
+/// The smallest models often write unreliable checks.
 fn able(model: &Model) -> bool {
     !crate::skills::is_tiny(model)
 }

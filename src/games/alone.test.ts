@@ -6,8 +6,8 @@ afterEach(() => void vi.unstubAllGlobals())
 const META = '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">'
 
 test('a game that leaves Prometheus takes with it what it counts on', async () => {
-  const kit = await whole('<!doctype html>\n<title>Hop</title>\n<script src="./game-kit.js"></script><script>makeGame({})</script>')
-  expect(kit).toBe(`<!doctype html>\n${META}\n<script>/* phaser.js $& */</script><script>/* game-kit.js $& */</script>\n\n<title>Hop</title>\n<script>makeGame({})</script>`)
+  const deck = await whole('<!doctype html>\n<title>Hop</title>\n<script src="./game-deck.js"></script><script>GameDeck.create([1])</script>')
+  expect(deck).toBe(`<!doctype html>\n${META}\n<script>/* game-deck.js $& */</script>\n\n<title>Hop</title>\n<script>GameDeck.create([1])</script>`)
   // also when nobody wrote that it needs them
   expect(await whole(`<html><head lang="en"></head><script>sprite('bat')</script></html>`)).toBe(`<!doctype html><html><head lang="en">\n${META}\n<script>/* ready-sprites.js $& */</script>\n</head><script>sprite('bat')</script></html>`)
   expect(await whole(`<script>sound('coin')</script>`)).toContain('/* ready-sounds.js $& */')
@@ -26,11 +26,11 @@ test('a game that is shared has other libraries inside too, its name and its pic
 })
 
 test('what a game still fetches is told', () => {
-  const page = `<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"><script src="game-kit.js"></script>
+  const page = `<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"><script src="game-deck.js"></script>
 <img src="hero.png"><img src="data:image/png;base64,AA"><style>body { background: url('https://www.pics.org/a.png') }</style>
 <script>const a = new Audio('https://sounds.net/x.mp3'); b.src = "enemy.png"; this.load.image('sky', 'assets/sky.png'); go('level.one'); c.src = \`\${name}.png\`</script>`
   expect(fetched(page)).toEqual({ sites: ['pics.org', 'sounds.net'], files: ['hero.png', 'enemy.png', 'assets/sky.png'] })
-  expect(fetched('<a href="https://a.org">a</a><script>makeGame({})</script>')).toEqual({ sites: [], files: [] })
+  expect(fetched('<a href="https://a.org">a</a><script>GameDeck.create([1])</script>')).toEqual({ sites: [], files: [] })
 })
 
 test('missing files and malformed addresses stay visible beside responsive images', () => {
@@ -43,7 +43,7 @@ test('missing files and malformed addresses stay visible beside responsive image
 })
 
 test('only modules and assets left outside the bundle need a warning', async () => {
-  const page = `<script src="game-kit.js"></script><img src="data:image/png;base64,AA">
+  const page = `<script src="game-deck.js"></script><img src="data:image/png;base64,AA">
     <script type="module">import { Scene } from "https://esm.sh/three"</script>`
   expect(fetched(page)).toEqual({ sites: [], files: [] })
   expect(await alone(page)).toContain('/* three.js')

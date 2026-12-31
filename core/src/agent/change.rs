@@ -1,6 +1,6 @@
 //! Tools that change files. Each works on the project as it is, never on what the model remembers of it.
 
-use super::kit;
+use super::pieces;
 use super::look::{spec, word};
 use super::pages::matters;
 use super::place::{is_secret, Place};
@@ -96,9 +96,9 @@ fn save(s: &Session, place: &Place, old: Option<&Text>, new: String, state: &mut
     let kind = if old.is_none() { "new" } else { "changed" };
     let shown = json!({ "path": place.name, "kind": kind, "added": added, "removed": removed, "diff": diff });
     let mut said = format!("{} {}: {added} lines added, {removed} removed.", if old.is_none() { "Made" } else { "Changed" }, place.name);
-    match kit::beside(&s.folder, &s.screen, place, &file.words) {
+    match pieces::beside(&s.folder, &s.screen, place, &file.words) {
         Ok(all) => for file in all {
-            let what = kit::is(&file.name);
+            let what = pieces::is(&file.name);
             said.push_str(&format!(" {} was put beside it: {what}, ready to use. Leave that file as it is.", file.name));
             state.made.remove(&file.name);
         },

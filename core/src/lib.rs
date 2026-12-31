@@ -51,7 +51,7 @@ pub struct Config {
     /// Runs programs for the coding agent. Without it, the agent only works with files.
     pub runner: Option<Arc<dyn agent::runner::Runner>>,
     /// Finds a file of the interface, such as a library that goes into a project with a game.
-    pub screen: agent::kit::ScreenFile,
+    pub screen: agent::pieces::ScreenFile,
     /// New versions of the app. It is there before the core, because one that is ready goes in first.
     pub updates: Arc<update::Updates>,
 }

@@ -149,9 +149,14 @@ fn read(r: &Row) -> rusqlite::Result<Skill> {
     })
 }
 
+// Hide only the retired built-in on upgrades and restore. Leave saved rows and personal skills intact.
+fn available(s: &Skill) -> bool {
+    s.origin != Origin::Ready || s.name != "make-a-game"
+}
+
 fn load(db: &Connection, column: &str, value: &str) -> Result<Option<Skill>> {
     let found = db.prepare_cached(&format!("SELECT {COLUMNS} FROM skills WHERE {column} = ?1"))?.query_row([value], read).optional()?;
-    found.map(|s| with_files(db, s)).transpose()
+    found.filter(available).map(|s| with_files(db, s)).transpose()
 }
 
 fn with_files(db: &Connection, mut s: Skill) -> Result<Skill> {
@@ -206,7 +211,7 @@ impl Store {
     pub fn skills(&self) -> Result<Vec<Skill>> {
         let db = self.db();
         let all: Vec<Skill> = db.prepare_cached(&format!("SELECT {COLUMNS} FROM skills ORDER BY name"))?.query_map([], read)?.collect::<rusqlite::Result<_>>()?;
-        all.into_iter().map(|s| with_files(&db, s)).collect()
+        all.into_iter().filter(available).map(|s| with_files(&db, s)).collect()
     }
 
     pub fn skill(&self, id: &str) -> Result<Skill> {

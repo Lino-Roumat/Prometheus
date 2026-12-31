@@ -1,7 +1,7 @@
 //! A question that begins with a command, such as "/grill-me my plan".
 
 use super::read::command;
-use super::{fits, games, tongue};
+use super::{fits, tongue};
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
 use crate::store::{Needs, Origin, Project, Skill, SkillUse};
@@ -30,7 +30,7 @@ pub fn words_for(s: &Skill, model: &Model) -> String {
 /// The files a model hears of when it reads these words of a skill. A short form names the few it needs, and more would
 /// only lead a small model away from what was asked.
 pub fn files_for(s: &Skill, words: &str) -> Vec<String> {
-    let short = s.short.as_deref() == Some(words) || s.name == games::NAME && !games::has_kit(words);
+    let short = s.short.as_deref() == Some(words);
     let named = |f: &str| words.contains(f.rsplit('/').next().unwrap_or(f));
     s.files.iter().filter(|f| !f.to_uppercase().contains("LICENSE") && (!short || named(f))).cloned().collect()
 }
@@ -50,18 +50,9 @@ pub fn rest<'a>(body: &'a str, used: Option<&SkillUse>) -> &'a str {
 
 impl App {
     /// The skill a question names, if there is one and it can be used here. Refused before anything is saved, so the
-    /// person's text stays in the message box. `draft` is a skill that is only being tried. `files` when
-    /// what the model makes goes into a folder.
-    pub(crate) fn skill_for(&self, text: &str, model: &Model, project: Option<&Project>, draft: Option<&str>, files: bool) -> Result<Option<SkillUse>> {
-        let Some((name, _)) = split(text) else {
-            if model.place != Place::Local || !games::wanted(text) {
-                return Ok(None);
-            }
-            let used = self.skill_for(&format!("/{}", games::NAME), model, project, None, files).ok().flatten();
-            // whoever can work with files is better off without the kit, whatever the game is
-            let kit = games::is_tiny(model) || !files && games::fits_the_kit(text, model);
-            return Ok(used.map(|u| if kit { u } else { SkillUse { words: if files { games::IN_A_FOLDER.clone() } else { games::OWN.into() }, ..u } }));
-        };
+    /// person's text stays in the message box. `draft` is a skill that is only being tried.
+    pub(crate) fn skill_for(&self, text: &str, model: &Model, project: Option<&Project>, draft: Option<&str>) -> Result<Option<SkillUse>> {
+        let Some((name, _)) = split(text) else { return Ok(None) };
         if let Some(used) = draft.map(|step| self.draft_use(step)).transpose()?.filter(|d| d.name == name) {
             return if used.stays && model.place == Place::Cloud { Err(Problem::new("skill_try_here").app(&name)) } else { Ok(Some(used)) };
         }

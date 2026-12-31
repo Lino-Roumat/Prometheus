@@ -297,6 +297,6 @@ async fn a_plain_question_gets_no_plan() {
     let p = Play::new().await;
     let id = p.t.ask(None, QWEN, "Write this: The tides.").await;
     assert_eq!(steps(&p.t.whole(&id).await), []);
-    // and the smallest models get none, because they only fill in a kit
+    // and the smallest models get none, because their checks are unreliable
     assert_eq!(p.all().len(), 0);
 }

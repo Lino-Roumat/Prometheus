@@ -1,3 +1,5 @@
+import { games } from '../text/games'
+
 // The libraries that come with Prometheus, for pages that count on them. A sealed page can't fetch anything, but models
 // write the usual addresses of these from habit. Whatever address or name a page uses, it gets the copy from
 // libraries/, which the app puts in as it hands out the page (core/src/preview.rs).
@@ -10,15 +12,12 @@ interface Known {
 }
 const REACT = { load: ['react'], is: 'react' }
 const AWESOME = { load: ['fontawesome'], is: 'fontawesome' }
-/** Our own, for games. It stands on Phaser. */
-const KIT = { load: ['phaser', 'game-kit'], is: 'phaser' }
-/** Ready pixel pictures, for games without the kit. The kit has them inside. Not only "sprites.js", because many games
- *  call a file of their own so. */
 const SPRITES = { load: ['ready-sprites'], is: 'ready-sprites' }
 /** Ready sounds and music, in the same way. */
 const SOUNDS = { load: ['ready-sounds'], is: 'ready-sounds' }
 /** Buttons on a touch screen, for games that listen to keys. */
 const TOUCH = { load: ['touch-keys'], is: 'touch-keys' }
+export const pieces = ['map', 'turns', 'fight', 'deck', 'items', 'story', 'save'].map((name) => `game-${name}`)
 const KNOWN: Record<string, Known> = {
   react: REACT,
   'react-dom': { load: ['react'], is: 'react-dom' },
@@ -31,8 +30,6 @@ const KNOWN: Record<string, Known> = {
   three: { load: ['three'], is: 'three' },
   'three.js': { load: ['three'], is: 'three' },
   phaser: { load: ['phaser'], is: 'phaser' },
-  'game-kit': KIT,
-  'game-kit.js': KIT,
   'ready-sprites': SPRITES,
   'ready-sprites.js': SPRITES,
   'ready-sounds': SOUNDS,
@@ -48,11 +45,13 @@ const KNOWN: Record<string, Known> = {
   'font-awesome': AWESOME,
   '@fortawesome/fontawesome-free': AWESOME,
 }
-const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', 'ready-sprites', 'ready-sounds', 'touch-keys', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
+const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', ...pieces, 'ready-sprites', 'ready-sounds', 'touch-keys', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
 
 /** The library behind an address on the internet or a name in an import. */
 export function knownAt(address: string): Known | null {
-  const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=(?:game-kit|ready-sprites|ready-sounds|touch-keys)\.js$)/, '')
+  const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=(?:ready-sprites|ready-sounds|touch-keys)\.js$)/, '')
+  const piece = /^(?:\.\/)*(?:[\w-]+\/)*(game-[a-z]+)\.js$/i.exec(at)?.[1]?.toLowerCase()
+  if (piece && pieces.includes(piece)) return { is: piece, load: [piece] }
   if (/^[./]/.test(at) && !at.startsWith('//')) return null
   const web = /^(?:https?:)?\/\/([^/]+)\/?(.*)$/i.exec(at)
   if (!web) return byName(at)
@@ -113,6 +112,12 @@ export const touchesKeys = (page: string) => /(?<![.\w$])touchKeys\(/.test(page)
 
 /** The page without the addresses of libraries, and the marks in front of it that bring them in. */
 export function withLibraries(html: string, missing?: (address: string) => void): { marks: string; html: string } {
+  // Render a notice instead of running any part of an obsolete page. The source stays in its version.
+  const scripts = html.replace(/<!--[\s\S]*?-->/g, '').match(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi) ?? []
+  if (scripts.some(tag => /(?:^|\/)game-kit(?:\.js)?(?:[?#]|$)/i.test(attribute(tag.split('>')[0]!, 'src') ?? '') ||
+      (/(?<![.\w$])makeGame\s*\(\s*\{/.test(tag) && !own('makeGame').test(html)))) {
+    return { marks: '', html: `<style>body{color-scheme:light dark;font:16px/1.5 system-ui;padding:2rem}</style><p>${games.retired}</p>` }
+  }
   const load = new Set<string>()
   const wanted: Record<string, { is: string; names: string[] }> = {}
   let named: Record<string, string> = {}
@@ -143,7 +148,8 @@ export function withLibraries(html: string, missing?: (address: string) => void)
     return gone(tag)
   })
   let jsx = false
-  html = html.replace(/(<script\b[^>]*>)([\s\S]*?)<\/script\s*>/gi, (tag, open: string, code: string) => {
+  html = html.replace(/<!--[\s\S]*?-->|(<script\b[^>]*>)([\s\S]*?)<\/script\s*>/gi, (tag, open: string, code: string) => {
+    if (!open) return tag
     const src = attribute(open, 'src')
     if (src) return take(src) ? gone(tag) : tag
     const type = attribute(open, 'type') ?? ''
@@ -158,8 +164,8 @@ export function withLibraries(html: string, missing?: (address: string) => void)
   })
   html = html.replace(/@import\s+(?:url\(\s*)?["']?(?:https?:)?\/\/fonts\.[^;"']+["']?\s*\)?\s*;/gi, gone)
   if (jsx) ['react', 'jsx'].forEach((l) => load.add(l))
-  if (!load.has('game-kit') && drawsSprites(html)) load.add('ready-sprites')
-  if (!load.has('game-kit') && makesSounds(html)) load.add('ready-sounds')
+  if (drawsSprites(html)) load.add('ready-sprites')
+  if (makesSounds(html)) load.add('ready-sounds')
   if (touchesKeys(html)) load.add('touch-keys')
 
   const files = ORDER.filter((l) => load.has(l)).map((l) => `<script library="${l}"></script>`)

@@ -12,7 +12,7 @@
 mod start;
 mod wants;
 
-pub(crate) use start::{asked, in_files, prepare, Build, Start, What};
+pub(crate) use start::{asked, prepare, Build, Start, What};
 pub(crate) use wants::{changes, is_new, name, tidy};
 
 use crate::models::Model;
@@ -21,7 +21,7 @@ use crate::skills;
 /// A model with less memory, in tokens, has no room for the tools, the files and the work.
 const LEAST: u64 = 16_000;
 
-/// The model is up to working with files. A small one writes one page into its answer instead, with the kit.
+/// The model is up to working with files. A small one writes one page into its answer instead.
 pub(crate) fn can(model: &Model) -> bool {
     model.tools && !skills::is_tiny(model) && model.memory.is_none_or(|m| m >= LEAST)
 }

@@ -10,7 +10,7 @@ async function unfold(page: Page) {
   if ((await line.getAttribute('aria-expanded')) === 'false') await line.click()
 }
 
-/** A dungeon without our kit, the way models write one. */
+/** A dungeon with its own rules, the way models write one. */
 const dungeon = (hud: string, more = '') => `<!doctype html><html><head><title>Dungeon</title><style>
 body { margin: 0; background: #14101c; color: #eee; font: 16px monospace; text-align: center; }
 #hud { color: ${hud}; padding: 8px; }

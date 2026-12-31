@@ -1,16 +1,14 @@
-//! Ready pixel pictures (`libraries/sprites`) for games that were not begun with the skill, such as those from before
-//! there was a kit. A model only hears of them when there is a game and the question is about how it looks: every
-//! extra word leads a small model away.
+//! Ready pixel pictures for questions about the look of a game.
 
 use crate::eyes::is_game;
 use regex::Regex;
 use std::sync::LazyLock;
 
-static SKILL: LazyLock<String> = LazyLock::new(|| include_str!("../../skills/make-a-game/SKILL.md").replace("\r\n", "\n"));
+static MEDIA: LazyLock<String> = LazyLock::new(|| include_str!("media.md").replace("\r\n", "\n"));
 
-/// The paragraph of the skill that begins so.
+/// The paragraph of the media guide that begins so.
 pub(super) fn paragraph(begins: &str) -> &'static str {
-    SKILL.lines().find(|l| l.starts_with(begins)).unwrap_or("")
+    MEDIA.lines().find(|l| l.starts_with(begins)).unwrap_or("")
 }
 
 const CANVAS: &str = "ctx.imageSmoothingEnabled = false\nctx.drawImage(sprite('skeleton'), x, y, 32, 32)";
@@ -74,9 +72,9 @@ fn steps(game: &str, question: &str, folder: bool) -> String {
 }
 
 fn own() -> &'static str {
-    let from = SKILL.find("**A picture of your own:**").unwrap_or(0);
-    let to = SKILL[from..].find("\n\n**sounds:**").map_or(from, |n| from + n);
-    &SKILL[from..to]
+    let from = MEDIA.find("**A picture of your own:**").unwrap_or(0);
+    let to = MEDIA[from..].find("\n\nReady sounds:").map_or(from, |n| from + n);
+    &MEDIA[from..to]
 }
 
 /// It asks how something looks, or for something there is a picture of.
@@ -96,11 +94,7 @@ pub fn hint<'a>(question: &str, pages: impl DoubleEndedIterator<Item = &'a str>,
         return None;
     }
     let game = game_in(pages)?;
-    let how = if game.contains("makeGame(") {
-        "[In looks of makeGame each piece can be a ready pixel picture, with a colour if you like, such as hero: 'knight', enemy: 'slime purple' or back: 'floor black'.".into()
-    } else {
-        steps(game, question, folder)
-    };
+    let how = steps(game, question, folder);
     let own = if able { format!("\n\n{}", own()) } else { String::new() };
     Some(format!("{how}\n{}\n{}{own}]", paragraph("Ready pictures:"), paragraph("Colours:")))
 }
@@ -112,7 +106,7 @@ mod tests {
     const OLD: &str = "```html\n<canvas id=c></canvas><script>addEventListener('keydown', go); let score = 0</script>\n```";
 
     #[test]
-    fn the_guide_comes_from_the_skill() {
+    fn the_guide_includes_ready_and_custom_pictures() {
         assert!(paragraph("Ready pictures:").contains("knight, mage") && paragraph("Colours:").contains("purple"));
         assert!(own().contains("sprite.make('mushroom'") && own().ends_with("then a sign is better."), "{}", own());
         assert!(GUIDE.contains("drawImage") && GUIDE.contains("barrel."));
@@ -128,7 +122,6 @@ mod tests {
             assert_eq!(ask(no, OLD), None, "{no}");
         }
         assert_eq!(ask("Use the ready sprites", "<p>A page about cats</p>"), None);
-        assert!(ask("Make the hero a knight", "<script>makeGame({ kind: 'jump' })</script>").is_some_and(|w| w.contains("looks of makeGame") && !w.contains("already")));
         assert!(hint("Draw a frog picture", [OLD].into_iter(), true, false).unwrap().contains("sprite.make"));
         // in the words of the game
         let of = |page: &str| hint("Use sprites", [page].into_iter(), false, false).unwrap();

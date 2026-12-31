@@ -1,3 +1,4 @@
+import { savedGame } from './game-page'
 // The sprite maker: a ready sprite, one drawn by hand, and a game that had no sprites, all without a model.
 import type { Locator, Page } from 'playwright/test'
 import { tellPc } from './phones'
@@ -27,24 +28,25 @@ const pixels = (page: Page, name: string, spots: [number, number][]) =>
   }, [name, spots] as const)
 
 test('the enemies become skeletons, and the hero gets a hat drawn by hand', async ({ page, open }) => {
-  await open('')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
-  await page.getByRole('button', { name: 'Make a game' }).click()
-  await page.getByRole('dialog', { name: 'Make a game' }).getByRole('button', { name: 'Seen from above' }).click()
+  await savedGame(page, await open(''), 'Lost Key')
   await expect(inside(page).getByRole('button', { name: 'Start', exact: true })).toBeVisible()
 
   await press(panel(page), 'Change the sprites')
-  await expect(maker(page).getByLabel('Name of the sprite for “Hero”')).toHaveValue('knight')
+  await expect(maker(page).getByLabel('Name of the sprite for “knight”')).toHaveValue('knight')
   await expect(maker(page).getByRole('button', { name: 'Keep it in the game' })).toBeDisabled()
-  await press(maker(page), 'Enemy')
+  await press(maker(page).getByRole('region', { name: 'In your game' }), 'slime')
   await press(maker(page), 'skeleton')
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sprite-maker.png` })
   await press(maker(page), 'Keep it in the game')
   await expect(maker(page)).toHaveCount(0)
   await expect(panel(page)).toContainText('2 of 2')
-  await expect(page.locator('.bubble').last()).toHaveText('Use the sprite “skeleton” for “Enemy” in “Lost Key”.')
+  await expect(page.locator('.bubble').last()).toHaveText('Use the sprite “skeleton” for “slime” in “Lost Key”.')
   await inside(page).getByRole('button', { name: 'Start', exact: true }).click()
-  await expect.poll(() => inside(page).locator('canvas').evaluate(() => (window as unknown as { game: { all(name: string): { texture: { key: string } }[] } }).game.all('enemy')[0]?.texture.key)).toContain('skeleton')
+  await expect.poll(() => inside(page).locator('canvas').evaluate((canvas) => {
+    const expected = (window as unknown as { sprite: (name: string) => HTMLCanvasElement }).sprite('skeleton')
+    const data = (canvas as HTMLCanvasElement).getContext('2d')!.getImageData(160, 0, 16, 16).data
+    return data.toString() === expected.getContext('2d')!.getImageData(0, 0, 16, 16).data.toString()
+  })).toBe(true)
 
   await press(panel(page), 'Change the sprites')
   await press(maker(page), 'Main tone')
@@ -53,15 +55,15 @@ test('the enemies become skeletons, and the hero gets a hat drawn by hand', asyn
   await expect(maker(page).getByRole('button', { name: 'Undo' })).toBeDisabled()
   await draw(page, [0, 0], [2, 0])
   await press(maker(page), 'green')
-  await maker(page).getByLabel('Name of the sprite for “Hero”').fill('My Knight')
+  await maker(page).getByLabel('Name of the sprite for “knight”').fill('My Knight')
   await press(maker(page), 'Keep it in the game')
   await expect(panel(page)).toContainText('3 of 3')
   await expect(inside(page).getByRole('button', { name: 'Start', exact: true })).toBeVisible()
   // on both sides, and nothing where Undo took it away
   expect(await pixels(page, 'my-knight', [[0, 0], [2, 0], [15, 0], [1, 3]])).toEqual(['70,185,92,255', '70,185,92,255', '70,185,92,255', '0,0,0,0'])
   await press(panel(page), 'Change the sprites')
-  await expect(maker(page).getByLabel('Name of the sprite for “Hero”')).toHaveValue('my-knight')
-  await expect(maker(page).getByRole('button', { name: 'my-knight', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(maker(page).getByLabel('Name of the sprite for “my-knight”')).toHaveValue('my-knight')
+  await expect(maker(page).getByRole('region', { name: 'Ready sprites' }).getByRole('button', { name: 'my-knight', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('it is drawn with the keys too', async ({ page, open }) => {
@@ -77,7 +79,7 @@ test('it is drawn with the keys too', async ({ page, open }) => {
   expect(await pixels(page, 'my-sprite', [[8, 7], [7, 7], [8, 8]])).toEqual(['216,64,74,255', '216,64,74,255', '0,0,0,0'])
 })
 
-/** The way models write one without the kit. */
+/** The way models write one without any pieces. */
 const DUNGEON = `<!doctype html><title>Tiny RPG</title><canvas id="map" width="320" height="320"></canvas>
 <script>
 const pen = map.getContext('2d')

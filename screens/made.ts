@@ -39,12 +39,9 @@ class Main extends Phaser.Scene {
 }
 new Phaser.Game({ type: Phaser.AUTO, width: 400, height: 200, physics: { default: 'arcade', arcade: { gravity: { y: 800 }, debug: false } }, scene: Main })
 </script>`),
-  gameKit: page('<script src="./game-kit.js"></script>', `<p id="out"></p>
-<script>makeGame({ levels: [\`
-.....
-.H.o.
-#####\`] })
-setTimeout(() => { document.getElementById('out').textContent = game.all('coin').length === 1 && document.querySelector('canvas') ? 'works' : 'empty' }, 600)</script>`),
+  gamePieces: page('<script src="./game-map.js"></script><script src="game-deck.js"></script>', `<p id="out"></p>
+<script>const floor = GameMap.create(1)
+document.getElementById('out').textContent = GameMap.reachable(floor.rows, floor.start, floor.exit) && GameDeck.create(['sun']).hand.length === 1 ? 'works' : 'empty'</script>`),
   readySprites: page('<script src="ready-sprites.js"></script>', `<canvas id="c" width="64" height="32"></canvas><p id="out"></p>
 <script>
 const pen = c.getContext('2d')

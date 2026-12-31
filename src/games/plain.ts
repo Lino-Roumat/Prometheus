@@ -1,4 +1,4 @@
-// Who is who in a game that draws everything by itself, without the kit and without sprites. Models write such games in
+// Who is who in a game that draws everything by itself, without sprites. Models write such games in
 // two ways: a figure is a sign such as 👺, or it is one shape at the place of something with a name.
 
 import type { Use } from './pictures'

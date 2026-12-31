@@ -3,7 +3,7 @@
 
 use super::place::{is_secret, plain, slashes, Folder, Place};
 use super::text::Text;
-use super::{kit, look::walk, session::Session, Agent};
+use super::{pieces, look::walk, session::Session, Agent};
 use crate::events::Event;
 use crate::problem::{Problem, Result};
 use crate::store::{built_id, built_path, Act, Built, Chat, Copy, Store};
@@ -49,7 +49,7 @@ fn files(root: &Path) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for (path, dir) in walk(root, Some(8)) {
         let name = slashes(path.strip_prefix(root).unwrap_or(&path));
-        if dir || path.is_symlink() || what(&name).is_none() || is_secret(&name) || !kit::is(&name).is_empty() || path.metadata().is_ok_and(|m| m.len() > BIGGEST) {
+        if dir || path.is_symlink() || what(&name).is_none() || is_secret(&name) || pieces::supplied(&name) || path.metadata().is_ok_and(|m| m.len() > BIGGEST) {
             continue;
         }
         if let Some(words) = fs::read(&path).ok().and_then(|b| String::from_utf8(b).ok()) {
@@ -148,7 +148,7 @@ impl Agent {
             // the paths can come from an import
             let Some(place) = folder.find(&path).ok().filter(|p| p.inside && p.name == path && what(&path).is_some()) else { continue };
             place.path.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| fs::write(&place.path, &last.content)).map_err(|e| Problem::new("files").detail(e.to_string()))?;
-            let _ = kit::beside(&folder, &self.screen, &place, &last.content);
+            let _ = pieces::beside(&folder, &self.screen, &place, &last.content);
         }
         Ok(())
     }
@@ -224,7 +224,7 @@ impl Agent {
         }
         let written = old.with(words.to_string()).write(&place.path, &place.name).map_err(refused);
         // the sprites or the touch buttons it uses now
-        let _ = kit::beside(&folder, &self.screen, &place, words);
+        let _ = pieces::beside(&folder, &self.screen, &place, words);
         super::session::finish(&self.undo, &self.store, answer, &task)?;
         written?;
         self.keep_folder(answer, owner, &folder.root, local, false);

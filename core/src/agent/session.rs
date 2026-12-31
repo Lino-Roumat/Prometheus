@@ -30,7 +30,7 @@ pub struct Session {
     pub undo: Arc<Undo>,
     /// None when programs can't be run safely yet.
     pub runner: Option<Arc<dyn Runner>>,
-    pub screen: super::kit::ScreenFile,
+    pub screen: super::pieces::ScreenFile,
     pub programs: Programs,
     pub pages: Arc<Pages>,
     /// Pages that failed their last check. Another answer that offers one has to check it again.
