@@ -35,7 +35,7 @@ impl Saw {
     /// The page never got to where the check begins, see `core/src/eyes/prove.js`. A game that deals no card can't be
     /// tried any further, and that is its mistake.
     pub fn stuck(&self) -> bool {
-        self.before.is_empty() && self.note.as_deref().is_some_and(|n| n.starts_with("This never came true") || n.starts_with("Nothing on the page fits"))
+        self.before.is_empty() && self.note.as_deref().is_some_and(|n| n.starts_with("This never came true") || (n.starts_with("Nothing on the page fits") && !n.contains("fits undefined") && !n.contains("fits null")))
     }
 }
 
