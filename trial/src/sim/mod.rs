@@ -28,7 +28,7 @@ pub use tool::LookUp;
 use axum::Router;
 use prometheus_core::models::Addresses;
 use serde_json::Value;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use tokio::net::TcpSocket;
 
@@ -55,6 +55,8 @@ pub struct State {
     pub too_long: AtomicUsize,
     /// Number of times to refuse the next online continuation after a tool.
     pub busy_after_tool: AtomicUsize,
+    /// Ollama is so busy that it answers too late when it is asked for its models.
+    pub late: AtomicBool,
     /// What they see in the pictures of a game.
     pub sees: Mutex<eyes::Sees>,
 }
