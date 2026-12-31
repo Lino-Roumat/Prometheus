@@ -1,7 +1,7 @@
 import { chosenEffort, chosenModel } from '../chosen'
 import { FILE, isFile } from '../files/item'
 import { call } from '../host'
-import type { Item } from '../panel/items'
+import { isBuilt, type Item } from '../panel/items'
 import { answered, attempt, get } from '../store'
 import type { OpenChat } from '../types'
 import { swapOf, written } from './numbers'
@@ -25,7 +25,10 @@ export async function keepIn({ item, before, after, asked, said }: Change): Prom
   const chatId = get().open?.chat.id
   const swap = swapOf(before, after)
   if (!chatId || !swap) return false
-  const open = await attempt(call<OpenChat>('ready', { chatId, text: asked, said: said(written(swap)), model: chosenModel(get())?.key ?? null, effort: chosenEffort(get()) }))
+  // a file that was built is changed itself, so the answer needs no words for it
+  const built = isBuilt(item) ? { id: item.id, before, words: after } : null
+  const words = built ? said('').split('\n\n```')[0]! : said(written(swap))
+  const open = await attempt(call<OpenChat>('ready', { chatId, text: asked, said: words, built, model: chosenModel(get())?.key ?? null, effort: chosenEffort(get()) }))
   if (open) answered(open)
   return !!open
 }

@@ -124,10 +124,10 @@ async fn download_repo(calls: State<'_, Calls>, app: AppHandle, core_: State<'_,
     core(&core_)?.download_repo(&id, &repo, &parent).await.map(Some)
 }
 
-/// Shows the project's folder in the file explorer.
+/// Shows the folder of a project, or of what a chat builds, in the file explorer.
 #[tauri::command]
 fn open_folder(app: AppHandle, core_: State<'_, Core>, id: String) -> Result<()> {
-    let folder = core(&core_)?.folder_of(&id)?.ok_or_else(|| Problem::new("folder_missing"))?;
+    let folder = core(&core_)?.folder_to_open(&id)?.ok_or_else(|| Problem::new("folder_missing"))?;
     app.opener().open_path(folder, None::<&str>).map_err(|e| Problem::new("folder_missing").detail(e.to_string()))
 }
 

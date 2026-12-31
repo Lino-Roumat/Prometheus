@@ -1,14 +1,15 @@
 //! Asking, asking again, and opening a chat. Part of `call`, see calls.rs.
 
-use crate::build::in_files;
+use crate::build::{in_files, tidy};
 use crate::calls::answer;
 use crate::chat::{first_title, review};
 use crate::models::Model;
 use crate::problem::{Problem, Result};
-use crate::store::{Goes, NewAnswer, NewChat, NewQuestion};
+use crate::store::{built_path, Goes, NewAnswer, NewChat, NewQuestion};
 use crate::App;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::path::Path;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,6 +61,18 @@ pub(crate) struct Ready {
     model: Option<String>,
     #[serde(default)]
     effort: String,
+    /// It is in a file in the folder of the chat, and not in the words of the answer.
+    built: Option<Built>,
+}
+
+/// A file of a build that the person changed by hand.
+#[derive(Deserialize)]
+struct Built {
+    /// The creation.
+    id: String,
+    /// What the screen shows of it.
+    before: String,
+    words: String,
 }
 
 impl App {
@@ -84,7 +97,23 @@ impl App {
             }
             None => Goes::New { title: r.title.trim(), project: r.project_id.as_deref(), model: r.model.as_deref(), effort: &r.effort },
         };
+        let Some(b) = r.built else { return self.show(&self.store.ready(&goes, &question, said)?) };
+        let (Some(path), Some(owner)) = (built_path(&b.id), self.store.home_of(&b.id)?) else { return Err(Problem::new("bad_request")) };
+        let agent = &self.agent;
+        // a branch, or a folder that is gone from the PC, gets one with everything in it
+        match self.store.works_in(&owner)? {
+            Some(w) if Path::new(&w.folder).is_dir() => {}
+            _ => drop(agent.begin_build(&owner, &tidy(&self.store.chat(&owner)?.title))?),
+        }
+        let words = agent.build_says(&owner, path)?;
+        if words != b.before.replace("\r\n", "\n") {
+            return Err(Problem::new("file_changed"));
+        }
+        let local = self.store.made_locally(&b.id)?;
         let chat = self.store.ready(&goes, &question, said)?;
+        if let Some(answer) = self.store.last_answer(&chat)? {
+            agent.write_build(&answer, &owner, path, &b.words, local)?;
+        }
         self.show(&chat)
     }
 
@@ -93,7 +122,7 @@ impl App {
         let mut messages = self.store.messages(id)?;
         let running = self.answers.catch_up(id, &mut messages);
         let read_only = review::requested(&messages, chat.project_id.is_some());
-        answer(json!({ "chat": chat, "messages": messages, "running": running, "versions": self.store.versions(id)?, "readOnly": read_only }))
+        answer(json!({ "chat": chat, "messages": messages, "running": running, "versions": self.store.shown_versions(id)?, "readOnly": read_only }))
     }
 
     /// The button beside "Read-only". It counts from the newest question on, so that trying again works as well.

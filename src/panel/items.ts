@@ -35,6 +35,12 @@ export interface Item {
   /** The last change had no clear place in it, so nothing was changed. */
   missed: boolean
 }
+/** Stands in the id of a file that lies in the folder of its chat, see core/src/store/builds.rs. */
+const BUILT = '/folder/'
+/** It is a file on the PC, and a model changes it there. What an answer says beside it is not about it. */
+export const isBuilt = (item: Pick<Item, 'id'>) => item.id.includes(BUILT)
+/** The other parts of a page that was built. The page shows them, so nobody has to look for them. */
+export const isPart = (item: Item) => isBuilt(item) && item.kind === 'code'
 /** The id of a version that no answer holds. */
 export const refOf = (file: string) => `file/${file}`
 export type Shown = { type: 'text'; text: string } | { type: 'card'; ref: string }
@@ -77,7 +83,8 @@ function alike(a: string, b: string): boolean {
 }
 
 /** Models often forget the name the second time, so a close copy also counts as the same thing. */
-function sameThing(items: Item[], p: Piece, messageId: string): Item | undefined {
+function sameThing(all: Item[], p: Piece, messageId: string): Item | undefined {
+  const items = all.filter((i) => !isBuilt(i))
   const named = p.name && items.find((i) => i.kind === p.kind && i.name && plainName(i.name) === plainName(p.name!))
   if (named) return named
   return items.findLast((i) => {
@@ -87,7 +94,8 @@ function sameThing(items: Item[], p: Piece, messageId: string): Item | undefined
 }
 
 /** Which of them a change is about. Its exact words say more than its name does. `before` is what this answer changed already. */
-function changedBy(items: Item[], p: Piece, before: Map<Item, Changing>, ended: boolean): Item | undefined {
+function changedBy(all: Item[], p: Piece, before: Map<Item, Changing>, ended: boolean): Item | undefined {
+  const items = all.filter((i) => !isBuilt(i))
   const named = p.name ? items.filter((i) => i.name && plainName(i.name) === plainName(p.name!)) : []
   // so far nothing says that it isn't written whole
   if (!p.content.trim()) return named[0]

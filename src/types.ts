@@ -40,6 +40,8 @@ export interface Chat {
   last: Message['state'] | null
   /** The person put it away. */
   archived: boolean
+  /** Where Prometheus put what is built in it, on the PC. */
+  folder?: string | null
 }
 
 /** What the model could not read of the files. */

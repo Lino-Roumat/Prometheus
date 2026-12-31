@@ -1,7 +1,8 @@
 //! The folder Prometheus makes for what a chat builds, see `core/src/build`. The files in it are what counts. After
 //! each change they are kept as versions of what was made in the chat, for the panel, the crafts and the phone.
 
-use super::place::{is_secret, plain, slashes, Folder};
+use super::place::{is_secret, plain, slashes, Folder, Place};
+use super::text::Text;
 use super::{kit, look::walk, session::Session, Agent};
 use crate::events::Event;
 use crate::problem::{Problem, Result};
@@ -14,6 +15,10 @@ use std::path::{Path, PathBuf};
 const BIGGEST: u64 = 1 << 20;
 /// The files of one build that are kept.
 const MOST: usize = 200;
+
+fn refused(why: String) -> Problem {
+    Problem::new("files").detail(why)
+}
 
 /// Whose folder a session works in, when it is not the one of a project.
 pub struct Own {
@@ -34,7 +39,7 @@ fn what(path: &str) -> Option<(&'static str, &'static str)> {
         "py" => ("code", "python"),
         "md" => ("document", "markdown"),
         "txt" => ("document", "text"),
-        "svg" => ("picture", "svg"),
+        "svg" => ("web", "svg"),
         _ => return None,
     })
 }
@@ -156,7 +161,7 @@ impl Agent {
         let place = Folder { root: PathBuf::from(&folder).canonicalize().map_err(|_| Problem::new("folder_missing").detail(&folder))?, never: self.never.clone() };
         for Built { path, last, deleted } in self.store.built(chat)? {
             let Some(at) = place.find(&path).ok().filter(|p| !deleted && last.message.is_none() && p.inside && p.name == path) else { continue };
-            let Ok(now) = super::text::Text::read(&at.path, &path) else { continue };
+            let Ok(now) = Text::read(&at.path, &path) else { continue };
             let older = all.iter().any(|v| v.creation == last.creation && v.file != last.file && v.content == now.words);
             if now.words != last.content && older {
                 now.with(last.content.clone()).write(&at.path, &path).map_err(|e| Problem::new("files").detail(e))?;
@@ -181,38 +186,45 @@ impl Agent {
     pub fn pass_on(&self, creation: &str, before: &str, words: &str) -> Result<()> {
         let (Some(path), Some(owner)) = (built_path(creation), self.store.home_of(creation)?) else { return Ok(()) };
         let Some(folder) = self.store.chat(&owner)?.folder.and_then(|f| PathBuf::from(f).canonicalize().ok()) else { return Ok(()) };
-        let refused = |e: String| Problem::new("files").detail(e);
         let place = Folder { root: folder, never: self.never.clone() }.find(path).map_err(refused)?;
-        if let Ok(now) = super::text::Text::read(&place.path, path).map(|t| (t.words == before).then_some(t)) {
+        if let Ok(now) = Text::read(&place.path, path).map(|t| (t.words == before).then_some(t)) {
             now.ok_or_else(|| Problem::new("file_changed"))?.with(words.to_string()).write(&place.path, path).map_err(refused)?;
         }
         Ok(())
     }
 
-    /// The person changed a file of a build by hand. False when it says something else than `before` by now.
-    pub fn write_build(&self, answer: &str, owner: &str, path: &str, before: &str, words: &str, local: bool) -> Result<bool> {
+    /// Where a file of a build lies, and what it says.
+    fn read_build(&self, owner: &str, path: &str) -> Result<(Folder, Place, Text)> {
         let folder = self.store.works_in(owner)?.ok_or_else(|| Problem::new("folder_missing"))?.folder;
         let root = PathBuf::from(&folder).canonicalize().map_err(|_| Problem::new("folder_missing").detail(&folder))?;
-        let refused = |e: String| Problem::new("files").detail(e);
-        let place = Folder { root: root.clone(), never: self.never.clone() }.find(path).map_err(refused)?;
+        let folder = Folder { root, never: self.never.clone() };
+        let place = folder.find(path).map_err(refused)?;
         if !place.inside {
             return Err(Problem::new("bad_request"));
         }
-        let old = super::text::Text::read(&place.path, &place.name).map_err(refused)?;
-        if old.words.trim_end() != before.trim_end() {
-            return Ok(false);
-        }
-        let task = self.undo.begin(&root)?.task;
-        if let Err(p) = self.store.begin_changes(answer, &task, &plain(&root)) {
+        let says = Text::read(&place.path, &place.name).map_err(refused)?;
+        Ok((folder, place, says))
+    }
+
+    pub fn build_says(&self, owner: &str, path: &str) -> Result<String> {
+        Ok(self.read_build(owner, path)?.2.words)
+    }
+
+    /// The person changed a file of a build by hand. It is a change of `answer`, which can be undone like any other.
+    pub fn write_build(&self, answer: &str, owner: &str, path: &str, words: &str, local: bool) -> Result<()> {
+        let (folder, place, old) = self.read_build(owner, path)?;
+        let task = self.undo.begin(&folder.root)?.task;
+        if let Err(p) = self.store.begin_changes(answer, &task, &plain(&folder.root)) {
             let _ = self.undo.forget(&task);
             return Err(p);
         }
         let written = old.with(words.to_string()).write(&place.path, &place.name).map_err(refused);
-        let _ = kit::beside(&Folder { root: root.clone(), never: self.never.clone() }, &self.screen, &place, words);
+        // the sprites or the touch buttons it uses now
+        let _ = kit::beside(&folder, &self.screen, &place, words);
         super::session::finish(&self.undo, &self.store, answer, &task)?;
         written?;
-        self.keep_folder(answer, owner, &root, local, false);
-        Ok(true)
+        self.keep_folder(answer, owner, &folder.root, local, false);
+        Ok(())
     }
 
     fn keep_folder(&self, answer: &str, owner: &str, root: &Path, local: bool, back: bool) {

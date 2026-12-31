@@ -98,7 +98,7 @@ export const en = {
     unpin: 'Unpin',
     remove: 'Delete',
     removeAsk: 'Delete this chat?',
-    removeAbout: (title: string) => `“${title}” will be gone for good, with everything made in it. It can remain in daily, pre-update and manual backups.`,
+    removeAbout: (title: string, folder?: string | null) => `“${title}” will be gone for good, with everything made in it. It can remain in daily, pre-update and manual backups.${folder ? ` The files stay on your PC, in ${folder}.` : ''}`,
     name: 'Chat name',
     busy: 'Answering',
   },

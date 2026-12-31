@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { call } from '../host'
-import { ICONS, titleOf, whatIs as whatIsMade } from '../panel/Card'
+import { Card, ICONS, titleOf, whatIs as whatIsMade } from '../panel/Card'
 import { useHome } from '../panel/home'
-import { refOf, type Item } from '../panel/items'
+import { isBuilt, isPart, refOf, type Item } from '../panel/items'
 import { usePanel } from '../panel/state'
 import { projectOf } from '../projects/state'
 import { field, value } from '../steps/field'
@@ -107,6 +107,13 @@ function useMade(steps: Step[]) {
     }
   }
   return [...all.values()]
+}
+
+/** The pages the answer built or changed in the folder of its chat. They are there as soon as they are written. */
+export function Built({ m }: { m: Message }) {
+  const { found } = usePanel()
+  const refs = found.items.filter((i) => isBuilt(i) && !isPart(i)).flatMap((i) => i.versions.filter((v) => v.messageId === m.id).slice(-1)).map((v) => v.ref)
+  return <>{refs.map((ref) => <Card key={ref} at={ref} />)}</>
 }
 
 /** The files of the project that the person asked to see, or that the answer changed. They come with the answer, not

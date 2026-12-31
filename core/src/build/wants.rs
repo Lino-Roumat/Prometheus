@@ -24,7 +24,9 @@ fn app(text: &str) -> bool {
 
 /// It asks for a new game or app.
 pub fn is_new(text: &str) -> bool {
-    skills::wants_a_game(text) || app(text)
+    /// How to make one is no wish for one.
+    static WHO_ASKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^\W*(?:how (?:do|does|did|would|can|should|to|hard|long)|what|why|which|where|when|who|is|are|does|did|comment|pourquoi|combien|quel\w*|wie|warum|wieso|was|welche\w*|cómo|qué|cuál\w*|come|perché|quale)\b").unwrap());
+    !WHO_ASKS.is_match(text) && (skills::wants_a_game(text) || app(text))
 }
 
 /// It asks for work on what is there, and is no plain question or a word of thanks.

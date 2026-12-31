@@ -108,6 +108,16 @@ impl Store {
         Ok(self.db().query_row("SELECT EXISTS (SELECT 1 FROM jobs WHERE main_id = ?1 AND began = 1)", [chat], |r| r.get(0))?)
     }
 
+    pub fn building_chats(&self) -> Result<Vec<String>> {
+        Ok(self.db().prepare("SELECT id FROM chats WHERE folder IS NOT NULL")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The versions a chat shows: all but those of files that are gone from its folder.
+    pub fn shown_versions(&self, chat: &str) -> Result<Vec<Version>> {
+        let gone: Vec<String> = self.built(chat)?.into_iter().filter(|b| b.deleted).map(|b| b.last.creation).collect();
+        Ok(self.versions(chat)?.into_iter().filter(|v| !gone.contains(&v.creation)).collect())
+    }
+
     /// The folders of the chats in a project, without its own.
     pub fn folders_in(&self, project: &str) -> Result<Vec<String>> {
         Ok(self.db().prepare_cached("SELECT folder FROM chats WHERE project_id = ?1 AND folder IS NOT NULL")?.query_map([project], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)

@@ -9,7 +9,7 @@ import { Changed } from '../agent/Changed'
 import { ToDo } from '../agent/ToDo'
 import { Asking, isAsking, Quizzes } from '../cards/Cards'
 import { ASK } from '../cards/shapes'
-import { Files } from '../files/Files'
+import { Built, Files } from '../files/Files'
 import { claimsSend, confirmed } from '../github/report'
 import { Work } from '../github/Work'
 import { Sent } from '../github/Sent'
@@ -220,6 +220,7 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       {answer.trim() && (unconfirmed
         ? <details className="repo-response"><summary>{text.github.work.model}</summary><AnswerBody m={m} /></details>
         : <AnswerBody m={m} />)}
+      <Built m={m} />
       {!live && <Files m={m} />}
       <Asking {...place} />
       <Quizzes {...place} />
