@@ -1,11 +1,11 @@
 // Bundle the libraries a page needs. In Prometheus the app brings the libraries a page counts
 // on, and outside nobody would.
 
-import { withLibraries } from '../panel/libraries'
+import { pieces, withLibraries } from '../panel/libraries'
 
 const MARK = /<script library="([a-z\d-]+)"><\/script>/g
 /** These stand by themselves. The others put themselves into something the preview has. */
-const FREE = new Set(['phaser', 'game-kit', 'ready-sprites', 'ready-sounds', 'touch-keys'])
+const FREE = new Set([...pieces, 'phaser', 'game-kit', 'ready-sprites', 'ready-sounds', 'touch-keys'])
 
 async function library(name: string): Promise<string> {
   const answer = await fetch(`/libraries/${name}.js`)
@@ -40,7 +40,7 @@ export async function alone(page: string, { title = '', icon = '' } = {}): Promi
 }
 
 /** The page as it is saved: only what nobody else would bring is put in. Any other page stays as it was written. */
-export const whole = async (page: string): Promise<string> => (/"(?:game-kit|ready-\w+|touch-keys)"/.test(withLibraries(page).marks) ? alone(page) : page)
+export const whole = async (page: string): Promise<string> => (/"(?:game-\w+|ready-\w+|touch-keys)"/.test(withLibraries(page).marks) ? alone(page) : page)
 
 /** What a page still fetches from somewhere: sites on the internet, and files that would have to lie beside it. */
 export function fetched(page: string): { sites: string[]; files: string[] } {

@@ -6,11 +6,11 @@ use crate::eyes::is_game;
 use regex::Regex;
 use std::sync::LazyLock;
 
-static SKILL: LazyLock<String> = LazyLock::new(|| include_str!("../../skills/make-a-game/SKILL.md").replace("\r\n", "\n"));
+static MEDIA: LazyLock<String> = LazyLock::new(|| include_str!("media.md").replace("\r\n", "\n"));
 
-/// The paragraph of the skill that begins so.
+/// The paragraph of the media guide that begins so.
 pub(super) fn paragraph(begins: &str) -> &'static str {
-    SKILL.lines().find(|l| l.starts_with(begins)).unwrap_or("")
+    MEDIA.lines().find(|l| l.starts_with(begins)).unwrap_or("")
 }
 
 const CANVAS: &str = "ctx.imageSmoothingEnabled = false\nctx.drawImage(sprite('skeleton'), x, y, 32, 32)";
@@ -74,9 +74,9 @@ fn steps(game: &str, question: &str, folder: bool) -> String {
 }
 
 fn own() -> &'static str {
-    let from = SKILL.find("**A picture of your own:**").unwrap_or(0);
-    let to = SKILL[from..].find("\n\n**sounds:**").map_or(from, |n| from + n);
-    &SKILL[from..to]
+    let from = MEDIA.find("**A picture of your own:**").unwrap_or(0);
+    let to = MEDIA[from..].find("\n\nReady sounds:").map_or(from, |n| from + n);
+    &MEDIA[from..to]
 }
 
 /// It asks how something looks, or for something there is a picture of.
@@ -112,7 +112,7 @@ mod tests {
     const OLD: &str = "```html\n<canvas id=c></canvas><script>addEventListener('keydown', go); let score = 0</script>\n```";
 
     #[test]
-    fn the_guide_comes_from_the_skill() {
+    fn the_guide_includes_ready_and_custom_pictures() {
         assert!(paragraph("Ready pictures:").contains("knight, mage") && paragraph("Colours:").contains("purple"));
         assert!(own().contains("sprite.make('mushroom'") && own().ends_with("then a sign is better."), "{}", own());
         assert!(GUIDE.contains("drawImage") && GUIDE.contains("barrel."));

@@ -52,6 +52,10 @@ const all = {
 }
 for (const name of ['react', 'jsx', 'recharts', 'lucide-react', 'lucide', 'three', 'chart', 'd3', 'marked', 'ready-sprites', 'ready-sounds', 'touch-keys', 'game-kit']) all[name] = () => together(name)
 
+for (const name of ['map', 'turns', 'fight', 'deck', 'items', 'story', 'save']) {
+  all[`game-${name}`] = () => readFileSync(`libraries/pieces/${name}.js`, 'utf8')
+}
+
 rmSync(OUT, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })
 for (const [name, make] of Object.entries(all)) {

@@ -19,6 +19,7 @@ const SPRITES = { load: ['ready-sprites'], is: 'ready-sprites' }
 const SOUNDS = { load: ['ready-sounds'], is: 'ready-sounds' }
 /** Buttons on a touch screen, for games that listen to keys. */
 const TOUCH = { load: ['touch-keys'], is: 'touch-keys' }
+export const pieces = ['map', 'turns', 'fight', 'deck', 'items', 'story', 'save'].map((name) => `game-${name}`)
 const KNOWN: Record<string, Known> = {
   react: REACT,
   'react-dom': { load: ['react'], is: 'react-dom' },
@@ -48,11 +49,13 @@ const KNOWN: Record<string, Known> = {
   'font-awesome': AWESOME,
   '@fortawesome/fontawesome-free': AWESOME,
 }
-const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', 'ready-sprites', 'ready-sounds', 'touch-keys', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
+const ORDER = ['react', 'recharts', 'lucide-react', 'lucide', 'three', 'phaser', 'game-kit', ...pieces, 'ready-sprites', 'ready-sounds', 'touch-keys', 'chart', 'd3', 'mermaid', 'marked', 'fontawesome', 'tailwind', 'jsx']
 
 /** The library behind an address on the internet or a name in an import. */
 export function knownAt(address: string): Known | null {
   const at = address.trim().replace(/[?#].*$/, '').replace(/^(?:\.?\/)?(?=(?:game-kit|ready-sprites|ready-sounds|touch-keys)\.js$)/, '')
+  const piece = /^(?:\.\/)*(?:[\w-]+\/)*(game-[a-z]+)\.js$/i.exec(at)?.[1]?.toLowerCase()
+  if (piece && pieces.includes(piece)) return { is: piece, load: [piece] }
   if (/^[./]/.test(at) && !at.startsWith('//')) return null
   const web = /^(?:https?:)?\/\/([^/]+)\/?(.*)$/i.exec(at)
   if (!web) return byName(at)
