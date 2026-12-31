@@ -50,7 +50,7 @@ function Repair({ item, trouble, lines, repairs }: { item: Item; trouble: Troubl
 
 /** One page, running where it can reach nothing. The seal itself is in core/src/preview.rs. */
 function Running({ page, item, code, title, repairs, half, pointing: { frame, point, ready } }: { page: Page; item: Item; code: string; title: string; repairs: boolean; half: boolean; pointing: Pointing }) {
-  const { kept, keeps, trouble, blocked, numbers, startOver } = useCreation(item.id, frame, point)
+  const { kept, trouble, blocked, numbers } = useCreation(item.id, frame, point)
   const [address, setAddress] = useState<string | null>(null)
   useEffect(() => {
     if (!kept) return
@@ -72,12 +72,7 @@ function Running({ page, item, code, title, repairs, half, pointing: { frame, po
       <div className="page">
         {address && <iframe key={address} ref={frame} onLoad={ready} title={title} src={address} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" allow="" />}
       </div>
-      {(blocked || keeps) && (
-        <p className="page-note">
-          <span>{[blocked && t.wantsInternet, keeps && t.keeps].filter(Boolean).join(' ')}</span>
-          {keeps && <button type="button" className="quiet" onClick={startOver}>{t.startOver}</button>}
-        </p>
-      )}
+      {blocked && <p className="page-note">{t.wantsInternet}</p>}
     </>
   )
 }

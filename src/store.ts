@@ -9,7 +9,7 @@ import { onPhone } from './phone/on'
 import { makers, openers, phoneWatchers } from './ears'
 import type { GitHubStatus } from './github/types'
 import type { Chat, CoreEvent, Effort, Message, OpenChat, Problem, Progress, Question, SearchHit, Settings, Source, Start, Step } from './types'
-import { addWords, putStep } from './words'
+import { addWords, putStep, timeThought } from './words'
 
 export type View = 'home' | 'chat' | 'settings' | 'projects' | 'project' | 'memory' | 'creations' | 'skills' | 'archive'
 
@@ -200,6 +200,7 @@ export function leave(gone: (o: OpenChat) => boolean) {
 }
 
 function onEvent(e: CoreEvent) {
+  timeThought(e)
   if (e.type === 'chat') return putChat(e.chat)
   if (e.type === 'problem') return set({ notice: e.problem })
   if (e.type === 'models') return void lookForModels()
@@ -237,6 +238,7 @@ function onEvent(e: CoreEvent) {
     if (open) void reload(e.chatId)
     return
   }
+  if (e.type === 'thoughts') return open && change(open, e.messageId, open.running, (m) => ({ ...m, thoughtTimes: e.times }))
   if (e.type === 'step') {
     heard++
     noteQuestion(e.chatId, e.step)

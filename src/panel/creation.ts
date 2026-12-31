@@ -31,15 +31,9 @@ function keep(id: string, changes: Record<string, string | null>) {
     rest = new Promise((done) => setTimeout(done, 250))
   })
 }
-function forget(id: string) {
-  waiting.delete(id)
-  writing = writing.then(() => attempt(call('creation_forget', { id })))
-}
-
 /** What the person did in it, on its way in and out, what goes wrong in it, and what they point at in it. */
 export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | null>, onPoint?: (parts: Pointed[] | null) => void) {
   const [kept, setKept] = useState<Kept | null>(null)
-  const [keeps, setKeeps] = useState(false)
   const [trouble, setTrouble] = useState<Trouble | null>(null)
   const [blocked, setBlocked] = useState(false)
   /** What the person set with the sliders of a game. */
@@ -53,7 +47,6 @@ export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | nul
     const all = await attempt(call<Kept>('creation_kept', { id }))
     if (!here.current) return
     setKept(all ?? {})
-    setKeeps(!!all && Object.keys(all).length > 0)
   }
   useEffect(() => {
     here.current = true
@@ -62,10 +55,7 @@ export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | nul
       if (!frame.current || e.source !== frame.current.contentWindow) return
       const said: Said | undefined = (e.data as { creation?: Said } | null)?.creation
       if (!said || typeof said !== 'object') return
-      if (isChanges(said.keep)) {
-        setKeeps(true)
-        keep(id, said.keep)
-      }
+      if (isChanges(said.keep)) keep(id, said.keep)
       if (typeof said.trouble === 'string') {
         const { trouble: words, line, own } = said
         // the first one is most often the cause of the others
@@ -85,10 +75,5 @@ export function useCreation(id: string, frame: RefObject<HTMLIFrameElement | nul
     }
   }, [id])
 
-  const startOver = () => {
-    forget(id)
-    setNumbers({})
-    void read()
-  }
-  return { kept, keeps, trouble, blocked, numbers, startOver }
+  return { kept, trouble, blocked, numbers }
 }

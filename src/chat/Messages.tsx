@@ -7,7 +7,7 @@ import { canGoOn, explain, inSettings, text } from '../text'
 import { AskCard } from '../agent/AskCard'
 import { Changed } from '../agent/Changed'
 import { ToDo } from '../agent/ToDo'
-import { Asking, isAsking, Quizzes, Said } from '../cards/Cards'
+import { Asking, isAsking, Quizzes } from '../cards/Cards'
 import { ASK } from '../cards/shapes'
 import { Files } from '../files/Files'
 import { claimsSend, confirmed } from '../github/report'
@@ -24,9 +24,9 @@ import { onPhone } from '../phone/on'
 import { Asked, Back, Closed, Decided, Told, Wondering } from '../threads/Between'
 import { Started } from '../threads/Started'
 import { branch, giverOf } from '../threads/state'
-import { canTake, isPass, runs } from '../steps/max'
+import { canTake } from '../steps/max'
 import { told } from '../steps/say'
-import { Steps } from '../steps/Steps'
+import { Steps, Thinking } from '../steps/Steps'
 import type { Message, OpenChat, Progress } from '../types'
 import { Icon } from '../ui/Icon'
 import { Nano } from '../ui/Nano'
@@ -183,6 +183,8 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
   const live = !!running
   const asked = useAskedSkill(m)
   const steps = !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
+  const thoughtStart = m.thoughtTimes?.at(-1)?.[0] ?? 0
+  const thinking = live && m.thinking.length > thoughtStart && (!!m.thoughtTimes || status.words === t.thinking)
   const answer = told(m).answer
   const send = m.steps.findLast((s) => s.tool === 'open_pull_request')
   const unconfirmed = send ? !confirmed(send) && !['asking', 'waiting', 'running'].includes(send.state) : !live && claimsSend(answer)
@@ -199,13 +201,13 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
         {!live && <button className="item" disabled={busy} onClick={redo}>{t.again}</button>}
         {!live && <button className="item" onClick={() => void branch(m.id)}>{text.threads.branchHere}</button>}
       </>)}
-      <div className="status" role="status">
+      {thinking ? <Thinking key={thoughtStart} m={m} from={thoughtStart} /> : <div className="status" role="status">
         <Nano mood={status.mood} size={52} place={m.place ?? 'local'} />
         {steps
           ? <button type="button" className="step-line" data-live={live} aria-expanded={open} onClick={() => setOpen(!open)}>{status.words}<Icon name={open ? 'down' : 'right'} size={16} /></button>
           : <span data-live={live}>{status.words}</span>}
-      </div>
-      {steps && open && <Steps m={m} live={live} thinking={live && (status.words === t.thinking || isPass(runs(m)))} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
+      </div>}
+      {steps && open && <Steps m={m} live={live} thinking={thinking} asked={!!asked} last={last} busy={busy} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
       <ToDo m={m} live={live} moves={!['ask', 'wait'].includes(status.mood)} />
       {live && canTake(m) && <p className="note">{text.max.hint}</p>}
       {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}
@@ -215,12 +217,10 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       {m.factsLeft > 0 && <p className="note">{text.memory.left(m.factsLeft)}</p>}
       <WebNote m={m} />
       {!live && <Work m={m} />}
-      <Said {...place} above />
       {answer.trim() && (unconfirmed
         ? <details className="repo-response"><summary>{text.github.work.model}</summary><AnswerBody m={m} /></details>
         : <AnswerBody m={m} />)}
       {!live && <Files m={m} />}
-      <Said {...place} />
       <Asking {...place} />
       <Quizzes {...place} />
       <SaveCards m={m} />

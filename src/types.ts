@@ -143,6 +143,8 @@ export interface Message {
   modelName: string | null
   place: Place | null
   thinkingMs: number | null
+  /** End in UTF-16 units and elapsed milliseconds for each thought. */
+  thoughtTimes?: [number, number][]
   totalMs: number | null
   /** What it took. null when it is not known, such as for an answer that was stopped. */
   usage: Usage | null
@@ -358,6 +360,7 @@ export interface Usage {
 
 export type CoreEvent =
   | Words
+  | { type: 'thoughts'; chatId: string; messageId: string; times: [number, number][] }
   | ({ type: 'phase'; chatId: string } & Omit<Progress, 'calling'>)
   | ({ type: 'calling'; chatId: string; messageId: string } & NonNullable<Progress['calling']>)
   | { type: 'step'; chatId: string; messageId: string; step: Step }

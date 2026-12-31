@@ -142,6 +142,11 @@ pub(super) fn of_answer(db: &Connection, answer: &str) -> Result<Vec<String>> {
 }
 
 impl Store {
+    /// The public file description alone cannot distinguish a read, an edit and an undo.
+    pub(crate) fn export_link(&self, file: &str) -> Result<(String, i64)> {
+        Ok(self.db().query_row("SELECT act, created_at FROM links WHERE file_id = ?", [file], |r| Ok((r.get(0)?, r.get(1)?)))?)
+    }
+
     /// For a question that is not asked yet.
     pub fn link(&self, name: &str, words: &str, link: &Link) -> Result<String> {
         let mut db = self.db();

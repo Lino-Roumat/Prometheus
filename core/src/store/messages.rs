@@ -82,6 +82,7 @@ pub struct Message {
     pub model_name: Option<String>,
     pub place: Option<Place>,
     pub thinking_ms: Option<i64>,
+    pub thought_times: Vec<(usize, i64)>,
     pub total_ms: Option<i64>,
     /// None for a question, an answer that was not finished, and answers from before this was kept.
     pub usage: Option<Usage>,
@@ -158,7 +159,7 @@ impl Message {
     }
 }
 
-const COLUMNS: &str = "id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out, created_at, files_left, facts_left, usage, copy_of IS NOT NULL, written_by, brings, said, without, allows";
+const COLUMNS: &str = "id, chat_id, parent_id, role, body, thinking, state, problem, model, model_name, place, thinking_ms, total_ms, left_out, created_at, files_left, facts_left, usage, copy_of IS NOT NULL, written_by, brings, said, without, allows, thought_times";
 
 fn read(r: &Row) -> rusqlite::Result<Message> {
     Ok(Message {
@@ -174,6 +175,7 @@ fn read(r: &Row) -> rusqlite::Result<Message> {
         model_name: r.get(9)?,
         place: r.get::<_, Option<String>>(10)?.map(|p| if p == "cloud" { Place::Cloud } else { Place::Local }),
         thinking_ms: r.get(11)?,
+        thought_times: r.get::<_, Option<String>>(24)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
         total_ms: r.get(12)?,
         left_out: r.get(13)?,
         created_at: r.get(14)?,

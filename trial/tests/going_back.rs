@@ -79,3 +79,24 @@ fn a_backup_comes_back_and_so_does_today_with_its_zips() {
         assert_eq!(left, 2);
     });
 }
+
+#[test]
+fn a_database_copy_can_restore_an_unsent_attachment() {
+    let outside = Runtime::new().unwrap();
+    let world = outside.block_on(World::new(&[]));
+    let folder = tempfile::tempdir().unwrap();
+    let file = run(folder.path(), &world, async |app| {
+        let f = call(app, "add_file", json!({"name":"draft.txt","text":"Unsent","size":6,"mime":"text/plain"})).await;
+        call(app, "save_drafts", json!({"new":{"words":"Later","ids":[f["id"]]}})).await;
+        let copy = app.check_copy(None).await.unwrap()["copy"]["name"].as_str().unwrap().to_string();
+        call(app, "save_drafts", json!({"new":{"words":"","ids":[]}})).await;
+        assert_eq!(call(app, "recover_drafts", json!({"desktop":true})).await["files"], json!({}));
+        app.use_copy(copy).await.unwrap();
+        f
+    });
+    run(folder.path(), &world, async |app| {
+        let restored = call(app, "recover_drafts", json!({"desktop":true})).await;
+        assert_eq!(restored["files"]["new"], json!([file]));
+        assert_eq!(call(app, "file_words", json!({"id":file["id"]})).await, "Unsent");
+    });
+}

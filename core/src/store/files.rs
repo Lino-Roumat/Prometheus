@@ -125,6 +125,19 @@ impl Prepared {
 }
 
 impl Store {
+    /// Edits kept by the original Craft after the chat that edited it was deleted.
+    /// No other unattached files belong in a ZIP (in particular, no draft attachments).
+    pub(crate) fn retained_changes(&self) -> Result<Vec<FileInfo>> {
+        let db = self.db();
+        let mut q = db.prepare(&format!(
+            "SELECT {ABOUT}, {} FROM links l JOIN files f ON f.id = l.file_id JOIN messages m ON m.id = l.answer_id
+             WHERE l.act = 'changed' AND f.id NOT IN (SELECT file_id FROM message_files)
+               AND f.id NOT IN (SELECT file_id FROM project_files) ORDER BY l.created_at, l.rowid", links::COLUMNS,
+        ))?;
+        let rows = q.query_map([], info)?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
     pub fn add_file(&self, f: NewFile) -> Result<FileInfo> {
         Prepared::new(f)?.insert(&self.db())
     }

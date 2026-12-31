@@ -36,6 +36,8 @@ pub enum Event {
     Phase { chat_id: String, message_id: String, phase: Phase, behind: Option<String>, from: Vec<String> },
     /// New words, and where they go. A screen that missed some sees a gap and reads the chat again.
     Words { chat_id: String, message_id: String, body_at: usize, body: String, thinking_at: usize, thinking: String, thinking_ms: Option<i64> },
+    /// Each completed thought ends at this many UTF-16 units and took this many milliseconds.
+    Thoughts { chat_id: String, message_id: String, times: Vec<(usize, i64)> },
     /// The model writes down what it wants a tool to do, which takes long for a file. The step comes after it.
     Calling { chat_id: String, message_id: String, #[serde(flatten)] calling: Calling },
     /// A step that began, went on or ended.
