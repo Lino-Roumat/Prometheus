@@ -1,10 +1,11 @@
 import type { OpenChat, Step } from '../src/types'
-import { answer, ask, expect, test } from './run'
+import { answer, ask } from './run'
+import { expect, say, test } from './phones'
 
 // Hold one read at a precise point in the stream so these interactions don't race
 // the simulated model. The real chat opens, navigates and renders the snapshot.
-for (const legacy of [false, true]) {
-  test(`thinking after a tool opens its whole timeline (${legacy ? 'legacy' : 'timed'} thought)`, async ({ page, open }) => {
+for (const stage of ['timed', 'legacy', 'quiet'] as const) {
+  test(`the thinking header opens the right activity for a ${stage} history`, async ({ page, open }) => {
     await open('strata')
     await ask(page, 'Timeline example')
     await expect(answer(page).locator('.under')).toBeVisible()
@@ -16,10 +17,19 @@ for (const legacy of [false, true]) {
       const earlier = 'Review the project files.'
       m.body = 'Checking the game.'
       m.thinking = earlier + 'Checking the reward.'
-      m.thoughtTimes = legacy ? undefined : [[earlier.length, 2000]]
+      m.thoughtTimes = stage === 'legacy' ? undefined : [[earlier.length, 2000]]
       m.state = 'running'
       const step: Step = { id: 'timeline-plan', round: 1, tool: 'plan', state: 'done', bodyAt: m.body.length, thinkingAt: earlier.length, totalMs: 200, shown: { points: [{ text: 'Deal the cards' }, { text: 'Award a win' }] } }
       m.steps = [step, { ...step, id: 'timeline-file', round: 2, tool: 'lookup', shown: { title: 'Read game files', detail: 'game.js' } }]
+      if (stage === 'quiet') {
+        m.body = ''
+        m.thinking = 'Waiting for the first visible step.'
+        m.thoughtTimes = []
+        m.steps = [
+          { ...step, tool: 'to_do', shown: { began: false }, bodyAt: 0, thinkingAt: 0 },
+          { ...step, id: 'queued', state: 'waiting', bodyAt: 0, thinkingAt: 0 },
+        ]
+      }
       chat.running = { messageId: m.id, phase: 'reading', from: [], behind: null, calling: null }
       await route.fulfill({ response, json: chat })
     })
@@ -32,9 +42,15 @@ for (const legacy of [false, true]) {
     await expect(plan).toHaveCount(0)
     await header.press('Enter')
     const timeline = article.locator('.steps')
+    if (stage === 'quiet') {
+      // A hidden tick or a queued step is not a timeline for the person.
+      await expect(thoughts).toHaveText('Waiting for the first visible step.')
+      await expect(timeline.getByRole('button')).toHaveCount(0)
+      return
+    }
     const current = timeline.getByRole('button', { name: /^Thinking for / })
     await expect(timeline.getByRole('button', { name: /steps? done$/ })).toHaveCount(0)
-    await expect(timeline.getByRole('button', { name: legacy ? 'Thoughts' : 'Thought for 2 s', exact: true })).toBeVisible()
+    await expect(timeline.getByRole('button', { name: stage === 'legacy' ? 'Thoughts' : 'Thought for 2 s', exact: true })).toBeVisible()
     await expect(timeline.getByRole('region', { name: 'What must work' })).toHaveCount(1)
     await expect(plan).toContainText('What must work · 2 points')
     await expect(plan.getByRole('listitem')).toHaveCount(2)
@@ -42,7 +58,7 @@ for (const legacy of [false, true]) {
     await expect(timeline).toHaveText(/Checking the game\.[\s\S]*What must work[\s\S]*Read game files[\s\S]*Thinking for/)
     await expect(current).toHaveAttribute('aria-expanded', 'false')
     await expect(thoughts).toHaveCount(0)
-    if (process.env.SHOTS && !legacy) {
+    if (process.env.SHOTS && stage === 'timed') {
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme })
         await page.screenshot({ path: `${process.env.SHOTS}/timeline-${colorScheme}.png` })
@@ -60,3 +76,21 @@ for (const legacy of [false, true]) {
     await expect(plan.getByRole('button', { name: 'Change' })).toBeVisible()
   })
 }
+
+test('on a phone the next thinking header opens work, not the current thought', async ({ add }) => {
+  test.slow()
+  const { phone } = await add('strata,tool')
+  await say(phone, 'think hard slowly. Use: look_up {"word":"slow"}')
+  const article = answer(phone)
+  const header = article.getByRole('status').getByRole('button')
+  await expect(header).toHaveText('slow')
+  await expect(header).toHaveText(/^Thinking for /, { timeout: 15_000 })
+  await header.tap()
+  const timeline = article.locator('.steps')
+  await expect(timeline.getByText('Let me look.')).toBeVisible()
+  await expect(article.getByRole('group', { name: 'Its thoughts' })).toHaveCount(0)
+  await timeline.getByRole('button', { name: /^Thinking for / }).tap()
+  await expect(timeline.getByRole('group', { name: 'Its thoughts' })).toContainText('Thought 1.')
+  await expect(header).toHaveText(/Worked for/)
+  await expect(timeline).toHaveCount(0)
+})

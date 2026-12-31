@@ -5,12 +5,11 @@ import type { Message, Step } from '../types'
 import { Icon, type IconName } from '../ui/Icon'
 import { iconOf, value } from './field'
 import { kindOf } from './kinds'
-import { isPass } from './max'
 import { askedIn, ASK } from '../cards/shapes'
 import { Answered } from '../cards/QuestionCard'
 import type { Thought } from './say'
 import { ended, type historyOf } from './history'
-import { Plan } from '../plan/Plan'
+import { Plan, type PlanEditor } from '../plan/Plan'
 import { planOf, pointsOf, PLAN } from '../plan/points'
 import './steps.css'
 
@@ -47,7 +46,7 @@ function Group({ steps, wrote, side }: { steps: Step[]; wrote?: Thought[]; side?
 }
 
 /** What the model thought. While it thinks, the newest words stay in view, until the person scrolls up to read. */
-export function Thoughts({ words, now }: { words: string; now: boolean }) {
+function Thoughts({ words, now }: { words: string; now: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const follow = useRef(now)
   const before = useRef(0)
@@ -80,6 +79,8 @@ function Past({ list }: { list: Thought[] }) {
 }
 
 interface Work {
+  id: string
+  open: boolean
   m: Message
   live: boolean
   from: number | null
@@ -87,12 +88,12 @@ interface Work {
   history: ReturnType<typeof historyOf>
   all: boolean
   toggle: () => void
-  last: boolean
+  edit: PlanEditor | null
   without: Without
 }
 
 /** While working, keep just the current activity and one disclosure for the history. */
-export function Steps({ m, live, from, since, history: { parts, count }, all, toggle, last, without }: Work) {
+export function Steps({ id, open, m, live, from, since, history: { parts, count, running }, all, toggle, edit, without }: Work) {
   const history = useId()
   const compact = live && from === null
   const planId = planOf(m)?.id
@@ -101,25 +102,27 @@ export function Steps({ m, live, from, since, history: { parts, count }, all, to
     return skill && <WithoutIt name={skill} without={without} />
   }
   return (
-    <div className="steps">
+    <div className="steps" id={id}>
       {compact && count > 0 && <button type="button" className="step" aria-expanded={all} aria-controls={history} onClick={toggle}>
         <Icon name="history" /><span>{t.done(count)}</span><Icon name={all ? 'down' : 'right'} size={16} />
       </button>}
       <div id={history} hidden={compact && !all}>
         <Chosen m={m} without={without} />
-        {parts.map((p) => (
-          <div key={p.at}>
+        {parts.map((p) => {
+          const s = p.steps[0]
+          const points = s?.tool === PLAN && s.state === 'done' ? pointsOf(s) : []
+          return <div key={p.at}>
             {p.thought && <Past list={p.thought} />}
             {p.said && <p className="said">{p.said}</p>}
             {p.steps.some((s) => value(s, 'copied')) && <Row icon="history" words={text.agent.steps.copied} more={null} />}
-            {p.steps[0]?.tool === PLAN && p.steps[0].state === 'done' && pointsOf(p.steps[0]).length
-              ? <Plan step={p.steps[0]} live={live} last={last && p.steps[0].id === planId} />
-              : p.steps.length > 0 && <Group steps={p.steps} wrote={p.wrote} side={side(p.steps[0]!)} />}
+            {s && (points.length ? <Plan step={s} points={points} live={live} edit={s.id === planId ? edit : null} />
+              : <Group steps={p.steps} wrote={p.wrote} side={side(s)} />)}
           </div>
-        ))}
+        })}
       </div>
-      {live && m.steps.filter(s => !ended(s) && (kindOf(s).doing || (from !== null && isPass(s)))).map(s => <Group key={s.id} steps={[s]} />)}
-      {from !== null && <Row key={from} icon="bulb" now words={<ThinkingTime since={since} />} more={<Thoughts words={m.thinking.slice(from)} now />} />}
+      {live && running.map(s => <Group key={s.id} steps={[s]} />)}
+      {from !== null && open && (count === 0 ? <Thoughts words={m.thinking.slice(from)} now />
+        : <Row key={from} icon="bulb" now words={<ThinkingTime since={since} />} more={<Thoughts words={m.thinking.slice(from)} now />} />)}
     </div>
   )
 }

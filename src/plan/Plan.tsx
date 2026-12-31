@@ -9,7 +9,7 @@ import type { Step } from '../types'
 import { Icon } from '../ui/Icon'
 import { Button, IconButton } from '../ui/parts'
 import { List } from './List'
-import { count, pointsOf, wordsOf, type Point } from './points'
+import { count, wordsOf, type Point } from './points'
 import './plan.css'
 
 const t = text.plan
@@ -42,23 +42,27 @@ function Edit({ step, points, close }: { step: Step; points: Point[]; close: () 
   )
 }
 
-export function Plan({ step, live, last }: { step: Step; live: boolean; last: boolean }) {
+export interface PlanEditor { editing: boolean; setEditing: (value: boolean) => void }
+
+export function Plan({ step, points, live, edit }: { step: Step; points: Point[]; live: boolean; edit: PlanEditor | null }) {
   const [choice, setOpen] = useState<boolean>()
-  const [editing, setEditing] = useState(false)
-  const points = pointsOf(step)
   const [works, tried] = [count(points, 'works'), points.some((p) => p.is)]
   // what is all right needs no room
-  const open = choice ?? (live || (last && works < points.length))
+  const open = choice ?? (edit?.editing || live || (!!edit && works < points.length))
+  const toggle = () => {
+    if (open && edit?.editing) edit.setEditing(false)
+    setOpen(!open)
+  }
   return (
     <section className="plan-step" aria-label={t.title}>
-      <button type="button" className="step" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="step" aria-expanded={open} onClick={toggle}>
         <Icon name="list" /><span>{t.title} · {tried ? t.works(works, points.length) : t.points(points.length)}</span>
         <Icon name={open ? 'down' : 'right'} size={16} />
       </button>
-      {open && <div className="step-more">
-        {editing && last ? <Edit step={step} points={points} close={() => setEditing(false)} /> : <>
+      {open && <div className="step-more plan-card">
+        {edit?.editing ? <Edit step={step} points={points} close={() => edit.setEditing(false)} /> : <>
+          {edit && <div className="actions"><Button onClick={() => edit.setEditing(true)}>{t.change}</Button></div>}
           <List points={points} />
-          {last && <Button onClick={() => setEditing(true)}>{t.change}</Button>}
         </>}
       </div>}
     </section>

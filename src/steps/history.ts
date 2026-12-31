@@ -32,8 +32,9 @@ export function historyOf(m: Message, lastAnswer: boolean, busy: boolean, asked:
   /** Puts what was thought before this place where it belongs, and gives back what stands there on its own. */
   const alone = (at: number) => {
     const [thought, before] = [thoughts.get(at), m.steps[at - 1]]
-    if (!thought || !isPass(before) || !ended(before!)) return thought
-    out.at(-1)!.wrote = thought
+    const previous = out.at(-1)
+    if (!thought || !before || !isPass(before) || !ended(before) || previous?.steps.at(-1) !== before) return thought
+    previous.wrote = thought
   }
   asItIsNow(m.steps).forEach((s, at) => {
     const words = { thought: alone(at), said: said.get(at) }
@@ -50,6 +51,6 @@ export function historyOf(m: Message, lastAnswer: boolean, busy: boolean, asked:
   if (thought) out.push({ at: m.steps.length, thought, steps: [] })
   const parts = out.map(p => ({ ...p, steps: p.steps.filter(ended) }))
   const count = parts.reduce((n, p) => n + p.steps.length + (p.thought?.length ?? 0) + Number(!!p.said), Number(asked) + Number(!!m.without.length))
-  return { parts, count }
+  const running = m.steps.filter(s => !ended(s) && (kindOf(s).doing || (from !== null && isPass(s))))
+  return { parts, count, running }
 }
-

@@ -46,7 +46,13 @@ test('a rule that does nothing is found in the page itself and repaired', async 
   await list(page).getByRole('button', { name: 'Change' }).click()
   await expect(list(page).getByRole('textbox', { name: 'Point 1' })).toBeVisible()
   await list(page).getByRole('button', { name: 'Save' }).click()
+  // Finishing must not discard an edit someone is still typing.
+  await list(page).getByRole('button', { name: 'Change' }).click()
+  const draft = list(page).getByRole('textbox', { name: 'Point 1' })
+  await draft.fill('An unfinished edit')
   await expect(answer(page).locator('.under')).toBeVisible({ timeout: 90_000 })
+  await expect(draft).toHaveValue('An unfinished edit')
+  await list(page).getByRole('button', { name: 'Cancel' }).click()
   await expect(answer(page).getByRole('region', { name: 'What must work' })).toHaveCount(0)
   const timeline = await steps(page)
   await expect(list(page)).toContainText('All 4 points work')

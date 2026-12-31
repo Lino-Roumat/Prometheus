@@ -1,5 +1,5 @@
 import { send } from './send'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { call } from '../host'
 import { chosenEffort, chosenModel, webOn } from '../chosen'
 import { answered, attempt, get, goTo, notify, useApp } from '../store'
@@ -26,7 +26,7 @@ import { Started } from '../threads/Started'
 import { branch, giverOf } from '../threads/state'
 import { canTake } from '../steps/max'
 import { told } from '../steps/say'
-import { Steps, ThinkingTime, Thoughts } from '../steps/Steps'
+import { Steps, ThinkingTime } from '../steps/Steps'
 import { useActivity } from '../steps/useActivity'
 import type { Message, OpenChat, Progress } from '../types'
 import { Icon } from '../ui/Icon'
@@ -181,7 +181,8 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
   const live = !!running
   const asked = useAskedSkill(m)
   const steps = !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
-  const { from, since, first, history, open, toggle, all, toggleHistory } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking)
+  const activityId = useId()
+  const { from, since, history, open, show, toggle, all, edit, toggleHistory } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking)
   const answer = told(m).answer
   const send = m.steps.findLast((s) => s.tool === 'open_pull_request')
   const unconfirmed = send ? !confirmed(send) && !['asking', 'waiting', 'running'].includes(send.state) : !live && claimsSend(answer)
@@ -201,13 +202,12 @@ export function Answer({ m, running, last, busy }: { m: Message; running: Progre
       <div className="status" role="status">
         <Nano mood={from !== null ? 'think' : status.mood} size={52} place={m.place ?? 'local'} />
         {steps
-          ? <button type="button" className="step-line" data-live={live} aria-expanded={open} onClick={toggle}>
+          ? <button type="button" className="step-line" data-live={live} aria-expanded={open} aria-controls={show ? activityId : undefined} onClick={toggle}>
               {from !== null ? <ThinkingTime since={since} /> : status.words}<Icon name={open ? 'down' : 'right'} size={16} />
             </button>
           : <span data-live={live}>{status.words}</span>}
       </div>
-      {first && open && from !== null && <div className="steps"><Thoughts words={m.thinking.slice(from)} now /></div>}
-      {!first && steps && open && history && <Steps m={m} live={live} from={from} since={since} history={history} all={all} toggle={toggleHistory} last={last} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
+      {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} since={since} history={history} all={all} toggle={toggleHistory} edit={last ? edit : null} without={live ? null : { busy, answer: (name) => going.replace(() => again(m.id, undefined, name)) }} />}
       <ToDo m={m} live={live} moves={!['ask', 'wait'].includes(status.mood)} />
       {live && canTake(m) && <p className="note">{text.max.hint}</p>}
       {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}

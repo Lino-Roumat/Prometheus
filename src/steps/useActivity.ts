@@ -10,23 +10,28 @@ export function useActivity(m: Message, live: boolean, last: boolean, busy: bool
   const expand = useApp(s => s.settings.expandWork ?? true)
   const [choice, setChoice] = useState<boolean>()
   const [all, setAll] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [direct, setDirect] = useState<number | null>(null)
   // Untimed (older) answers still have step boundaries: never show the entire
   // accumulated reasoning as though it belonged to the latest thought.
   const at = Math.max(m.thoughtTimes?.at(-1)?.[0] ?? 0, m.steps.at(-1)?.thinkingAt ?? 0)
   const from = live && m.thinking.length > at && (m.thoughtTimes || thinkingStatus) ? at : null
   const since = useMemo(() => from === null ? 0 : thoughtStart(m.id) ?? Date.now(), [m.id, from])
-  const workOpen = choice ?? (live && (expand || all))
+  // Do not discard text in the plan editor if the answer finishes mid-edit.
+  const workOpen = choice ?? ((last && editing) || (live && (expand || all)))
   const needed = from !== null || workOpen
   const history = useMemo(() => needed ? historyOf(m, last, busy, asked, from) : null, [needed, m, last, busy, asked, from])
   const first = from !== null && history?.count === 0
   const open = first ? direct === from : from !== null ? all && choice !== false : workOpen
   const toggle = () => {
+    if (open) setEditing(false)
     if (first) setDirect(open ? null : from)
     else if (from !== null) {
       setAll(!open)
       if (!open && choice === false) setChoice(undefined)
     } else setChoice(!open)
   }
-  return { from, since, first, history, open, toggle, all, toggleHistory: () => setAll(!all) }
+  // Even the very first thought can be inside an ongoing Max pass.
+  const show = open || (first && workOpen && !!history?.running.length)
+  return { from, since, history, open, show, toggle, all, edit: { editing, setEditing }, toggleHistory: () => setAll(!all) }
 }
