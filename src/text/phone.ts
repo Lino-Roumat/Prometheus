@@ -39,7 +39,7 @@ export const phone = {
     disconnectAbout: 'It can no longer open your chats. They stay on your PC, where you can add this phone again.',
     themeAbout: 'Light, dark, or whatever your phone uses.',
     themes: { light: 'Light', dark: 'Dark', windows: 'Same as phone' },
-    showWorkAbout: 'Show the current step while the model works. Tap a line to see more.',
+    showWorkAbout: 'Show the current step while the model works. Tap its status to see the full activity.',
     dataAbout: 'Your PC stores the workspace and manages backups.',
     copies: 'You open the folder on the PC',
     app: 'The Prometheus app',

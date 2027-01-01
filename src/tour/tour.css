@@ -23,3 +23,15 @@ dialog.tour.lit::backdrop { background: none; }
 .tour-picture :is(button, .under) { opacity: 1; }
 .tour-picture > .commands { position: static; box-shadow: none; }
 .tour-picture > .composer { margin: 0; }
+
+/* The native usage card is static in the inert sample, rather than a floating popup. */
+.tour-usage { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tour-usage > .usage-card { position: static; align-self: flex-end; width: min(20rem, 100%); max-height: none; padding: .5rem .75rem; box-shadow: none; }
+.tour-usage .usage-card small { margin: 2px 0; }
+.tour-usage .usage-rate { margin: 2px 0 4px; }
+.tour-usage .usage-row { margin: 3px 0; gap: 2px; }
+.tour-usage .usage-time { margin-top: 4px; }
+.tour-usage > .composer { padding: 4px; }
+
+/* Keep the whole illustrated card in view on a short window. */
+@media (max-height: 640px) { .tour-picture > .tour-usage { zoom: .67; } }

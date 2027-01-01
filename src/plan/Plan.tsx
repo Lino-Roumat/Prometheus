@@ -60,10 +60,11 @@ export function Plan({ step, points, live, edit }: { step: Step; points: Point[]
         <Icon name={open ? 'down' : 'right'} size={16} />
       </button>
       {open && <div className="step-more plan-card">
-        {edit?.editing ? <Edit step={step} points={points} close={() => edit.setEditing(false)} /> : <>
-          {edit && <div className="actions"><Button onClick={() => edit.setEditing(true)}>{t.change}</Button></div>}
-          <List points={points} />
-        </>}
+        <header>
+          <h2>{t.title}</h2>
+          {edit && !edit.editing && <Button onClick={() => edit.setEditing(true)}>{t.change}</Button>}
+        </header>
+        {edit?.editing ? <Edit step={step} points={points} close={() => edit.setEditing(false)} /> : <List points={points} />}
       </div>}
     </section>
   )
