@@ -30,13 +30,18 @@ pub fn whole(path: &str) -> &str {
     parents(path).find(|p| *p == ".git" || p.ends_with("/.git")).unwrap_or(path)
 }
 
+/// Both undo and automatic repair allow an interrupted restore to resume.
+pub(crate) fn conflict<T: Copy>(now: T, from: T, to: T, same: impl Fn(T, T) -> bool) -> bool {
+    !same(now, from) && !same(now, to)
+}
+
 /// Paths that are neither as `from` left them nor already as in `to`.
 pub fn edited(from: &Snapshot, to: &Snapshot, now: &Snapshot) -> BTreeSet<String> {
     from.differences(to)
         .into_iter()
         .filter(|p| {
             let at = now.entries.get(*p);
-            !now.covers(p) || !(same(at, from.entries.get(*p)) || same(at, to.entries.get(*p)))
+            !now.covers(p) || conflict(at, from.entries.get(*p), to.entries.get(*p), same)
         })
         .map(|p| whole(p).to_string())
         .collect()
@@ -47,6 +52,17 @@ pub struct Restore<'a> {
     pub pieces: &'a Pieces,
     pub now: &'a Snapshot,
     pub to: &'a Snapshot,
+}
+
+/// A link in place of a folder could lead outside the project, so nothing is ever written through one.
+pub(crate) fn inside(project: &Path, path: &str) -> io::Result<()> {
+    for parent in parents(path) {
+        let meta = fs::symlink_metadata(project.join(parent))?;
+        if meta.is_symlink() || !meta.is_dir() {
+            return Err(io::Error::other("not a folder of the project"));
+        }
+    }
+    Ok(())
 }
 
 impl Restore<'_> {
@@ -81,19 +97,8 @@ impl Restore<'_> {
         report
     }
 
-    /// A link in place of a folder could lead outside the project, so nothing is ever written through one.
-    fn inside(&self, path: &str) -> io::Result<()> {
-        for parent in parents(path) {
-            let meta = fs::symlink_metadata(self.project.join(parent))?;
-            if meta.is_symlink() || !meta.is_dir() {
-                return Err(io::Error::other("not a folder of the project"));
-            }
-        }
-        Ok(())
-    }
-
     fn remove(&self, path: &str, entry: &Entry) -> io::Result<()> {
-        self.inside(path)?;
+        inside(self.project, path)?;
         let full = self.project.join(path);
         let gone = match entry {
             Entry::Folder => match fs::remove_dir(&full) {
@@ -115,7 +120,7 @@ impl Restore<'_> {
     }
 
     fn put(&self, path: &str, entry: &Entry) -> io::Result<()> {
-        self.inside(path)?;
+        inside(self.project, path)?;
         let full = self.project.join(path);
         match entry {
             Entry::Folder => match fs::symlink_metadata(&full) {

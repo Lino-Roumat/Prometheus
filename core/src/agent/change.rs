@@ -91,6 +91,7 @@ fn save(s: &Session, place: &Place, old: Option<&Text>, new: String, state: &mut
         state.seen.remove(&place.name);
     }
     if place.inside && matters(&place.name) {
+        state.repairs.push(super::best::Write::new(&place.name, old, Some(&file)));
         state.untried.insert(place.name.clone());
     }
     let kind = if old.is_none() { "new" } else { "changed" };
@@ -280,12 +281,16 @@ impl Tool for Delete {
             if about.is_dir() != folder || (!asked_first && !ours(state, &place.name, &path)) {
                 return Err(format!("{} changed before it could be deleted. Nothing was removed. Check it again.", place.name));
             }
+            let previous = (about.is_file() && matters(&place.name)).then(|| Text::read(&path, &place.name).ok()).flatten();
             let gone = match (about.is_symlink(), about.is_dir()) {
                 (true, _) => fs::remove_file(&path).or_else(|_| fs::remove_dir(&path)),
                 (_, true) => fs::remove_dir_all(&path),
                 _ => fs::remove_file(&path),
             };
             gone.map_err(|e| why(&place.name, &e))?;
+            if let Some(old) = previous {
+                state.repairs.push(super::best::Write::new(&place.name, Some(&old), None));
+            }
             state.made.remove(&place.name);
             state.seen.remove(&place.name);
             if is_page(&place.name) {

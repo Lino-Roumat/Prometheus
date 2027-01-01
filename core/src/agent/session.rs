@@ -46,6 +46,7 @@ pub struct State {
     pub over: bool,
     /// Files as the model last saw them, so that it never replaces words it does not know of.
     pub(super) seen: HashMap<String, super::seen::Seen>,
+    pub(super) repairs: Vec<super::best::Write>,
     /// Exact revisions created by this answer that it may still remove.
     pub(super) made: HashMap<String, super::change::Written>,
     /// What pages are made of, and changed since they were tried out.

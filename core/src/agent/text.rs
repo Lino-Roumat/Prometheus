@@ -47,17 +47,22 @@ impl Text {
         Text { words, ..*self }
     }
 
+    pub(super) fn encoded(&self) -> String {
+        let mut words = if self.windows_lines { self.words.replace('\n', "\r\n") } else { self.words.clone() };
+        if self.mark {
+            words.insert(0, '\u{feff}');
+        }
+        words
+    }
+
     /// Replaces the file in one go, so a crash never leaves half of it.
     pub fn write(&self, path: &Path, name: &str) -> Result<(), String> {
-        let words = if self.windows_lines { self.words.replace('\n', "\r\n") } else { self.words.clone() };
+        let words = self.encoded();
         let save = || -> io::Result<()> {
             let folder = path.parent().unwrap_or(Path::new("."));
             fs::create_dir_all(folder)?;
             let mut part = tempfile_in(folder)?;
             let written = (|| {
-                if self.mark {
-                    part.1.write_all(b"\xEF\xBB\xBF")?;
-                }
                 part.1.write_all(words.as_bytes())?;
                 if let Ok(old) = fs::metadata(path) {
                     if old.permissions().readonly() {
