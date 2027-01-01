@@ -3,10 +3,10 @@
 
 use serde_json::Value;
 
-const ALLOWED: [&str; 89] = [
+const ALLOWED: [&str; 88] = [
     // conversations and answers
     "start", "chats", "chat", "search", "change_chat", "delete_chat", "ask", "ready", "again", "branch", "stop", "stop_threads", "resume_threads", "allow_changes",
-    "reply", "answer_card", "undo_step", "bring_back", "change_plan", "delete_message", "undo_changes", "see_change", "link_chat", "link_creation",
+    "reply", "answer_card", "undo_step", "bring_back", "delete_message", "undo_changes", "see_change", "link_chat", "link_creation",
     // projects and files
     "save_project", "delete_project", "forget_folder", "add_project_file", "change_file", "remove_project_file", "add_file", "add_zip_piece", "zip_files",
     "file_words", "picture", "shot", "apps", "close_app",
@@ -45,7 +45,7 @@ mod tests {
     #[test]
     fn only_what_the_screens_of_a_phone_need_is_answered() {
         assert!(allowed("chats", &json!({})) && allowed("set", &json!({ "key": "theme" })));
-        for (name, args) in [("save_drafts", json!({})), ("ask", json!({"desktopDraft":"new"})), ("repo_request", json!({})), ("recover_drafts", json!({})), ("something_new", json!({})), ("set", json!({ "key": "back" }))] {
+        for (name, args) in [("save_drafts", json!({})), ("ask", json!({"desktopDraft":"new"})), ("repo_request", json!({})), ("recover_drafts", json!({})), ("something_new", json!({})), ("change_plan", json!({"id":"plan","points":["a map"]})), ("set", json!({ "key": "back" }))] {
             assert!(!allowed(name, &args), "{name}");
         }
     }

@@ -55,7 +55,8 @@ for (const stage of ['timed', 'legacy', 'quiet', 'concurrent'] as const) {
     await expect(timeline.getByRole('button', { name: stage === 'legacy' ? 'Thoughts' : 'Thought for 2 s', exact: true })).toBeVisible()
     await expect(timeline.getByRole('region', { name: 'What must work' })).toHaveCount(1)
     await expect(plan).toContainText('What must work · 2 points')
-    await expect(plan.getByRole('heading', { name: 'What must work', exact: true })).toBeVisible()
+    await expect(plan.getByRole('heading', { name: 'What must work', exact: true })).toHaveCount(0)
+    await expect(plan.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0)
     await expect(plan.getByRole('listitem')).toHaveCount(2)
     await expect(article.locator(':scope > .plan-card')).toHaveCount(0)
     await expect(timeline).toHaveText(/Checking the game\.[\s\S]*What must work[\s\S]*Read game files[\s\S]*Thinking for/)
@@ -86,7 +87,9 @@ for (const stage of ['timed', 'legacy', 'quiet', 'concurrent'] as const) {
     } else await expect(timeline).toHaveCount(0)
     await header.press('Enter')
     await expect(current).toHaveAttribute('aria-expanded', 'false')
-    await expect(plan.getByRole('button', { name: 'Change' })).toBeVisible()
+    await expect(plan.locator('.plan-card')).toBeVisible()
+    await expect(plan.getByRole('listitem')).toHaveCount(2)
+    await expect(plan.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0)
   })
 }
 

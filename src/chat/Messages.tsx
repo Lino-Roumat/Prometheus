@@ -131,7 +131,7 @@ function EarlierSteps({ part, history, busy, current }: { part: EarlierPart; his
     {actions.items(false, undefined, t.earlierActions)}
     {actions.going.dialog}
     <EarlierModel m={part.m} alias={actions.alias} current={current} />
-    <StepRows m={part.m} live={false} edit={null} without={actions.without} parts={history.parts}
+    <StepRows m={part.m} live={false} last={false} without={actions.without} parts={history.parts}
       question={part.question} questionMenu={actions.openMenu} />
   </div>
 }
@@ -162,7 +162,7 @@ export function Answer({ m, running, last, busy, earlier, before, after }: In) {
   const asked = useAskedSkill(m)
   const steps = earlier.length > 0 || !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
   const activityId = useId()
-  const { from, since, history, open, show, toggle, edit } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking)
+  const { from, since, history, open, show, toggle } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking)
   const previous = open ? earlier.map(part => ({ part, history: previousHistory(part.m, part.skill) })) : []
   return (
     <article className="answer" aria-label={actions.alias || m.modelName || undefined} data-message={m.id}
@@ -177,7 +177,7 @@ export function Answer({ m, running, last, busy, earlier, before, after }: In) {
               </button>
             : <span data-live={live}>{status.words}</span>}
         </div>
-        {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} edit={last ? edit : null} without={live ? null : actions.without}
+        {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} last={last} without={live ? null : actions.without}
           previousCount={previous.reduce((total, p) => total + p.history.count, 0)}
           previous={previous.map(({ part, history }) => <EarlierSteps key={part.m.id} part={part} history={history} busy={busy} current={m} />)} />}
       </ThoughtClock>
