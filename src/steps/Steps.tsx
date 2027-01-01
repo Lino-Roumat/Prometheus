@@ -75,7 +75,7 @@ function useEarlierMenu(menu: OpenMenu | undefined, toggle: () => void): ButtonH
   }
 }
 
-function Row({ icon, now = false, words, more, side, menu }: { icon: IconName; now?: boolean; words: ReactNode; more: ReactNode; side?: ReactNode; menu?: OpenMenu }) {
+export function Row({ icon, now = false, words, more, side, menu }: { icon: IconName; now?: boolean; words: ReactNode; more: ReactNode; side?: ReactNode; menu?: OpenMenu }) {
   const [open, setOpen] = useState(false)
   const button = useEarlierMenu(menu, () => setOpen(!open))
   const inside = <><Icon name={icon} /><span>{words}</span></>
@@ -188,7 +188,7 @@ export function StepRows({ m, live, last, without, parts, question, questionMenu
 
 /** The status opens the full history. While it is folded, only the running tools
  * can remain; the current thought is disclosed separately inside the open history. */
-export function Steps({ id, open, m, live, from, history: { parts, count, running }, last, without, previous, previousCount = 0 }: Work & { previous?: ReactNode; previousCount?: number }) {
+export function Steps({ id, open, m, live, from, history: { parts, count, running }, last, without, previous, previousCount = 0, summary }: Work & { previous?: ReactNode; previousCount?: number; summary?: ReactNode }) {
   const total = count + previousCount
   return (
     <div className="steps" id={open ? id : undefined}>
@@ -199,6 +199,7 @@ export function Steps({ id, open, m, live, from, history: { parts, count, runnin
       {live && running.map(s => <Group key={s.id} steps={[s]} />)}
       {from !== null && open && (total === 0 ? <Thoughts words={m.thinking.slice(from)} now />
         : <Row key={m.id + from} icon="bulb" now words={<ThinkingTime />} more={<Thoughts words={m.thinking.slice(from)} now />} />)}
+      {open && summary}
     </div>
   )
 }

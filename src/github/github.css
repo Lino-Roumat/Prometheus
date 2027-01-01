@@ -39,6 +39,7 @@
 .seen .pick { align-self: flex-start; }
 
 .repo-work { display: grid; gap: .35rem; padding: .875rem 1rem; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); line-height: 1.5; font-size: .875rem; overflow-wrap: anywhere; }
+.repo-work.in-timeline { padding: 0; border: 0; background: none; color: var(--mu); }
 .repo-work header { display: flex; align-items: center; gap: .5rem; }
 .repo-work small { margin-left: auto; color: var(--mu); }
 .repo-work header > svg { flex: none; }

@@ -211,6 +211,9 @@ export const github = {
 
   work: {
     title: 'Repository work',
+    timelineTitle: (n: number) => n ? `Repository work · ${count(n, 'tool call')}` : 'Repository work',
+    seeSteps: 'See the individual steps above.',
+    pathsOnly: (n: number) => count(n, 'recorded path'),
     model: 'Model response · pull request unconfirmed',
     calls: (n: number) => count(n, 'tool call'),
     counts: (read: number, changed: number, undone: boolean) => `${count(read, 'file')} read · ${count(changed, 'file')} ${undone ? 'restored' : 'changed'}`,
