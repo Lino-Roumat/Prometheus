@@ -237,4 +237,26 @@ test('saved parts distinguish commands, undo, checks and confirmed receipts from
   await expect(turn.getByText('I opened the pull request.', { exact: true })).toBeVisible()
   await expect(turn.locator('.earlier-record .changed.undone')).toBeVisible()
   await expect(turn.getByRole('region', { name: 'What changed' })).toContainText('src/flag.js')
+
+  // The merged card is a summary, not a joined Message. Its earlier context
+  // menu must address the earlier real record; the final part uses the current
+  // answer's menu. Capture the normal branch request without making a new chat
+  // from this fixture's deliberately unusual saved evidence.
+  await page.route('**/api/call/branch', route => route.fulfill({ json: null }))
+  const menu = page.locator('.menu.popup')
+  for (const [part, id] of [[earlier, first!.id], [later, last!.id]] as const) {
+    await part.locator('.repo-part-title').click({ button: 'right' })
+    await expect(menu).toHaveCount(1)
+    const request = page.waitForRequest('**/api/call/branch')
+    await menu.getByRole('button', { name: 'Branch from here' }).click()
+    expect((await request).postDataJSON()).toEqual({ id })
+    await expect(menu).toHaveCount(0)
+  }
+  await earlier.locator('.repo-part-title').click({ button: 'right' })
+  await menu.getByRole('button', { name: 'Try again' }).click()
+  const retry = page.getByRole('dialog', { name: 'Write this answer again?' })
+  await expect(retry).toContainText('everything that came after it')
+  await retry.getByRole('button', { name: 'Cancel' }).click()
+  await expect(turn.locator('.under')).toHaveCount(1)
+  await expect(work).toHaveCount(1)
 })
