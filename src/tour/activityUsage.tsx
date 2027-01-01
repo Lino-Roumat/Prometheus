@@ -1,3 +1,4 @@
+import { BuildPlan } from '../agent/ToDo'
 import { Circle } from '../chat/ContextRing'
 import { contextUsed } from '../chat/contextUsage'
 import { UsageCard } from '../chat/UsageCard'
@@ -13,6 +14,11 @@ import '../steps/steps.css'
 
 const plan: Step = { id: 'tour-plan', tool: 'plan', round: 1, state: 'done', bodyAt: 0, thinkingAt: 0, totalMs: null,
   shown: { points: text.tour.activityPoints.map(point => ({ text: point })) } }
+
+export const PlanningPicture = () => <div className="steps">
+  <BuildPlan live parts={text.tour.buildSteps.map((name, i) => ({ name, done: i === 0 }))} />
+  <Plan points={pointsOf(plan)} live={false} latest={false} />
+</div>
 
 export const ChecklistPicture = () => <div className="steps"><Plan points={pointsOf(plan)} live latest /></div>
 

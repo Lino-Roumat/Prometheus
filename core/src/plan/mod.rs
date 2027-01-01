@@ -16,6 +16,7 @@ pub(crate) mod open;
 mod points;
 mod tries;
 mod words;
+mod work;
 
 pub use going::Going;
 pub use points::{Is, Point};
@@ -79,7 +80,7 @@ fn left(bench: &Bench, talk: &[Turn]) -> Option<u64> {
 
 impl Job {
     /// Writes the plan, before the first word. Returns what the model reads about it with the question.
-    pub(crate) async fn plan(&self, bench: &mut Bench, build: Option<Build>, draft: &Mutex<Draft>) -> Result<Option<String>> {
+    pub(crate) async fn plan(&self, bench: &mut Bench, build: Option<Build>, draft: &Mutex<Draft>, tools: &mut Tools) -> Result<Option<String>> {
         let history = self.all.store.messages_before(&self.answer)?;
         if !able(&self.model) {
             return Ok(None);
@@ -100,7 +101,7 @@ impl Job {
             let ask = if build.begins { words::ask_for_points(&wish) } else { words::ask_what_changes(&wish, &before, listed.is_some()) };
             self.reply(bench, ask, "off", LIST).await.unwrap_or_default()
         };
-        let mut all = points::current(&wish, listed, &said, &before);
+        let (mut all, requested) = points::current(&wish, listed, &said, &before);
         if build.begins && build.what == What::Game {
             all.splice(0..0, points::of_every_game());
         }
@@ -110,18 +111,29 @@ impl Job {
         if all.is_empty() {
             return Ok(None);
         }
-        bench.plan = Some(Going::new(id));
-        Ok(Some(words::before(&all, build.begins)))
+        let mut going = Going::new(id);
+        let mut prompt = words::before(&all, build.begins);
+        // A project shelf may have offered a general list before the build was recognized.
+        let offered = tools.len();
+        tools.retain(|t| t.spec().name != crate::agent::TO_DO);
+        if requested >= 3 {
+            going.work = Some(self.start_work(bench, draft, build, tools, &mut prompt)?);
+        }
+        if going.work.is_some() || tools.len() != offered {
+            bench.hold.beside(bench.desk.route.memory, tools);
+        }
+        bench.plan = Some(going);
+        Ok(Some(prompt))
     }
 
     /// The model found out by itself that this is something to build, see `core/src/build/start.rs`.
-    pub(crate) async fn plan_late(&self, tools: &Tools, bench: &mut Bench, draft: &Mutex<Draft>) -> Result<Option<String>> {
+    pub(crate) async fn plan_late(&self, tools: &mut Tools, bench: &mut Bench, draft: &Mutex<Draft>) -> Result<Option<String>> {
         if bench.session.is_some() || bench.eyes.is_none() {
             return Ok(None);
         }
         bench.session = tools.iter().find_map(|t| t.began());
         let build = bench.session.is_some().then_some(Build { what: What::App, begins: true });
-        self.plan(bench, build, draft).await
+        self.plan(bench, build, draft, tools).await
     }
 
     /// The list as it is now. The person may have changed it meanwhile.
@@ -155,6 +167,7 @@ impl Job {
             return self.go_back(going, bench, best, self.points(&going.plan)?, quiet, draft).await;
         }
         let before = self.points(&going.plan)?;
+        self.progress(going, None)?;
         let mut points = before.clone();
         let mut step = self.begin(bench, draft, CHECK, json!({ "name": made.name, "itself": true, "of": points.len() }))?;
         let opened = self.look_at_points(bench, made, &mut points).await;
@@ -173,6 +186,7 @@ impl Job {
             return Ok(None);
         }
         self.know(&going.plan, &points)?;
+        self.progress(going, Some(&points))?;
         let count = |is| points.iter().filter(|p| p.is == Some(is)).count();
         (step.0.shown["works"], step.0.shown["broken"]) = (json!(count(Is::Works)), json!(count(Is::Broken)));
         step.0.shown["points"] = json!(points.iter().map(|p| json!({ "text": p.text, "own": p.own, "is": p.is, "saw": p.saw, "why": p.why })).collect::<Vec<_>>());
@@ -198,6 +212,7 @@ impl Job {
         }
         let points = if back { best.points } else { points };
         self.know(&going.plan, &points)?;
+        self.progress(going, Some(&points))?;
         Ok((!quiet).then(|| words::over(&points, back)))
     }
 
