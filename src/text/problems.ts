@@ -30,6 +30,7 @@ const said: Record<string, Say> = {
   not_asking: () => 'This question was already answered.',
   fence: () => 'Programs can’t run safely right now, so none was started. Turn “Let models run programs” off and on again in Settings.',
   cannot_run: () => 'The command could not be started.',
+  phone_play_files: () => 'This page or its scripts could not be loaded safely on your phone. You can still play it on your PC.',
   app_gone: () => 'This can’t be opened any more. Its files are gone, or the project has another folder now.',
   programs_off: () => 'Turn on “Let models run programs” in Settings first, so it can run closed in.',
   port_taken: () => 'Another program on this PC already uses the place this app needs. Close it, then press Play again.',

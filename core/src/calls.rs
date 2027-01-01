@@ -183,6 +183,7 @@ impl App {
                 answer(self.agent.undo(&u.id, u.back, u.edited).await?)
             }
             "apps" => answer(self.agent.apps.of(&given::<Id>(args)?.id)?),
+            "phone_app" => answer(self.agent.phone_app(&given::<Id>(args)?.id)?),
             "close_app" => {
                 self.agent.apps.close(&given::<Id>(args)?.id).await;
                 Ok(Value::Null)

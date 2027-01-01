@@ -20,8 +20,6 @@ export const PlanningPicture = () => <div className="steps">
   <Plan points={pointsOf(plan)} live={false} latest={false} />
 </div>
 
-export const ChecklistPicture = () => <div className="steps"><Plan points={pointsOf(plan)} live latest /></div>
-
 /** The real expanded checklist, in the activity after one click on the status. */
 export const ActivityPicture = () => (
   <div className="tour-activity">

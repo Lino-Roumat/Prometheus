@@ -11,6 +11,12 @@ export const play = {
   open: 'It is open',
   how: (typed: boolean, internet: boolean) => `Opens in ${typed ? 'a text window' : 'its own window'}${internet ? ' and can use the internet' : ''}`,
   onPc: 'Press Play on your PC',
+  onPhone: 'Opens on your phone',
+  mobileSession: 'Phone play is a separate session; progress is not saved.',
+  mobileMissing: 'Some linked files may not be available in this phone preview.',
+  mobileUnsupported: 'This game may need its own touch controls.',
+  pcClose: 'Close on PC',
+  closeOnPc: (name: string) => `Close ${name} on PC`,
   /** In the list of steps. */
   making: 'Getting the Play button ready',
   made: (name: string) => `Made a Play button for ${name}`,

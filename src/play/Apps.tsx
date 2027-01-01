@@ -9,7 +9,8 @@ import { text } from '../text'
 import type { Message, Project, Step } from '../types'
 import { Icon } from '../ui/Icon'
 import { Button, OnPc } from '../ui/parts'
-import { appsIn, nameOf } from './steps'
+import { appsIn, mobilePlay, nameOf } from './steps'
+import { PhonePlay } from './PhonePlay'
 import './play.css'
 
 const t = text.play
@@ -19,6 +20,8 @@ function App({ s, chat }: { s: Step; chat: string }) {
   const state = useApp((x) => x.apps[s.id])
   const busy = useApp((x) => x.busy.includes(chat))
   const [asked, setAsked] = useState(false)
+  const [phone, setPhone] = useState(false)
+  const mobile = onPhone && mobilePlay(s)
   const name = nameOf(s)
   const now = state?.now ?? 'closed'
   const close = () => attempt(call('close_app', { id: s.id }))
@@ -29,7 +32,7 @@ function App({ s, chat }: { s: Step; chat: string }) {
     if (model && (await attempt(send({ chatId: chat, model, text: t.repairAsk(name, state?.trouble ?? '') })))) await close()
     setAsked(false)
   }
-  const words = now === 'starting' ? t.starting : now === 'open' ? t.open : t.how(value(s, 'typed') === true, value(s, 'internet') === true)
+  const words = mobile ? t.onPhone : now === 'starting' ? t.starting : now === 'open' ? t.open : t.how(value(s, 'typed') === true, value(s, 'internet') === true)
   return (
     <div>
       <Icon name="play" filled />
@@ -44,7 +47,11 @@ function App({ s, chat }: { s: Step; chat: string }) {
           </div>
         )}
       </div>
-      {now !== 'closed' ? <Button aria-label={t.closeIt(name)} onClick={() => void close()}>{t.close}</Button>
+      {mobile ? <div className="mobile-play-actions">
+        <Button kind="main" aria-label={t.playIt(name)} onClick={() => setPhone(true)}>{t.play}</Button>
+        {now !== 'closed' && <Button aria-label={t.closeOnPc(name)} onClick={() => void close()}>{t.pcClose}</Button>}
+        {phone && <PhonePlay id={s.id} name={name} onClose={() => setPhone(false)} />}
+      </div> : now !== 'closed' ? <Button aria-label={t.closeIt(name)} onClick={() => void close()}>{t.close}</Button>
         : onPhone ? <OnPc>{t.onPc}</OnPc>
         : <Button kind="main" aria-label={t.playIt(name)} title={field(s, 'command') ?? undefined} onClick={() => void attempt(shell('play', { id: s.id }))}>{t.play}</Button>}
     </div>

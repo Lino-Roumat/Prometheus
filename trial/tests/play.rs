@@ -162,3 +162,32 @@ async fn an_app_that_breaks_says_why() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(w.now(&fine).await, Value::Null);
 }
+
+#[tokio::test]
+async fn phone_play_reads_the_current_offline_page_without_opening_a_pc_app() {
+    let w = Work::new(&[("web/index.html", "<h1>Boat</h1><script src='move.js'></script>"), ("web/move.js", "let score = 1;")]).await;
+    let step = w.offer(json!({"name":"Boat race","page":"web/index.html"})).await;
+    let id = json!({"id":step["id"]});
+    let view = w.t.call("phone_app", id.clone()).await;
+    assert!(view.as_str().unwrap().contains("<script>let score = 1;</script>"));
+    assert!(w.now(&step).await.is_null() && w.told(&step).is_empty());
+    fs::write(w.at.join("web/move.js"), "let score = 2;").unwrap();
+    let view = w.t.call("phone_app", id.clone()).await;
+    assert!(view.as_str().unwrap().contains("let score = 2;"));
+    assert_eq!(fs::read_to_string(w.at.join("web/index.html")).unwrap(), "<h1>Boat</h1><script src='move.js'></script>");
+    assert_eq!(w.t.code("phone_app", json!({"id":"not-a-step","path":"web/index.html"})).await, "app_gone");
+    fs::remove_file(w.at.join("web/move.js")).unwrap();
+    assert_eq!(w.t.code("phone_app", id).await, "phone_play_files");
+}
+
+#[tokio::test]
+async fn phone_play_does_not_start_programs_or_internet_pages() {
+    let w = Work::new(&[("index.html", "<h1>Boat</h1>"), ("game.js", "throw Error('must not run');")]).await;
+    let online = w.offer(json!({"name":"Online boat","page":"index.html","internet":true})).await;
+    let program = w.offer(json!({"name":"Native boat","command":"node game.js"})).await;
+    for step in [online, program] {
+        assert_eq!(step["state"], "done");
+        assert_eq!(w.t.code("phone_app", json!({"id":step["id"]})).await, "only_on_pc");
+        assert!(w.told(&step).is_empty());
+    }
+}
