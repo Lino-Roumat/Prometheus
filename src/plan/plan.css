@@ -1,8 +1,8 @@
 /* The list of what must work. */
 .plan-card { padding: 6px 20px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); font-size: .875rem; }
-.plan-card > header { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-.plan-card > header > button:first-child { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.plan-card > header h2 { flex: 1 0 auto; font: 500 .9375rem 'Inter Variable', sans-serif; letter-spacing: 0; }
+.plan-card > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; }
+.plan-card > header h2 { flex: 1 1 8rem; min-width: 0; color: var(--tx); font: 600 .9375rem 'Inter Variable', sans-serif; letter-spacing: 0; overflow-wrap: anywhere; }
+.plan-card > header > .button { flex: none; }
 .points { list-style: none; margin: 0; padding: 0; }
 .points .point { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 5px 0; border: 0; background: none; color: var(--tx); font: inherit; line-height: 1.5; text-align: left; }
 .points .point > svg { flex: none; margin-top: 2px; }

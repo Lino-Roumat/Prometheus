@@ -266,7 +266,7 @@ export const en = {
     animate: 'Animate Nano',
     animateAbout: 'Turn off to keep it still.',
     showWork: 'Show work while answering',
-    showWorkAbout: 'Show the current step while the model works. Click a line to see more.',
+    showWorkAbout: 'Show the current step while the model works. Click its status to see the full activity.',
     showVersions: 'Show version history',
     showVersionsAbout: 'The arrows and numbers of older versions of what was made. Hiding them deletes nothing.',
     asking: 'When Prometheus asks',

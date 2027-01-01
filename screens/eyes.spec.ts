@@ -152,10 +152,20 @@ test('a game among the files of a project is played when a part of it was change
   await ask(page, uses(['change_project_file', { name: 'notes.txt', text: 'Ask Bo.' }]))
   await unfold(page)
   await expect(steps(page)).not.toContainText('Played')
+  const turns = page.getByRole('article')
+  const turnCount = await turns.count()
   await ask(page, uses(['change_project_file', { name: 'game.js', old_text: '#ffd43b', new_text: '#51cf66' }]))
-  await expect(answer(page)).toContainText('Changed game.js')
-  await unfold(page)
+  await expect(turns).toHaveCount(turnCount + 1)
+  await expect(answer(page).locator('.under')).toBeVisible({ timeout: 60_000 })
+  const status = answer(page).locator('.step-line')
+  const changed = steps(page).getByText('Changed game.js', { exact: true })
+  // Completed history is absent until the main status is opened.
+  await expect(status).toHaveAttribute('aria-expanded', 'false')
+  await expect(changed).toHaveCount(0)
+  await status.press('Enter')
+  await expect(changed).toBeVisible()
   await expect(steps(page)).toContainText('Played dungeon.html, all fine')
+  await expect(steps(page)).toHaveText(/Changed game\.js[\s\S]*Played dungeon\.html, all fine/)
 })
 
 test('a change to a game that did not fit is written again, and the one after it goes in', async ({ page, open }) => {
