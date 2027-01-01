@@ -7,6 +7,7 @@ mod build;
 mod change;
 pub mod pieces;
 pub(crate) mod look;
+mod mobile_play;
 mod open;
 pub mod page;
 mod pages;

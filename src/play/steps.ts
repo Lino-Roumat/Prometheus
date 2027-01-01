@@ -7,6 +7,13 @@ const t = text.play
 /** The tool with which a model offers what it made, see core/src/agent/show.rs. */
 export const SHOW = 'show_app'
 
+/** Only a local, offline HTML Play card has a phone preview. The core verifies it again. */
+export function mobilePlay(s: Step): boolean {
+  const page = field(s, 'page')
+  return s.tool === SHOW && s.state === 'done' && !!page && /\.html?$/i.test(page)
+    && !page.includes('://') && !field(s, 'command') && value(s, 'internet') !== true && value(s, 'typed') !== true
+}
+
 export const nameOf = (s: Step) => field(s, 'name') ?? ''
 
 /** The apps of an answer. One that was offered twice counts as it was offered last. */

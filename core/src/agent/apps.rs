@@ -133,6 +133,15 @@ impl Apps {
         Ok((Opened { step: step.into(), project, name, internet, shows }, root, program))
     }
 
+    /// A phone can only preview an already offered offline HTML page, never start a program.
+    pub(super) fn mobile_files(&self, step: &str) -> Result<(PathBuf, String)> {
+        let (app, _, program) = self.find(step)?;
+        match app.shows {
+            Shows::Files { root, page } if program.is_none() && !app.internet => Ok((root, page)),
+            _ => Err(Problem::new("only_on_pc")),
+        }
+    }
+
     /// Opens an app. `None` when it was over before there was anything to show, which the screen was told.
     pub async fn play(self: &Arc<Self>, step: &str) -> Result<Option<Opened>> {
         if let Some(one) = self.all().get(step) {
