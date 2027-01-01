@@ -67,9 +67,12 @@ impl Going {
         new
     }
 
-    /// This version is there again.
-    pub fn back_to(&mut self, best: &Best) {
-        self.seen = Some(best.code.clone());
+    /// A partial rollback also settles the loop. Never retry against manual changes.
+    pub fn restored(&mut self, code: Option<String>, complete: bool) {
+        self.seen = code;
+        if !complete {
+            self.best = None;
+        }
         self.worse = false;
     }
 

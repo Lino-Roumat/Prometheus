@@ -164,8 +164,10 @@ impl Job {
         // the model looked at it again and left it as it is
         if !going.is_new(&made.code) {
             let Some(best) = going.given_up() else { return Ok(None) };
-            return self.go_back(going, bench, best, self.points(&going.plan)?, quiet, draft).await;
+            return self.go_back(going, bench, best, made, quiet, draft).await;
         }
+        // Capture the candidate before verification can overlap a manual save.
+        let files = bench.session.as_ref().filter(|_| made.folder.is_some()).and_then(|s| s.keep());
         let before = self.points(&going.plan)?;
         self.progress(going, None)?;
         let mut points = before.clone();
@@ -194,26 +196,53 @@ impl Job {
 
         let lost: Vec<usize> = (0..points.len()).filter(|n| going.rounds > 0 && points[*n].is == Some(Is::Broken) && before.get(*n).is_some_and(|b| b.is == Some(Is::Works))).collect();
         let body = held(draft).body.len();
-        let files = bench.session.as_ref().and_then(|s| s.keep());
         Ok(match going.next(Best { points: points.clone(), body, files, code: made.code.clone(), folder: made.folder.is_some() }) {
             Turnout::Done => None,
             Turnout::Repair => Some(words::repair(&made.name, &points, &lost, &made.how)),
             Turnout::Over(None) => Some(words::over(&points, false)),
-            Turnout::Over(Some(best)) => self.go_back(going, bench, best, points, quiet, draft).await?,
+            Turnout::Over(Some(best)) => self.go_back(going, bench, best, made, quiet, draft).await?,
         })
     }
 
-    /// The best version again, with what is known about it. `points` belong to the last one, which stays when it can't
-    /// be put back.
-    async fn go_back(&self, going: &mut Going, bench: &Bench, best: Best, points: Vec<Point>, quiet: bool, draft: &Mutex<Draft>) -> Result<Option<String>> {
+    async fn go_back(&self, going: &mut Going, bench: &Bench, best: Best, made: &Made, quiet: bool, draft: &Mutex<Draft>) -> Result<Option<String>> {
         let back = self.put_back(bench, &best, draft).await?;
+        let mut points = best.points;
         if back {
-            going.back_to(&best);
+            going.restored(Some(best.code), true);
+        } else {
+            // Neither previous score describes a mixed folder. Replay only the existing
+            // checks locally. A missing page or unavailable screen leaves results unknown.
+            points = self.points(&going.plan)?;
+            let actual = bench.session.as_ref().and_then(|s| s.whole(&made.name));
+            going.restored(actual.as_ref().map(|(_, code)| code.clone()), false);
+            for p in &mut points {
+                p.is = Some(Is::Unclear);
+                p.saw.clear();
+                p.why = None;
+            }
+            if let Some((html, code)) = actual {
+                let current = Made { html, code, ..made.clone() };
+                for p in &mut points {
+                    for check in &p.checks {
+                        let Some(result) = tries::twice(&self.all.toolbox.agent.pages, &self.all.tell, &current, check).await else {
+                            p.saw.clear();
+                            break;
+                        };
+                        p.saw.push(result.saw);
+                    }
+                    p.judge();
+                }
+            }
         }
-        let points = if back { best.points } else { points };
         self.know(&going.plan, &points)?;
         self.progress(going, Some(&points))?;
-        Ok((!quiet).then(|| words::over(&points, back)))
+        Ok((!quiet).then(|| {
+            let mut said = words::over(&points, back);
+            if !back {
+                said.push_str(" Tell the person the earlier version could not be fully restored. Results marked unclear are unverified.");
+            }
+            said
+        }))
     }
 
     /// False when no screen could open the page.

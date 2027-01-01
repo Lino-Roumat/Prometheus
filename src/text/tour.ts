@@ -14,7 +14,7 @@ export const tour = {
 
   continuation: ['Questions stay in the same answer', 'When you answer a question card, Prometheus keeps working in the same timeline. Open the question step to see what you chose.'],
   continuationExample: ['What kind of trip?', 'A weekend in the mountains'],
-  mobilePlay: ['Play on your phone', 'Open offline HTML games from their Play card on your phone. The original project stays untouched, and keyboard games can get touch buttons.'],
+  safeRepair: ['Keep your edits during repairs', 'If a repair makes a game or app worse, Prometheus checks each file before restoring it. Files you changed or moved stay as you left them.'],
   mobilePlayExample: 'Tiny Dungeon',
   privatePlans: ['Local plans stay on this device', 'When you switch to a cloud model, it starts fresh without earlier local messages, files or checklists. Attach a file again if you want to share it.'],
   smarterPlanning: ['Smarter planning', 'For bigger builds, open Plan to follow the work and What must work to see the checks. Small edits keep just the checklist.'],

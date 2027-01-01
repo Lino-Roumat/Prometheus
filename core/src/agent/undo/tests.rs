@@ -348,3 +348,19 @@ fn how_long_a_big_project_takes() {
     t.begin();
     time("next copy", at);
 }
+
+#[test]
+fn repair_checkpoint_survives_reopening_without_replacing_normal_undo() {
+    let t = Trial::new(&[("a.js", "original")]);
+    let task = t.begin();
+    let earlier = BTreeMap::from([("a.js".to_string(), "best".to_string())]);
+    let copy = t.undo.repair(&task, &earlier).unwrap();
+    t.write("a.js", "manual");
+    t.undo.finish(&task).unwrap();
+    let reopened = Undo::new(t.undo.dir.clone());
+    assert_eq!(read::<BTreeMap<String, String>>(&copy).unwrap(), earlier);
+    reopened.undo(&task, Edited::Ask).unwrap();
+    assert_eq!(t.read("a.js").as_deref(), Some("original"));
+    reopened.bring_back(&task, Edited::Ask).unwrap();
+    assert_eq!(t.read("a.js").as_deref(), Some("manual"));
+}

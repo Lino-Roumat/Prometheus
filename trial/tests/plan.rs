@@ -2,6 +2,8 @@
 //! the model, and the best version stays. The screen is played here, see screens/plan.spec.ts for a real one.
 
 mod common;
+#[path = "plan/rollback.rs"]
+mod rollback;
 use common::*;
 use prometheus_core::events::Event;
 use serde_json::{json, Value};

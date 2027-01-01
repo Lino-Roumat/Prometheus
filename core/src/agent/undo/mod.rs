@@ -1,7 +1,7 @@
 //! Undo for everything a task did to a project, whoever did it: the model or a program it ran.
 //! The whole project is looked at before and after, instead of trusting a list of changes.
 
-mod restore;
+pub(super) mod restore;
 mod see;
 mod snapshot;
 mod staging;
@@ -251,6 +251,11 @@ impl Undo {
         Ok(project)
     }
 
+    pub(super) fn repair(&self, task: &str, files: &BTreeMap<String, String>) -> Result<PathBuf> {
+        let path = self.find(task)?.0.dir.join("repairs").join(format!("{task}.json"));
+        write(&path, files)?;
+        Ok(path)
+    }
     fn home(&self, project: &Path) -> Home {
         Home::new(&self.dir, hex(&Sha256::digest(project.to_string_lossy().as_bytes())[..8]))
     }
@@ -350,6 +355,7 @@ impl Home {
         let mut tasks = self.tasks();
         let old = tasks.len().saturating_sub(KEEP);
         for task in tasks.drain(..old) {
+            let _ = fs::remove_file(self.dir.join("repairs").join(format!("{}.json", task.id)));
             let _ = fs::remove_file(self.dir.join("tasks").join(format!("{}.json", task.id)));
         }
         if old == 0 {
