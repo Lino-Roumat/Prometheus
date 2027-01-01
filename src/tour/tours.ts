@@ -3,9 +3,9 @@
 import type { ComponentType } from 'react'
 import type { View } from '../store'
 import { text } from '../text'
-import { Blocks, Built } from './built'
-import { Full } from './full'
-import { Tried } from './tried'
+import { Blocks } from './built'
+import { Timeline } from './timeline'
+import { Continuation } from './continuation'
 
 const t = text.tour
 
@@ -27,24 +27,18 @@ export interface Tour {
 
 export const tours: Tour[] = [
   {
+    version: '1.55.2',
+    stops: [{ words: t.continuation, picture: Continuation }],
+  },
+  {
+    version: '1.55.1',
+    stops: [{ words: t.timeline, picture: Timeline }],
+  },
+  {
     version: '1.55.0',
     stops: [
       { words: t.blocks, picture: Blocks },
       { words: t.oldKit, go: 'creations', at: 'creations' },
-    ],
-  },
-  {
-    version: '1.54.0',
-    stops: [
-      { words: t.tried, picture: Tried },
-      { words: t.ring, picture: Full },
-    ],
-  },
-  {
-    version: '1.53.0',
-    stops: [
-      { words: t.built, picture: Built },
-      { words: t.apart, go: 'projects', at: 'projects' },
     ],
   },
 ]
