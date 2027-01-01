@@ -18,9 +18,10 @@ pub fn ask_for_points(wish: &str) -> Vec<Turn> {
 }
 
 /// A wish for a change is seldom what must work: "the potion does nothing" is the opposite of it.
-pub fn ask_what_changes(wish: &str, before: &[Point]) -> Vec<Turn> {
-    let known = if before.is_empty() { String::new() } else { format!("What works already:\n{}\n\n", list(before.iter().enumerate())) };
-    vec![Turn::new("system", CHANGED), Turn::new("user", format!("{known}What the person wants now:\n{wish}"))]
+pub fn ask_what_changes(wish: &str, before: &[Point], listed: bool) -> Vec<Turn> {
+    let known = if before.is_empty() { String::new() } else { format!("Earlier requirements (background only, newest plans first):\n{}\n\n", list(before.iter().enumerate())) };
+    let task = if listed { format!("{CHANGED}\nThe person already supplied the checklist. Return only applicable RETEST lines or NONE.") } else { CHANGED.into() };
+    vec![Turn::new("system", task), Turn::new("user", format!("{known}What the person wants now:\n{wish}"))]
 }
 
 fn list<'a>(points: impl Iterator<Item = (usize, &'a Point)>) -> String {
@@ -54,11 +55,6 @@ pub fn ask_again(odd: &[Odd]) -> String {
     format!("These checks were made, and it did not come out as it should:\n\n{}\n\nFollow the code step by step for each, from the start of the page to what was measured. Then answer in two parts.\n\nFirst one line for each point, which names the code that is to blame:\nPAGE 2: play() asks for card.id, but no card has an id.\nCHECK 3: it reads the shield before the card is played.\nPAGE means that somebody who plays the page misses the point as well. CHECK means that the page is fine and only the check was wrong.\n\nThen these checks once more, whole, in one ```js block, and none that is not above: repaired, or for a PAGE line one that measures the same in another way, nearer to the rule itself, such as the variable instead of the words on the page.", all.join("\n\n"))
 }
 
-/// The lines of a list, as models write them.
-pub fn points_in(said: &str) -> Vec<Point> {
-    super::points::lines_of(said).take(8).collect()
-}
-
 /// Each check by itself, so that a mistake in one doesn't take the others along, and the point it is for.
 pub fn checks_in(said: &str) -> Vec<(usize, String)> {
     static BEGINS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^[ \t]*(?:await |return )?check\(\{").unwrap());
@@ -89,7 +85,7 @@ pub fn faults_in(said: &str) -> Vec<(usize, String)> {
 /// What the builder reads with the question. `begins` when there is nothing yet.
 pub fn before(points: &[Point], begins: bool) -> String {
     let all = list(points.iter().enumerate());
-    let first = if begins { "This is the plan, which the person sees. Each point is really tried when you are done, so build all of them now:" } else { "This is the plan, which the person sees. Each point is really tried when you are done, also what worked before:" };
+    let first = if begins { "This is the plan, which the person sees. Each point is really tried when you are done, so build all of them now:" } else { "This is the plan, which the person sees. Each point is really tried when you are done, including any affected earlier behavior listed here:" };
     let open: Vec<String> = points.iter().enumerate().filter(|(_, p)| !p.saw.is_empty() && p.why.is_some()).map(|(n, p)| format!("Point {} did not work until now: {}", n + 1, p.why.as_deref().unwrap_or(""))).collect();
     [format!("({first}\n{all}"), open.join("\n")].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n") + ")"
 }

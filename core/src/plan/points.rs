@@ -116,15 +116,56 @@ fn plain(text: &str) -> String {
     text.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect()
 }
 
-/// Puts new points behind those from before, which have to work still. What was said before is not listed twice.
-pub fn with(before: Vec<Point>, new: Vec<Point>) -> Vec<Point> {
-    let mut all: Vec<Point> = before.into_iter().filter(|b| !new.iter().any(|n| plain(&n.text) == plain(&b.text))).map(|p| Point { is: None, ..p }).collect();
-    all.extend(new);
-    // the oldest go first, but not what every game needs
-    while all.len() > MOST {
-        let at = all.iter().position(|p| p.own.is_none()).unwrap_or(0);
-        all.remove(at);
+/// Bound the planning prompt, not the saved history. Never carry old evidence or numbered scripts forward.
+pub fn context<'a>(plans: impl Iterator<Item = (&'a serde_json::Value, bool)>) -> Vec<Point> {
+    let mut known = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for (shown, done) in plans {
+        if done {
+            for entry in shown["points"].as_array().into_iter().flatten() {
+                let Some(text) = entry["text"].as_str() else { continue };
+                if !text.is_empty() && seen.insert(plain(text)) {
+                    let mut point = Point::new(text);
+                    point.own = entry["own"].as_str().map(String::from);
+                    known.push(point);
+                    if known.len() == MOST { return known }
+                }
+            }
+        }
+        if shown["began"] == true { break }
     }
+    known
+}
+
+/// Current outcomes take priority. Require an explicit selection for an earlier point, even when
+/// the planner echoes the numbered background. A failed planner must never revive the previous list.
+pub fn current(wish: &str, listed: Option<Vec<Point>>, said: &str, before: &[Point]) -> Vec<Point> {
+    let mut seen = std::collections::HashSet::new();
+    let mut all: Vec<_> = match listed {
+        Some(points) => points.into_iter().filter(|p| seen.insert(plain(&p.text))).collect(),
+        None => {
+            let old: Vec<_> = before.iter().map(|p| plain(&p.text)).collect();
+            lines_of(said).filter(|p| {
+                let key = plain(&p.text);
+                !key.is_empty() && !old.contains(&key) && seen.insert(key)
+            }).take(8).collect()
+        }
+    };
+    if all.is_empty() {
+        if let Some(p) = of_wish(wish) {
+            seen.insert(plain(&p.text));
+            all.push(p);
+        } else {
+            return all;
+        }
+    }
+    let room = MOST.saturating_sub(all.len()).min(2);
+    let affected = said.lines().filter_map(|line| {
+        let n = line.trim().strip_prefix("RETEST ")?.trim().parse::<usize>().ok()?;
+        let p = before.get(n.checked_sub(1)?)?;
+        seen.insert(plain(&p.text)).then_some(p)
+    });
+    all.extend(affected.take(room).cloned());
     all
 }
 
@@ -151,14 +192,33 @@ mod tests {
     }
 
     #[test]
-    fn what_worked_before_stays_on_the_list_and_is_gone_through_again() {
-        let mut deck = Point { is: Some(Is::Works), checks: vec!["check({})".into()], ..Point::new("a deck") };
-        let all = with(vec![deck.clone(), Point::new("Add poison")], vec![Point::new("add poison!")]);
-        deck.is = None;
-        assert_eq!(all, [deck, Point::new("add poison!")]);
-        let many = |n: usize| (0..n).map(|n| Point::new(&format!("point {n}"))).collect::<Vec<_>>();
-        let all = with([of_every_game(), many(MOST)].concat(), vec![Point::new("new")]);
-        assert_eq!((all.len(), all[0].own.as_deref(), all[2].text.as_str(), all[MOST - 1].text.as_str()), (MOST, Some("acts"), "point 3", "new"));
+    fn small_changes_do_not_inherit_the_game_or_echoed_points() {
+        let mut old = of_every_game();
+        old.extend(of_list("- Rogue can attack\n- Armor can be equipped").unwrap());
+        let wish = "Give the rogue a dark cloak";
+        for reply in ["", "- Rogue can attack", "1. Armor can be equipped\n- Give the rogue a dark cloak\n- Give the rogue a dark cloak!"] {
+            assert_eq!(texts(&current(wish, None, reply, &old)), [wish]);
+        }
+        assert!(current(&"x".repeat(300), None, "RETEST 1", &old).is_empty());
+    }
+
+    #[test]
+    fn only_selected_risks_follow_current_requirements() {
+        let old = of_list("- Armor can be equipped\n- Save equipment\n- Visit town").unwrap();
+        let reply = "- Equip a cloak\nRETEST 0\nRETEST 90\nRETEST 1\nRETEST 1\nRETEST 2\nRETEST 3";
+        assert_eq!(texts(&current("Change equipment", None, reply, &old)), ["Equip a cloak", "Armor can be equipped", "Save equipment"]);
+        let list = of_list("- Save equipment\n- Equip boots");
+        assert_eq!(texts(&current("", list, "RETEST 2\nRETEST 1", &old)), ["Save equipment", "Equip boots", "Armor can be equipped"]);
+    }
+
+    #[test]
+    fn earlier_requirements_survive_intervening_changes_but_never_cross_builds() {
+        let first = serde_json::json!({"began":true,"points":[{"text":"Town","is":"works","checks":["old"]}]});
+        let next = serde_json::json!({"points":[{"text":"Cloak"}]});
+        let other = serde_json::json!({"points":[{"text":"Calculator"}]});
+        let old = context([(&next,true), (&first,true), (&other,true)].into_iter());
+        assert_eq!(old, [Point::new("Cloak"), Point::new("Town")]);
+        assert_eq!(texts(&current("Add merchants", None, "- Buy items\nRETEST 2", &old)), ["Buy items", "Town"]);
     }
 
     #[test]
