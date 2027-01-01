@@ -93,7 +93,9 @@ fn listed(line: &str) -> Option<&str> {
     let bare = line.trim_start_matches(|c: char| c.is_ascii_digit());
     let after = if bare.len() < line.len() { bare.strip_prefix(['.', ')'])? } else { line.strip_prefix(['-', '*', '•'])? };
     let after = after.strip_prefix(' ')?.trim();
-    (after.chars().filter(|c| c.is_alphanumeric()).count() > 2).then_some(after)
+    let count = after.chars().filter(|c| c.is_alphanumeric()).count();
+    // Short expressions like "+10" and "x < 5" also carry a complete requirement.
+    (count > 2 || after.contains(char::is_numeric) || (count == 2 && after.contains(['>', '<', '=', '≥', '≤']))).then_some(after)
 }
 
 pub fn lines_of(text: &str) -> impl Iterator<Item = Point> + '_ {
@@ -112,8 +114,40 @@ pub fn of_wish(text: &str) -> Option<Point> {
     (!text.is_empty() && text.chars().count() <= SHORT && !text.contains("```")).then(|| Point::new(text))
 }
 
+/// Keep word boundaries and every operator. Only sentence endings and spacing are cosmetic.
 fn plain(text: &str) -> String {
-    text.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect()
+    static TOKENS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"\w+|[^\s]").unwrap()
+    });
+    let text = text.trim_end_matches(['.', '!', '?', '。', '！', '？']).to_lowercase();
+    TOKENS.find_iter(&text).map(|m| m.as_str()).collect::<Vec<_>>().join(" ")
+}
+
+/// Only for comparing generated outcomes to background. Match common phrasing changes
+/// without guessing from a percentage of shared words. Keep order, negation and conditions.
+fn phrasing(key: &str) -> String {
+    let words = key.split_whitespace().collect::<Vec<_>>();
+    let mut rest = words.as_slice();
+    let mut result = Vec::new();
+    while let [word, tail @ ..] = rest {
+        rest = tail;
+        match (*word, tail) {
+            ("is" | "are", ["able", "to", action @ ..]) => {
+                result.push("can");
+                rest = action;
+            }
+            ("now" | "still", _) if result.last() == Some(&"can") => continue,
+            ("a" | "an" | "the", [noun, ..]) if result.is_empty() && noun.starts_with(char::is_alphabetic) => continue,
+            ("the", _) if matches!(result.last(), Some(&("in" | "to" | "at" | "on" | "from" | "with"))) => continue,
+            ("speak", ["to", ..]) => result.push("talk"),
+            _ => result.push(*word),
+        }
+    }
+    // "You can equip armor" and "Players can equip armor" have the same subject.
+    if let ["player" | "players" | "you", "can", action @ ..] = result.as_slice() {
+        return action.join(" ");
+    }
+    result.join(" ")
 }
 
 /// Bound the planning prompt, not the saved history. Never carry old evidence or numbered scripts forward.
@@ -144,10 +178,10 @@ pub fn current(wish: &str, listed: Option<Vec<Point>>, said: &str, before: &[Poi
     let mut all: Vec<_> = match listed {
         Some(points) => points.into_iter().filter(|p| seen.insert(plain(&p.text))).collect(),
         None => {
-            let old: Vec<_> = before.iter().map(|p| plain(&p.text)).collect();
+            let old: Vec<_> = before.iter().map(|p| phrasing(&plain(&p.text))).collect();
             lines_of(said).filter(|p| {
                 let key = plain(&p.text);
-                !key.is_empty() && !old.contains(&key) && seen.insert(key)
+                !key.is_empty() && !old.contains(&phrasing(&key)) && seen.insert(key)
             }).take(8).collect()
         }
     };
@@ -189,6 +223,57 @@ mod tests {
         assert!(of_list("Make a game.\n1. a frog").is_none() && of_list("Make a game").is_none());
         assert_eq!(of_wish("Add a shop on every second floor.").unwrap().text, "Add a shop on every second floor.");
         assert!(of_wish(&"long ".repeat(50)).is_none() && of_wish("  ").is_none());
+    }
+
+    #[test]
+    fn changed_values_survive_alongside_an_unrelated_change() {
+        for (old, new) in [
+            ("Potion costs 1.5 gold", "Potion costs 15 gold"),
+            ("Potion costs 1,5 gold", "Potion costs 15 gold"),
+            ("Health +10", "Health -10"),
+            ("HP > 5", "HP < 5"),
+            ("x>5", "x<5"),
+            ("+10", "-10"),
+            ("1.5", "15"),
+            ("HP >= 5", "HP > 5"),
+            ("HP ≥ 5", "HP ≤ 5"),
+            ("Discount 10%", "Discount 10"),
+            ("Room 1 5", "Room 15"),
+        ] {
+            let answer = format!("- {new}\n- The bottle is blue");
+            let previous = [Point::new(old)];
+            assert_eq!(texts(&current("Change price and color", None, &answer, &previous)), [new, "The bottle is blue"]);
+            let list = of_list(&format!("- {old}\n- {new}")).unwrap();
+            assert_eq!(texts(&current("", Some(list), "RETEST 1", &previous)), [old, new]);
+            let shown = serde_json::json!({"points":[{"text":old},{"text":new}]});
+            assert_eq!(texts(&context([(&shown, true)].into_iter())), [old, new]);
+            assert_eq!(texts(&current("", None, &format!("- {new}\nRETEST 1"), &previous)), [new, old]);
+        }
+    }
+
+    #[test]
+    fn reworded_background_does_not_expand_a_cloak_edit() {
+        let old = of_list("- The player can talk to NPCs in town\n- Players can equip armor").unwrap();
+        let reply = "- You can still speak to the NPCs in the town.\n- The player is able to equip armor!\n- The rogue wears a dark cloak";
+        let wish = "Give the rogue a dark cloak";
+        assert_eq!(texts(&current(wish, None, reply, &old)), ["The rogue wears a dark cloak"]);
+        assert_eq!(texts(&current(wish, None, &format!("{reply}\nRETEST 2"), &old)), ["The rogue wears a dark cloak", "Players can equip armor"]);
+        let explicit = of_list(reply);
+        assert_eq!(current(wish, explicit, "", &old).len(), 3);
+    }
+
+    #[test]
+    fn minor_wording_changes_keep_comparisons_and_signed_values() {
+        let old = of_list("- The player can enter at HP >= 5\n- The potion gives +10 HP\n- The gate can open").unwrap();
+        let reply = "- The gate is able to open\n- You can enter at HP>=5.\n- You can enter at HP>5\n- A potion gives -10 HP";
+        assert_eq!(texts(&current("Change the rules", None, reply, &old)), ["You can enter at HP>5", "A potion gives -10 HP"]);
+    }
+
+    #[test]
+    fn similar_words_can_describe_different_rules() {
+        let old = of_list("- The player can equip armor\n- The knight heals the rogue\n- You can buy a red cloak").unwrap();
+        let reply = "- You cannot equip armor\n- You can equip armor in combat\n- The rogue heals the knight\n- Players can buy a blue cloak";
+        assert_eq!(current("Change the rules", None, reply, &old).len(), 4);
     }
 
     #[test]
