@@ -1,6 +1,7 @@
 import { Circle } from '../chat/ContextRing'
 import { contextUsed } from '../chat/contextUsage'
 import { UsageCard } from '../chat/UsageCard'
+import { Work } from '../github/Work'
 import { Plan } from '../plan/Plan'
 import { pointsOf } from '../plan/points'
 import { text } from '../text'
@@ -12,6 +13,8 @@ import '../steps/steps.css'
 const plan: Step = { id: 'tour-plan', tool: 'plan', round: 1, state: 'done', bodyAt: 0, thinkingAt: 0, totalMs: null,
   shown: { points: text.tour.activityPoints.map(point => ({ text: point })) } }
 
+export const ChecklistPicture = () => <div className="steps"><Plan points={pointsOf(plan)} live latest /></div>
+
 /** The real expanded checklist, in the activity after one click on the status. */
 export const ActivityPicture = () => (
   <div className="tour-activity">
@@ -20,7 +23,7 @@ export const ActivityPicture = () => (
       <span className="step-line">{text.chat.reads.result(1)}<Icon name="down" size={16} /></span>
     </div>
     <div className="steps">
-      <Plan step={plan} points={pointsOf(plan)} live edit={{ editing: false, setEditing: () => {} }} />
+      <Plan points={pointsOf(plan)} live latest />
       <div className="step"><Icon name="file" /><span>{text.files.read('game.js')}</span><Icon name="right" size={16} /></div>
     </div>
   </div>
@@ -33,6 +36,18 @@ const sample: Message = {
   leftOut: 0, filesLeft: null, factsLeft: 0, memory: null, steps: [], changes: null, createdAt: 0, files: [],
   earlier: null, copied: false, writtenBy: null, givenBy: null, brings: [], skill: null, without: [], told: [],
 }
+
+// Both sample parts carry repository evidence, independent of the current project.
+const first: Message = { ...sample, id: 'tour-first', steps: [
+  { ...plan, id: 'tour-latest', tool: 'get_latest', shown: {} },
+  { ...plan, id: 'tour-read', tool: 'read_file', shown: { path: 'game.js', from: 1, to: 8, of: 8, bytes: 160 } },
+] }
+const next: Message = { ...sample, id: 'tour-next', steps: [
+  { ...plan, id: 'tour-checks', tool: 'read_github', shown: { part: 'checks', count: 2, failed: 0 } },
+] }
+const records = [first, next]
+
+export const RepositoryPicture = () => <Work records={records} live={false} busy />
 
 /** Render the actual usage card with consistent sample measurements above the ring. */
 export const UsagePicture = () => (

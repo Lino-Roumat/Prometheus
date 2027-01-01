@@ -21,9 +21,4 @@ export const plan = {
   measured: (before: string, after: string) => (before === after ? `It stayed at “${before}”.` : `It went from “${before}” to “${after}”.`),
   stuck: 'It never got that far.',
   why: (why: string) => `Probably because: ${why}`,
-  change: 'Change',
-  changeHint: 'The new list counts right away. What is added is built with the next check, or with your next message.',
-  add: 'Add a point',
-  remove: (point: string) => `Remove “${point}”`,
-  point: (n: number) => `Point ${n}`,
 }

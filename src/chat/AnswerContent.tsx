@@ -10,7 +10,6 @@ import { Asking, Quizzes } from '../cards/Cards'
 import { ASK } from '../cards/shapes'
 import { Built, Files } from '../files/Files'
 import { unconfirmedReply } from '../github/report'
-import { Work } from '../github/Work'
 import { Sent } from '../github/Sent'
 import { Did } from '../inside/Did'
 import { Played } from '../play/Apps'
@@ -57,7 +56,7 @@ function Resume({ m, words = RESUME }: { m: Message; words?: typeof RESUME }) {
 
 /** Body, notices and interactive cards stay attached to their own record, also after
  * the model goes on from a question. Only a short plain lead-in can move into history. */
-export function AnswerContent({ actions, live, last, moves, introInHistory = false }: { actions: AnswerActions; live: boolean; last: boolean; moves: boolean; introInHistory?: boolean }) {
+export function AnswerContent({ actions, live, last, moves, filesWarning, introInHistory = false }: { actions: AnswerActions; live: boolean; last: boolean; moves: boolean; filesWarning: string; introInHistory?: boolean }) {
   const { m, busy, going, redo, answer, sources } = actions
   const place = { m, busy, last }
   const unconfirmed = unconfirmedReply(m.steps, answer, live)
@@ -68,10 +67,9 @@ export function AnswerContent({ actions, live, last, moves, introInHistory = fal
     {live && m.steps.filter((s) => s.state === 'asking' && s.tool !== ASK).map((s) => <AskCard key={s.id} step={s} m={m} />)}
     {m.memory && <MemoryNote m={m} step={m.memory} />}
     {m.leftOut > 0 && <p className="note">{t.leftOut(m.leftOut)}</p>}
-    {m.filesLeft && <p className="note">{text.projects.left(m.filesLeft)}</p>}
+    {filesWarning && <p className="note">{filesWarning}</p>}
     {m.factsLeft > 0 && <p className="note">{text.memory.left(m.factsLeft)}</p>}
     <WebNote m={m} />
-    {!live && <Work m={m} />}
     {!introInHistory && answer.trim() && (unconfirmed
       ? <details className="repo-response"><summary>{text.github.work.model}</summary><AnswerBody m={m} /></details>
       : <AnswerBody m={m} />)}

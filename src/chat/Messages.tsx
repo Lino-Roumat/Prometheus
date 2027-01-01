@@ -22,6 +22,8 @@ import { AnswerContent } from './AnswerContent'
 import type { EarlierPart } from './continuations'
 import { historyOf, previousHistory } from '../steps/history'
 import { told } from '../steps/say'
+import { Work } from '../github/Work'
+import { filesWarnings } from './groupedWarnings'
 
 const t = text.chat
 const { between } = text.threads
@@ -131,17 +133,17 @@ function EarlierSteps({ part, history, busy, current }: { part: EarlierPart; his
     {actions.items(false, undefined, t.earlierActions)}
     {actions.going.dialog}
     <EarlierModel m={part.m} alias={actions.alias} current={current} />
-    <StepRows m={part.m} live={false} edit={null} without={actions.without} parts={history.parts}
+    <StepRows m={part.m} live={false} last={false} without={actions.without} parts={history.parts}
       question={part.question} questionMenu={actions.openMenu} />
   </div>
 }
 
-function EarlierContent({ m, busy, current }: { m: Message; busy: boolean; current: Message }) {
+function EarlierContent({ m, busy, current, filesWarning }: { m: Message; busy: boolean; current: Message; filesWarning: string }) {
   const actions = useAnswerActions(m, busy)
   return <div className="earlier-record" data-message={m.id} onContextMenu={actions.contextMenu}>
     {actions.items(false, undefined, t.earlierActions)}
     <EarlierModel m={m} alias={actions.alias} current={current} />
-    <AnswerContent actions={actions} live={false} last={false} moves={false} introInHistory={told(m).intro !== undefined} />
+    <AnswerContent actions={actions} live={false} last={false} moves={false} filesWarning={filesWarning} introInHistory={told(m).intro !== undefined} />
   </div>
 }
 
@@ -162,7 +164,9 @@ export function Answer({ m, running, last, busy, earlier, before, after }: In) {
   const asked = useAskedSkill(m)
   const steps = earlier.length > 0 || !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
   const activityId = useId()
-  const { from, since, history, open, show, toggle, edit } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking)
+  const { from, since, history, open, show, toggle } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking)
+  const records = [...earlier.map(p => p.m), m]
+  const warnings = filesWarnings(records)
   const previous = open ? earlier.map(part => ({ part, history: previousHistory(part.m, part.skill) })) : []
   return (
     <article className="answer" aria-label={actions.alias || m.modelName || undefined} data-message={m.id}
@@ -177,20 +181,21 @@ export function Answer({ m, running, last, busy, earlier, before, after }: In) {
               </button>
             : <span data-live={live}>{status.words}</span>}
         </div>
-        {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} edit={last ? edit : null} without={live ? null : actions.without}
+        {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} last={last} without={live ? null : actions.without}
           previousCount={previous.reduce((total, p) => total + p.history.count, 0)}
           previous={previous.map(({ part, history }) => <EarlierSteps key={part.m.id} part={part} history={history} busy={busy} current={m} />)} />}
       </ThoughtClock>
+      <Work records={records} live={live} busy={busy} />
       {earlier.map(({ m: prior, marker }, i) => <Fragment key={prior.id}>
         {before(prior)}
-        <EarlierContent m={prior} busy={busy} current={m} />
+        <EarlierContent m={prior} busy={busy} current={m} filesWarning={warnings[i]!} />
         {after(prior, marker)}
         {before(marker)}
         {marker.told.length > 0 && <Question m={marker} busy={busy} />}
         {after(marker, earlier[i + 1]?.m ?? m)}
       </Fragment>)}
       {before(m)}
-      <AnswerContent key={m.id} actions={actions} live={live} last={last} moves={!['ask', 'wait'].includes(status.mood)} />
+      <AnswerContent key={m.id} actions={actions} live={live} last={last} filesWarning={warnings.at(-1)!} moves={!['ask', 'wait'].includes(status.mood)} />
       {!live && <AnswerFooter {...actions} />}
     </article>
   )
