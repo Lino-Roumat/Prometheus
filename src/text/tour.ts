@@ -14,6 +14,7 @@ export const tour = {
 
   continuation: ['Questions stay in the same answer', 'When you answer a question card, Prometheus keeps working in the same timeline. Open the question step to see what you chose.'],
   continuationExample: ['What kind of trip?', 'A weekend in the mountains'],
+  preciseChecks: ['More accurate checks', 'What must work keeps changes like 1.5 to 15 and skips more repeats from earlier requests.'],
   focusedChecks: ['A checklist for each change', 'Open What must work to see what this request needs. Prometheus adds earlier checks only when the change could affect them.'],
   checklist: ['A simpler checklist', 'Open What must work in the activity to see the points and their results. The list is read-only, with no second title or Change button.'],
   repository: ['Repository work in one place', 'When a question continues the same answer, repository work stays in one card. Open a part to see its file details. A question alone adds no card.'],

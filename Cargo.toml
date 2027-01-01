@@ -3,7 +3,7 @@ resolver = "2"
 members = ["core", "fence", "line", "phone", "trial", "src-tauri", "android/line"]
 
 [workspace.package]
-version = "1.55.5"
+version = "1.55.6"
 edition = "2021"
 publish = false
 
