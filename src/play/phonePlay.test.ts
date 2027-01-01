@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Step } from '../types'
-import { mobilePlay } from './steps'
+import { appsIn, mobilePlay } from './steps'
 import { phonePage } from './phonePage'
 
 const step = (shown: object): Step => ({
@@ -37,4 +37,11 @@ test('existing touch games and games without detectable keys are not rewritten',
 test('unsupported linked assets get a warning instead of silently appearing complete', () => {
   expect(phonePage('<img src="tiles.png">').missingFiles).toBe(true)
   expect(phonePage('<img src="data:image/png;base64,abc">').missingFiles).toBe(false)
+})
+
+test('chat cards distinguish pages with the same title and keep the latest name for a page', () => {
+  const a = step({ name: 'Boat', page: 'a/index.html' })
+  const b = step({ name: 'Boat', page: 'b/index.html' })
+  const renamed = step({ name: 'Sail', page: 'a/index.html' })
+  expect(appsIn([a, b, renamed])).toEqual([renamed, b])
 })

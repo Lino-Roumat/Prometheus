@@ -10,7 +10,7 @@ import type { Message, Project, Step } from '../types'
 import { Icon } from '../ui/Icon'
 import { Button, OnPc } from '../ui/parts'
 import { appsIn, mobilePlay, nameOf } from './steps'
-import { PhonePlay } from './PhonePlay'
+import { PlayPreview } from './PlayPreview'
 import './play.css'
 
 const t = text.play
@@ -20,8 +20,9 @@ function App({ s, chat }: { s: Step; chat: string }) {
   const state = useApp((x) => x.apps[s.id])
   const busy = useApp((x) => x.busy.includes(chat))
   const [asked, setAsked] = useState(false)
-  const [phone, setPhone] = useState(false)
-  const mobile = onPhone && mobilePlay(s)
+  const [show, setShow] = useState(false)
+  const preview = mobilePlay(s)
+  const mobile = onPhone && preview
   const name = nameOf(s)
   const now = state?.now ?? 'closed'
   const close = () => attempt(call('close_app', { id: s.id }))
@@ -35,9 +36,11 @@ function App({ s, chat }: { s: Step; chat: string }) {
   const words = mobile ? t.onPhone : now === 'starting' ? t.starting : now === 'open' ? t.open : t.how(value(s, 'typed') === true, value(s, 'internet') === true)
   return (
     <div>
-      <Icon name="play" filled />
+      {!preview && <Icon name="play" filled />}
       <div>
-        <b>{name}</b>
+        {preview ? <button type="button" className="card play-craft" onClick={() => setShow(true)}>
+          <Icon name="web" /><span><b>{name}</b><small>{text.panel.kinds.app} · {text.panel.views.page}</small></span>
+        </button> : <b>{name}</b>}
         <span className="muted" role="status">{words}{!state && value(s, 'incomplete') === true && <> · {t.incomplete}</>}</span>
         {typeof state?.trouble === 'string' && (
           <div className="trouble" role="alert">
@@ -47,10 +50,10 @@ function App({ s, chat }: { s: Step; chat: string }) {
           </div>
         )}
       </div>
+      {show && <PlayPreview id={s.id} name={name} onClose={() => setShow(false)} />}
       {mobile ? <div className="mobile-play-actions">
-        <Button kind="main" aria-label={t.playIt(name)} onClick={() => setPhone(true)}>{t.play}</Button>
+        <Button kind="main" aria-label={t.playIt(name)} onClick={() => setShow(true)}>{t.play}</Button>
         {now !== 'closed' && <Button aria-label={t.closeOnPc(name)} onClick={() => void close()}>{t.pcClose}</Button>}
-        {phone && <PhonePlay id={s.id} name={name} onClose={() => setPhone(false)} />}
       </div> : now !== 'closed' ? <Button aria-label={t.closeIt(name)} onClick={() => void close()}>{t.close}</Button>
         : onPhone ? <OnPc>{t.onPc}</OnPc>
         : <Button kind="main" aria-label={t.playIt(name)} title={field(s, 'command') ?? undefined} onClick={() => void attempt(shell('play', { id: s.id }))}>{t.play}</Button>}

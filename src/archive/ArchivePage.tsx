@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ICONS, titleOf, whatIs } from '../panel/Card'
-import { openMade, useCreations } from '../creations/state'
+import { useOpenMade } from '../creations/useOpenMade'
+import { useCreations } from '../creations/state'
 import { Picture } from '../projects/Picture'
 import { byName, deleteProject } from '../projects/state'
 import { deleteChat } from '../sidebar/change'
@@ -46,6 +47,7 @@ export function ArchivePage() {
   const chats = useApp((s) => s.chats)
   const projects = useApp((s) => s.projects)
   const { archived: made, mark } = useCreations()
+  const { open: openMade, dialog } = useOpenMade()
   const [removing, setRemoving] = useState<Line | null>(null)
   const side = text.side
   const own = text.projects
@@ -67,6 +69,7 @@ export function ArchivePage() {
   ]
   return (
     <div className="projects archive">
+      {dialog}
       <header><div><h1>{t.title}</h1><p className="muted">{t.about}</p></div></header>
       {all.map(([name, lines]) => <Group key={name} name={name} lines={lines} onRemove={setRemoving} />)}
       {all.every(([, lines]) => !lines.length) && <div className="archive-empty"><Icon name="box" size={28} /><h2>{t.empty}</h2><p className="muted">{t.emptyAbout}</p></div>}

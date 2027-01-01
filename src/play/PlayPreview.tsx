@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { asProblem, call, shell } from '../host'
 import { explain, text } from '../text'
 import { Dialog, IconButton } from '../ui/parts'
+import { onPhone } from '../phone/on'
 import { phonePage } from './phonePage'
 import './play.css'
 
 const t = text.play
 
-export function PhonePlay({ id, name, onClose }: { id: string; name: string; onClose: () => void }) {
+export function PlayPreview({ id, name, onClose }: { id: string; name: string; onClose: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [address, setAddress] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -16,7 +17,7 @@ export function PhonePlay({ id, name, onClose }: { id: string; name: string; onC
   const [needsTouch, setNeedsTouch] = useState(false)
   const [missingFiles, setMissingFiles] = useState(false)
   useEffect(() => {
-    if (!('trustedTypes' in window)) {
+    if (onPhone && !('trustedTypes' in window)) {
       setError(text.phone.cannotSeal)
       return
     }
@@ -25,7 +26,7 @@ export function PhonePlay({ id, name, onClose }: { id: string; name: string; onC
       try {
         const html = await call<string>('phone_app', { id })
         if (!here) return
-        const { page, needsTouch, missingFiles } = phonePage(html)
+        const { page, needsTouch, missingFiles } = phonePage(html, onPhone)
         const url = await shell<string>('preview', { page })
         if (here) {
           setAddress(url)
@@ -46,7 +47,7 @@ export function PhonePlay({ id, name, onClose }: { id: string; name: string; onC
     window.addEventListener('message', hear)
     return () => { here = false; window.removeEventListener('message', hear) }
   }, [id])
-  return <Dialog title={name} onClose={onClose} className="phone-whole phone-play">
+  return <Dialog title={name} onClose={onClose} className={onPhone ? 'phone-whole phone-play' : 'desktop-play phone-play'}>
     <header className="topbar"><h2 className="bar-title">{name}</h2><IconButton icon="close" label={t.close} onClick={onClose} /></header>
     <p className="mobile-play-note">{t.mobileSession}</p>
     {error ? <p className="mobile-play-note" role="alert">{error}</p> : !address ? <p className="mobile-play-note" role="status">{t.starting}</p> :
