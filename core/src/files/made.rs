@@ -106,7 +106,7 @@ impl Shelf {
         let mut said = question.body.clone();
         // "Yes" is about what was said before
         if said.split_whitespace().count() < SAYS {
-            let before = store.messages_before(&question.id).unwrap_or_default();
+            let before = store.history(&question.id, !self.local).unwrap_or_default();
             before.iter().rev().take(2).for_each(|m| said.extend([" ", &m.body]));
         }
         let named = plain(&said).contains(&plain(&c.name)) || speaks_of(&said, from, &store.chat(at.chat_id).ok()?.title);

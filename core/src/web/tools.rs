@@ -62,7 +62,7 @@ impl Lookup {
         let (mut earlier, mut person) = (vec![], vec![]);
         // Keep citation numbers unique across a switch without allowing the model to open local sources.
         let history = self.store.messages_before(message)?;
-        let start = history.iter().rposition(|m| self.online && m.place == Some(Place::Local)).map_or(0, |i| i + 1);
+        let start = history.iter().rposition(|m| self.online && m.blocks_cloud_history()).map_or(0, |i| i + 1);
         let reserved = history[..start].iter().flat_map(|m| looked(&m.steps)).flat_map(|l| l.sources).map(|s| s.n).max().unwrap_or(0);
         for m in history.into_iter().skip(start) {
             if m.role == "user" {

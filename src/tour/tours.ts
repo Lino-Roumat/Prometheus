@@ -27,15 +27,15 @@ export interface Tour {
 
 export const tours: Tour[] = [
   {
+    version: '1.55.11',
+    stops: [{ words: t.privatePlans, picture: PlanningPicture }],
+  },
+  {
     version: '1.55.10',
     stops: [{ words: t.linkedCrafts, at: 'creations', go: 'creations' }],
   },
   {
     version: '1.55.9',
     stops: [{ words: t.mobilePlay, picture: MobilePlayPicture }],
-  },
-  {
-    version: '1.55.8',
-    stops: [{ words: t.smarterPlanning, picture: PlanningPicture }],
   },
 ]

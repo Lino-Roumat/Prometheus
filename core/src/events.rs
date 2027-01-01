@@ -76,7 +76,7 @@ pub enum Event {
     TryPage { ask: String, html: String, script: Option<String>, beside: bool, kept: Option<BTreeMap<String, String>> },
     /// Prometheus wants to play the games of an answer: those in its words so far, and the project's `files` it
     /// changed. A screen puts the pages together and answers with `creation_pages`.
-    Made { ask: String, chat_id: String, message_id: String, body: String, files: Vec<String> },
+    Made { ask: String, chat_id: String, message_id: String, body: String, files: Vec<String>, history: Option<Vec<String>> },
     /// Something about the phones that may come in changed. Only the PC hears this.
     Phones,
     /// A new version of Prometheus is on its way, or ready, or going in.

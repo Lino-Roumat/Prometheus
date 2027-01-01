@@ -49,6 +49,16 @@ impl Store {
         Ok(project)
     }
 
+    /// A chat build is an automatic copy of conversation content, unlike a linked project folder.
+    pub(crate) fn private_build(&self, owner: &str) -> Result<bool> {
+        let sql = "SELECT EXISTS (SELECT 1 FROM messages m JOIN message_files x ON x.message_id = m.id
+                   JOIN links l ON l.file_id = x.file_id WHERE m.chat_id = ?1 AND l.act = 'changed'
+                   AND instr(l.creation_id, ?2) AND (l.local OR m.place = 'local'))
+                   OR EXISTS (SELECT 1 FROM messages m JOIN links l ON l.answer_id = m.id
+                   WHERE m.chat_id = ?1 AND l.act = 'changed' AND l.local AND instr(l.creation_id, ?2))";
+        Ok(self.db().query_row(sql, params![owner, MARK], |r| r.get(0))?)
+    }
+
     pub fn set_chat_folder(&self, chat: &str, folder: Option<&str>) -> Result<()> {
         self.db().execute("UPDATE chats SET folder = ?2 WHERE id = ?1", params![chat, folder])?;
         Ok(())

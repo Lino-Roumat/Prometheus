@@ -16,6 +16,7 @@ export const tour = {
   continuationExample: ['What kind of trip?', 'A weekend in the mountains'],
   mobilePlay: ['Play on your phone', 'Open offline HTML games from their Play card on your phone. The original project stays untouched, and keyboard games can get touch buttons.'],
   mobilePlayExample: 'Tiny Dungeon',
+  privatePlans: ['Local plans stay on this device', 'When you switch to a cloud model, it starts fresh without earlier local messages, files or checklists. Attach a file again if you want to share it.'],
   smarterPlanning: ['Smarter planning', 'For bigger builds, open Plan to follow the work and What must work to see the checks. Small edits keep just the checklist.'],
   buildSteps: ['Lay out the board', 'Connect the cards', 'Run the checks'],
   linkedCrafts: ['Your project games in Crafts', 'Open HTML games and apps made in linked folders from their Craft card on your PC or phone. The preview reads the original project files, so there is no extra copy.'],

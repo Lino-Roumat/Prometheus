@@ -238,7 +238,12 @@ impl Toolbox {
             tools.extend(web::offered(&self.web, &self.store, model, chat.effort == MAX && model.place == Place::Local));
         }
         let project = chat.project_id.as_ref().map(|id| self.store.project(id)).transpose()?;
-        let works = self.store.works_in(&chat.id)?;
+        let mut works = self.store.works_in(&chat.id)?;
+        if let Some(owner) = works.as_ref().and_then(|w| w.chat.as_deref()) {
+            if model.place == Place::Cloud && self.store.private_build(owner)? {
+                works = None;
+            }
+        }
         let own = works.as_ref().is_some_and(|w| w.chat.is_none());
         let session = works.map(|w| self.agent.session(w, model.place == Place::Local)).transpose()?;
         if let Some(session) = &session {

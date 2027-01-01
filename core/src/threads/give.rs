@@ -210,7 +210,7 @@ impl Give {
 
     /// How many jobs were given here since the person last wrote, or since this thread got its own.
     fn alone(&self, answer: &str) -> Result<usize> {
-        let before = self.all.store.history(answer, false)?;
+        let before = self.all.store.history(answer, self.model.place == Place::Cloud)?;
         let since = before.iter().rposition(|m| m.is_from_person() || m.written_by.as_deref() == Some(JOB)).unwrap_or(0);
         let now = self.all.store.message(answer)?;
         let given = before[since..].iter().chain([&now]).flat_map(|m| &m.steps).filter(|s| s.tool == NAME_OF && s.state == StepState::Done);

@@ -124,7 +124,8 @@ impl ToDo {
         let new = parts(&inputs["steps"]);
         let mut now = self.parts().clone();
         if !self.build && now.is_none() && new.is_empty() {
-            now = self.store.messages_before(message).ok().and_then(|all| left(&all));
+            let online = self.store.message(message).map_or(true, |m| m.place != Some(crate::models::Place::Local));
+            now = self.store.history(message, online).ok().and_then(|all| left(&all));
         }
         let began = !new.is_empty();
         let mut all = if began {

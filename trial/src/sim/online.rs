@@ -30,6 +30,7 @@ async fn models() -> Json<Value> {
 }
 
 async fn chat(State(s): State<Shared>, h: HeaderMap, Json(b): Json<Value>) -> Response {
+    s.online_attempts.lock().unwrap().push(b.clone());
     if !script::has_key(&h, KEY) {
         return script::refuse_key();
     }
