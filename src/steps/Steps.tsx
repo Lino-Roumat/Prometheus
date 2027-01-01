@@ -10,7 +10,7 @@ import { askedIn, ASK } from '../cards/shapes'
 import { Answered } from '../cards/QuestionCard'
 import type { Thought } from './say'
 import { ended, type historyOf } from './history'
-import { Plan, type PlanEditor } from '../plan/Plan'
+import { Plan } from '../plan/Plan'
 import { planOf, pointsOf, PLAN } from '../plan/points'
 import './steps.css'
 
@@ -153,18 +153,18 @@ interface Work {
   live: boolean
   from: number | null
   history: ReturnType<typeof historyOf>
-  edit: PlanEditor | null
+  last: boolean
   without: Without
 }
 
-type Rows = Pick<Work, 'm' | 'live' | 'edit' | 'without'> & {
+type Rows = Pick<Work, 'm' | 'live' | 'last' | 'without'> & {
   parts: Work['history']['parts']
   question?: string
   questionMenu?: OpenMenu
 }
 
 /** Render a segment with the offsets, skills, plans and actions of its own saved answer. */
-export function StepRows({ m, live, edit, without, parts, question, questionMenu }: Rows) {
+export function StepRows({ m, live, last, without, parts, question, questionMenu }: Rows) {
   const planId = planOf(m)?.id
   const side = (s: Step) => {
     const skill = startsSkill(m, s)
@@ -179,7 +179,7 @@ export function StepRows({ m, live, edit, without, parts, question, questionMenu
         {p.thought && <Past list={p.thought} />}
         {p.said && <p className="said">{p.said}</p>}
         {p.steps.some((s) => value(s, 'copied')) && <Row icon="history" words={text.agent.steps.copied} more={null} />}
-        {s && (points.length ? <Plan step={s} points={points} live={live} edit={s.id === planId ? edit : null} />
+        {s && (points.length ? <Plan points={points} live={live} latest={last && s.id === planId} />
           : <Group steps={p.steps} wrote={p.wrote} side={side(s)} menu={s.id === question ? questionMenu : undefined} />)}
       </div>
     })}
@@ -188,13 +188,13 @@ export function StepRows({ m, live, edit, without, parts, question, questionMenu
 
 /** The status opens the full history. While it is folded, only the running tools
  * can remain; the current thought is disclosed separately inside the open history. */
-export function Steps({ id, open, m, live, from, history: { parts, count, running }, edit, without, previous, previousCount = 0 }: Work & { previous?: ReactNode; previousCount?: number }) {
+export function Steps({ id, open, m, live, from, history: { parts, count, running }, last, without, previous, previousCount = 0 }: Work & { previous?: ReactNode; previousCount?: number }) {
   const total = count + previousCount
   return (
     <div className="steps" id={open ? id : undefined}>
       {open && <>
         {previous}
-        <StepRows key={m.id} m={m} live={live} edit={edit} without={without} parts={parts} />
+        <StepRows key={m.id} m={m} live={live} last={last} without={without} parts={parts} />
       </>}
       {live && running.map(s => <Group key={s.id} steps={[s]} />)}
       {from !== null && open && (total === 0 ? <Thoughts words={m.thinking.slice(from)} now />

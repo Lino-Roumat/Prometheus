@@ -20,7 +20,7 @@ export const ActivityPicture = () => (
       <span className="step-line">{text.chat.reads.result(1)}<Icon name="down" size={16} /></span>
     </div>
     <div className="steps">
-      <Plan step={plan} points={pointsOf(plan)} live edit={{ editing: false, setEditing: () => {} }} />
+      <Plan points={pointsOf(plan)} live latest />
       <div className="step"><Icon name="file" /><span>{text.files.read('game.js')}</span><Icon name="right" size={16} /></div>
     </div>
   </div>
