@@ -1,0 +1,49 @@
+import { Circle } from '../chat/ContextRing'
+import { contextUsed } from '../chat/contextUsage'
+import { UsageCard } from '../chat/UsageCard'
+import { Plan } from '../plan/Plan'
+import { pointsOf } from '../plan/points'
+import { text } from '../text'
+import type { Message, Step, Usage } from '../types'
+import { Icon } from '../ui/Icon'
+import { Nano } from '../ui/Nano'
+import '../steps/steps.css'
+
+const plan: Step = { id: 'tour-plan', tool: 'plan', round: 1, state: 'done', bodyAt: 0, thinkingAt: 0, totalMs: null,
+  shown: { points: text.tour.activityPoints.map(point => ({ text: point })) } }
+
+/** The real expanded checklist, in the activity after one click on the status. */
+export const ActivityPicture = () => (
+  <div className="tour-activity">
+    <div className="status">
+      <Nano mood="read" size={40} place="local" />
+      <span className="step-line">{text.chat.reads.result(1)}<Icon name="down" size={16} /></span>
+    </div>
+    <div className="steps">
+      <Plan step={plan} points={pointsOf(plan)} live edit={{ editing: false, setEditing: () => {} }} />
+      <div className="step"><Icon name="file" /><span>{text.files.read('game.js')}</span><Icon name="right" size={16} /></div>
+    </div>
+  </div>
+)
+
+const usage: Usage = { input: 11_600, output: 800, context: 12_400, limit: 32_768, speed: 40, inputGuessed: false, outputGuessed: false }
+const sample: Message = {
+  id: 'tour-usage', chatId: 'tour-usage', parentId: null, role: 'assistant', body: '', thinking: '', state: 'done', problem: null,
+  model: null, modelName: text.tour.usageModel, place: 'local', thinkingMs: 8_000, totalMs: 28_000, usage,
+  leftOut: 0, filesLeft: null, factsLeft: 0, memory: null, steps: [], changes: null, createdAt: 0, files: [],
+  earlier: null, copied: false, writtenBy: null, givenBy: null, brings: [], skill: null, without: [], told: [],
+}
+
+/** Render the actual usage card with consistent sample measurements above the ring. */
+export const UsagePicture = () => (
+  <div className="tour-usage">
+    <div className="usage-card"><UsageCard m={sample} /></div>
+    <div className="composer">
+      <div className="box-row">
+        <span className="space" />
+        <span className="context-ring"><span className="icon-button"><Circle share={contextUsed(usage)!.share} /></span></span>
+        <span className="box-button"><b>{sample.modelName}</b><Icon name="down" size={16} /></span>
+      </div>
+    </div>
+  </div>
+)
