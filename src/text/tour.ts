@@ -18,7 +18,7 @@ export const tour = {
   mobilePlayExample: 'Tiny Dungeon',
   smarterPlanning: ['Smarter planning', 'For bigger builds, open Plan to follow the work and What must work to see the checks. Small edits keep just the checklist.'],
   buildSteps: ['Lay out the board', 'Connect the cards', 'Run the checks'],
-  repositoryTimeline: ['Repository work in the timeline', 'Open the activity, then Repository work, to see a recap of reads, commands and checks. What changed still holds the file changes and undo.'],
+  linkedCrafts: ['Your project games in Crafts', 'Open HTML games and apps made in linked folders from their Craft card on your PC or phone. The preview reads the original project files, so there is no extra copy.'],
   oneActivity: ['All activity in one click', 'Open the status to see every step, without a second history button. The checklist stays in the activity timeline.'],
   oneUsage: ['All usage by the message box', 'Hover, focus or tap the context ring to see the saved token counts, speed and timings. Under the answer, speed is just text.'],
   activityPoints: ['Deal the cards', 'Save the score'],
