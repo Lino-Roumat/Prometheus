@@ -4,6 +4,21 @@ import { boat, card, uses } from './boat'
 import { answer, ask, expect, test } from './run'
 
 const workOf = (page: Page) => page.getByRole('region', { name: 'Repository work' })
+const workRow = (turn: Locator) => turn.getByRole('button', { name: /^Repository work/ })
+async function showHistory(turn: Locator) {
+  const status = turn.locator('.step-line')
+  if (await status.getAttribute('aria-expanded') !== 'true') await status.click()
+  await expect(status).toHaveAttribute('aria-expanded', 'true')
+}
+async function openWork(turn: Locator) {
+  await showHistory(turn)
+  const row = workRow(turn)
+  await expect(row).toHaveCount(1)
+  if (await row.getAttribute('aria-expanded') !== 'true') await row.click()
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
+  await expect(turn.locator('.steps').getByRole('region', { name: 'Repository work' })).toBeVisible()
+  return row
+}
 const question = (words: string, choice: string) => ({ questions: [{ question: words, choices: [{ name: choice }, { name: 'Other' }] }] })
 const where = question('Where should the boat go?', 'Forest')
 const projectWarning = 'The project’s files are longer than the model’s memory, so only the parts closest to your question were read.'
@@ -59,6 +74,8 @@ test('question-only records in a linked repository have no work card and only on
   await ask(page, uses(['ask_person', where]))
   await chooseForest(page)
   await expect(page.getByRole('article')).toHaveCount(1)
+  await showHistory(answer(page))
+  await expect(workRow(answer(page))).toHaveCount(0)
   await expect(workOf(page)).toHaveCount(0)
 
   // Another real question is independent even if it meets the same file limit.
@@ -77,6 +94,8 @@ test('question-only records in a linked repository have no work card and only on
   const turns = page.getByRole('article')
   const verify = async () => {
     await expect(turns).toHaveCount(2)
+    await showHistory(turns.first())
+    await expect(workRow(turns.first())).toHaveCount(0)
     await expect(workOf(page)).toHaveCount(0)
     await expect(turns.first().getByText(projectWarning, { exact: true })).toHaveCount(1)
     await expect(turns.first()).toContainText('What you added is longer than the model’s memory')
@@ -95,7 +114,7 @@ test('question-only records in a linked repository have no work card and only on
   await verify()
 })
 
-test('real repository work remains one truthful card through a question continuation and independent answers', async ({ page, open }) => {
+test('real repository work remains one truthful timeline summary through a question continuation and independent answers', async ({ page, open }) => {
   test.slow()
   await open('strata,github')
   await boat(page)
@@ -116,42 +135,57 @@ test('real repository work remains one truthful card through a question continua
   await forest.click()
   await expect(turn).not.toHaveAttribute('data-message', original!)
   await expect(turn.locator('.step-line')).toHaveAttribute('data-live', 'true')
+  await expect(workRow(turn)).toHaveCount(0)
+  await expect(work).toHaveCount(0)
+  await openWork(turn)
   await expect(work).toHaveCount(1)
   await expect(work).toContainText('Completed parts so far.')
-  await expect(work.locator('header')).toContainText('1 tool call')
+  await expect(workRow(turn)).toHaveText('Repository work · 1 tool call')
   await expect(work.locator('[data-work-record]')).toHaveAttribute('data-work-record', original!)
-  await expect(work).toContainText('1 file read · 0 files changed')
+  await expect(work).toContainText('src/sail.js')
+  await expect(work).not.toContainText('0 files changed')
   await expect(card(page).getByRole('heading')).toHaveText('Open a pull request?', { timeout: 15_000 })
   await expect(work).toHaveCount(1)
-  await expect(work.locator('header')).toContainText('1 tool call')
+  await expect(workRow(turn)).toHaveText('Repository work · 1 tool call')
   await card(page).getByRole('button', { name: 'Send to GitHub' }).click()
   await expect(turn.getByRole('region', { name: 'Sent to GitHub' })).toContainText('Pull request #9', { timeout: 15_000 })
+  await complete(page)
+  await expect(workRow(turn)).toHaveCount(0)
+  await expect(work).toHaveCount(0)
+  await expect(turn.getByRole('region', { name: 'What changed' })).toContainText('src/flag.js')
+  await showHistory(turn)
+  const row = workRow(turn)
+  await expect(row).toHaveText('Repository work · 4 tool calls')
+  await expect(row).toHaveAttribute('aria-expanded', 'false')
+  await expect(work).toHaveCount(0)
+  await row.press('Enter')
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
   await expect(work).toHaveCount(1)
-  await expect(work.locator('header')).toContainText('4 tool calls')
   await expect(work).not.toContainText('Completed parts so far.')
   const parts = work.locator('.repo-part')
   await expect(parts).toHaveCount(2)
   await expect(parts.first()).toHaveAttribute('data-work-record', original!)
   await expect(parts.last()).toHaveAttribute('data-work-record', (await turn.getAttribute('data-message'))!)
-  await expect(parts.first()).toContainText('1 file read · 0 files changed')
-  await expect(parts.last()).toContainText('0 files read · 1 file changed')
+  await expect(parts.first()).toContainText('src/sail.js')
+  await expect(parts.last()).not.toContainText('src/flag.js')
+  await expect(work).not.toContainText('files changed')
   await expect(parts.last()).toContainText('2 test runs, 1 failed')
   await expect(parts.last()).toContainText('GitHub confirmed pull request #9')
-  await parts.first().locator('summary').press('Enter')
-  await expect(parts.first().locator('details p')).toContainText('src/sail.js')
-  await expect(parts.first().locator('details')).toHaveAttribute('open', '')
+  await row.press('Enter')
+  await expect(work).toHaveCount(0)
 
-  // The native details summary can also be opened with a stationary screen tap.
+  // The same timeline row opens with a stationary screen tap.
   await page.setViewportSize({ width: 860, height: 680 })
-  const summary = parts.last().locator('summary')
+  const summary = row
   await summary.scrollIntoViewIfNeeded()
   const b = (await summary.boundingBox())!
   const finger = await page.context().newCDPSession(page)
   await finger.send('Emulation.setTouchEmulationEnabled', { enabled: true })
   await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + 12, y: b.y + b.height / 2 }] })
   await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await expect(parts.last().locator('details')).toHaveAttribute('open', '')
-  await expect(parts.last().locator('details p')).toContainText('src/flag.js')
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
+  await expect(parts.first()).toContainText('src/sail.js')
+  await expect(parts.last()).toContainText('GitHub confirmed pull request #9')
   await finger.send('Emulation.setTouchEmulationEnabled', { enabled: false })
   await finger.detach()
   const bounds = (await work.boundingBox())!
@@ -171,9 +205,16 @@ test('real repository work remains one truthful card through a question continua
   await ask(page, uses(['read_file', { path: 'src/flag.js' }]))
   await expect(answer(page)).not.toHaveAttribute('data-message', previous!)
   await complete(page)
+  const turns = page.getByRole('article')
+  await expect(turns).toHaveCount(2)
+  await openWork(turns.first())
+  await openWork(turns.last())
   await expect(workOf(page)).toHaveCount(2)
-  await expect(workOf(page).first().locator('header')).toContainText('4 tool calls')
-  await expect(workOf(page).last().locator('header')).toContainText('1 tool call')
+  await expect(workRow(turns.first())).toHaveText('Repository work · 4 tool calls')
+  await expect(workRow(turns.last())).toHaveText('Repository work · 1 tool call')
+  await turns.first().locator('.step-line').click()
+  await expect(turns.first().locator('.repo-work')).toHaveCount(0)
+  await expect(turns.last().locator('.repo-work')).toBeVisible()
 })
 
 const history = (id: string, tool: string, shown: object, state: Step['state'] = 'done', round = 1): Step => ({
@@ -208,13 +249,16 @@ test('saved parts distinguish commands, undo, checks and confirmed receipts from
   await reopen(page, chat)
   const turn = page.getByRole('article'), work = workOf(page)
   await expect(turn).toHaveCount(1)
+  await expect(work).toHaveCount(0)
+  await openWork(turn)
   await expect(work).toHaveCount(1)
-  await expect(work.locator('header')).toContainText('9 tool calls')
+  await expect(workRow(turn)).toHaveText('Repository work · 9 tool calls')
   const earlier = work.locator('[data-work-record]').first(), later = work.locator('[data-work-record]').last()
   await expect(earlier).toHaveAttribute('data-work-record', first!.id)
   await expect(later).toHaveAttribute('data-work-record', last!.id)
-  await expect(earlier).toContainText('1 file restored')
-  await expect(later).toContainText('1 file changed')
+  await expect(earlier).toContainText('Restored src/sail.js')
+  await expect(turn.locator('.earlier-record .changed.undone')).toBeVisible()
+  await expect(turn.getByRole('region', { name: 'What changed' })).toContainText('src/flag.js')
   await expect(earlier).toContainText('2 test runs, 1 failed')
   await expect(later).toContainText('2 test runs, all well')
   await expect(later).toContainText('2 steps failed, stopped or incomplete.')
@@ -222,10 +266,8 @@ test('saved parts distinguish commands, undo, checks and confirmed receipts from
   await expect(earlier).toContainText('GitHub confirmed pull request #9')
   await expect(later).toContainText('Branch sent to GitHub. Pull request not confirmed')
   await expect(later).not.toContainText('GitHub confirmed pull request #9')
-  await earlier.locator('summary').click()
   await expect(earlier.getByText('check first · No confirmed result', { exact: true })).toBeVisible()
   await expect(earlier.getByText('src/sail.js · Lines 1 to 1 of 2', { exact: true })).toBeVisible()
-  await later.locator('summary').click()
   await expect(later.getByText('check next · Exit code 1', { exact: true })).toBeVisible()
   await expect(later.getByText('send · Declined', { exact: true })).toBeVisible()
   const sent = turn.getByRole('region', { name: 'Sent to GitHub' })
@@ -238,7 +280,7 @@ test('saved parts distinguish commands, undo, checks and confirmed receipts from
   await expect(turn.locator('.earlier-record .changed.undone')).toBeVisible()
   await expect(turn.getByRole('region', { name: 'What changed' })).toContainText('src/flag.js')
 
-  // The merged card is a summary, not a joined Message. Its earlier context
+  // The timeline row is a summary, not a joined Message. Its earlier context
   // menu must address the earlier real record; the final part uses the current
   // answer's menu. Capture the normal branch request without making a new chat
   // from this fixture's deliberately unusual saved evidence.
@@ -267,4 +309,23 @@ test('saved parts distinguish commands, undo, checks and confirmed receipts from
   await retry.getByRole('button', { name: 'Cancel' }).click()
   await expect(turn.locator('.under')).toHaveCount(1)
   await expect(work).toHaveCount(1)
+})
+
+test('a saved repository change with no steps still has accessible history', async ({ page, open }) => {
+  test.slow()
+  const address = await open('strata,github')
+  await boat(page)
+  await ask(page, 'Check the boat')
+  await complete(page)
+  const chat = await saved(page, address)
+  const m = chat.messages.at(-1)!
+  Object.assign(m, { thinking: '', thoughtTimes: [], steps: [], changes: edits('done', 'src/sail.js') })
+  await reopen(page, chat)
+  const turn = answer(page)
+  await expect(workRow(turn)).toHaveCount(0)
+  await expect(turn.getByRole('region', { name: 'What changed' })).toContainText('src/sail.js')
+  await openWork(turn)
+  await expect(workRow(turn)).toHaveText('Repository work')
+  await expect(workOf(page)).toContainText('1 recorded path')
+  await expect(turn.getByRole('region', { name: 'What changed' })).toContainText('src/sail.js')
 })

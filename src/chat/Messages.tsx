@@ -22,7 +22,7 @@ import { AnswerContent } from './AnswerContent'
 import type { EarlierPart } from './continuations'
 import { historyOf, previousHistory } from '../steps/history'
 import { told } from '../steps/say'
-import { Work } from '../github/Work'
+import { RepositoryWork, useLinkedRepository } from '../github/Work'
 import { filesWarnings } from './groupedWarnings'
 
 const t = text.chat
@@ -162,7 +162,9 @@ export function Answer({ m, running, last, busy, earlier, before, after }: In) {
   const live = !!running
   const status = useStatus(m, running, isAsking({ m, last, busy }), earlier)
   const asked = useAskedSkill(m)
-  const steps = earlier.length > 0 || !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
+  const linked = useLinkedRepository()
+  const savedChanges = !live && linked && m.changes?.changes.some(c => c.path !== '.git' && !c.path.startsWith('.git/'))
+  const steps = !!savedChanges || earlier.length > 0 || !!m.thinking.trim() || m.steps.length > 0 || !!asked || m.without.length > 0
   const activityId = useId()
   const { from, since, history, open, show, toggle } = useActivity(m, live, last, busy, !!asked, status.words === t.thinking)
   const records = [...earlier.map(p => p.m), m]
@@ -182,10 +184,10 @@ export function Answer({ m, running, last, busy, earlier, before, after }: In) {
             : <span data-live={live}>{status.words}</span>}
         </div>
         {steps && show && history && <Steps id={activityId} open={open} m={m} live={live} from={from} history={history} last={last} without={live ? null : actions.without}
+          summary={<RepositoryWork key={m.id} records={records} live={live} busy={busy} />}
           previousCount={previous.reduce((total, p) => total + p.history.count, 0)}
           previous={previous.map(({ part, history }) => <EarlierSteps key={part.m.id} part={part} history={history} busy={busy} current={m} />)} />}
       </ThoughtClock>
-      <Work records={records} live={live} busy={busy} />
       {earlier.map(({ m: prior, marker }, i) => <Fragment key={prior.id}>
         {before(prior)}
         <EarlierContent m={prior} busy={busy} current={m} filesWarning={warnings[i]!} />
