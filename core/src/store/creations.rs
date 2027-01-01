@@ -59,14 +59,17 @@ pub struct Maker {
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct StepAt {
-    round: i64,
-    body_at: i64,
+#[serde(untagged)]
+pub enum StepAt {
+    Position { round: i64, #[serde(rename = "bodyAt")] body_at: i64 },
+    Play(super::Step),
 }
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatMakers {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub linked_project: Option<String>,
     pub chat_id: String,
     pub answers: Vec<Maker>,
     /// What it holds of creations besides the words of its answers.
@@ -109,7 +112,7 @@ fn place(id: &str) -> (&'static str, &'static str, &str) {
 pub(super) fn watch(db: &Connection) -> Result<()> {
     db.execute_batch("CREATE TEMP TABLE maker_revision (value INTEGER NOT NULL);
         INSERT INTO maker_revision VALUES (0);")?;
-    for table in ["chats", "creations", "links", "made_files"] {
+    for table in ["chats", "projects", "creations", "links", "made_files"] {
         for event in ["INSERT", "UPDATE", "DELETE"] {
             db.execute_batch(&format!("CREATE TEMP TRIGGER makers_{table}_{event} AFTER {event} ON main.{table}
                 BEGIN UPDATE maker_revision SET value = value + 1; END;"))?;
@@ -220,7 +223,11 @@ impl Store {
             db.commit()?;
             return Ok(out);
         }
-        let ids: Vec<String> = db.prepare("SELECT id FROM chats WHERE ?1 IS NULL OR project_id = ?1 ORDER BY updated_at DESC, id LIMIT ?2 OFFSET ?3")?.query_map(params![project, CHAT_BATCH as i64 + 1, (from - headers) as i64], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let ids = db.prepare("SELECT c.id, p.id FROM chats c
+            LEFT JOIN projects p ON p.id = c.project_id AND p.folder IS NOT NULL AND c.folder IS NULL
+            WHERE ?1 IS NULL OR c.project_id = ?1 ORDER BY c.updated_at DESC, c.id LIMIT ?2 OFFSET ?3")?
+            .query_map(params![project, CHAT_BATCH as i64 + 1, (from - headers) as i64],
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
         // Keep the active chain on the outside of the join. Otherwise SQLite
         // may scan every message in the database once per chat.
         let mut line = db.prepare(
@@ -229,27 +236,37 @@ impl Store {
                UNION ALL SELECT m.id, m.parent_id, depth + 1 FROM line JOIN messages m ON m.id = line.parent)
              SELECT m.id, m.body, m.created_at, m.copy_of IS NOT NULL, m.state = 'done' AND m.problem IS NULL FROM line CROSS JOIN messages m ON m.id = line.id
              WHERE m.role = 'assistant' AND m.state NOT IN ('waiting', 'running') AND (instr(m.body, '```') OR instr(m.body, '~~~')
+               OR (?2 AND EXISTS (SELECT 1 FROM steps s WHERE s.message_id = m.id AND s.tool = 'show_app' AND s.state = 'done'))
                OR EXISTS (SELECT 1 FROM message_files x JOIN links l ON l.file_id = x.file_id WHERE x.message_id = m.id AND l.creation_id IS NOT NULL)) ORDER BY depth DESC",
         )?;
-        let mut steps = db.prepare("SELECT round, body_at FROM steps WHERE message_id = ?1 ORDER BY position")?;
+        let mut steps = db.prepare("SELECT id, round, tool, state,
+            CASE WHEN ?2 AND tool = 'show_app' AND state = 'done' THEN shown END,
+            body_at, thinking_at, total_ms FROM steps WHERE message_id = ?1 ORDER BY position")?;
         let mut size = 0;
-        for (n, chat) in ids.iter().enumerate() {
+        for (n, (chat, linked_project)) in ids.iter().enumerate() {
+            let plays = summary && linked_project.is_some();
             if n == CHAT_BATCH || size > AT_ONCE {
                 out.next = Some(from + n);
                 break;
             }
-            let mut answers = line.query_map([chat], |r| Ok(Maker { id: r.get(0)?, body: r.get(1)?, created_at: r.get(2)?, copied: r.get(3)?, ended: r.get(4)?, steps: vec![] }))?.collect::<rusqlite::Result<Vec<_>>>()?;
+            let mut answers = line.query_map(params![chat, plays], |r| Ok(Maker { id: r.get(0)?, body: r.get(1)?, created_at: r.get(2)?, copied: r.get(3)?, ended: r.get(4)?, steps: vec![] }))?.collect::<rusqlite::Result<Vec<_>>>()?;
             if !answers.iter().any(|a| !a.copied && a.body.contains(CHANGES)) {
                 answers.retain(|a| !a.copied);
             }
             for a in &mut answers {
                 size += a.body.len();
-                a.steps = steps.query_map([&a.id], |r| Ok(StepAt { round: r.get(0)?, body_at: r.get(1)? }))?.collect::<rusqlite::Result<_>>()?;
+                a.steps = steps.query_map(params![a.id, plays], |r| {
+                    let rusqlite::types::ValueRef::Text(shown) = r.get_ref(4)? else {
+                        return Ok(StepAt::Position { round: r.get(1)?, body_at: r.get(5)? });
+                    };
+                    size += shown.len();
+                    Ok(StepAt::Play(super::steps::read(r)?))
+                })?.collect::<rusqlite::Result<_>>()?;
             }
             if !answers.is_empty() {
                 let versions = links::versions(&db, chat)?;
                 size += versions.iter().map(|v| v.content.len()).sum::<usize>();
-                out.chats.push(ChatMakers { chat_id: chat.clone(), answers, versions });
+                out.chats.push(ChatMakers { linked_project: linked_project.clone(), chat_id: chat.clone(), answers, versions });
             }
         }
         drop((line, steps));

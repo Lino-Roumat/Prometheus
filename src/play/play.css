@@ -12,3 +12,9 @@
 .phone-play .topbar h2 { font-size: 1rem; margin-inline-start: var(--edge); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-play iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: white; color-scheme: light; }
 .mobile-play-note { flex: none; padding: 5px var(--edge); color: var(--mu); font-size: .75rem; overflow-wrap: anywhere; max-height: 18vh; overflow-y: auto; }
+.sent.apps .play-craft { min-height: 48px; padding: 2px 4px; border: 0; text-align: start; }
+.sent.apps .play-craft + .muted { font-size: .75rem; margin-inline-start: 4px; }
+dialog.desktop-play { width: 90vw; height: 85vh; }
+.desktop-play > .dialog { height: 100%; padding: 0; gap: 0; overflow: hidden; }
+.desktop-play .topbar { justify-content: space-between; align-items: center; padding: 6px 12px; }
+.desktop-play .mobile-play-note { padding-inline: 16px; }

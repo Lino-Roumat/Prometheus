@@ -45,3 +45,26 @@ test('an app that breaks says so, and the model can be asked to repair it', asyn
   await expect(page.getByRole('article').last()).toContainText('Find the cause and repair it.', { timeout: 15_000 })
   await expect(page.getByRole('region', { name: 'What you can open' }).getByRole('alert')).toHaveCount(0)
 })
+
+test('a project Craft previews the current files without launching a PC window', async ({ page, open }) => {
+  test.slow()
+  await open('strata')
+  await boat(page)
+  const html = '<link rel="stylesheet" href="style.css"><p id="score"></p><script src="score.js"></script>'
+  await ask(page, uses(['write_file', { path: 'index.html', text: html }],
+    ['write_file', { path: 'style.css', text: '#score {color: red}' }],
+    ['write_file', { path: 'score.js', text: 'document.querySelector("#score").textContent="First"' }],
+    ['show_app', { name: 'Sail', page: 'index.html' }]))
+  await apps(page).getByRole('button', { name: /Sail App.*Preview/ }).click({ timeout: 15_000 })
+  const dialog = page.getByRole('dialog', { name: 'Sail' })
+  const score = dialog.frameLocator('iframe').locator('#score')
+  await expect(score).toHaveText('First')
+  await expect(score).toHaveCSS('color', 'rgb(255, 0, 0)')
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await ask(page, uses(['edit_file', { path: 'score.js', old_text: 'First', new_text: 'Second' }]))
+  await expect(answer(page).getByRole('region', { name: 'What changed' })).toContainText('Changedscore.js', { timeout: 15_000 })
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Crafts' }).click()
+  await page.getByRole('button', { name: 'Sail', exact: true }).click()
+  await expect(score).toHaveText('Second')
+  expect(await played(page)).toEqual([])
+})

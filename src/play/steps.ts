@@ -18,7 +18,7 @@ export const nameOf = (s: Step) => field(s, 'name') ?? ''
 
 /** The apps of an answer. One that was offered twice counts as it was offered last. */
 export function appsIn(steps: Step[]): Step[] {
-  const all = new Map(steps.filter((s) => s.tool === SHOW && s.state === 'done').map((s) => [nameOf(s).toLowerCase(), s]))
+  const all = new Map(steps.filter((s) => s.tool === SHOW && s.state === 'done').map((s) => [mobilePlay(s) ? 'page:' + field(s, 'page') : 'app:' + nameOf(s).toLowerCase(), s]))
   return [...all.values()]
 }
 

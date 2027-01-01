@@ -6,6 +6,7 @@ import { call } from '../host'
 import { findItems, isBuilt, isPart, type Item, type Version } from '../panel/items'
 import { titleOf, whatIs } from '../panel/Card'
 import { scan } from './scan'
+import { linkedCrafts, offers, type Offer } from './linked'
 import { newest } from './newest'
 import { matching, once } from './once'
 import { makers } from '../ears'
@@ -16,6 +17,7 @@ import type { Held, Wanted } from '../links/types'
 import type { Message } from '../types'
 
 export interface Creation {
+  play?: string
   item: Item
   /** Empty for a file of a project whose chat is gone. */
   chatId: string
@@ -34,7 +36,7 @@ type Change = Partial<Omit<Mark, 'id'>>
 interface Makers {
   revision: string
   /** `copied` is only there because a change needs it. It is listed in the chat it was copied from. */
-  chats: { chatId: string; answers: (Pick<Message, 'id' | 'body' | 'createdAt' | 'steps'> & { copied: boolean; ended: boolean })[]; versions: Held[] }[]
+  chats: { chatId: string; linkedProject?: string; answers: (Pick<Message, 'id' | 'body' | 'createdAt' | 'steps'> & { copied: boolean; ended: boolean })[]; versions: Held[] }[]
   marked: Mark[]
   files: { id: string; name: string; at: number; projectId: string; chatId: string | null }[]
   next: number | null
@@ -70,10 +72,15 @@ interface Known { revision: string; found: Made[]; marks: Map<string, Mark> }
 const before = new Map<string, Known>()
 
 function find(projectId: string, current: () => boolean) {
+  const linked: Offer[] = []
   return scan(
     (from) => call<Makers>('creations', { from, summary: true, projectId: projectId || null }),
-    (first): Known => ({ revision: first.revision, found: [], marks: new Map(first.marked.map((m) => [m.id, m])) }),
+    (first): Known => {
+      linked.length = 0
+      return { revision: first.revision, found: [], marks: new Map(first.marked.map((m) => [m.id, m])) }
+    },
     (known, part) => {
+      linked.push(...offers(part.chats))
       known.found.push(...inProjects(part.files))
       for (const item of inChats(part.chats)) known.found.push(item)
     },
@@ -88,6 +95,7 @@ function find(projectId: string, current: () => boolean) {
       list.push(c)
       chats.set(c.chatId, list)
     }
+    known.found.push(...linkedCrafts(linked))
     // A standalone saved file needs no body to draw its card. Only read
     // candidates for exact equality or component detection, one at a time.
     for (const c of known.found) {
@@ -116,7 +124,7 @@ const all = ({ found, marks }: Known): Creation[] =>
 export async function searchable(projectId: string, revision: string, current: () => boolean) {
   const cached = before.get(projectId)
   const known = cached?.revision === revision ? cached : await find(projectId, current)
-  return known && all(known).map(({ item, chatId, at, archived, inFiles }) => {
+  return known && all(known).filter(c => !c.play).map(({ item, chatId, at, archived, inFiles }) => {
     const { content, ref } = item.versions.at(-1)!
     return { id: item.id, title: titleOf(item), chatId, inFiles, updatedAt: at, archived, content, ref }
   })
@@ -170,7 +178,7 @@ export function useAnswering() {
       void attempt(find(projectId ?? '', current)).then((known) => {
         // in its project, a file is found among the files already
         if (!known || !current()) return
-        const rows = all(known).filter(c => !projectId || !c.inFiles)
+        const rows = all(known).filter(c => !c.play && (!projectId || !c.inFiles))
         const selected = rows.find(c => c.item.id === whole && c.inFiles)
         void attempt((async () => {
           const content = selected && await contentOf(selected)

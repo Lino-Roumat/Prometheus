@@ -6,7 +6,8 @@ import { text } from '../text'
 import { Icon, type IconName } from '../ui/Icon'
 import { usePopup } from '../ui/Popup'
 import { IconButton } from '../ui/parts'
-import { openMade, type Creation } from './state'
+import { useOpenMade } from './useOpenMade'
+import type { Creation } from './state'
 import './creations.css'
 
 const t = text.creations
@@ -17,16 +18,18 @@ export function Cell({ c, project, onMark }: { c: Creation; project?: string; on
   const chat = useApp((s) => s.chats.find((x) => x.id === c.chatId))
   const home = useApp((s) => projectOf(s, c.inFiles))
   const name = titleOf(c.item)
+  const { open: openMade, dialog } = useOpenMade()
   const open = () => openMade(c, project)
   const item = (words: string, icon: IconName, act: () => void) => <button type="button" className="item" onClick={act}><Icon name={icon} size={16} />{words}</button>
   return (
     <li onContextMenu={menu.open}>
+      {dialog}
       <button type="button" className="creation" aria-label={name} onClick={open}>
         <span className="tile plain"><Icon name={ICONS[c.item.kind]} /></span>
         <b>{name}</b>
         <span className="muted">{!project && home ? home.name : chat?.title}</span>
         <small>
-          <span>{[whatIs(c.item), t.versions(c.item.versions.length), c.inFiles && t.inFiles].filter(Boolean).join(', ')}</span>
+          <span>{[c.play ? text.panel.kinds.app : whatIs(c.item), t.versions(c.item.versions.length), c.inFiles && t.inFiles].filter(Boolean).join(', ')}</span>
           <span>{c.pinned && <Icon name="pin" size={14} />}{text.projects.when(c.at)}</span>
         </small>
       </button>

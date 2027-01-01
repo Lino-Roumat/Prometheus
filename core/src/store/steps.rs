@@ -79,7 +79,7 @@ pub struct NewStep {
     pub shown: Value,
 }
 
-fn read(r: &Row) -> rusqlite::Result<Step> {
+pub(super) fn read(r: &Row) -> rusqlite::Result<Step> {
     Ok(Step {
         id: r.get(0)?,
         round: r.get(1)?,
