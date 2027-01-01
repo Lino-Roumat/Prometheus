@@ -36,33 +36,47 @@ export function delivery(s: Step) {
   return t.unconfirmed
 }
 
-function check(s: Step) {
+function check(s: Step): [string, string] {
   const n = number(s, 'number')
   const where = n ? t.pull(n) : t.main
-  if (s.state !== 'done') return [where, t.unknown]
-  return [where, text.github.steps.tests(number(s, 'count'), number(s, 'failed'), number(s, 'waiting'), number(s, 'incomplete'))]
+  const count = value(s, 'count')
+  if (s.state !== 'done' || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return [where, t.unknown]
+  return [where, text.github.steps.tests(count, number(s, 'failed'), number(s, 'waiting'), number(s, 'incomplete'))]
 }
 
-export function report(m: Message) {
+// These are the six tools of a linked repository (core/src/github/tools.rs),
+// plus the three repository-management tools in keeper.rs. The folder tools
+// belong to a repository only when the project is linked or that record has
+// saved evidence of the linked tools. Planning, questions and other chat tools
+// do not become repository work merely because the chat is in that project.
+const LINKED = new Set(['list_github', 'read_github', 'get_latest', 'open_pull_request', 'comment_on_github', 'merge_pull_request'])
+const REPOSITORIES = new Set(['list_repositories', 'create_repository', 'change_repository'])
+const FOLDER = new Set(['list_files', 'read_file', 'find_text', 'edit_file', 'write_file', 'delete', 'unpack_zip', 'run', 'check_program', 'stop_program', 'try_page', 'show_app'])
+
+export function report(m: Message, linked: boolean) {
+  const folder = linked || m.steps.some(s => LINKED.has(s.tool) && (s.state === 'done' || !!field(s, 'repo')))
   const reads = new Set<string>()
-  const checks = new Map<number, string[]>()
+  const checks: [string, string][] = []
   const sections = new Set<string>()
   const runs: Step[] = []
   const exits = new Map<number, number>()
-  let send: Step | undefined
+  const sends: Step[] = []
   let failed = 0
+  let refused = 0
   let calls = 0
   for (const s of m.steps) {
-    if (s.tool === 'max') continue
+    if (!LINKED.has(s.tool) && !REPOSITORIES.has(s.tool) && !(folder && FOLDER.has(s.tool))) continue
     calls++
     if (s.state === 'failed' || s.state === 'stopped' || value(s, 'incomplete') === true) failed++
+    if (s.state === 'refused') refused++
     if (s.tool === 'read_file' && s.state === 'done') {
       const path = field(s, 'path')
-      const [from, to, of] = ['from', 'to', 'of'].map((key) => number(s, key))
+      const [from, to, of] = ['from', 'to', 'of'].map(key => number(s, key)) as [number, number, number]
       // Older saved steps have line ranges but no byte count.
-      if (!from || !to || !of || value(s, 'bytes') === 0) continue
+      const bytes = value(s, 'bytes')
+      if (!from || ![from, to, of].every(Number.isSafeInteger) || from < 1 || to < from || of < to || (bytes != null && (typeof bytes !== 'number' || bytes <= 0))) continue
       if (path) reads.add(path)
-      if (path && from && to && of && (from > 1 || to < of)) sections.add(`${path} · ${text.agent.steps.readPart(from, to, of)}`)
+      if (path && (from > 1 || to < of)) sections.add(`${path} · ${text.agent.steps.readPart(from, to, of)}`)
     }
     if (s.tool === 'run' && field(s, 'command')) runs.push(s)
     if (s.tool === 'check_program' || s.tool === 'stop_program') {
@@ -70,14 +84,34 @@ export function report(m: Message) {
       const code = value(s, 'code')
       if (typeof id === 'number' && typeof code === 'number') exits.set(id, code)
     }
-    if (s.tool === 'read_github' && field(s, 'part') === 'checks') checks.set(number(s, 'number'), check(s))
-    if (s.tool === 'open_pull_request') send = s
+    if (s.tool === 'read_github' && field(s, 'part') === 'checks') {
+      const result = check(s)
+      if (!checks.some(([target, words]) => target === result[0] && words === result[1])) checks.push(result)
+    }
+    if (s.tool === 'open_pull_request') sends.push(s)
   }
+  // Program numbers restart in every answer. Never match an exit from a later
+  // question continuation to a command in an earlier saved record.
   const commands = runs.map((s) => {
     const code = value(s, 'code') ?? exits.get(value(s, 'program') as number)
     return t.command(field(s, 'command')!, s.state === 'refused' ? t.declinedRun : typeof code === 'number' ? t.exit(code) : t.unknown)
   })
-  const changes = m.changes
-  const paths = changes?.changes.map((c) => c.path).filter((p) => p !== '.git' && !p.startsWith('.git/')) ?? []
-  return { reads: [...reads], sections: [...sections], checks: [...checks.values()], commands, calls, failed, paths, undone: changes?.state === 'undone', send }
+  const changes = folder ? m.changes : null
+  const paths = [...new Set(changes?.changes.map((c) => c.path).filter((p) => p !== '.git' && !p.startsWith('.git/')) ?? [])]
+  return { reads: [...reads], sections: [...sections], checks, commands, calls, failed, refused, paths, changeState: changes?.state, sends }
+}
+
+// The saved records don't change while a continuation streams. Keep each
+// record's evidence separate, and never sum paths as though they were net edits.
+const cached = new WeakMap<Message, { linked: boolean; facts: ReturnType<typeof report> }>()
+export function reports(records: readonly Message[], linked: boolean, live: boolean) {
+  return records.slice(0, live ? -1 : undefined).flatMap((m, i) => {
+    let found = cached.get(m)
+    if (found?.linked !== linked) {
+      found = { linked, facts: report(m, linked) }
+      cached.set(m, found)
+    }
+    const facts = found.facts
+    return facts.calls || facts.paths.length ? [{ m, part: i + 1, facts }] : []
+  })
 }

@@ -16,6 +16,13 @@ export function when(time: number, now = Date.now()): string {
   return new Date(time).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
+
+const leftParts = (l: { partial: number; attached?: number; pictures: number }) => [
+  l.attached && 'What you added is longer than the model’s memory, so only the parts closest to your question were read.',
+  l.partial && 'The project’s files are longer than the model’s memory, so only the parts closest to your question were read.',
+  l.pictures && `${count(l.pictures, 'picture')} in the project could not be shown to this model.`,
+].filter((w): w is string => typeof w === 'string' && !!w)
+
 export const projects = {
   title: 'Projects',
   pinned: 'Pinned projects',
@@ -61,11 +68,8 @@ export const projects = {
   move: 'Move to a project',
   moveTitle: 'Move this chat',
   noProject: 'No project',
-  left: (l: { partial: number; attached?: number; pictures: number }) => [
-    l.attached && 'What you added is longer than the model’s memory, so only the parts closest to your question were read.',
-    l.partial && `The project’s files are longer than the model’s memory, so only the parts closest to your question were read.`,
-    l.pictures && `${count(l.pictures, 'picture')} in the project could not be shown to this model.`,
-  ].filter(Boolean).join(' '),
+  leftParts,
+  left: (l: Parameters<typeof leftParts>[0]) => leftParts(l).join(' '),
   icons: {
     cube: 'Block', code: 'Code', speech: 'Speech', case: 'Briefcase', star: 'Star', heart: 'Heart', leaf: 'Leaf', music: 'Music',
     rocket: 'Rocket', pad: 'Game', chart: 'Chart', camera: 'Camera', bulb: 'Idea', cup: 'Cup', flask: 'Science', globe: 'World',

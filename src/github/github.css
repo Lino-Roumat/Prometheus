@@ -41,6 +41,11 @@
 .repo-work { display: grid; gap: .35rem; padding: .875rem 1rem; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); line-height: 1.5; font-size: .875rem; overflow-wrap: anywhere; }
 .repo-work header { display: flex; align-items: center; gap: .5rem; }
 .repo-work small { margin-left: auto; color: var(--mu); }
+.repo-work header > svg { flex: none; }
+.repo-part { display: grid; min-width: 0; gap: .35rem; }
+.repo-part + .repo-part { border-top: 1px solid var(--line); padding-top: .5rem; margin-top: .25rem; }
+.repo-part-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .5rem; color: var(--mu); }
+.repo-part-title > b { font-weight: 500; }
 .repo-work summary { cursor: pointer; color: var(--kw); }
 .repo-work details p { margin: .25rem 0; color: var(--mu); user-select: text; }
 .repo-work .repo-warning { color: var(--bad); }
