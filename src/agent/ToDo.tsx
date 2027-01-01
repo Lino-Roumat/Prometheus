@@ -1,5 +1,6 @@
 // The steps of a big job, as the model wrote them down and ticks them off. See core/src/agent/to_do.rs.
 
+import { useState } from 'react'
 import { value } from '../steps/field'
 import { text } from '../text'
 import type { Message, Step } from '../types'
@@ -19,6 +20,8 @@ export function partsOf(s: Step): Part[] {
   return Array.isArray(parts) ? parts.filter((p): p is Part => typeof p?.name === 'string') : []
 }
 
+export const buildPlan = (s: Step) => s.tool === TO_DO && value(s, 'buildPlan') === true
+
 /** Only ticks something off, which the list itself shows already. */
 export const onlyTicks = (s: Step) => s.tool === TO_DO && s.state === 'done' && value(s, 'began') !== true
 
@@ -26,7 +29,16 @@ export const onlyTicks = (s: Step) => s.tool === TO_DO && s.state === 'done' && 
 export function asItIsNow(steps: Step[]): Step[] {
   const lists = steps.filter((s) => s.tool === TO_DO && s.state === 'done')
   const [began, last] = [lists.findLast((s) => !onlyTicks(s)), lists.at(-1)]
-  return began && began !== last ? steps.map((s) => (s === began ? { ...s, shown: { ...Object(s.shown), parts: partsOf(last!) } } : s)) : steps
+  if (!began || !last || began === last || buildPlan(began) !== buildPlan(last)) return steps
+  // The model can split the implementation into actions. Only the engine owns verification.
+  const parts = partsOf(last)
+  if (buildPlan(began)) {
+    const [scope, , ...verification] = partsOf(began)
+    if (!scope) return steps
+    parts.unshift(scope)
+    parts.push(...verification)
+  }
+  return steps.map(s => s === began ? { ...s, shown: { ...Object(s.shown), parts } } : s)
 }
 
 /** `moves` is off while nothing happens, because it waits for the person or for its turn. */
@@ -44,9 +56,24 @@ export function List({ parts, live = false, moves = false }: { parts: Part[]; li
   )
 }
 
+/** Build progress has one home in the timeline, beside the independent verification results. */
+export function BuildPlan({ parts, live, place }: { parts: Part[]; live: boolean; place?: Message['place'] }) {
+  const [choice, setOpen] = useState<boolean>()
+  const open = choice ?? live
+  const done = parts.filter(p => p.done).length
+  return <section className="plan-step" data-place={place ?? undefined} aria-label={t.plan}>
+    <button type="button" className="step" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Icon name="list" /><span>{t.plan} · {t.count(done, parts.length)}</span>
+      <Icon name={open ? 'down' : 'right'} size={16} />
+    </button>
+    {open && <div className="step-more plan-card"><List parts={parts} live={live} /></div>}
+  </section>
+}
+
 /** Where a big job stands. Once all of it is done, the list is only among the steps. */
 export function ToDo({ m, live, moves }: { m: Message; live: boolean; moves: boolean }) {
   const last = m.steps.findLast((s) => s.tool === TO_DO && s.state === 'done')
+  if (last && buildPlan(last)) return null
   const parts = last ? partsOf(last) : []
   const done = parts.filter((p) => p.done).length
   if (!parts.length || (!live && done === parts.length)) return null

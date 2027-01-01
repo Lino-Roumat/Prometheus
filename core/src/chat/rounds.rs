@@ -152,7 +152,7 @@ impl Job {
     pub async fn write(&self, draft: &Mutex<Draft>, mut tools: Tools) -> Result<Written> {
         let mut bench = self.bench(&mut tools).await?;
         bench.eyes = (!self.review).then(Eyes::default);
-        let plan = if self.review { None } else { self.plan(&mut bench, self.build, draft).await? };
+        let plan = if self.review { None } else { self.plan(&mut bench, self.build, draft, &mut tools).await? };
         let read = |hold: &Hold, tools: &Tools| {
             let mut turns = self.read(hold, tools)?;
             turns.last_mut().into_iter().zip(&plan).for_each(|(question, plan)| question.text += &format!("\n\n{plan}"));
@@ -286,7 +286,7 @@ impl Job {
             self.more(&mut tools, bench);
             turns.push(Turn { calls: wrote.calls, thinking: wrote.thinking, sealed: wrote.sealed, ..Turn::new("assistant", wrote.text) });
             turns.extend(results.turns);
-            turns.extend(self.plan_late(&tools, bench, draft).await?.map(aside));
+            turns.extend(self.plan_late(&mut tools, bench, draft).await?.map(aside));
             failed = if results.failed { failed + 1 } else { 0 };
             if lost || failed >= FAILED {
                 ended = Some("in_circles");

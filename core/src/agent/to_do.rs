@@ -28,6 +28,8 @@ pub struct ToDo {
     store: Arc<Store>,
     /// The chat works in a folder, where nearly everything asked is work.
     folder: bool,
+    /// Optional implementation details for this build only. Validation drives any further rounds.
+    build: bool,
     /// None until it is used in this answer.
     parts: Mutex<Option<Vec<Part>>>,
     /// How many steps were open when the model was last reminded of them.
@@ -101,12 +103,17 @@ fn open(all: &[Part]) -> Vec<String> {
 fn left(before: &[Message]) -> Option<Vec<Part>> {
     let last = before.iter().rev().find(|m| m.role == "assistant")?;
     let step = last.steps.iter().rev().find(|s| s.tool == TO_DO && s.state == StepState::Done)?;
+    if step.shown["buildPlan"] == true { return None }
     serde_json::from_value::<Vec<Part>>(step.shown["parts"].clone()).ok().filter(|p| p.iter().any(|p| !p.done))
 }
 
 impl ToDo {
     pub fn new(store: Arc<Store>, folder: bool) -> ToDo {
-        ToDo { store, folder, parts: Mutex::default(), reminded: usize::MAX.into() }
+        ToDo { store, folder, build: false, parts: Mutex::default(), reminded: usize::MAX.into() }
+    }
+
+    pub fn for_build(store: Arc<Store>) -> Self {
+        Self { build: true, ..Self::new(store, true) }
     }
 
     fn parts(&self) -> MutexGuard<'_, Option<Vec<Part>>> {
@@ -116,7 +123,7 @@ impl ToDo {
     fn update(&self, inputs: &Value, message: &str) -> Result<(String, Value), String> {
         let new = parts(&inputs["steps"]);
         let mut now = self.parts().clone();
-        if now.is_none() && new.is_empty() {
+        if !self.build && now.is_none() && new.is_empty() {
             now = self.store.messages_before(message).ok().and_then(|all| left(&all));
         }
         let began = !new.is_empty();
@@ -134,7 +141,8 @@ impl ToDo {
             Some(next) if began => format!("The person sees the list now. Do {next}"),
             Some(next) => format!("{} of {} steps are done. Next: {next}", all.len() - left.len(), all.len()),
         };
-        let shown = json!({ "parts": all, "began": began });
+        let mut shown = json!({ "parts": all, "began": began && !self.build });
+        if self.build { shown["buildPlan"] = json!(true); }
         *self.parts() = Some(all);
         Ok((said, shown))
     }
@@ -147,16 +155,21 @@ impl Tool for ToDo {
             "steps": { "type": "array", "items": { "type": "string" }, "description": "All steps in order, each in a few plain words. Only once." },
             "done": { "type": "array", "items": { "type": "integer" }, "description": "Numbers of the steps that are done now" },
         });
+        if self.build {
+            return spec(TO_DO, "Break the implementation into short ordered actions using steps once. Tick off completed actions by number with done. Pair these updates with file calls. Do not copy requirements, add testing steps or make a separate call just for progress.", inputs, &[]);
+        }
         spec(TO_DO, "Your list for a job with three or more parts, which the person sees. Write it before you begin. Tick off a step when it is done, together with your next call.", inputs, &[])
     }
     fn about(&self, question: &str) -> Option<String> {
+        if self.build { return None }
         let many = asked(question);
         // elsewhere a small model made a list of three names it was only asked about, and then asked back
         let only_asks = !self.folder && question.contains('?') && wish(question, true) == Wish::Neither;
         (many > 2 && !only_asks).then(|| format!("(These are {many} things. Write them down with to_do first, then begin.)"))
     }
     fn alongside(&self) -> bool {
-        true
+        // Multiple updates in the same model response must run in order.
+        !self.build
     }
     async fn run(&self, inputs: Value, at: &At<'_>) -> Outcome {
         match self.update(&inputs, at.message_id) {
@@ -165,6 +178,7 @@ impl Tool for ToDo {
         }
     }
     async fn missing(&self, said: &str) -> Option<Missing> {
+        if self.build { return None }
         let left = open(self.parts().as_ref()?);
         // it may wait for an answer
         if left.is_empty() || said.trim_end().ends_with('?') {

@@ -308,3 +308,59 @@ async fn a_plain_question_gets_no_plan() {
     // and the smallest models get none, because their checks are unreliable
     assert_eq!(p.all().len(), 0);
 }
+
+fn progress(m: &Value) -> Vec<bool> {
+    let plans = m["steps"].as_array().unwrap().iter().filter(|s| s["tool"] == "to_do" && s["shown"]["began"] == true).collect::<Vec<_>>();
+    assert_eq!(plans.len(), 1);
+    plans[0]["shown"]["parts"].as_array().unwrap().iter().map(|p| p["done"] == true).collect()
+}
+
+#[tokio::test]
+async fn complex_inline_game_tracks_real_checks_and_repairs_without_new_requests() {
+    let p = Play::new().await;
+    let question = answer("<canvas></canvas>", "<canvas id=good></canvas>").replace(ASKS, &format!("{ASKS}- a shop\n\n"));
+    let id = p.t.ask(None, QWEN, &question).await;
+    let page = |name| game(name, CHECKS.lines().next().unwrap(), "PAGE 3: play() asks for an id that no card has");
+    p.finds(&page("bad")).await;
+    let current = || async { p.t.call("chat", json!({ "id": id })).await["messages"][1].clone() };
+    assert_eq!(progress(&current().await), [true, false, false]);
+    let Asked::Try { ask, .. } = p.next().await else { panic!() };
+    p.answers(ask, json!({})).await;
+    p.proves(proof(false, "30", "30")).await;
+    p.finds(&page("better")).await;
+    assert_eq!(progress(&current().await), [true, true, true, false]);
+    let Asked::Try { ask, .. } = p.next().await else { panic!() };
+    p.answers(ask, json!({})).await;
+    p.proves(proof(true, "30", "24")).await;
+    let m = p.t.whole(&id).await;
+    assert_eq!(progress(&m), [true, true, true, true]);
+    assert_eq!(list(&m)[2].1, Some("works"));
+    assert_eq!(list(&m)[0].1, Some("unclear"));
+    // One build, one check writer, one fault review and one repair. No planning round.
+    let questions = p.t.world.state.questions("strata");
+    assert_eq!(questions.iter().filter(|q| q["messages"].to_string().contains("This is the plan")).count(), 2);
+    assert!(!questions.iter().any(|q| q["tools"].to_string().contains("to_do")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn build_tool_updates_do_not_ask_for_extra_rounds_or_leak_into_a_small_edit() {
+    let p = with_files().await;
+    let request = "Make me an app. It needs:\n- A timer\n- A history\n- A reset button\n\nUse: to_do {\"steps\":[\"Create the clock\",\"Store times\"]} + write_file {\"path\":\"clock.js\",\"text\":\"let time = 0\"} then to_do {\"done\":[1]}";
+    let id = p.t.ask(None, QWEN, request).await;
+    let m = p.t.whole(&id).await;
+    let all = p.t.world.state.questions("strata");
+    let offers = |q: &Value| q["tools"].to_string().matches("\"to_do\"").count();
+    let builds = all.iter().filter(|q| offers(q) > 0).collect::<Vec<_>>();
+    assert_eq!(builds.len(), 3, "{m}");
+    assert!(builds.iter().all(|q| offers(q) == 1 && !q.to_string().contains("These steps of your list")));
+    assert_eq!(progress(&m), [true, false, false]);
+    let update = m["steps"].as_array().unwrap().iter().rfind(|s| s["tool"] == "to_do").unwrap();
+    assert_eq!(update["shown"]["parts"][0]["done"], true);
+    assert_eq!(update["shown"]["parts"][1]["done"], false);
+    assert_eq!(update["shown"]["began"], false);
+    p.t.ask(Some(&id), QWEN, "Change the timer color. Points: Timer is blue\nWrite this: Done.").await;
+    let follow = p.t.whole(&id).await;
+    assert_eq!(list(&follow), [("Timer is blue", None)]);
+    assert!(!steps(&follow).iter().any(|s| s.0 == "to_do"));
+    assert_eq!(offers(p.t.world.state.questions("strata").last().unwrap()), 0);
+}

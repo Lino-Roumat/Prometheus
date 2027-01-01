@@ -1,4 +1,5 @@
-import { asItIsNow, onlyTicks } from '../agent/ToDo'
+import { PLAN } from '../plan/points'
+import { asItIsNow, buildPlan, onlyTicks } from '../agent/ToDo'
 import { ASK } from '../cards/shapes'
 import { stillOpen } from '../cards/state'
 import type { Message, Step } from '../types'
@@ -51,6 +52,13 @@ export function historyOf(m: Message, lastAnswer: boolean, busy: boolean, asked:
   const thought = alone(m.steps.length)
   if (thought) out.push({ at: m.steps.length, thought, steps: [] })
   const parts = out.map(p => ({ ...p, steps: p.steps.filter(ended) }))
+  // The checklist determines scope first. Present the paired work plan above it without
+  // moving text or thoughts, or changing the saved event offsets.
+  const work = parts.findIndex(p => p.steps[0] && buildPlan(p.steps[0]))
+  if (work > 0 && parts[work - 1]?.steps[0]?.tool === PLAN) {
+    const pair = parts.slice(work - 1, work + 1)
+    if (pair.every(p => !p.said && !p.thought)) parts.splice(work - 1, 2, ...pair.reverse())
+  }
   const count = parts.reduce((n, p) => n + p.steps.length + (p.thought?.length ?? 0) + Number(!!p.said), Number(asked) + Number(!!m.without.length))
   const running = m.steps.filter(s => !ended(s) && (kindOf(s).doing || (from !== null && isPass(s))))
   return { parts, count, running }

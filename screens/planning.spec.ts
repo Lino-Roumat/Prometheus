@@ -1,0 +1,36 @@
+import { answer, ask, expect, steps, test } from './run'
+
+test('a complex app has one work plan and one independent checklist, also after reload', async ({ page, open }) => {
+  test.slow()
+  await open('strata,wide')
+  const actions = ['Lay out the clock', 'Save the times']
+  const first = JSON.stringify({ steps: actions })
+  const file = JSON.stringify({ path: 'clock.js', text: 'let elapsed = 0' })
+  await ask(page, `Make me an app. It needs:\n- A timer\n- A history\n- A reset button\n\nUse: to_do ${first} + write_file ${file} then to_do {"done":[1]}`)
+  const article = answer(page)
+  const verify = async () => {
+    await expect(article.locator('.under')).toBeVisible()
+    await expect(article.locator('.to-do-card')).toHaveCount(0)
+    const timeline = await steps(page)
+    await expect(timeline).toHaveText(/Plan · 2 of 4 done[\s\S]*What must work · 3 points/)
+    const plan = timeline.getByRole('region', { name: 'Plan', exact: true })
+    await expect(plan).toHaveCount(1)
+    await plan.getByRole('button').click()
+    await expect(plan.getByRole('listitem')).toHaveText(['Identify the requested features (done)', 'Lay out the clock (done)', 'Save the times', 'Run the checks'])
+    const checks = timeline.getByRole('region', { name: 'What must work' })
+    await expect(checks.getByRole('listitem')).toHaveText(['A timer (not tried yet)', 'A history (not tried yet)', 'A reset button (not tried yet)'])
+    await plan.getByRole('button').click()
+    await expect(checks.getByRole('listitem')).toHaveCount(3)
+    await expect(timeline.getByText(/Made a list of/)).toHaveCount(0)
+  }
+  await verify()
+  await page.reload()
+  await page.locator('.chat-link').first().click()
+  await verify()
+  await ask(page, 'Change the timer color. Points: Timer is blue\nWrite this: Done.')
+  await expect(article).toContainText('Done.')
+  await expect(article.locator('.under')).toBeVisible()
+  const activity = await steps(page)
+  await expect(activity.getByRole('region', { name: 'Plan', exact: true })).toHaveCount(0)
+  await expect(activity.getByRole('listitem')).toHaveText(['Timer is blue (not tried yet)'])
+})

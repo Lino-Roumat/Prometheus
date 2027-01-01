@@ -30,7 +30,7 @@ pub(crate) use pages::TRY;
 pub use place::is_secret;
 pub use session::Session;
 pub(crate) use text::full_difference;
-pub(crate) use to_do::ToDo;
+pub(crate) use to_do::{ToDo, TO_DO, Part as Task};
 
 use crate::events::{Event, Tell};
 use crate::eyes::Pages;
@@ -108,7 +108,7 @@ impl Agent {
             Arc::new(change::Delete(session.clone())),
             Arc::new(pages::TryPage(session.clone())),
         ];
-        // what a chat builds has its list of what must work instead, see core/src/plan
+        // Builds add their own request-scoped ToDo only after counting new outcomes.
         if session.build.is_none() {
             tools.push(Arc::new(ToDo::new(self.store.clone(), true)));
         }

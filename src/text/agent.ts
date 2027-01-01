@@ -86,6 +86,7 @@ export const agent = {
 
   toDo: {
     title: 'Steps',
+    plan: 'Plan',
     count: (done: number, all: number) => `${done} of ${all} done`,
     isDone: 'done',
   },

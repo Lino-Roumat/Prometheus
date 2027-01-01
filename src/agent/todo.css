@@ -9,8 +9,8 @@
 .to-do li > span { min-width: 0; overflow-wrap: anywhere; user-select: text; }
 .to-do li[aria-current] { color: var(--tx); font-weight: 500; }
 /* The step it works on. A ring with a dot, so it stands out without moving too, and in the colour of where the model is. */
-.to-do-card { --now: var(--local); }
-.to-do-card[data-place='cloud'] { --now: var(--cloud); }
+.to-do-card, .plan-step { --now: var(--local); }
+.to-do-card[data-place='cloud'], .plan-step[data-place='cloud'] { --now: var(--cloud); }
 .to-do li[aria-current] > i { width: 16px; height: 16px; margin: 3px 1px 0; border: 2px solid var(--now); background: radial-gradient(circle, var(--now) 2.5px, transparent 3px); }
 .to-do li[data-moves='true'] > i { border-color: color-mix(in srgb, var(--now) 25%, transparent); border-top-color: var(--now); animation: to-do-turn .9s linear infinite; }
 @keyframes to-do-turn { to { transform: rotate(1turn); } }

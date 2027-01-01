@@ -42,6 +42,7 @@ pub enum Turnout {
 pub struct Going {
     /// The step with the list.
     pub plan: String,
+    pub(crate) work: Option<String>,
     pub rounds: usize,
     stale: usize,
     best: Option<Best>,
@@ -57,7 +58,7 @@ pub struct Going {
 
 impl Going {
     pub fn new(plan: String) -> Going {
-        Going { plan, rounds: 0, stale: 0, best: None, seen: None, worse: false, over: false, settled: false }
+        Going { plan, work: None, rounds: 0, stale: 0, best: None, seen: None, worse: false, over: false, settled: false }
     }
 
     pub fn is_new(&mut self, code: &str) -> bool {

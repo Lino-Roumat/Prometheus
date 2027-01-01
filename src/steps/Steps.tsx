@@ -10,6 +10,7 @@ import { askedIn, ASK } from '../cards/shapes'
 import { Answered } from '../cards/QuestionCard'
 import type { Thought } from './say'
 import { ended, type historyOf } from './history'
+import { BuildPlan, buildPlan, partsOf } from '../agent/ToDo'
 import { Plan } from '../plan/Plan'
 import { planOf, pointsOf, PLAN } from '../plan/points'
 import './steps.css'
@@ -180,6 +181,7 @@ export function StepRows({ m, live, last, without, parts, question, questionMenu
         {p.said && <p className="said">{p.said}</p>}
         {p.steps.some((s) => value(s, 'copied')) && <Row icon="history" words={text.agent.steps.copied} more={null} />}
         {s && (points.length ? <Plan points={points} live={live} latest={last && s.id === planId} />
+          : buildPlan(s) && s.state === 'done' ? <BuildPlan place={m.place} parts={partsOf(s)} live={live} />
           : <Group steps={p.steps} wrote={p.wrote} side={side(s)} menu={s.id === question ? questionMenu : undefined} />)}
       </div>
     })}
