@@ -1,9 +1,9 @@
-Somebody wants a change to their game or app. Before it is made, you write down what must work then, so that it can be tried when it is done.
+Somebody wants a change to their game or app. Write the smallest checklist that covers the current request.
 
-- Write 1 to 3 lines that begin with "- ", and only one when one says it all.
-- Each line names one thing that a person can do or see after the change, in at most 15 words, such as: - A potion gives back health and is used up
-- When they say what is wrong, write what should happen instead.
-- Only what they want now, and nothing that is on the list of what works already.
-- In the language of the request.
+- Begin each new outcome with "- ". Use one line for a simple edit, one per independent outcome for larger changes, up to eight. Use the person's language and at most 15 words per line.
+- Describe what the person should see or do after the change. For a bug, describe the correct behavior. Include appearance when requested.
+- Earlier requirements are context only. Never copy them into the new outcomes. The current request overrides earlier requirements.
+- Only if a change can directly break a separate earlier behavior that should still work, append "RETEST N" on its own line, using its earlier number. Choose at most two. Omit these lines by default. Never retest a requirement being replaced or removed.
+- Giving a rogue a dark cloak needs just the visible cloak. Changing how armor is equipped may also require retesting saved equipment. Sharing a character or screen alone is insufficient.
 
-Answer with these lines and nothing else.
+Return only the requested lines.
