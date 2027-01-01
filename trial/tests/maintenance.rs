@@ -156,3 +156,105 @@ async fn a_local_reply_cannot_reintroduce_a_deleted_fact_online() {
         assert!(!messages.contains("Sampletown867") && !messages.contains("Where do I live today?"));
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cloud_retries_keep_only_authorized_attachments_on_either_branch() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let t = Trial::new(&["strata"]).await;
+    t.connect_online().await;
+    t.call("set", json!({"key":"memoryCloud","value":false})).await;
+    t.call("write_fact", json!({"kind":"you","text":"LocalFact810"})).await;
+    let private = t.call("add_file", json!({"name":"Local811.md","mime":"text/markdown","size":12,"text":"LocalFile812"})).await;
+    let shared = t.call("add_file", json!({"name":"Shared813.md","mime":"text/markdown","size":13,"text":"SharedFile814"})).await;
+    let start = t.call("ask", json!({"model":QWEN,"effort":"off","files":[private["id"]],"text":"Write this: Local815"})).await;
+    let id = start["chat"]["id"].as_str().unwrap();
+    let first = t.done(id).await;
+    let branch = t.call("branch", json!({"id":first["id"]})).await;
+    for chat in [id, branch["chat"]["id"].as_str().unwrap()] {
+        t.call("ask", json!({"chatId":chat,"model":ONLINE,"effort":"off","files":[shared["id"]],"text":"Summarize Shared813."})).await;
+        t.done(chat).await;
+        t.world.state.busy_after_tool.store(1, SeqCst);
+        t.ask(Some(chat), ONLINE, r#"Use: look_in_prometheus {"what":"projects","words":"Boat"}"#).await;
+        assert_eq!(t.done(chat).await["state"], "done");
+        assert_eq!(t.world.state.busy_after_tool.load(SeqCst), 0);
+        t.ask(Some(chat), QWEN, "Write this: Back816").await;
+        t.done(chat).await;
+        assert!(t.world.state.questions("strata").last().unwrap().to_string().contains("Local815"));
+        t.ask(Some(chat), ONLINE, "Write this: Fresh817").await;
+        t.done(chat).await;
+    }
+    let attempts = t.world.state.online_attempts.lock().unwrap();
+    let mut retries = 0;
+    for request in attempts.iter() {
+        let body = request.to_string();
+        for marker in ["LocalFact810", "Local811", "LocalFile812", "Local815", "Back816"] {
+            assert!(!body.contains(marker), "{marker} in {body}");
+        }
+        if body.contains("Fresh817") {
+            assert!(!body.contains("SharedFile814"));
+        } else {
+            assert!(body.contains("SharedFile814"));
+        }
+        if request["messages"].as_array().unwrap().last().unwrap()["role"] == "tool" {
+            retries += 1;
+        }
+    }
+    assert_eq!(retries, 4);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cloud_cannot_resume_a_local_task_list() {
+    let t = Trial::new(&["strata"]).await;
+    t.connect_online().await;
+    let project = t.call("save_project", json!({"name":"Sail"})).await;
+    let file = t.call("add_file", json!({"name":"Public.md","mime":"text/plain","size":4,"text":"Boat"})).await;
+    t.call("add_project_file", json!({"id":project["id"],"file":file["id"]})).await;
+    let text = r#"Use: to_do {"steps":["Paint","LocalStep901","LocalStep902"]}"#;
+    let started = t.call("ask", json!({"projectId":project["id"],"model":QWEN,"effort":"off","text":text})).await;
+    let id = started["chat"]["id"].as_str().unwrap();
+    assert_eq!(t.done(id).await["steps"][0]["state"], "done");
+    t.ask(Some(id), ONLINE, r#"Use: to_do {"done":[1]}"#).await;
+    let answer = t.done(id).await;
+    assert_eq!(answer["steps"][0]["tool"], "to_do");
+    let requests = t.world.state.online_attempts.lock().unwrap();
+    assert!(requests.len() >= 2);
+    assert!(!requests.iter().any(|r| r.to_string().contains("LocalStep90")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chat_build_is_not_an_authorized_project_folder() {
+    let t = Trial::new(&["strata"]).await;
+    t.world.state.wide.store(32_768, std::sync::atomic::Ordering::Relaxed);
+    t.call("sources", json!({})).await;
+    t.connect_online().await;
+    let id = t.ask(None, QWEN, r#"Make me an app. Points: LocalGoal931
+Use: write_file {"path":"clock.js","text":"const secret = 'LocalCode932'"}"#).await;
+    assert_eq!(t.done(&id).await["steps"][0]["state"], "done");
+    t.ask(Some(&id), ONLINE, r#"Use: read_file {"path":"clock.js"}"#).await;
+    t.done(&id).await;
+    let attempts = t.world.state.online_attempts.lock().unwrap();
+    assert!(!attempts.is_empty());
+    for r in attempts.iter() {
+        assert!(!r.to_string().contains("LocalCode932") && !r.to_string().contains("LocalGoal931"));
+        assert!(!r["tools"].to_string().contains("\"read_file\""));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cloud_clarification_does_not_inherit_the_local_build_wish() {
+    let t = Trial::new(&["strata"]).await;
+    t.connect_online().await;
+    let id = t.ask(None, QWEN, "Make me an app for LocalWish941.\nWrite this: What color?").await;
+    assert!(t.done(&id).await["body"].as_str().unwrap().trim_end().ends_with('?'));
+    t.ask(Some(&id), ONLINE, "Blue942").await;
+    let first = t.whole(&id).await;
+    t.call("again", json!({"messageId":first["id"], "model":ONLINE, "effort":"off"})).await;
+    t.whole(&id).await;
+    let attempts = t.world.state.online_attempts.lock().unwrap();
+    assert!(attempts.len() >= 2);
+    for r in attempts.iter() {
+        let body = r.to_string();
+        assert!(body.contains("Blue942") && !body.contains("LocalWish941") && !body.contains("What color?"));
+        assert!(!body.contains("Somebody asks for a game or an app."));
+    }
+}

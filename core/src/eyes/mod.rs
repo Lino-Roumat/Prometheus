@@ -80,7 +80,11 @@ impl Job {
         if !games::has_change(&steps) && !games::has_page(&body) {
             return self.look_in_folder(bench, &steps, draft).await;
         }
-        let event = |ask| Event::Made { ask, chat_id: self.chat.clone(), message_id: self.answer.clone(), body, files };
+        // Reconstructing an edit or inlining a sibling script must respect the same boundary as the prompt.
+        let history = if self.model.place == crate::models::Place::Cloud {
+            Some(self.all.store.history(&self.answer, true)?.into_iter().map(|m| m.id).collect())
+        } else { None };
+        let event = |ask| Event::Made { ask, chat_id: self.chat.clone(), message_id: self.answer.clone(), body, files, history };
         let made = self.all.made.ask(&self.all.tell, FINDING, event).await.unwrap_or_default();
         // an app is opened as well, when there is a plan for it
         let to_try = |p: &MadePage| planned || games::to_play(&p.html);

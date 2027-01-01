@@ -364,3 +364,33 @@ async fn build_tool_updates_do_not_ask_for_extra_rounds_or_leak_into_a_small_edi
     assert!(!steps(&follow).iter().any(|s| s.0 == "to_do"));
     assert_eq!(offers(p.t.world.state.questions("strata").last().unwrap()), 0);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cloud_plans_and_checks_only_see_the_permitted_branch() {
+    const ONLINE: &str = "openrouter::google/gemma-4-31b:free";
+    let p = Play::new().await;
+    let t = &p.t;
+    t.connect_online().await;
+    let id = t.ask(None, QWEN, "Make me an app. Points: PrivatePoint71\nWrite this: ```html old.html\n<canvas id=PrivateAnswer72></canvas>\n```").await;
+    p.plays(&game("PrivateAnswer72", "", "")).await;
+    assert_eq!(list(&t.whole(&id).await)[0].0, "PrivatePoint71");
+    let page = game("PublicPage73", "", "");
+    let ask = format!("Make me an app. Points: PublicPoint74\nWrite this: ```html game.html\n{page}\n```");
+    t.ask(Some(&id), ONLINE, &ask).await;
+    p.plays(&page).await;
+    let reply = t.whole(&id).await;
+    assert_eq!(list(&reply)[0].0, "PublicPoint74");
+    t.ask(Some(&id), ONLINE, "Change the timer color. Points: Blue75\nWrite this: Done.").await;
+    t.whole(&id).await;
+    let attempts = t.world.state.online_attempts.lock().unwrap();
+    let mut stages = [false; 3];
+    for request in attempts.iter() {
+        let body = request.to_string();
+        assert!(!body.contains("PrivatePoint71") && !body.contains("PrivateAnswer72"), "{body}");
+        let system = request["messages"][0]["content"].as_str().unwrap();
+        stages[0] |= system.starts_with("Somebody asks") && body.contains("PublicPoint74");
+        stages[1] |= system.starts_with("You test a page") && body.contains("PublicPage73");
+        stages[2] |= system.starts_with("Somebody wants") && body.contains("PublicPoint74") && body.contains("Blue75");
+    }
+    assert_eq!(stages, [true; 3]);
+}

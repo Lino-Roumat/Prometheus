@@ -153,6 +153,10 @@ pub struct Finish<'a> {
 }
 
 impl Message {
+    pub(crate) fn blocks_cloud_history(&self) -> bool {
+        self.place == Some(Place::Local) || (self.role == "assistant" && self.place.is_none())
+    }
+
     /// The person asked it, also when a model wrote it down for them to begin a chat with.
     pub fn is_from_person(&self) -> bool {
         self.role == "user" && matches!(self.written_by.as_deref(), None | Some(ASKED))
@@ -292,7 +296,7 @@ impl Store {
         let mut out = vec![];
         while let Some(id) = next {
             let m = load(&db, &id)?;
-            if online && m.place == Some(Place::Local) {
+            if online && m.blocks_cloud_history() {
                 break;
             }
             next = m.parent_id.clone();

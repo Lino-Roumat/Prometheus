@@ -21,7 +21,12 @@ const read = (f: FileInfo) => call<string>('file_words', { id: f.id })
 /** What a page is called that has no name. */
 const PAGE = 'the page'
 
-async function inWords({ messages, versions }: OpenChat, { messageId, body }: Made): Promise<MadePage[]> {
+async function inWords({ messages, versions }: OpenChat, { messageId, body, history }: Made): Promise<MadePage[]> {
+  if (history !== null) {
+    const allowed = new Set([messageId, ...history])
+    messages = messages.filter((m) => allowed.has(m.id))
+    versions = versions.filter((v) => v.message && allowed.has(v.message))
+  }
   const all = messages.map((m): Message => (m.id === messageId ? { ...m, body, state: 'done', problem: null } : m))
   const { items, places } = findItems(all, null, versions)
   const lost = new Map([...places].filter(([ref, p]) => p.item.missed && p.lost !== undefined && ref.startsWith(`${messageId}/`)).map(([, p]) => [p.item, p.lost]))

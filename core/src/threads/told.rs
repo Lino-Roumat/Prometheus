@@ -4,7 +4,7 @@ use super::find::Passage;
 use super::stays_here;
 use crate::chat::{cut, looks_secret};
 use crate::problem::Result;
-use crate::store::{Chat, Message, Note, State, Store, QUESTIONS, RESULTS};
+use crate::store::{Chat, Message, Note, State, Store, ANSWERS, QUESTIONS, REPLY, RESULTS};
 use crate::web;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -166,7 +166,7 @@ fn open(asked: &str) -> String {
 }
 
 /// A question of a thread or the decision about it, for the model that has to deal with it.
-pub fn between(store: &Store, m: &Message, cloud: bool) -> String {
+pub fn between(store: &Store, m: &Message, cloud: bool, before: &[Message]) -> String {
     // one that is gone may have been from a model on this PC as well
     let stays = cloud && m.brings.iter().filter_map(|b| b.answer.as_ref()).any(|id| store.message(id).map_or(true, |a| stays_here(&a, cloud)));
     let words = if stays { NOT_ONLINE } else { m.body.trim() };
@@ -174,7 +174,7 @@ pub fn between(store: &Store, m: &Message, cloud: bool) -> String {
         return open(words);
     }
     // what it was at when it asked
-    let task = m.parent_id.as_ref().and_then(|a| store.task_of(a).ok().flatten());
+    let task = before.iter().rev().find(|q| q.role == "user" && ![Some(ANSWERS), Some(REPLY)].contains(&q.written_by.as_deref()));
     let next = match task.as_ref().map(|q| (q.written_by.as_deref(), q.body.trim())) {
         Some((Some(QUESTIONS), asked)) => open(asked),
         Some((Some(RESULTS), _)) => ON.into(),

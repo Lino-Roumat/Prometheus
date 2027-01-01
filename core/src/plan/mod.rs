@@ -29,7 +29,7 @@ use crate::problem::{Problem, Result};
 use crate::store::{Message, Step, StepState};
 use crate::wire::{self, Piece, Request, Turn};
 use crate::build::{Build, What};
-use crate::models::Model;
+use crate::models::{Model, Place};
 use crate::tools::Tools;
 use crate::App;
 use going::{Best, Turnout};
@@ -81,11 +81,11 @@ fn left(bench: &Bench, talk: &[Turn]) -> Option<u64> {
 impl Job {
     /// Writes the plan, before the first word. Returns what the model reads about it with the question.
     pub(crate) async fn plan(&self, bench: &mut Bench, build: Option<Build>, draft: &Mutex<Draft>, tools: &mut Tools) -> Result<Option<String>> {
-        let history = self.all.store.messages_before(&self.answer)?;
         if !able(&self.model) {
             return Ok(None);
         }
         let Some(build) = build else { return Ok(None) };
+        let history = self.all.store.history(&self.answer, self.model.place == Place::Cloud)?;
         let before = if build.begins { vec![] } else { context(&history) };
         // the folder of a project can hold a whole program, where no page says whether a change works
         if !build.begins && before.is_empty() && bench.session.as_ref().is_some_and(|s| !s.is_own()) {

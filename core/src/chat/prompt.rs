@@ -58,7 +58,7 @@ fn shared(store: &Store, history: &[Message], chat: &Chat, tools: &Tools) -> Res
 }
 
 /// `apart` when the files come with the last question instead.
-fn turn(store: &Store, m: &Message, model: &Model, is_question: bool, added: &Added) -> Result<Turn> {
+fn turn(store: &Store, m: &Message, before: &[Message], model: &Model, is_question: bool, added: &Added) -> Result<Turn> {
     let Added { all: added, shared, folder, apart, taught, .. } = *added;
     let mut text = String::new();
     let mut pictures = vec![];
@@ -85,7 +85,7 @@ fn turn(store: &Store, m: &Message, model: &Model, is_question: bool, added: &Ad
         text.push_str(&told::job(&chat.title, &m.said, chat.parent.is_some() || m.parent_id.is_none()));
     }
     if [Some(QUESTIONS), Some(REPLY)].contains(&m.written_by.as_deref()) {
-        text.push_str(&told::between(store, m, model.place == Place::Cloud));
+        text.push_str(&told::between(store, m, model.place == Place::Cloud, before));
     } else {
         text.push_str(taught.question(&m.id).as_deref().unwrap_or(&m.body));
     }
@@ -182,7 +182,7 @@ fn conversation(store: &Store, history: &[Message], model: &Model, tools: &Tools
             // an answer that failed before its first word; its question goes with the next one
             continue;
         }
-        let mut t = turn(store, m, model, n == question, added)?;
+        let mut t = turn(store, m, &history[..n], model, n == question, added)?;
         t.text.insert_str(0, &told::heard(&m.told, model.place == Place::Cloud));
         if n == question && m.written_by.is_none() && super::review::continuation(&m.body)
             && history[..n].last().is_some_and(unfinished) {

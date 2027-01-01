@@ -212,7 +212,7 @@ impl Job {
     }
 
     async fn offered(&mut self) -> Result<Plan> {
-        let history = self.all.store.messages_before(&self.answer)?;
+        let history = self.all.store.history(&self.answer, self.model.place == Place::Cloud)?;
         let chat = self.all.store.chat(&self.chat)?;
         self.review = super::review::requested(&history, chat.project_id.is_some());
         self.build = crate::build::asked(&history, false);
