@@ -7,6 +7,21 @@ const dialog = (page: Page) => page.getByRole('dialog')
 const commands = (page: Page) => page.getByRole('listbox', { name: 'Skills' })
 const cell = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `/${name}`, exact: true }) })
 const finished = (page: Page) => expect(answer(page).getByRole('button', { name: 'Copy answer' })).toBeVisible({ timeout: 15_000 })
+
+// A new saved answer replaces the old one, and its live timeline folds at
+// completion. Read the finished new record, not a locator that can vanish.
+async function answerWithout(page: Page, name: string) {
+  const turn = answer(page)
+  const before = await turn.getAttribute('data-message')
+  expect(before).toBeTruthy()
+  await turn.getByRole('button', { name: `Answer without “${name}”` }).click()
+  await expect(turn).not.toHaveAttribute('data-message', before!)
+  await finished(page)
+  await expect(turn).not.toHaveAttribute('data-message', before!)
+  await expect(turn.locator('.step-line')).toHaveText(/^Worked for /)
+  const work = await steps(page)
+  await expect(work.getByText(`Answered without “${name}”`, { exact: true })).toBeVisible()
+}
 const asked = async (page: Page) => (await page.evaluate(() => fetch('/api/call/chats', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.json()))) as { id: string }[]
 /** For a look at the pages: SHOTS=folder npx playwright test skills */
 const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) }
@@ -29,9 +44,7 @@ test('a skill is chosen from the list that opens with a slash', async ({ page, o
   await expect(answer(page)).not.toContainText('Used the skill')
   await expect(await steps(page)).toContainText('Used the skill “grill-me”')
   await shot(page, 'used')
-  await answer(page).getByRole('button', { name: 'Answer without “grill-me”' }).click()
-  await expect(async () => expect(await (await steps(page)).textContent()).toContain('Answered without “grill-me”')).toPass()
-  await finished(page)
+  await answerWithout(page, 'grill-me')
   await expect(answer(page)).toContainText('You said: my plan')
 
   // the keys of the list, and closing it
@@ -57,9 +70,7 @@ test('a model starts a skill by itself, and the answer shows it', async ({ page,
   await ask(page, 'Use: use_skill {"skill":"humanizer"}')
   await finished(page)
   await expect(await steps(page)).toContainText('Used the skill “humanizer”')
-  await answer(page).getByRole('button', { name: 'Answer without “humanizer”' }).click()
-  await expect(async () => expect(await (await steps(page)).textContent()).toContain('Answered without “humanizer”')).toPass()
-  await finished(page)
+  await answerWithout(page, 'humanizer')
 })
 
 test('skills are read, turned off, deleted and got again', async ({ page, open }) => {
