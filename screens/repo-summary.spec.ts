@@ -1,4 +1,4 @@
-import type { Page } from 'playwright/test'
+import type { Locator, Page } from 'playwright/test'
 import type { Changes, OpenChat, Start, Step } from '../src/types'
 import { boat, card, uses } from './boat'
 import { answer, ask, expect, test } from './run'
@@ -244,15 +244,23 @@ test('saved parts distinguish commands, undo, checks and confirmed receipts from
   // from this fixture's deliberately unusual saved evidence.
   await page.route('**/api/call/branch', route => route.fulfill({ json: null }))
   const menu = page.locator('.menu.popup')
+  const openMenu = async (part: Locator) => {
+    const title = part.locator('.repo-part-title')
+    // Scrolling its owner intentionally closes an open menu. Scroll to the
+    // row first, as a person would, instead of scrolling with the right-click.
+    await title.scrollIntoViewIfNeeded()
+    await expect(title).toBeInViewport({ ratio: 1 })
+    await title.click({ button: 'right' })
+  }
   for (const [part, id] of [[earlier, first!.id], [later, last!.id]] as const) {
-    await part.locator('.repo-part-title').click({ button: 'right' })
+    await openMenu(part)
     await expect(menu).toHaveCount(1)
     const request = page.waitForRequest('**/api/call/branch')
     await menu.getByRole('button', { name: 'Branch from here' }).click()
     expect((await request).postDataJSON()).toEqual({ id })
     await expect(menu).toHaveCount(0)
   }
-  await earlier.locator('.repo-part-title').click({ button: 'right' })
+  await openMenu(earlier)
   await menu.getByRole('button', { name: 'Try again' }).click()
   const retry = page.getByRole('dialog', { name: 'Write this answer again?' })
   await expect(retry).toContainText('everything that came after it')
