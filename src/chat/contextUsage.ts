@@ -2,7 +2,7 @@ import type { Message, Usage } from '../types'
 import { text } from '../text'
 
 type Answer = Pick<Message, 'role' | 'model' | 'usage'>
-type Conversation = { chat: { id: string }; messages: Answer[] }
+type Conversation<M extends Answer> = { chat: { id: string }; messages: M[] }
 
 function measured(u: Usage | null): u is Usage & { limit: number } {
   return !!u && Number.isSafeInteger(u.context) && u.context >= 0
@@ -17,11 +17,11 @@ export function contextUsed(u: Usage | null) {
 }
 
 /** Compare the chosen model *after* finding the last measured answer; never search back for a matching model. */
-export function latestUsage(open: Conversation | null, chatId?: string, model?: string) {
+export function latestMeasuredAnswer<M extends Answer>(open: Conversation<M> | null, chatId?: string, model?: string) {
   if (!chatId || !model || open?.chat.id !== chatId) return null
   for (let n = open.messages.length - 1; n >= 0; n--) {
     const m = open.messages[n]!
-    if (m.role === 'assistant' && measured(m.usage)) return m.model === model ? m.usage : null
+    if (m.role === 'assistant' && measured(m.usage)) return m.model === model ? m : null
   }
   return null
 }

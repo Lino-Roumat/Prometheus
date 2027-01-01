@@ -14,7 +14,7 @@ test('a larger memory size for local models reaches the app, shows in the usage 
 
   await page.getByRole('button', { name: 'New chat', exact: true }).click()
   await ask(page, 'About rivers')
-  await answer(page).getByRole('button', { name: /tokens\/s/ }).hover()
+  await page.getByRole('button', { name: 'Context used' }).hover()
   await expect(page.getByRole('tooltip')).toContainText('/ 32,768')
 })
 

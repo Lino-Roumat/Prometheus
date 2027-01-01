@@ -1,15 +1,16 @@
 import { useId, useState } from 'react'
 import { useApp } from '../store'
 import { text } from '../text'
-import type { Usage } from '../types'
+import type { Message } from '../types'
 import { useAway } from '../ui/parts'
-import { contextUsed, latestUsage } from './contextUsage'
+import { contextUsed, latestMeasuredAnswer } from './contextUsage'
+import { UsageCard } from './UsageCard'
 import { useUsageTip } from './useUsageTip'
 
 /** One saved measurement, without recounting text or looking at unsent words. */
 export function ContextRing({ chatId, model }: { chatId?: string; model?: string }) {
-  const usage = useApp(s => latestUsage(s.open, chatId, model))
-  return usage && <Ring usage={usage} />
+  const m = useApp(s => latestMeasuredAnswer(s.open, chatId, model))
+  return m && <Ring key={chatId} m={m} />
 }
 
 export const Circle = ({ share }: { share: number }) => (
@@ -20,23 +21,30 @@ export const Circle = ({ share }: { share: number }) => (
   </svg>
 )
 
-function Ring({ usage }: { usage: Usage }) {
-  const value = contextUsed(usage)!
+function Ring({ m }: { m: Message }) {
+  const value = contextUsed(m.usage)!
   const [shown, show] = useState(false)
   const id = useId()
   const wrap = useAway(shown, () => show(false))
-  const tip = useUsageTip(shown, true)
+  const tip = useUsageTip(shown, show)
   return (
     <div className="context-ring" ref={wrap}
       onPointerEnter={e => e.pointerType !== 'touch' && show(true)}
-      onPointerLeave={e => e.pointerType !== 'touch' && !wrap.current?.contains(document.activeElement) && show(false)}>
+      onBlur={e => !e.currentTarget.contains(e.relatedTarget) && show(false)}>
       <button type="button" className="icon-button" aria-label={text.usage.context} aria-describedby={shown ? id : undefined}
-        onFocus={() => show(true)} onBlur={() => show(false)} onClick={() => show(true)} data-full={value.full}>
+        onFocus={() => show(true)} onClick={() => show(true)} data-full={value.full}
+        onKeyDown={e => {
+          const card = tip.current
+          if (!card || card.scrollHeight <= card.clientHeight) return
+          const distances: Record<string, number> = { ArrowDown: 40, ArrowUp: -40, PageDown: card.clientHeight,
+            PageUp: -card.clientHeight, End: card.scrollHeight, Home: -card.scrollHeight }
+          const by = distances[e.key]
+          if (by !== undefined) { e.preventDefault(); card.scrollBy(0, by) }
+        }}>
         <Circle share={value.share} />
       </button>
-      {shown && <div ref={tip} id={id} role="tooltip" className="usage-card context-tip">
-        {text.usage.contextSummary(value.used, value.limit, Math.round(value.share * 100))}
-        {value.full && <small>{text.usage.nearlyFull}</small>}
+      {shown && <div ref={tip} id={id} role="tooltip" className="usage-card">
+        <UsageCard m={m} />
       </div>}
     </div>
   )
