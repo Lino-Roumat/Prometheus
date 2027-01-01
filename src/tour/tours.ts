@@ -3,7 +3,7 @@
 import type { ComponentType } from 'react'
 import type { View } from '../store'
 import { text } from '../text'
-import { ChecklistPicture, PlanningPicture } from './activityUsage'
+import { ChecklistPicture, PlanningPicture, RepositoryTimelinePicture } from './activityUsage'
 
 const t = text.tour
 
@@ -29,11 +29,11 @@ export const tours: Tour[] = [
     stops: [{ words: t.smarterPlanning, picture: PlanningPicture }],
   },
   {
-    version: '1.55.6',
-    stops: [{ words: t.preciseChecks, picture: ChecklistPicture }],
+    version: '1.55.7',
+    stops: [{ words: t.repositoryTimeline, picture: RepositoryTimelinePicture }],
   },
   {
-    version: '1.55.5',
-    stops: [{ words: t.focusedChecks, picture: ChecklistPicture }],
+    version: '1.55.6',
+    stops: [{ words: t.preciseChecks, picture: ChecklistPicture }],
   },
 ]
