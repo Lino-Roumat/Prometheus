@@ -267,7 +267,7 @@ async fn a_build_the_model_begins_by_itself_gets_a_plan_too() {
 }
 
 #[tokio::test]
-async fn the_person_changes_the_list_and_the_next_answer_goes_on_with_it() {
+async fn edited_requirements_are_context_only_for_an_unrelated_change() {
     let p = Play::new().await;
     let one = "check({ point: 1, what: 'A card hurts', read: () => hp, act: async () => {}, want: 'falls' })";
     let page = game("one", one, "");
@@ -284,11 +284,19 @@ async fn the_person_changes_the_list_and_the_next_answer_goes_on_with_it() {
     assert_eq!(list(&m), [("cards that hurt", Some("works")), ("a map", Some("unclear"))]);
     assert_eq!(p.t.code("change_plan", json!({ "id": m["steps"][1]["id"], "points": [] })).await, "bad_request");
 
-    // a wish for a change stands behind what worked before
+    // the planner sees both edited points, but only the shop is checked
     p.t.ask(Some(&id), QWEN, "Add a shop. Points: a shop opens | it sells\nWrite this: ```html game.html\n<canvas></canvas>\n```").await;
     p.finds(&page).await;
-    let asked = p.t.world.state.questions("strata").last().unwrap().to_string();
-    let at = asked.find("(This is the plan").map_or("none", |n| &asked[n..]); assert!(asked.contains("also what worked before:") && asked.contains("1. cards that hurt") && asked.contains("2. a map") && at.contains("3. a shop opens") && at.contains("4. it sells"), "{at}");
+    let questions = p.t.world.state.questions("strata");
+    assert!(questions.iter().any(|q| {
+        let prompt = q.to_string();
+        prompt.contains("Earlier requirements") && prompt.contains("1. cards that hurt") && prompt.contains("2. a map")
+    }));
+    let asked = questions.last().unwrap().to_string();
+    let at = asked.rsplit_once("(This is the plan").unwrap().1;
+    assert!(at.contains("1. a shop opens") && at.contains("2. it sells") && !at.contains("cards that hurt") && !at.contains("a map"), "{at}");
+    let chat = p.t.call("chat", json!({ "id": id })).await;
+    assert_eq!(list(&chat["messages"][3]), [("a shop opens", None), ("it sells", None)]);
     p.t.call("stop", json!({ "id": id })).await;
 }
 

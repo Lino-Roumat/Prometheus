@@ -2,7 +2,7 @@
 //! builds no card did anything and a sword cut nothing, and the answer said that all was fine.
 //!
 //! 1. **Plan** (`points.rs`): a short list of what must work, before the first word. The person's own list counts as it is.
-//!    They can change it at any time (`change_plan`), and the next answer in the chat goes on with it.
+//!    They can change it at any time (`change_plan`), and later requests can refer to it.
 //! 2. **Check** (`tries.rs`, `core/src/eyes/prove.js`): when the model thinks it is done, each point is tried in the page. A
 //!    model that sees the code fresh writes how, and says what to measure before and after. Prometheus does it and compares.
 //!    What did not come out as it should is looked at once more, because a check can be wrong as well.
@@ -51,10 +51,10 @@ fn points_of(shown: &Value) -> Vec<Point> {
     serde_json::from_value(shown["points"].clone()).unwrap_or_default()
 }
 
-/// The newest plan of a chat.
-fn last(history: &[Message]) -> Option<Vec<Point>> {
-    let step = history.iter().rev().flat_map(|m| m.steps.iter().rev()).find(|s| s.tool == PLAN && s.state == StepState::Done)?;
-    Some(points_of(&step.shown)).filter(|p| !p.is_empty())
+/// Earlier steps remain the source of truth. Stop at the start of this build, even if planning failed.
+fn context(history: &[Message]) -> Vec<Point> {
+    let plans = history.iter().rev().flat_map(|m| m.steps.iter().rev()).filter(|s| s.tool == PLAN);
+    points::context(plans.map(|s| (&s.shown, s.state == StepState::Done)))
 }
 
 /// The smallest models often write unreliable checks.
@@ -85,26 +85,25 @@ impl Job {
             return Ok(None);
         }
         let Some(build) = build else { return Ok(None) };
-        let before = last(&history).unwrap_or_default();
+        let before = if build.begins { vec![] } else { context(&history) };
         // the folder of a project can hold a whole program, where no page says whether a change works
         if !build.begins && before.is_empty() && bench.session.as_ref().is_some_and(|s| !s.is_own()) {
             return Ok(None);
         }
         let wish = wish(&history, build.begins);
         let mut step = self.begin(bench, draft, PLAN, json!({ "points": [], "began": build.begins }))?;
-        let mut new = match points::of_list(&wish) {
-            Some(all) => all,
-            None => {
-                let ask = if build.begins { words::ask_for_points(&wish) } else { words::ask_what_changes(&wish, &before) };
-                // a model app that breaks down here must not cost the answer
-                let said = words::points_in(&self.reply(bench, ask, "off", LIST).await.unwrap_or_default());
-                if said.is_empty() { points::of_wish(&wish).into_iter().collect() } else { said }
-            }
+        let listed = points::of_list(&wish);
+        // A written list needs no rewriting. Only ask about risks if there is earlier work to protect.
+        let said = if listed.is_some() && (before.is_empty() || listed.as_ref().is_some_and(|l| l.len() == points::MOST)) {
+            String::new()
+        } else {
+            let ask = if build.begins { words::ask_for_points(&wish) } else { words::ask_what_changes(&wish, &before, listed.is_some()) };
+            self.reply(bench, ask, "off", LIST).await.unwrap_or_default()
         };
+        let mut all = points::current(&wish, listed, &said, &before);
         if build.begins && build.what == What::Game {
-            new.splice(0..0, points::of_every_game());
+            all.splice(0..0, points::of_every_game());
         }
-        let all = if build.begins { new } else { points::with(before, new) };
         step.0.shown["points"] = json!(all);
         let id = step.0.id.clone();
         self.end(step, if all.is_empty() { StepState::Failed } else { StepState::Done })?;
