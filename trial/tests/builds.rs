@@ -31,7 +31,7 @@ fn page(words: &str) -> Value {
 
 /// Asks for a new card game, whose page the model writes.
 async fn begin(t: &Trial) -> String {
-    let id = t.ask(None, QWEN, &format!("Make me a card game with dragons. {}", uses(&[("write_file", page(PAGE))]))).await;
+    let id = t.ask(None, QWEN, &format!("/build-game Make me a card game with dragons. {}", uses(&[("write_file", page(PAGE))]))).await;
     let m = t.done(&id).await;
     assert_eq!((m["state"].as_str(), m["steps"][0]["tool"].as_str()), (Some("done"), Some("write_file")), "{m}");
     id
@@ -68,7 +68,7 @@ async fn a_game_in_a_plain_chat_gets_its_own_folder() {
     assert_eq!(fs::read_to_string(at.join("index.html")).unwrap(), PAGE);
     assert_eq!(versions(&t, &id).await, [("index.html".into(), PAGE.into())]);
     let had = tools(&t);
-    assert!(["read_file", "edit_file", "try_page", "run"].iter().all(|n| had.iter().any(|h| h == n)) && !had.iter().any(|h| h == "start_building" || h == "to_do"), "{had:?}");
+    assert!(["read_file", "edit_file", "try_page", "run"].iter().all(|n| had.iter().any(|h| h == n)) && !had.iter().any(|h| h == "start_building"), "{had:?}");
     // a change in the next question goes into the same file, and is the next version of it
     t.ask(Some(&id), QWEN, &uses(&[("edit_file", json!({ "path": "index.html", "old_text": "One", "new_text": "Two" }))])).await;
     let m = t.done(&id).await;
@@ -89,11 +89,11 @@ async fn a_game_in_a_plain_chat_gets_its_own_folder() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_folder_that_nothing_came_into_goes_again() {
     let t = trial().await;
-    let id = t.ask(None, QWEN, "Make me a card game. Write this: Which cards do you like?").await;
+    let id = t.ask(None, QWEN, "/build-game Make me a card game. Write this: Which cards do you like?").await;
     t.done(&id).await;
     assert_eq!((folder(&t, &id).await, fs::read_dir(builds(t.folder.path())).unwrap().count()), (None, 0));
-    // the answer to what the model wanted to know begins it as well
-    t.ask(Some(&id), QWEN, &format!("Dragons. {}", uses(&[("write_file", page(PAGE))]))).await;
+    // after clarification the model can start the workspace itself
+    t.ask(Some(&id), QWEN, &format!("Dragons. {}", uses(&[("start_building", json!({"name":"Dragons"})), ("write_file", page(PAGE))]))).await;
     t.done(&id).await;
     assert!(folder(&t, &id).await.unwrap().join("index.html").exists());
     // other questions have nothing to do with it
@@ -109,6 +109,7 @@ async fn the_model_can_begin_one_by_itself() {
     let m = t.done(&id).await;
     assert_eq!((m["steps"][0]["state"].as_str(), m["steps"][1]["state"].as_str()), (Some("done"), Some("done")), "{m}");
     let at = folder(&t, &id).await.unwrap();
+    assert!(m["steps"].as_array().unwrap().iter().all(|s| s["tool"] != "plan" && s["tool"] != "to_do"));
     assert!(at.ends_with("Plant helper") && at.join("index.html").exists());
     assert_eq!((versions(&t, &id).await.len(), m["changes"]["changes"].as_array().unwrap().len()), (1, 1));
 }
@@ -166,7 +167,7 @@ async fn a_deleted_file_is_put_away_and_can_come_back() {
 async fn a_project_without_a_folder_builds_in_the_same_way() {
     let t = trial().await;
     let project = t.call("save_project", json!({ "name": "Ideas" })).await["id"].clone();
-    let text = format!("Build me a budget app. {}", uses(&[("write_file", page(PAGE))]));
+    let text = format!("/build-app Build me a budget app. {}", uses(&[("write_file", page(PAGE))]));
     let id = t.call("ask", json!({ "projectId": project, "text": text, "model": QWEN, "effort": "off" })).await["chat"]["id"].as_str().unwrap().to_string();
     t.done(&id).await;
     assert!(folder(&t, &id).await.unwrap().ends_with("Budget app"));
@@ -187,7 +188,7 @@ async fn a_model_without_room_writes_it_in_its_answer() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_page_is_seen_while_it_is_written() {
     let t = trial().await;
-    let id = t.ask(None, QWEN, &format!("Make me a card game. Use: slow write_file {}", page(PAGE))).await;
+    let id = t.ask(None, QWEN, &format!("Make me a card game. Use: start_building {{\"name\":\"Dragons\"}} then slow write_file {}", page(PAGE))).await;
     // whoever opens the chat meanwhile gets what there is
     let half = async || {
         let c = t.chat(&id).await;
@@ -225,7 +226,7 @@ async fn another_chat_of_the_project_changes_the_same_file() {
     let t = trial().await;
     let project = t.call("save_project", json!({ "name": "Ideas" })).await["id"].clone();
     let ask = async |text: String| t.call("ask", json!({ "projectId": project, "text": text, "model": QWEN, "effort": "off" })).await["chat"]["id"].as_str().unwrap().to_string();
-    let first = ask(format!("Make me a card game. {}", uses(&[("write_file", page(PAGE))]))).await;
+    let first = ask(format!("/build-game Make me a card game. {}", uses(&[("write_file", page(PAGE))]))).await;
     t.done(&first).await;
     let at = folder(&t, &first).await.unwrap().join("index.html");
     let creation = t.chat(&first).await["versions"][0]["creation"].clone();
@@ -253,14 +254,14 @@ async fn another_chat_of_the_project_changes_the_same_file() {
 async fn games_in_a_folder_get_only_optional_pieces() {
     let t = trial().await;
     for words in ["Make me a jumping game with a frog.", "Make me a dungeon crawler with quests."] {
-        let id = t.ask(None, QWEN, &format!("{words} {}", uses(&[("write_file", page(PAGE))]))).await;
+        let id = t.ask(None, QWEN, &format!("{words} {}", uses(&[("start_building", json!({"name":"Frog"})), ("write_file", page(PAGE))]))).await;
         t.done(&id).await;
         assert_eq!(fs::read_to_string(folder(&t, &id).await.unwrap().join("index.html")).unwrap(), PAGE);
-        assert!(told(&t).contains("into index.html") && !told(&t).contains("makeGame("), "{words}");
+        assert!(told(&t).contains("opens index.html") && !told(&t).contains("makeGame("), "{words}");
     }
-    let id = t.ask(None, QWEN, "Make me a rogue-lite").await;
+    let id = t.ask(None, QWEN, "Make me a rogue-lite. Use: start_building {\"name\":\"Rooms\"}").await;
     t.done(&id).await;
-    assert!(told(&t).contains("game-map.js") && told(&t).contains("into index.html"));
+    assert!(told(&t).contains("game-map.js") && told(&t).contains("opens index.html"));
     assert!(tools(&t).contains(&"write_file".to_string()));
     for request in t.world.state.questions("strata") {
         let all = request.to_string();
@@ -268,4 +269,48 @@ async fn games_in_a_folder_get_only_optional_pieces() {
             assert!(!all.contains(old), "{all}");
         }
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ordinary_words_never_start_a_workspace_or_a_plan() {
+    let t = trial().await;
+    for request in [
+        "Do not build the game yet. Create a roadmap.",
+        "Do not build a game yet. Create a roadmap.",
+        "Create a roadmap for a game.",
+        "Explain how to fix this bug.",
+        "Fix this small bug.",
+        "Build a complete game.",
+        "Ne crée pas de jeu. Fais une feuille de route.",
+        "Explain this example: /build-app Make an app.",
+    ] {
+        let id = t.ask(None, QWEN, request).await;
+        let m = t.done(&id).await;
+        assert_eq!(m["state"], "done", "{request}: {m}");
+        assert_eq!(m["steps"], json!([]), "{request}: {m}");
+        assert!(folder(&t, &id).await.is_none());
+        let sent = told(&t);
+        for instruction in ["This is the plan", "call ask_person first", "You write all of the code."] {
+            assert!(!sent.contains(instruction), "{request}: {instruction}");
+        }
+    }
+    assert!(!builds(t.folder.path()).exists() || fs::read_dir(builds(t.folder.path())).unwrap().count() == 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn existing_work_is_context_and_a_small_fix_can_be_direct() {
+    let t = trial().await;
+    let id = begin(&t).await;
+    let path = folder(&t, &id).await.unwrap().join("index.html");
+    for q in ["Show me the roadmap.", "Explain how this feature works.", "Do not build a game yet. Create a roadmap."] {
+        t.ask(Some(&id), QWEN, q).await;
+        let m = t.done(&id).await;
+        assert_eq!(m["steps"], json!([]), "{q}: {m}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), PAGE);
+    }
+    t.ask(Some(&id), QWEN, &format!("Fix this small bug. {}", uses(&[("edit_file", json!({"path":"index.html","old_text":"One","new_text":"Two"}))]))).await;
+    let m = t.done(&id).await;
+    assert_eq!(m["steps"][0]["tool"], "edit_file", "{m}");
+    assert!(m["steps"].as_array().unwrap().iter().all(|s| s["tool"] != "plan" && s["tool"] != "to_do"));
+    assert_eq!(fs::read_to_string(path).unwrap(), PAGE.replace("One", "Two"));
 }

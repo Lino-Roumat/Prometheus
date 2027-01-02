@@ -1,6 +1,5 @@
-//! Who asks for a new game or app, in plain words of any of the usual languages, and what its folder is called.
+//! Folder names only.
 
-use crate::skills;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -12,36 +11,6 @@ const GAME: &str = r"game|jeu|juego|gioco|jogo|\w*spiel|platformer|dungeon crawl
 const LONGEST: usize = 40;
 /// Names Windows keeps for devices.
 const DEVICES: [&str; 6] = ["con", "prn", "aux", "nul", "com", "lpt"];
-
-/// It asks for a new app: something with a page that people use.
-fn app(text: &str) -> bool {
-    static ASKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"(?i)\b(?:{MAKE})[\s-]+(?:{ONE})\s+[^.?!\n]{{0,60}}?\b(?:{APP})\b")).unwrap());
-    // words about one, or something a page can't be
-    static OTHER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:review|story|poem|song|(?:texts?|copy|words|content|ideas?|names?|prompt|plan|specs?|brief|pitch|slogan|description|article|essay|summary|report|email|post|letter|quiz|list|logo|icon|picture|image|diagram|flowchart|mockup|presentation|slides|spreadsheet|table|script|function|query|regex|skill|thread) (?:of|for|about|to|that|on|with|in)|python|java|kotlin|swift|flutter|react native|rust|c\+\+|c#|django|flask|electron|discord|telegram|android|ios|excel|unity|(?:app|website|site|page) (?:idea|name|plan|store|logo|review|icon)s?)\b").unwrap());
-    let first = text.trim().lines().next().unwrap_or("");
-    ASKS.is_match(text) && !OTHER.is_match(first)
-}
-
-/// It asks for a new game or app.
-pub fn is_new(text: &str) -> bool {
-    /// How to make one is no wish for one.
-    static WHO_ASKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^\W*(?:how (?:do|does|did|would|can|should|to|hard|long)|what|why|which|where|when|who|is|are|does|did|comment|pourquoi|combien|quel\w*|wie|warum|wieso|was|welche\w*|cómo|qué|cuál\w*|come|perché|quale)\b").unwrap());
-    !WHO_ASKS.is_match(text) && (skills::wants_a_game(text) || app(text))
-}
-
-/// It asks for work on what is there, and is no plain question or a word of thanks.
-pub fn changes(text: &str) -> bool {
-    static CHAT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^\W*(?:hi|hey|hello|bonjour|salut|hallo|hola|ciao|ok(?:ay)?|yes|no|oui|non|ja|nein|thanks?(?: you)?(?: so much| a lot)?|merci(?: beaucoup)?|danke(?: dir)?|gracias|grazie|great|perfect|parfait|perfekt|super|cool|nice|good job|well done|(?:i|we) (?:really )?(?:love|like) (?:it|this)|(?:that|it)(?:'s| is) (?:good|great|perfect|nice|fine))\W*$").unwrap());
-    static ASKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^\W*(?:what|why|how|who|when|where|which|is|are|was|does|did|do|explain|tell me|describe|qu(?:e|oi|i|el\w*|and)|qu'|c'est quoi|est-ce|pourquoi|comment|combien|où|explique|was|warum|wieso|wie|wer|wann|wo|welche\w*|erklär\w*|qué|cómo|por qué|quién|cuándo|dónde|che|come|perché)\b").unwrap());
-    static WORK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:can|could|would|will) (?:you|we|it)\b|\bwhat about\b|\bhow about\b|\b(?:peux|pourrais|peut)[- ](?:tu|on)\b|\bkannst du\b|\bkönntest du\b|\bpuedes\b|\bpuoi\b|\b(?:add|change|fix|repair|remove|replace|ajoute|corrige|répare|enlève|ändere|repariere)\b").unwrap());
-    static KNOWS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:can|could|would) you (?:please )?(?:explain|tell|describe|say)\b").unwrap());
-    let text = text.trim();
-    if text.is_empty() || CHAT.is_match(text) {
-        return false;
-    }
-    let question = ASKS.is_match(text) || (text.ends_with('?') && !text.contains('\n'));
-    !question || (WORK.is_match(text) && !KNOWS.is_match(text))
-}
 
 /// The name of its folder, from what was asked: "Make me a card game with dragons" is "Card game".
 pub fn name(text: &str) -> String {
@@ -78,32 +47,6 @@ pub fn tidy(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn plain_words_for_a_new_app_or_game_begin_one() {
-        for yes in [
-            "Make me a budget app in the browser. It needs:\n1. a list of what I spent", "Build a small website for my bakery", "can you create a habit tracker?", "I want an app that reminds me to water my plants", "I need a calculator for tips",
-            "Fais-moi une application pour mes recettes", "Crée un site web pour mon club", "Mach mir eine App für meine Einkäufe", "Hazme una aplicación de notas", "Make me a turn-based dungeon crawler", "Crée un petit jeu", "Create a pomodoro timer",
-        ] {
-            assert!(is_new(yes), "{yes}");
-        }
-        for no in [
-            "Make the app faster", "What is a good budget app?", "Write a text for my website", "Give me ideas for an app", "Write a review of an app", "Create a Python script that renames files", "Make a list of apps I could try", "Write a poem", "hi",
-            "How do I make an app?", "Make a plan for my app", "Write a function for my website", "Create an Android app in Kotlin", "Build me a discord app", "Translate this page", "Make a table of the calculators you know", "Explain what a website is",
-        ] {
-            assert!(!is_new(no), "{no}");
-        }
-    }
-
-    #[test]
-    fn work_on_a_build_is_told_from_talk_about_it() {
-        for yes in ["Make the hero faster", "The potion does nothing", "Can you add a shop?", "Use sprite B for the rogue", "Ajoute un bouton", "How about a boss at the end?", "the sword is broken, why? fix it", "Yes, with dragons", "Bigger cards please"] {
-            assert!(changes(yes), "{yes}");
-        }
-        for no in ["What does the potion do?", "Thanks!", "ok", "How do I play it?", "I love it", "Why is it slow?", "Can you explain the rules?", "Merci beaucoup", "Is it finished?", ""] {
-            assert!(!changes(no), "{no}");
-        }
-    }
 
     #[test]
     fn the_folder_is_called_like_what_was_asked_for() {

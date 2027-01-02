@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 const CHECKS: &str = "check({ point: 3, what: 'A card hurts the enemy', read: () => hp, act: async () => {}, want: 'falls' })\ncheck({ point: 4, what: 'The purse is kept', read: () => gold, act: async () => {}, want: 'rises', reopen: async () => {} })";
-const ASKS: &str = "Make me a game. It needs:\n- cards that hurt\n- a purse that is kept\n\n";
+const ASKS: &str = "/build-game Make me a game. It needs:\n- cards that hurt\n- a purse that is kept\n\n";
 
 struct Play {
     t: Trial,
@@ -258,10 +258,10 @@ async fn in_a_folder_the_files_of_the_best_version_come_back() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_build_the_model_begins_by_itself_gets_a_plan_too() {
+async fn the_model_can_opt_into_checks_when_starting_a_build() {
     let p = with_files().await;
     let page = game("one", "check({ point: 1, what: 'It says when', read: () => 1, act: async () => {}, want: 'rises' })", "");
-    let id = p.t.ask(None, QWEN, &format!("My plants need water. Points: it says when\nUse: start_building {{\"name\":\"plants\"}} then write_file {}", json!({ "path": "index.html", "text": page }))).await;
+    let id = p.t.ask(None, QWEN, &format!("My plants need water. Points: it says when\nUse: start_building {{\"name\":\"plants\",\"verify\":\"app\"}} then write_file {}", json!({ "path": "index.html", "text": page }))).await;
     let Asked::Try { ask, kept: None, .. } = p.next().await else { panic!("not tried: {:?}", p.all()) };
     p.answers(ask, json!({})).await;
     p.proves(proof(true, "1", "2")).await;
@@ -287,7 +287,7 @@ async fn edited_requirements_are_context_only_for_an_unrelated_change() {
     assert_eq!(p.t.code("change_plan", json!({ "id": m["steps"][1]["id"], "points": [] })).await, "bad_request");
 
     // the planner sees both edited points, but only the shop is checked
-    p.t.ask(Some(&id), QWEN, "Add a shop. Points: a shop opens | it sells\nWrite this: ```html game.html\n<canvas></canvas>\n```").await;
+    p.t.ask(Some(&id), QWEN, "/build-game Add a shop. Points: a shop opens | it sells\nWrite this: ```html game.html\n<canvas></canvas>\n```").await;
     p.finds(&page).await;
     let questions = p.t.world.state.questions("strata");
     assert!(questions.iter().any(|q| {
@@ -347,7 +347,7 @@ async fn complex_inline_game_tracks_real_checks_and_repairs_without_new_requests
 #[tokio::test(flavor = "multi_thread")]
 async fn build_tool_updates_do_not_ask_for_extra_rounds_or_leak_into_a_small_edit() {
     let p = with_files().await;
-    let request = "Make me an app. It needs:\n- A timer\n- A history\n- A reset button\n\nUse: to_do {\"steps\":[\"Create the clock\",\"Store times\"]} + write_file {\"path\":\"clock.js\",\"text\":\"let time = 0\"} then to_do {\"done\":[1]}";
+    let request = "/build-app Make me an app. It needs:\n- A timer\n- A history\n- A reset button\n\nUse: to_do {\"steps\":[\"Create the clock\",\"Store times\"]} + write_file {\"path\":\"clock.js\",\"text\":\"let time = 0\"} then to_do {\"done\":[1]}";
     let id = p.t.ask(None, QWEN, request).await;
     let m = p.t.whole(&id).await;
     let all = p.t.world.state.questions("strata");
@@ -360,7 +360,7 @@ async fn build_tool_updates_do_not_ask_for_extra_rounds_or_leak_into_a_small_edi
     assert_eq!(update["shown"]["parts"][0]["done"], true);
     assert_eq!(update["shown"]["parts"][1]["done"], false);
     assert_eq!(update["shown"]["began"], false);
-    p.t.ask(Some(&id), QWEN, "Change the timer color. Points: Timer is blue\nWrite this: Done.").await;
+    p.t.ask(Some(&id), QWEN, "/build-app Change the timer color. Points: Timer is blue\nWrite this: Done.").await;
     let follow = p.t.whole(&id).await;
     assert_eq!(list(&follow), [("Timer is blue", None)]);
     assert!(!steps(&follow).iter().any(|s| s.0 == "to_do"));
@@ -373,16 +373,16 @@ async fn cloud_plans_and_checks_only_see_the_permitted_branch() {
     let p = Play::new().await;
     let t = &p.t;
     t.connect_online().await;
-    let id = t.ask(None, QWEN, "Make me an app. Points: PrivatePoint71\nWrite this: ```html old.html\n<canvas id=PrivateAnswer72></canvas>\n```").await;
+    let id = t.ask(None, QWEN, "/build-app Make me an app. Points: PrivatePoint71\nWrite this: ```html old.html\n<canvas id=PrivateAnswer72></canvas>\n```").await;
     p.plays(&game("PrivateAnswer72", "", "")).await;
     assert_eq!(list(&t.whole(&id).await)[0].0, "PrivatePoint71");
     let page = game("PublicPage73", "", "");
-    let ask = format!("Make me an app. Points: PublicPoint74\nWrite this: ```html game.html\n{page}\n```");
+    let ask = format!("/build-app Make me an app. Points: PublicPoint74\nWrite this: ```html game.html\n{page}\n```");
     t.ask(Some(&id), ONLINE, &ask).await;
     p.plays(&page).await;
     let reply = t.whole(&id).await;
     assert_eq!(list(&reply)[0].0, "PublicPoint74");
-    t.ask(Some(&id), ONLINE, "Change the timer color. Points: Blue75\nWrite this: Done.").await;
+    t.ask(Some(&id), ONLINE, "/build-app Change the timer color. Points: Blue75\nWrite this: Done.").await;
     t.whole(&id).await;
     let attempts = t.world.state.online_attempts.lock().unwrap();
     let mut stages = [false; 3];

@@ -64,7 +64,7 @@ pub(crate) async fn offered(all: &Answers, chat: &Chat, model: &Model, review: b
     let mut tools: Tools = vec![Arc::new(show::Show(me.clone())), Arc::new(read::Read(me.clone())), Arc::new(add::Add(me.clone())), Arc::new(change::Change(me))];
     // with a folder, the coding agent brings the list
     if all.store.works_in(&chat.id)?.is_none() {
-        tools.push(Arc::new(ToDo::new(all.store.clone(), false)));
+        tools.push(Arc::new(ToDo::new(all.store.clone())));
     }
     Ok(tools)
 }

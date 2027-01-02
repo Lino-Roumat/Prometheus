@@ -27,8 +27,8 @@ async fn a_game_to_begin_with_is_there_without_asking_a_model() {
     t.ask(Some(chat), QWEN, "Make the hero a frog").await;
     t.done(chat).await;
     let asked = t.world.state.questions("strata").pop().unwrap();
-    // it is the game that changes. Told to make the hero green, a small model asked which green
-    assert_eq!(asked["tools"], Value::Null, "{asked}");
+    // Existing game content must not deny access to questions or other authorized tools.
+    assert!(asked["tools"].is_array(), "{asked}");
     let asked = asked.to_string();
     assert!(asked.contains("Coin Hop") && asked.contains("game-deck.js"), "{asked}");
 
@@ -51,7 +51,7 @@ async fn a_game_hears_of_the_ready_pictures() {
     };
     let said = asked("Can the enemies look like skeletons?").await;
     assert!(said.contains("sprite is there already") && said.contains("pen.drawImage(sprite(") && said.contains("dragon") && said.ends_with("Can the enemies look like skeletons?\""), "{said}");
-    assert!(asked("Make it faster").await.starts_with("\"Make it faster\\n\\n(This is the plan"));
+    assert!(asked("Make it faster").await.ends_with("Make it faster\""));
 
     // in the project's files as well
     let project = t.call("save_project", json!({ "name": "Tiny RPG" })).await["id"].clone();
@@ -72,7 +72,7 @@ async fn a_game_hears_of_the_ready_sounds() {
     t.ask(Some(chat), QWEN, "I want to hear something when I find gold").await;
     t.done(chat).await;
     let asked = t.world.state.questions("strata").pop().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
-    assert!(asked.contains("\ngold += 5\nbecomes\nsound('coin'); gold += 5\n") && asked.contains("I want to hear something when I find gold\n\n(This is the plan"), "{asked}");
+    assert!(asked.contains("\ngold += 5\nbecomes\nsound('coin'); gold += 5\n") && asked.ends_with("I want to hear something when I find gold"), "{asked}");
 }
 
 #[tokio::test]
@@ -82,14 +82,14 @@ async fn a_model_without_room_for_files_writes_an_html_answer() {
     let m = t.done(&chat).await;
     assert_eq!(t.chat(&chat).await["messages"][0]["skill"], Value::Null, "{m}");
     assert!(m["body"].as_str().unwrap().contains("<title>Cave</title>"), "{m}");
-    assert!(t.world.state.questions("strata").iter().any(|q| q.to_string().contains("one ```html page")));
+    assert!(t.world.state.questions("strata").iter().any(|q| q.to_string().contains("one ```html file")));
     let chat = t.ask(None, QWEN, "What is a good game?").await;
     t.done(&chat).await;
     assert_eq!(t.chat(&chat).await["messages"][0]["skill"], Value::Null);
 }
 
 #[tokio::test]
-async fn a_larger_game_is_written_without_other_chats() {
+async fn game_words_do_not_hide_tools_or_inject_build_instructions() {
     let t = Trial::new(&["strata"]).await;
     let page = "```html\n<canvas id=c></canvas><script>const pen = c.getContext('2d'); let score = 0; addEventListener('keydown', go)</script>\n```";
     let text = format!("Make me an action rogue-lite in the browser. It needs:\n1. three upgrades after each room\n\nWrite this: {page}");
@@ -98,19 +98,18 @@ async fn a_larger_game_is_written_without_other_chats() {
     let asked = |words: &str| t.world.state.questions("strata").into_iter().rfind(|q| q["messages"].as_array().unwrap().last().unwrap()["content"].to_string().contains(words)).unwrap();
     let first = asked("three upgrades");
     let words = first["messages"].to_string();
-    assert!(words.contains("You write all of the code.") && !words.contains("game-kit.js") && !words.contains("starters/"), "{words}");
-    // one looked for the game in the other chats, and took another one for its own
-    assert!(!first["tools"].to_string().contains("_prometheus") && !first["tools"].to_string().contains("make-a-game"), "{}", first["tools"]);
+    assert!(!words.contains("You write all of the code.") && !words.contains("game-kit.js") && !words.contains("starters/"), "{words}");
+    assert!(first["tools"].to_string().contains("_prometheus") && !first["tools"].to_string().contains("make-a-game"), "{}", first["tools"]);
     t.ask(Some(&chat), QWEN, "Can the enemies look like skeletons?").await;
     t.done(&chat).await;
     let change = asked("look like skeletons");
-    assert!(!change["tools"].to_string().contains("_prometheus"), "{}", change["tools"]);
+    assert!(change["tools"].to_string().contains("_prometheus"), "{}", change["tools"]);
     assert!(change["messages"].to_string().contains("pen.drawImage(sprite("), "{change}");
 
     let chat = t.ask(None, QWEN, "Make me a card game with thorns").await;
     t.done(&chat).await;
     let off = asked("with thorns");
-    assert!(!off.to_string().contains("make-a-game") && !off["tools"].to_string().contains("_prometheus"), "{off}");
+    assert!(!off.to_string().contains("make-a-game") && off["tools"].to_string().contains("_prometheus"), "{off}");
     // other questions keep them
     let chat = t.ask(None, QWEN, "Which chats do I have?").await;
     t.done(&chat).await;

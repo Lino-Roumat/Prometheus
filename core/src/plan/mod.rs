@@ -63,19 +63,14 @@ fn able(model: &Model) -> bool {
     !crate::skills::is_tiny(model)
 }
 
-/// What the person asked for. A new game can be asked for in the message before, when the model wanted to know more.
-fn wish(history: &[Message], begins: bool) -> String {
-    let mut said = history.iter().rev().filter(|m| m.role == "user").map(|q| crate::skills::rest(&q.body, q.skill.as_ref()).trim());
-    let last = said.next().unwrap_or("");
-    match said.next().filter(|_| begins && !crate::build::is_new(last)) {
-        Some(first) => format!("{first}\n\n{last}"),
-        None => last.into(),
-    }
+/// Use only the current, provider-visible request.
+fn wish(history: &[Message]) -> String {
+    history.last().map(|q| crate::skills::rest(&q.body, q.skill.as_ref()).trim().to_owned()).unwrap_or_default()
 }
 
 /// What the model can still hold besides this, in tokens. None when nobody knows.
 fn left(bench: &Bench, talk: &[Turn]) -> Option<u64> {
-    bench.hold.memory().map(|m| m.saturating_sub(talk.iter().map(|t| tokens(&t.text)).sum()))
+    bench.hold.without_tools(bench.desk.route.memory).map(|m| m.saturating_sub(talk.iter().map(|t| tokens(&t.text)).sum()))
 }
 
 impl Job {
@@ -91,7 +86,7 @@ impl Job {
         if !build.begins && before.is_empty() && bench.session.as_ref().is_some_and(|s| !s.is_own()) {
             return Ok(None);
         }
-        let wish = wish(&history, build.begins);
+        let wish = wish(&history);
         let mut step = self.begin(bench, draft, PLAN, json!({ "points": [], "began": build.begins }))?;
         let listed = points::of_list(&wish);
         // A written list needs no rewriting. Only ask about risks if there is earlier work to protect.
@@ -131,8 +126,9 @@ impl Job {
         if bench.session.is_some() || bench.eyes.is_none() {
             return Ok(None);
         }
-        bench.session = tools.iter().find_map(|t| t.began());
-        let build = bench.session.is_some().then_some(Build { what: What::App, begins: true });
+        let Some((session, verify)) = tools.iter().find_map(|t| t.began()) else { return Ok(None) };
+        bench.session = Some(session);
+        let build = verify.map(|what| Build { what, begins: true });
         self.plan(bench, build, draft, tools).await
     }
 

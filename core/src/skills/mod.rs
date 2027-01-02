@@ -5,7 +5,7 @@
 //! - `tongue.rs` puts the words for the tools there are here. `command.rs` and `tool.rs` start one, `taught.rs` tells
 //!   the model about it.
 //! - `ready.rs` holds those that come with Prometheus, `programs.rs` lets one run its own programs.
-//! - `games.rs` recognises a game request and keeps the guides for each destination.
+//! - `games.rs` identifies small models.
 //! - `pictures.rs` and `sounds.rs` tell of the ready pictures and sounds for games.
 //! - `make.rs` is for the person's own, and those a model writes for them.
 //!
@@ -34,7 +34,7 @@ pub(crate) fn portable_file(path: &str) -> bool {
 pub(crate) fn portable_words(file: &str, name: &str) -> String {
     read::read(file, name).words
 }
-pub(crate) use games::{is_tiny, wanted as wants_a_game, IN_A_FOLDER, OWN};
+pub(crate) use games::is_tiny;
 pub(crate) use make::{card, Card};
 pub(crate) use read::command as command_for;
 pub(crate) use ready::give;

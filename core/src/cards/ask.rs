@@ -14,9 +14,6 @@ pub(crate) const ASK: &str = "ask_person";
 const MOST: usize = 6;
 const CHOICES: usize = 8;
 
-/// When to ask. Try any change on a real small model, on plain questions too: it must not ask before every answer.
-const HINT: &str = "Before you make a plan, a project, an app, a speech or another larger piece of work, think of what only the person can tell you: what they like, need, have or know. If that would change the result, call ask_person first, with all your questions in one call. When there are ideas or ways to choose from, offer them with ask_person as well, so that they can click one. Never write questions or a list of ideas as text. Answer small requests and plain questions right away, without asking.";
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Choice {
     pub name: String,
@@ -147,7 +144,7 @@ impl Tool for Ask {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: ASK,
-            about: "Shows the person one to four short questions, or ideas to choose from, as buttons. Use it whenever you would ask them something or give them ideas or options to pick from: they click, instead of reading a list and typing. They can always write their own answer or leave it to you, so don't offer \"other\". You get their answers right here and go on.".into(),
+            about: "Optional clarification card with questions or choices. The person can select answers, write their own, or leave a decision to you. Their reply resumes the conversation.".into(),
             inputs: json!({ "type": "object", "properties": { "questions": { "type": "array", "items": { "type": "object", "properties": {
                 "question": { "type": "string", "description": "Short and plain" },
                 "choices": { "type": "array", "description": "Two to five different answers to click, not things to fill in. Empty when only they know the answer, such as a name.", "items": { "type": "object", "properties": {
@@ -158,10 +155,6 @@ impl Tool for Ask {
                 "suggest": { "type": "string", "description": "The name of the choice you would take, when you have a good reason" }
             }, "required": ["question", "choices"] } } }, "required": ["questions"] }),
         }
-    }
-
-    fn hint(&self) -> String {
-        HINT.into()
     }
 
     async fn run(&self, inputs: Value, at: &At<'_>) -> Outcome {

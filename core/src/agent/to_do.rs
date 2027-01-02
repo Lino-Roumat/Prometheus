@@ -2,13 +2,11 @@
 //! a part, and the person sees how far it is. Each step holds the whole list as it is then, and the last one counts.
 
 use super::look::spec;
-use crate::chat::{wish, Wish};
 use crate::store::{Message, StepState, Store};
-use crate::tools::{At, Missing, Outcome, Tool, ToolSpec};
+use crate::tools::{At, Outcome, Tool, ToolSpec};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 pub const TO_DO: &str = "to_do";
@@ -26,14 +24,10 @@ pub struct Part {
 
 pub struct ToDo {
     store: Arc<Store>,
-    /// The chat works in a folder, where nearly everything asked is work.
-    folder: bool,
     /// Optional implementation details for this build only. Validation drives any further rounds.
     build: bool,
     /// None until it is used in this answer.
     parts: Mutex<Option<Vec<Part>>>,
-    /// How many steps were open when the model was last reminded of them.
-    reminded: AtomicUsize,
 }
 
 fn plain(name: &str) -> String {
@@ -47,16 +41,6 @@ fn tidy(name: &str) -> String {
     let bare = name.trim_start_matches(|c: char| c.is_ascii_digit());
     let bare = if bare.len() < name.len() { bare.strip_prefix(['.', ')']).unwrap_or(name) } else { name };
     bare.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LONG).collect()
-}
-
-/// How many things the person wrote below each other.
-fn asked(question: &str) -> usize {
-    let point = |l: &str| {
-        let bare = l.trim_start_matches(|c: char| c.is_ascii_digit());
-        let after = if bare.len() < l.len() { bare.strip_prefix(['.', ')']) } else { l.strip_prefix(['-', '*', '•']) };
-        after.is_some_and(|rest| rest.starts_with(' ') && !rest.trim().is_empty())
-    };
-    question.lines().map(str::trim).filter(|l| point(l)).count()
 }
 
 /// Small models write a list as text now and then, or a single thing without a list.
@@ -108,12 +92,12 @@ fn left(before: &[Message]) -> Option<Vec<Part>> {
 }
 
 impl ToDo {
-    pub fn new(store: Arc<Store>, folder: bool) -> ToDo {
-        ToDo { store, folder, build: false, parts: Mutex::default(), reminded: usize::MAX.into() }
+    pub fn new(store: Arc<Store>) -> ToDo {
+        ToDo { store, build: false, parts: Mutex::default() }
     }
 
     pub fn for_build(store: Arc<Store>) -> Self {
-        Self { build: true, ..Self::new(store, true) }
+        Self { build: true, ..Self::new(store) }
     }
 
     fn parts(&self) -> MutexGuard<'_, Option<Vec<Part>>> {
@@ -139,7 +123,7 @@ impl ToDo {
         let left = open(&all);
         let said = match left.first() {
             None => "All steps are done.".into(),
-            Some(next) if began => format!("The person sees the list now. Do {next}"),
+            Some(next) if began => format!("List saved. First open step: {next}"),
             Some(next) => format!("{} of {} steps are done. Next: {next}", all.len() - left.len(), all.len()),
         };
         let mut shown = json!({ "parts": all, "began": began && !self.build });
@@ -159,14 +143,7 @@ impl Tool for ToDo {
         if self.build {
             return spec(TO_DO, "Break the implementation into short ordered actions using steps once. Tick off completed actions by number with done. Pair these updates with file calls. Do not copy requirements, add testing steps or make a separate call just for progress.", inputs, &[]);
         }
-        spec(TO_DO, "Your list for a job with three or more parts, which the person sees. Write it before you begin. Tick off a step when it is done, together with your next call.", inputs, &[])
-    }
-    fn about(&self, question: &str) -> Option<String> {
-        if self.build { return None }
-        let many = asked(question);
-        // elsewhere a small model made a list of three names it was only asked about, and then asked back
-        let only_asks = !self.folder && question.contains('?') && wish(question, true) == Wish::Neither;
-        (many > 2 && !only_asks).then(|| format!("(These are {many} things. Write them down with to_do first, then begin.)"))
+        spec(TO_DO, "Optional progress list visible to the person. Set steps once and mark completed steps by number.", inputs, &[])
     }
     fn alongside(&self) -> bool {
         // Multiple updates in the same model response must run in order.
@@ -177,19 +154,6 @@ impl Tool for ToDo {
             Ok((said, shown)) => Outcome::done(said, shown),
             Err(e) => Outcome::failed(e, Value::Null),
         }
-    }
-    async fn missing(&self, said: &str) -> Option<Missing> {
-        if self.build { return None }
-        let left = open(self.parts().as_ref()?);
-        // it may wait for an answer
-        if left.is_empty() || said.trim_end().ends_with('?') {
-            return None;
-        }
-        // once more only when something got done since, so that it comes to an end
-        if self.reminded.fetch_min(left.len(), Relaxed) <= left.len() {
-            return None;
-        }
-        Some(Missing::GoOn(format!("These steps of your list are still open: {}. Do them now. Tick off with to_do what is done already. If you can't go on without me, say what you need.", left.join("; "))))
     }
 }
 
@@ -206,13 +170,6 @@ mod tests {
         }
         assert_eq!(names(json!(["[x] Look", "3D view"])), [("Look".to_string(), true), ("3D view".to_string(), false)]);
         assert!(parts(&json!(null)).is_empty() && parts(&json!([1, ""])).is_empty());
-    }
-
-    #[test]
-    fn a_question_with_many_points_asks_for_a_list() {
-        assert_eq!(asked("Make a page:\n- a title\n* a picture\n  • a map"), 3);
-        assert_eq!(asked("1. Repair it\n2) Test it\n10. Say so"), 3);
-        assert_eq!(asked("hi\n-5 degrees\n2026 was good\n3.5 is a number\n---\n**Bold**\n- "), 0);
     }
 
     #[test]

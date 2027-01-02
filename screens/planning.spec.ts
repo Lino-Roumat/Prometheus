@@ -6,7 +6,7 @@ test('a complex app has one work plan and one independent checklist, also after 
   const actions = ['Lay out the clock', 'Save the times']
   const first = JSON.stringify({ steps: actions })
   const file = JSON.stringify({ path: 'clock.js', text: 'let elapsed = 0' })
-  await ask(page, `Make me an app. It needs:\n- A timer\n- A history\n- A reset button\n\nUse: to_do ${first} + write_file ${file} then to_do {"done":[1]}`)
+  await ask(page, `/build-app Make me an app. It needs:\n- A timer\n- A history\n- A reset button\n\nUse: to_do ${first} + write_file ${file} then to_do {"done":[1]}`)
   const article = answer(page)
   const verify = async () => {
     await expect(article.locator('.under')).toBeVisible()
@@ -27,7 +27,7 @@ test('a complex app has one work plan and one independent checklist, also after 
   await page.reload()
   await page.locator('.chat-link').first().click()
   await verify()
-  await ask(page, 'Change the timer color. Points: Timer is blue\nWrite this: Done.')
+  await ask(page, '/build-app Change the timer color. Points: Timer is blue\nWrite this: Done.')
   await expect(article).toContainText('Done.')
   await expect(article.locator('.under')).toBeVisible()
   const activity = await steps(page)
