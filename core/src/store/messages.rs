@@ -1,4 +1,4 @@
-use super::{changes, files, gone, memory, new_id, notes, now, search, skills, steps, threads, Brought, FileInfo, MemoryStep, NewChat, Note, SkillUse, Step, Store, ASKED, QUESTIONS, REPLY};
+use super::{changes, files, gone, memory, new_id, notes, now, search, skills, steps, threads, Brought, FileInfo, MemoryStep, NewChat, Note, SkillUse, Step, Store, Usage, ASKED, QUESTIONS, REPLY};
 use crate::models::{Model, Place};
 use crate::problem::{Problem, Result};
 use rusqlite::{params, Connection, Row};
@@ -48,23 +48,6 @@ pub struct FilesLeft {
     pub attached: i64,
     /// Pictures it cannot see, or that did not fit.
     pub pictures: i64,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct Usage {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub credit_nanos: Option<u64>,
-    pub input: u64,
-    pub output: u64,
-    /// How full the model's memory was in the last round.
-    pub context: u64,
-    pub limit: Option<u64>,
-    /// Tokens per second while it wrote. Loading, reading, tools and waiting for the person don't count.
-    pub speed: Option<f64>,
-    /// The model app did not say how much it read, so Prometheus estimated it. The same for what it wrote.
-    pub input_guessed: bool,
-    pub output_guessed: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]

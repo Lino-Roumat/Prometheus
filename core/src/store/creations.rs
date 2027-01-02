@@ -107,27 +107,8 @@ fn place(id: &str) -> (&'static str, &'static str, &str) {
     id.strip_prefix(FILE).map_or(("kept", "creation_id", id), |file| ("file_kept", "file_id", file))
 }
 
-/// A connection-local revision, rolled back with the write. Streaming tokens, drafts and
-/// unrelated settings must not keep restarting a long read. Finished answers update their chat.
-pub(super) fn watch(db: &Connection) -> Result<()> {
-    db.execute_batch("CREATE TEMP TABLE maker_revision (value INTEGER NOT NULL);
-        INSERT INTO maker_revision VALUES (0);")?;
-    for table in ["chats", "projects", "creations", "links", "made_files"] {
-        for event in ["INSERT", "UPDATE", "DELETE"] {
-            db.execute_batch(&format!("CREATE TEMP TRIGGER makers_{table}_{event} AFTER {event} ON main.{table}
-                BEGIN UPDATE maker_revision SET value = value + 1; END;"))?;
-        }
-    }
-    db.execute_batch("CREATE TEMP TRIGGER makers_files_UPDATE AFTER UPDATE ON main.files WHEN EXISTS (SELECT 1 FROM main.made_files WHERE file_id = NEW.id)
-        BEGIN UPDATE maker_revision SET value = value + 1; END;")?;
-    Ok(())
-}
-
-/// Also distinguish commits made through another connection.
-pub(super) fn revision(db: &Connection) -> Result<String> {
-    Ok(db.query_row("SELECT value || ':' || data_version FROM maker_revision, pragma_data_version",
-        [], |r| r.get(0))?)
-}
+mod freshness;
+pub(super) use freshness::{revision, watch};
 
 impl Store {
     /// What the person did in it last time. `id` is a creation, or "file/" and a file.
@@ -206,17 +187,34 @@ impl Store {
     /// The summary cursor counts file headers first, then chats. Older callers
     /// retain the original chat-only cursor and full first response.
     pub fn maker_page(&self, from: usize, project: Option<&str>, summary: bool) -> Result<Makers> {
+        self.maker_page_inner(from, project, summary, false)
+    }
+
+    /// Model inventories for one project don't show saved project files.
+    pub(crate) fn chat_maker_page(&self, from: usize, project: &str) -> Result<Makers> {
+        self.maker_page_inner(from, Some(project), true, true)
+    }
+
+    pub(crate) fn maker_revision(&self) -> Result<String> {
+        revision(&self.db())
+    }
+
+    fn maker_page_inner(&self, from: usize, project: Option<&str>, summary: bool, chat_only: bool) -> Result<Makers> {
         let mut connection = self.db();
         let db = connection.transaction()?;
         let revision = revision(&db)?;
         let mut out = Makers { revision, ..Makers::default() };
         if from == 0 {
-            out.marked = Self::listed(&db, &format!("SELECT * FROM (SELECT id, pinned, hidden, deleted FROM creations UNION ALL {}) WHERE pinned OR hidden OR deleted", made::MARKED))?;
-            if !summary {
+            out.marked = if chat_only {
+                Self::listed(&db, "SELECT id, pinned, hidden, deleted FROM creations WHERE pinned OR hidden OR deleted")?
+            } else {
+                Self::listed(&db, &format!("SELECT * FROM (SELECT id, pinned, hidden, deleted FROM creations UNION ALL {}) WHERE pinned OR hidden OR deleted", made::MARKED))?
+            };
+            if !summary && !chat_only {
                 out.files = made::listed(&db, project, None)?;
             }
         }
-        let headers = if summary { made::count(&db, project)? } else { 0 };
+        let headers = if summary && !chat_only { made::count(&db, project)? } else { 0 };
         if from < headers {
             out.files = made::listed(&db, project, Some(from))?;
             out.next = Some(from + out.files.len());

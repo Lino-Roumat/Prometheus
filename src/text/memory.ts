@@ -18,7 +18,7 @@ export const memory = {
   /** Beside Nano, for a moment. */
   now: (s: MemoryStep) => (s.act === 'forgot' ? 'Removing from memory' : 'Saving to memory'),
   undo: 'Undo',
-  left: (n: number) => `There is more in memory than this model can read at once, so ${n === 1 ? 'one fact was' : `${n} facts were`} left out of this answer.`,
+  left: (n: number) => `${n === 1 ? 'One saved fact was' : `${n} saved facts were`} not included automatically in this answer.`,
 
   // in Settings
   on: 'Remember things',

@@ -111,7 +111,7 @@ async fn a_zip_in_a_project_is_used_and_exported() {
     let m = t.done(v["chat"]["id"].as_str().unwrap()).await;
     assert_eq!((&m["state"], &m["filesLeft"]), (&json!("done"), &json!({ "partial": 1, "attached": 1, "pictures": 0 })));
     let all = sent(&t);
-    assert!(all[0].contains("In sea.zip there are: people.md, boats.md. Prometheus can't read these files in it: map.png."), "{}", all[0]);
+    assert!(all.iter().any(|message| message.contains("In sea.zip there are: people.md, boats.md. Prometheus can't read these files in it: map.png.")), "{all:?}");
     assert!(all[1].contains("keeper is Maren") && all[1].contains("boat is Vega"), "{}", all[1]);
 
     let to = t.folder.path().join("all.zip");

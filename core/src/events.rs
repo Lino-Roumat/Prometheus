@@ -18,7 +18,9 @@ pub enum Phase {
     /// The model app was closed and is being opened.
     Opening,
     Loading,
-    /// The model is reading the question.
+    /// Finding context and tools or preparing a ready provider, before model inference.
+    Preparing,
+    /// The model request was sent; the provider has yet to stream visible output.
     Reading,
 }
 

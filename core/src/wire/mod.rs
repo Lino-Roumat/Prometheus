@@ -95,9 +95,21 @@ pub struct Request {
     pub no_more_tools: bool,
 }
 
+/// Actual measurements supplied by the provider, not the stream-based speed estimate.
+#[derive(Debug, Default, PartialEq)]
+pub struct ProviderTiming {
+    pub prompt_ms: Option<u64>,
+    pub generation_ms: Option<u64>,
+    pub load_ms: Option<u64>,
+    pub evaluated_tokens: Option<u64>,
+    pub cached_tokens: Option<u64>,
+}
+
 /// How a model stopped writing.
 #[derive(Debug, Default, PartialEq)]
 pub struct Ended {
+    pub timing: ProviderTiming,
+    pub first_output_ms: Option<u64>,
     /// Provider-reported OpenRouter charge in billionths of a credit.
     pub credit_nanos: Option<u64>,
     /// It hit a length limit and was not finished.
@@ -142,8 +154,24 @@ impl Clock {
 pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<Ended> {
     let cloud = matches!(r.dialect, Dialect::OpenRouter | Dialect::Responses | Dialect::Claude | Dialect::Gemini)
         || http::place_of(&r.url) == crate::models::Place::Cloud;
-    let done = if cloud { online::stream(r, on).await } else { once(r, on).await };
-    done.map_err(|p| tools::explain(p, !r.tools.is_empty()).hide(r.key.as_deref()))
+    let start = Instant::now();
+    let mut first = None;
+    let mut forward = |piece: Piece| {
+        if first.is_none() && match &piece {
+            Piece::Thinking(t) | Piece::Text(t) | Piece::Inputs(t) => !t.is_empty(),
+            Piece::Calling(name, inputs) => !name.is_empty() || !inputs.is_empty(),
+            Piece::Call(_) => true,
+            Piece::Sealed(_) => false,
+        } {
+            first = Some(start.elapsed().as_millis() as u64);
+        }
+        on(piece);
+    };
+    let done = if cloud { online::stream(r, &mut forward).await } else { once(r, &mut forward).await };
+    done.map(|mut end| {
+        end.first_output_ms = first;
+        end
+    }).map_err(|p| tools::explain(p, !r.tools.is_empty()).hide(r.key.as_deref()))
 }
 
 async fn once(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<Ended> {

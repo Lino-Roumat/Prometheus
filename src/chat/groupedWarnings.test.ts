@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { filesWarnings } from './groupedWarnings'
 
-const project = 'The project’s files are longer than the model’s memory, so only the parts closest to your question were read.'
+const project = 'Some project file content was not included automatically. The model was given only a selection.'
 const attachment = 'What you added is longer than the model’s memory, so only the parts closest to your question were read.'
 
 test('repeated project warnings appear once while distinct warnings remain with their parts', () => {

@@ -247,7 +247,9 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
     let memory = if tools.is_empty() { memory } else { memory.map(|m| m / 4 * 3) };
     // before the files, which measure how much room is left
     let topic = history.iter().rev().find(|m| m.is_from_person()).map_or("", |m| m.body.as_str());
+    let remembered_at = system.text.len();
     let facts = recall::add(&mut system.text, store, project.as_ref().map(|p| p.id.as_str()), model, memory, tools, topic)?;
+    let remembered_end = system.text.len();
     // Both local and online chats get these before project instructions and before files are fitted.
     if let Some(serde_json::Value::String(words)) = store.setting("instructions")? {
         let words = words.trim();
@@ -259,10 +261,10 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
             }
         }
     }
-    let files = project.as_ref().map(|p| project::Files::read(store, p, model)).transpose()?.unwrap_or_default();
     // a short "and the other one?" only makes sense with the question before it
     let asked: Vec<&str> = history.iter().rev().filter(|m| m.role == "user" && m.written_by.as_deref() != Some(ANSWERS)).take(2).map(|m| m.body.as_str()).collect();
     let asked = asked.join(" ");
+    let files = project.as_ref().map(|p| project::Files::read(store, p, model, tools, memory, &asked)).transpose()?.unwrap_or_default();
     let mut left = Left { facts, ..Left::default() };
 
     let added = Attached::read(store, &history)?;
@@ -308,7 +310,17 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
         }
     }
     if let Some(p) = &project {
-        left.files = project::add(&mut out, p, files, memory, &asked);
+        left.files = project::add(store, &mut out, p, files, memory, &asked)?;
+    }
+    // Keep stable instructions and project metadata before topic-dependent recall,
+    // so a provider with prefix caching can reuse more of the prior input. Fit
+    // used the same complete system text and budget; nothing is sent elsewhere.
+    if model.place == Place::Local && remembered_end > remembered_at {
+        let system = &mut out[0].text;
+        let remembered = system[remembered_at..remembered_end].to_string();
+        system.replace_range(remembered_at..remembered_end, "");
+        system.push_str("\n\nThe current request and the person’s instructions take precedence over remembered preferences.");
+        system.push_str(&remembered);
     }
     left.files.attached = attached;
     Ok((out, left))

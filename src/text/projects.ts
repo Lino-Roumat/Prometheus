@@ -19,7 +19,7 @@ export function when(time: number, now = Date.now()): string {
 
 const leftParts = (l: { partial: number; attached?: number; pictures: number }) => [
   l.attached && 'What you added is longer than the model’s memory, so only the parts closest to your question were read.',
-  l.partial && 'The project’s files are longer than the model’s memory, so only the parts closest to your question were read.',
+  l.partial && 'Some project file content was not included automatically. The model was given only a selection.',
   l.pictures && `${count(l.pictures, 'picture')} in the project could not be shown to this model.`,
 ].filter((w): w is string => typeof w === 'string' && !!w)
 

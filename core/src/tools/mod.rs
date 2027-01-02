@@ -40,6 +40,11 @@ pub trait Tool: Send + Sync {
     /// What the model is told: a name, when to use it, and its inputs.
     fn spec(&self) -> ToolSpec;
 
+    /// Names available directly or through this authorized tool directory. No additional schemas are sent.
+    fn available_names(&self) -> Vec<&'static str> {
+        vec![self.spec().name]
+    }
+
     /// Words added to the instructions of the chat while this tool is offered.
     fn hint(&self) -> String {
         String::new()

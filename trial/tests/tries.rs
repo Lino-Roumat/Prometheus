@@ -189,11 +189,20 @@ async fn tools_for_something_else_wait_until_they_are_needed() {
     let next = w.offered(w.questions().last().unwrap());
     assert!(!next.contains(&"look_in_prometheus".into()) && next.contains(&"more_tools".into()), "{next:?}");
 
-    // without a folder nothing waits
+    // A fresh ordinary local chat gets a compact, discoverable catalog too.
     let v = w.t.ask(None, QWEN, "hi").await;
     w.t.done(&v).await;
     let plain = w.offered(w.questions().last().unwrap());
-    assert!(quiz(&plain) && plain.contains(&"look_in_prometheus".into()) && !plain.contains(&"more_tools".into()), "{plain:?}");
+    assert!(!quiz(&plain) && !plain.contains(&"look_in_prometheus".into()) && plain.contains(&"more_tools".into()) && plain.contains(&"ask_person".into()), "{plain:?}");
+    let first = w.questions().last().unwrap().clone();
+    let directory = first["tools"].as_array().unwrap().iter().find(|t| t["function"]["name"] == "more_tools").unwrap();
+    assert!(directory["function"]["description"].as_str().unwrap().contains("look_in_prometheus") && directory["function"]["description"].as_str().unwrap().contains("give_quiz"));
+    // The model can ask for more on the next round, without any keyword router.
+    let v = w.t.ask(Some(&v), QWEN, &format!("Use: {}", uses(&[("more_tools", json!({"for":"prometheus"})), ("look_in_prometheus", json!({"what":"projects"}))]))).await;
+    let done = w.t.done(&v).await;
+    assert_eq!(steps(&done), [("more_tools", "done"), ("look_in_prometheus", "done")], "{done}");
+    let expanded = w.questions().last().unwrap().clone();
+    assert!(expanded["tools"].to_string().len() > first["tools"].to_string().len() + 1000, "the initial request avoids full app-management schemas");
 }
 
 #[tokio::test]

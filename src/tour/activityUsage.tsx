@@ -1,7 +1,7 @@
 import { BuildPlan } from '../agent/ToDo'
 import { Circle } from '../chat/ContextRing'
 import { contextUsed } from '../chat/contextUsage'
-import { UsageCard } from '../chat/UsageCard'
+import { TimingDetails, UsageCard } from '../chat/UsageCard'
 import { Plan } from '../plan/Plan'
 import { pointsOf } from '../plan/points'
 import { text } from '../text'
@@ -47,6 +47,19 @@ export const UsagePicture = () => (
     <div className="composer">
       <div className="box-row">
         <span className="space" />
+        <span className="context-ring"><span className="icon-button"><Circle share={contextUsed(usage)!.share} /></span></span>
+        <span className="box-button"><b>{sample.modelName}</b><Icon name="down" size={16} /></span>
+      </div>
+    </div>
+  </div>
+)
+
+/** Actual timing rows with illustrative measurements, without pretending these are live. */
+export const TimingPicture = () => (
+  <div className="tour-usage">
+    <div className="usage-card"><TimingDetails timing={{ rounds: 1, preparationMs: 120, providerPrepareMs: 80, firstOutputMs: 2300, promptMs: 2100, generationMs: 4800 }} /></div>
+    <div className="composer">
+      <div className="box-row"><span className="space" />
         <span className="context-ring"><span className="icon-button"><Circle share={contextUsed(usage)!.share} /></span></span>
         <span className="box-button"><b>{sample.modelName}</b><Icon name="down" size={16} /></span>
       </div>

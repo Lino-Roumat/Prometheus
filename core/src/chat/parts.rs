@@ -70,7 +70,20 @@ pub fn named(files: &[StoredFile]) -> (String, String) {
 }
 
 fn words(text: &str) -> HashSet<String> {
-    text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.chars().count() > 2).map(String::from).collect()
+    text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.chars().count() > 1).map(String::from).collect()
+}
+
+
+/// Useful literal retrieval terms. This is not a request classifier: it only
+/// reduces noise in matching words against the optional project context.
+pub(super) fn query_terms(text: &str) -> Vec<String> {
+    let stop = ["is", "it", "to", "of", "in", "on", "as", "we", "be", "do", "if", "at", "or", "me", "my", "no", "so", "up", "us", "an", "un", "il", "la", "le", "de", "du", "et", "en", "au", "sa", "ce", "se", "ne", "je", "tu", "the", "what", "which", "who", "where", "when", "how", "for", "you", "your", "and", "are", "can", "with", "this", "that", "please", "could", "would", "from",
+                "les", "des", "une", "pour", "que", "qui", "quoi", "dans", "avec", "vous", "comment", "cette", "est"];
+    let mut seen = HashSet::new();
+    text.to_lowercase().split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() > 1 && !stop.contains(w))
+        .filter(|w| seen.insert(w.to_string()))
+        .take(32).map(String::from).collect()
 }
 
 fn parts(texts: &[(String, String)]) -> Vec<Part> {
@@ -97,7 +110,7 @@ fn parts(texts: &[(String, String)]) -> Vec<Part> {
 }
 
 /// The best parts that fit of each text, and whether something of it is missing.
-fn pick(texts: &[(String, String)], asked: &str, room: u64, cache: &Cache) -> Vec<(String, bool)> {
+fn pick(texts: &[(String, String)], asked: &str, room: u64, cache: &Cache, matched_only: bool) -> Vec<(String, bool)> {
     let prepared: Vec<_> = texts.iter().map(|pair| cache.prepare(pair)).collect();
     let mut ranges = Vec::new();
     let mut all = Vec::new();
@@ -108,7 +121,8 @@ fn pick(texts: &[(String, String)], asked: &str, room: u64, cache: &Cache) -> Ve
     }
     let named: Vec<HashSet<String>> = texts.iter().map(|(n, _)| words(n)).collect();
     let mut score = vec![0f64; all.len()];
-    for w in words(asked) {
+    let query: Vec<String> = if matched_only { query_terms(asked) } else { words(asked).into_iter().filter(|w| w.chars().count() > 2).collect() };
+    for w in query {
         let hits = all.iter().filter(|p| p.2.contains(&w)).count();
         // a word found everywhere says little
         let worth = (1.0 + all.len() as f64 / (hits as f64 + 1.0)).ln();
@@ -127,6 +141,7 @@ fn pick(texts: &[(String, String)], asked: &str, room: u64, cache: &Cache) -> Ve
     order.sort_by(|a, b| score[*b].total_cmp(&score[*a]).then(place[*a].cmp(&place[*b])).then(a.cmp(b)));
     let (mut taken, mut used) = (BTreeSet::new(), 0);
     for n in order {
+        if matched_only && score[n] == 0.0 { continue; }
         let cost = tokens(all[n].1) + tokens(&texts[all[n].0].0) + 20;
         if used + cost <= room {
             used += cost;
@@ -160,10 +175,19 @@ pub fn choose(files: &[StoredFile], asked: &str, room: u64) -> (String, i64) {
 }
 
 pub fn cached(cache: &Cache, files: &[StoredFile], asked: &str, room: u64) -> (String, i64) {
+    selected(cache, files, asked, room, false)
+}
+
+/// Positive matches only. A model that can read more does not need unrelated filler.
+pub(super) fn matched(cache: &Cache, files: &[StoredFile], asked: &str, room: u64) -> (String, i64) {
+    selected(cache, files, asked, room, true)
+}
+
+fn selected(cache: &Cache, files: &[StoredFile], asked: &str, room: u64, matched_only: bool) -> (String, i64) {
     let texts: Vec<Vec<(String, String)>> = files.iter().map(StoredFile::texts).collect();
     let owners: Vec<usize> = texts.iter().enumerate().flat_map(|(n, t)| vec![n; t.len()]).collect();
     let texts: Vec<(String, String)> = texts.into_iter().flatten().collect();
-    let picked = pick(&texts, asked, room, cache);
+    let picked = pick(&texts, asked, room, cache, matched_only);
     let partial: BTreeSet<usize> = owners.iter().zip(&picked).filter(|(_, (_, part))| *part).map(|(n, _)| *n).collect();
     let blocks = texts.iter().zip(&picked).filter(|(_, (t, _))| !t.is_empty()).map(|((name, _), (t, _))| file_block(name, t));
     (blocks.collect(), partial.len() as i64)
@@ -174,7 +198,7 @@ pub fn closest(text: &str, asked: &str, room: u64) -> (String, bool) {
     if tokens(text) <= room {
         return (text.into(), false);
     }
-    pick(&[(String::new(), text.into())], asked, room, &Cache::default()).remove(0)
+    pick(&[(String::new(), text.into())], asked, room, &Cache::default(), false).remove(0)
 }
 
 #[cfg(test)]
@@ -216,6 +240,20 @@ mod tests {
         assert!(!text.contains("lighthouse"));
         assert_eq!(partial, 2);
         assert!(tokens(&text) < 1000);
+    }
+
+
+    #[test]
+    fn optional_project_context_never_fills_with_unrelated_passages() {
+        let files = [file("one.md", &long("lighthouse")), file("two.md", &long("harbour"))];
+        let (text, partial) = matched(&Cache::default(), &files, "Where is the lighthouse?", 1200);
+        assert!(text.contains("the lighthouse is here") && !text.contains("the harbour is here"), "{text}");
+        assert_eq!(partial, 2);
+        let (empty, partial) = matched(&Cache::default(), &files, "What is this?", 1200);
+        assert!(empty.is_empty());
+        assert_eq!(partial, 2);
+        let (short, _) = matched(&Cache::default(), &[file("ui.md", "The UI is blue.")], "UI", 100);
+        assert!(short.contains("The UI is blue."));
     }
 
     #[test]
