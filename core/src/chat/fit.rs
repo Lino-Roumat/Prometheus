@@ -341,6 +341,8 @@ mod tests {
         let mut unknown = Hold::new(None, &vec![]);
         unknown.refused(&t);
         assert_eq!(unknown.memory(), Some(2008));
+        assert_eq!(unknown.without_tools(None), unknown.memory());
+        assert_eq!(hold.without_tools(Some(8000)), hold.memory());
         unknown.refused(&t);
         assert!(unknown.memory().unwrap() < 2008);
     }

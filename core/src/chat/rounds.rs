@@ -362,8 +362,6 @@ impl Job {
 
     /// Receives one round of the answer.
     async fn listen(&self, request: &Request, draft: &Mutex<Draft>, tools: &Tools) -> Result<Ended> {
-        // A model-created session is held by start_building until the answer ends.
-        let preview = self.session.as_ref().is_some_and(|s| s.is_build()) || tools.iter().any(|t| t.began().is_some());
         let mut timing = super::timing::Timing::new(self, draft);
         let mut on = |p| held(draft).add(p);
         let answer = wire::stream(request, &mut on);
@@ -377,7 +375,7 @@ impl Job {
                     let new = self.show(draft);
                     timing.publish(false);
                     self.show_call(draft, tools, new);
-                    if preview { self.show_page(draft); }
+                    self.show_page(draft, tools);
                     if looked.elapsed() > LOOK {
                         looked = Instant::now();
                         if held(draft).in_circles() {

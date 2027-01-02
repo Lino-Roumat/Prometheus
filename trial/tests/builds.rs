@@ -289,7 +289,10 @@ async fn ordinary_words_never_start_a_workspace_or_a_plan() {
         assert_eq!(m["state"], "done", "{request}: {m}");
         assert_eq!(m["steps"], json!([]), "{request}: {m}");
         assert!(folder(&t, &id).await.is_none());
-        assert!(!told(&t).contains("This is the plan"));
+        let sent = told(&t);
+        for instruction in ["This is the plan", "call ask_person first", "You write all of the code."] {
+            assert!(!sent.contains(instruction), "{request}: {instruction}");
+        }
     }
     assert!(!builds(t.folder.path()).exists() || fs::read_dir(builds(t.folder.path())).unwrap().count() == 0);
 }

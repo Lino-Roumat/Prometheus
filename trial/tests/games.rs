@@ -99,7 +99,7 @@ async fn game_words_do_not_hide_tools_or_inject_build_instructions() {
     let first = asked("three upgrades");
     let words = first["messages"].to_string();
     assert!(!words.contains("You write all of the code.") && !words.contains("game-kit.js") && !words.contains("starters/"), "{words}");
-    assert!(first["tools"].to_string().contains("_prometheus") && first["tools"].to_string().contains("make-a-game"), "{}", first["tools"]);
+    assert!(first["tools"].to_string().contains("_prometheus") && !first["tools"].to_string().contains("make-a-game"), "{}", first["tools"]);
     t.ask(Some(&chat), QWEN, "Can the enemies look like skeletons?").await;
     t.done(&chat).await;
     let change = asked("look like skeletons");

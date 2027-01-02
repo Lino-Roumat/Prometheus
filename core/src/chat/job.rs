@@ -314,7 +314,11 @@ impl Job {
     }
 
     /// Shows the page of a build while the model writes it into its file.
-    pub fn show_page(&self, draft: &Mutex<Draft>) {
+    pub fn show_page(&self, draft: &Mutex<Draft>, tools: &Tools) {
+        // A workspace created mid-answer belongs to start_building until the answer ends.
+        if !self.session.as_ref().is_some_and(|s| s.is_build()) && !tools.iter().any(|t| t.began().is_some()) {
+            return;
+        }
         let mut d = held(draft);
         if d.calling.as_ref().is_none_or(|(tool, _)| tool != "write_file") {
             return;

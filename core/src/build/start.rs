@@ -110,7 +110,7 @@ impl Tool for Start {
 
     async fn run(&self, inputs: Value, _: &At<'_>) -> Outcome {
         if self.now().session.is_some() {
-            return Outcome::failed("The folder is there already. Go on in it with write_file.", self.starting(&inputs));
+            return Outcome::failed("This chat already has a workspace.", self.starting(&inputs));
         }
         let verify = match inputs.get("verify") {
             None | Some(Value::Null) => None,
@@ -126,7 +126,7 @@ impl Tool for Start {
         });
         let session = match begun {
             Ok(session) => session,
-            Err(p) => return Outcome::failed(format!("The folder could not be made ({}). Write it as one ```html page in your answer instead.", p.code), json!({ "name": called })),
+            Err(p) => return Outcome::failed(format!("The folder could not be made ({}). Inline HTML output is available.", p.code), json!({ "name": called })),
         };
         let tools = agent.tools(&session, &self.chat);
         let names = tools.iter().map(|t| t.spec().name).collect::<Vec<_>>().join(", ");
