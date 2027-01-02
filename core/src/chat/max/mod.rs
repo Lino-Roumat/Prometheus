@@ -118,8 +118,7 @@ impl Max<'_> {
         // one that was cut off is better than none, but not better than a whole one
         let cut_off = if first.cut_short { first.whole() } else { all.push(first.whole()); String::new() };
         for n in 1..TRIES {
-            let way = words::WAYS[(n - 1) % words::WAYS.len()];
-            let Some(said) = self.pass(json!({ "what": "try", "n": n + 1, "of": TRIES }), &words::again(way)).await? else { continue };
+            let Some(said) = self.pass(json!({ "what": "try", "n": n + 1, "of": TRIES }), "").await? else { continue };
             if held(self.draft).best.is_empty() {
                 held(self.draft).best = said.clone();
             }

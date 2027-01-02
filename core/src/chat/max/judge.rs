@@ -10,8 +10,8 @@ use serde_json::json;
 
 /// How many look at the last ones left, each in another order.
 const JUDGES: usize = 3;
-/// It is good when it was looked through this often in a row and nothing was found: once with each pair of eyes.
-const CLEAN: usize = words::EYES.len();
+/// Bound the number of consecutive clean reviews in explicit comparison mode.
+const CLEAN: usize = 3;
 /// Repairing costs the change and those who judge it.
 const REPAIR: usize = 4;
 
@@ -32,9 +32,8 @@ impl Max<'_> {
             let said = if let Some(broken) = self.trouble(&best).map(words::opened).filter(|_| looks == 0) {
                 Some(broken)
             } else {
-                let eyes = words::EYES[looks % words::EYES.len()];
                 let known = self.known(&best);
-                let said = self.pass(json!({ "what": "check", "n": looks + 1 }), &words::check(&best, eyes, known.as_deref())).await?;
+                let said = self.pass(json!({ "what": "check", "n": looks + 1 }), &words::check(&best, known.as_deref())).await?;
                 said.as_deref().and_then(words::wrong_in).map(String::from)
             };
             looks += 1;

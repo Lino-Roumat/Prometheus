@@ -1,5 +1,5 @@
 //! Max for work in a project's folder. Files can't be written eight times over and compared, so the model goes over
-//! its work again and again, each time looking for something else, and repairs what it finds. It ends when nothing
+//! its work again and again, choosing how to review, and repairs what it finds. It ends when nothing
 //! had to be changed twice in a row.
 
 use super::{words, Max, PATIENCE};
@@ -26,7 +26,7 @@ impl Max<'_> {
         let (mut clean, mut changed) = (0, false);
         for n in 0..LOOKS {
             let before = self.job.all.store.message(&self.job.answer)?.steps.len();
-            turns.push(aside(format!("{}{}", words::REVIEWS[n % words::REVIEWS.len()], words::REVIEWED)));
+            turns.push(aside(words::REVIEW));
             let step = self.begin(json!({ "what": "review", "n": n + 1, "of": LOOKS }))?;
             let said = self.go_on(&turns, &tools, PATIENCE).await;
             self.end(step, said.as_ref().ok().map(|s| s.text.as_str()))?;

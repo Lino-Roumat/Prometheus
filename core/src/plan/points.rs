@@ -42,7 +42,7 @@ impl Saw {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Point {
     pub text: String,
-    /// One that every game has. The screen has its own words for it.
+    /// Legacy automatically inserted requirement. Retained for saved history and display.
     #[serde(default)]
     pub own: Option<String>,
     /// None until it was gone through.
@@ -63,10 +63,6 @@ impl Point {
         Point { text: cut(text), own: None, is: None, saw: vec![], checks: vec![], why: None }
     }
 
-    fn own(name: &str, text: &str) -> Point {
-        Point { own: Some(name.into()), ..Point::new(text) }
-    }
-
     /// Whatever is unsure leaves the whole point unsure, but one thing that is wrong is enough to say so.
     pub fn judge(&mut self) {
         let any = |is| self.saw.iter().any(|s| s.is == is);
@@ -79,12 +75,6 @@ impl Point {
 
 fn cut(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LONG).collect()
-}
-
-/// What no game can do without, and what nobody thinks of asking for. A hero that couldn't move and a second round that
-/// never began were the most frequent mistakes of real models.
-pub fn of_every_game() -> Vec<Point> {
-    vec![Point::own("acts", "The player can move or act right after the start"), Point::own("again", "After the end a new game can begin, and it starts fresh")]
 }
 
 /// A line of a list, without its number or dash.
@@ -157,6 +147,8 @@ pub fn context<'a>(plans: impl Iterator<Item = (&'a serde_json::Value, bool)>) -
     for (shown, done) in plans {
         if done {
             for entry in shown["points"].as_array().into_iter().flatten() {
+                // Do not turn old, engine-injected rows into current user requirements.
+                if matches!(entry["own"].as_str(), Some("acts" | "again")) { continue }
                 let Some(text) = entry["text"].as_str() else { continue };
                 if !text.is_empty() && seen.insert(plain(text)) {
                     let mut point = Point::new(text);
@@ -193,7 +185,7 @@ pub fn current(wish: &str, listed: Option<Vec<Point>>, said: &str, before: &[Poi
             return all;
         }
     }
-    // Previous requirements and the universal game checks are not new work.
+    // Previous requirements are not new work.
     let requested = all.len();
     let room = MOST.saturating_sub(requested).min(2);
     let affected = said.lines().filter_map(|line| {
@@ -289,13 +281,27 @@ mod tests {
 
     #[test]
     fn small_changes_do_not_inherit_the_game_or_echoed_points() {
-        let mut old = of_every_game();
-        old.extend(of_list("- Rogue can attack\n- Armor can be equipped").unwrap());
+        let old = of_list("- Rogue can attack\n- Armor can be equipped").unwrap();
         let wish = "Give the rogue a dark cloak";
         for reply in ["", "- Rogue can attack", "1. Armor can be equipped\n- Give the rogue a dark cloak\n- Give the rogue a dark cloak!"] {
             assert_eq!(texts(&current(wish, None, reply, &old)), [wish]);
         }
         assert!(current(&"x".repeat(300), None, "RETEST 1", &old).is_empty());
+    }
+
+    #[test]
+    fn legacy_defaults_are_not_new_requirements_but_model_selected_controls_can_be() {
+        let saved = serde_json::json!({"began":true,"points":[
+            {"text":"The player can move or act right after the start","own":"acts"},
+            {"text":"After the end a new game can begin, and it starts fresh","own":"again"},
+            {"text":"The card deals damage"}
+        ]});
+        let before = context([(&saved, true)].into_iter());
+        assert_eq!(texts(&before), ["The card deals damage"]);
+        let chosen = current("Make a game", None, "- The player can move or act right after the start", &[]);
+        assert_eq!(texts(&chosen), ["The player can move or act right after the start"]);
+        assert!(chosen[0].own.is_none());
+        assert_eq!(saved["points"].as_array().unwrap().len(), 3);
     }
 
     #[test]
