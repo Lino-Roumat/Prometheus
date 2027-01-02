@@ -15,7 +15,7 @@ export const tour = {
   continuation: ['Questions stay in the same answer', 'When you answer a question card, Prometheus keeps working in the same timeline. Open the question step to see what you chose.'],
   continuationExample: ['What kind of trip?', 'A weekend in the mountains'],
   optionalPlans: ['Planning is optional', 'Ask for a roadmap or an explanation without starting a build. Your model decides when to use tools. For a guided checklist, start with /build-game or /build-app.'],
-  safeRepair: ['Keep your edits during repairs', 'If a repair makes a game or app worse, Prometheus checks each file before restoring it. Files you changed or moved stay as you left them.'],
+  editablePlans: ['Plans can change as work progresses', 'Your model can add, remove or reorder steps and mark them complete as it works. Guided builds keep verification results in a separate checklist.'],
   mobilePlayExample: 'Tiny Dungeon',
   modelChoices: ['Your model chooses when to test', 'For automatic page checks, start a request with /check. Max now uses the highest available effort. Use /compare with a local model on Max to compare several answers.'],
   smarterPlanning: ['Smarter planning', 'For bigger builds, open Plan to follow the work and What must work to see the checks. Small edits keep just the checklist.'],

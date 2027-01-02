@@ -30,9 +30,9 @@ export function asItIsNow(steps: Step[]): Step[] {
   const lists = steps.filter((s) => s.tool === TO_DO && s.state === 'done')
   const [began, last] = [lists.findLast((s) => !onlyTicks(s)), lists.at(-1)]
   if (!began || !last || began === last || buildPlan(began) !== buildPlan(last)) return steps
-  // The model can split the implementation into actions. Only the engine owns verification.
+  // Older saved builds combined fixed milestones and model actions.
   const parts = partsOf(last)
-  if (buildPlan(began)) {
+  if (buildPlan(began) && value(began, 'modelPlan') !== true) {
     const [scope, , ...verification] = partsOf(began)
     if (!scope) return steps
     parts.unshift(scope)
