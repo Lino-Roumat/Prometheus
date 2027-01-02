@@ -149,5 +149,7 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
         written: count("/usage/output_tokens"),
         unseen: count("/usage/output_tokens_details/reasoning_tokens").unwrap_or(0),
         writing_ms: clock.ms(),
+        timing: super::ProviderTiming { cached_tokens: count("/usage/input_tokens_details/cached_tokens"), ..super::ProviderTiming::default() },
+        ..Ended::default()
     })
 }

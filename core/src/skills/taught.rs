@@ -31,7 +31,7 @@ impl Taught {
             return Ok(out);
         }
         let on: Vec<String> = store.skills()?.into_iter().filter(|s| s.on).map(|s| s.name).collect();
-        let names: Vec<&str> = tools.iter().map(|t| t.spec().name).collect();
+        let names: Vec<&str> = tools.iter().flat_map(|t| t.available_names()).collect();
         let here = Here { tools: &names, skills: &on };
         let mut said: Vec<(&str, &str)> = vec![];
         for (n, m) in history.iter().enumerate() {

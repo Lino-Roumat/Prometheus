@@ -112,7 +112,7 @@ test('files too long for the model are said to be read in part', async ({ page, 
   await page.locator('aside input[type=file]').setInputFiles(file('long.txt', 'A line about the sea and its tides.\n'.repeat(4000)))
   await expect(about(page).getByRole('listitem')).toHaveCount(1)
   await ask(page, 'what is it about?')
-  await expect(answer(page).getByText(/only the parts closest to your question were read/)).toBeVisible()
+  await expect(answer(page).getByText(/Some project file content was not included automatically/)).toBeVisible()
 })
 
 test('a project goes on with the model last used in it', async ({ page, open }) => {

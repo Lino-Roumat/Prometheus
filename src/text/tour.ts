@@ -17,7 +17,7 @@ export const tour = {
   modelChecks: ['Checks that fit your request', 'Guided builds now use only relevant checks chosen by you or your model. The model also chooses how to reason through a comparison.'],
   editablePlans: ['Plans can change as work progresses', 'Your model can add, remove or reorder steps and mark them complete as it works. Guided builds keep verification results in a separate checklist.'],
   mobilePlayExample: 'Tiny Dungeon',
-  modelChoices: ['Your model chooses when to test', 'For automatic page checks, start a request with /check. Max now uses the highest available effort. Use /compare with a local model on Max to compare several answers.'],
+  fasterContext: ['Less to read, clearer timings', 'Local models get a smaller starting prompt and can ask for more context and tools. Open the context ring to see each measured stage of an answer.'],
   smarterPlanning: ['Smarter planning', 'For bigger builds, open Plan to follow the work and What must work to see the checks. Small edits keep just the checklist.'],
   buildSteps: ['Lay out the board', 'Connect the cards', 'Run the checks'],
   oneActivity: ['All activity in one click', 'Open the status to see every step, without a second history button. The checklist stays in the activity timeline.'],

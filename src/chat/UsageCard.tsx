@@ -3,6 +3,7 @@ import type { Message, Usage } from '../types'
 import { contextUsed } from './contextUsage'
 import { chatPrice, credits } from './prices'
 import { text } from '../text'
+import { timingRows, type UsageTiming } from './usageTiming'
 
 const t = text.usage
 
@@ -53,7 +54,19 @@ export function UsageCard({ m }: { m: Message }) {
       </>}
       {m.totalMs != null && <div className="usage-time"><span>{t.worked}</span><b>{t.seconds(m.totalMs)}</b></div>}
       {m.thinkingMs != null && <div className="usage-time"><span>{t.thought}</span><b>{t.seconds(m.thinkingMs)}</b></div>}
+      <TimingDetails timing={m.usage.timing} />
       <small>{t.latest}</small>
     </>
   )
+}
+
+/** The measured stages, also used in the illustrated update tour. */
+export function TimingDetails({ timing }: { timing?: UsageTiming | null }) {
+  const rows = timingRows(timing)
+  if (!timing || !rows.length) return null
+  return <>
+    <div className="usage-row"><b>{t.timing.title}</b></div>
+    {rows.map(row => <div key={row.label} className="usage-time"><span>{row.label}</span><b>{row.value}</b></div>)}
+    <small>{t.timing.rounds(timing.rounds)} {t.timing.overlap}</small>
+  </>
 }

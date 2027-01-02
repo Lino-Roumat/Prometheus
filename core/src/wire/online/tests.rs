@@ -137,3 +137,31 @@ async fn direct_picture_requests_and_native_model_lists() {
         assert!(v.pointer(picture).unwrap().as_str().unwrap().ends_with("cGlj"));
     }
 }
+
+#[tokio::test]
+async fn actual_provider_timings_and_first_output_are_kept_separately() {
+    let open = "data: {\"choices\":[{\"delta\":{\"content\":\"yes\"},\"finish_reason\":\"stop\"}],\"timings\":{\"prompt_n\":42,\"cache_n\":200,\"prompt_ms\":123.4,\"predicted_ms\":56.7}}\n\ndata: [DONE]\n\n";
+    let (url, _) = server(vec![(200, open)]).await;
+    let end = stream(&ask(url, Dialect::LlamaCpp, "one"), &mut |_| {}).await.unwrap();
+    assert!(end.first_output_ms.is_some());
+    assert_eq!(end.read, Some(242));
+    assert_eq!(end.timing.prompt_ms, Some(123));
+    assert_eq!(end.timing.generation_ms, Some(56));
+    assert_eq!(end.timing.evaluated_tokens, Some(42));
+    assert_eq!(end.timing.cached_tokens, Some(200));
+    let ollama = "{\"message\":{\"content\":\"yes\"}}\n{\"done\":true,\"prompt_eval_count\":123,\"prompt_eval_duration\":1250000000,\"eval_duration\":500000000,\"load_duration\":30000000}\n";
+    let (url, _) = server(vec![(200, ollama)]).await;
+    let end = stream(&ask(url, Dialect::Ollama, "one"), &mut |_| {}).await.unwrap();
+    assert!(end.first_output_ms.is_some());
+    assert_eq!(end.read, Some(123));
+    assert_eq!(end.timing.prompt_ms, Some(1250));
+    assert_eq!(end.timing.generation_ms, Some(500));
+    assert_eq!(end.timing.load_ms, Some(30));
+    assert_eq!(end.timing.cached_tokens, None);
+    assert_eq!(end.timing.evaluated_tokens, None);
+    let no_timing = "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+    let (url, _) = server(vec![(200, no_timing)]).await;
+    let end = stream(&ask(url, Dialect::OpenAi, "one"), &mut |_| {}).await.unwrap();
+    assert_eq!(end.timing, crate::wire::ProviderTiming::default());
+    assert_eq!(end.first_output_ms, None);
+}

@@ -62,9 +62,9 @@ struct Inside {
 }
 
 /// None for work that a model gave out: only the person says what happens to their app.
-pub(crate) fn offered(all: &Answers, chat: &Chat, model: &Model, effort: &str, answer: &str) -> Result<Tools> {
+pub(crate) fn offered(all: &Answers, chat: &Chat, model: &Model, effort: &str, history: &[crate::store::Message]) -> Result<Tools> {
     // a click on an answer says no more than the question it belongs to
-    let asked = all.store.history(answer, model.place == Place::Cloud)?.into_iter().rfind(|m| m.role == "user" && m.written_by.as_deref() != Some(ANSWERS));
+    let asked = history.iter().rfind(|m| m.role == "user" && m.written_by.as_deref() != Some(ANSWERS));
     if !model.tools || asked.is_none_or(|q| [Some(JOB), Some(ASKED), Some(QUESTIONS), Some(REPLY)].contains(&q.written_by.as_deref())) {
         return Ok(vec![]);
     }

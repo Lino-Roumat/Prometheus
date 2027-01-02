@@ -1,5 +1,5 @@
 use crate::models::or_no_room;
-use super::{http, lines, text, think::Splitter, tools::Calls, Ended, Piece, Request};
+use super::{http, lines, text, think::Splitter, tools::Calls, Ended, Piece, ProviderTiming, Request};
 use crate::problem::{Problem, Result};
 use serde_json::{json, Value};
 
@@ -52,7 +52,8 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
     let mut calls = Calls::default();
     let mut cut = false;
     let mut read = None;
-    let (mut written, mut writing_ms) = (None, None);
+    let mut written = None;
+    let mut timing = ProviderTiming::default();
     let result = lines(reply, |line| {
         let Ok(v) = serde_json::from_str::<Value>(line) else { return Ok(false) };
         if let Some(e) = v.get("error").and_then(Value::as_str) {
@@ -65,13 +66,17 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
         split.push(text(&v, "/message/content"), on);
         calls.add(&v["message"], on);
         written = v["eval_count"].as_u64().or(written);
-        writing_ms = v["eval_duration"].as_u64().map(|ns| ns / 1_000_000).or(writing_ms);
-        read = v.get("prompt_eval_count").and_then(Value::as_u64);
+        let ms = |key: &str| v[key].as_u64().map(|ns| ns / 1_000_000);
+        timing.generation_ms = ms("eval_duration").or(timing.generation_ms);
+        timing.prompt_ms = ms("prompt_eval_duration").or(timing.prompt_ms);
+        timing.load_ms = ms("load_duration").or(timing.load_ms);
+        // Ollama reports the input count, but not how many cached tokens were reused.
+        read = v.get("prompt_eval_count").and_then(Value::as_u64).or(read);
         cut = text(&v, "/done_reason") == "length";
         Ok(v.get("done").and_then(Value::as_bool).unwrap_or(false))
     })
     .await;
     split.end(on);
     result?;
-    Ok(Ended { credit_nanos: None, stuck: false, cut_short: cut, during: calls.end(cut, on), read, written, unseen: 0, writing_ms })
+    Ok(Ended { credit_nanos: None, stuck: false, cut_short: cut, during: calls.end(cut, on), read, written, unseen: 0, writing_ms: timing.generation_ms, timing, ..Ended::default() })
 }

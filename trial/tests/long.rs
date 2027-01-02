@@ -46,7 +46,7 @@ async fn a_task_much_longer_than_the_memory_comes_to_its_end() {
     let question = last["messages"].as_array().unwrap().iter().find(|m| m["role"] == "user").unwrap()["content"].as_str().unwrap();
     assert!(question.starts_with("Use: read_file") && question.contains("What you already did") && question.contains("edit_file 9.js: Changed 9.js"), "{question}");
 
-    assert!(!last["tools"].to_string().contains("_prometheus"), "the work in the folder needs the room");
+    assert!(!last["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"].as_str().is_some_and(|n| n.ends_with("_prometheus"))), "the work in the folder needs the room; names remain discoverable");
 
     // the next question still knows what it was about
     let (_, m) = all(&t, &project, Some(&id), "And now?").await;

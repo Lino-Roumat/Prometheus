@@ -66,7 +66,10 @@ async fn a_conversation_begins_and_is_answered_by_itself() {
     assert!(!asked("Write this: Pack light.")["tools"].to_string().contains("_prometheus"));
     i.0.ask(Some(&id), QWEN, "And shoes?").await;
     i.0.done(&id).await;
-    assert!(asked("And shoes?")["tools"].to_string().contains("add_to_prometheus"));
+    let tools = asked("And shoes?")["tools"].clone();
+    assert!(tools.to_string().contains("add_to_prometheus"));
+    assert!(tools.as_array().unwrap().iter().any(|t| t["function"]["name"] == "more_tools"));
+    assert!(!tools.as_array().unwrap().iter().any(|t| t["function"]["name"] == "add_to_prometheus"));
     // the person has gone on with it, so it stays
     assert_eq!(i.0.code("undo_step", json!({ "id": step["id"] })).await, "undo_late");
 

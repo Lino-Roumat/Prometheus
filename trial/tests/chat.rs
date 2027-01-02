@@ -31,6 +31,13 @@ async fn what_an_answer_took_is_kept() {
     // the app's own count of 60 tokens in one and a half seconds, however long everything else took
     assert_eq!((&usage["output"], &usage["speed"], &usage["outputGuessed"], &usage["inputGuessed"]), (&json!(60), &json!(40.0), &json!(false), &json!(true)), "{m}");
     assert_eq!(usage["context"].as_u64().unwrap(), usage["input"].as_u64().unwrap() + 60);
+    let timing = &usage["timing"];
+    assert_eq!(timing["generationMs"], 1500);
+    assert_eq!(timing["rounds"], 1);
+    for known in ["preparationMs", "providerPrepareMs", "firstOutputMs"] {
+        assert!(timing[known].as_u64().is_some(), "{known}: {timing}");
+    }
+    assert!(timing["cachedTokens"].is_null());
     let again = open(t.folder.path(), &t.world, &Default::default());
     assert_eq!(again.call("chat", json!({ "id": id })).await.unwrap()["messages"][1]["usage"], *usage, "also after a restart");
 

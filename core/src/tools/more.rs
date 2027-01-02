@@ -30,6 +30,7 @@ pub(crate) struct More {
     all: Tools,
     /// The same for the whole answer, or the model app would read everything again.
     spec: ToolSpec,
+    available: Vec<&'static str>,
 }
 
 /// Those tools the chat used before are there at once, because it most likely goes on with them. The others wait.
@@ -40,14 +41,18 @@ pub(crate) fn waiting(kits: Vec<Kit>, used: &HashSet<String>) -> Tools {
     let mut out: Tools = waiting.iter().filter(is_known).flat_map(|k| k.tools.clone()).collect();
     if !waiting.is_empty() {
         let names: Vec<&str> = waiting.iter().map(|k| k.name).collect();
-        let lines: String = waiting.iter().map(|k| format!("\n- {}: {}", k.name, k.about)).collect();
+        let lines: String = waiting.iter().map(|k| {
+            let names: Vec<_> = k.tools.iter().map(|t| t.spec().name).collect();
+            format!("\n- {}: {} ({})", k.name, k.about, names.join(", "))
+        }).collect();
         let spec = ToolSpec {
             name: MORE,
-            about: format!("Gives you more tools. Call it first when the person asks for one of these:{lines}"),
+            about: format!("Lets you discover more tools when useful for the request. Request a group before using a tool that is not already offered:{lines}"),
             inputs: json!({ "type": "object", "properties": { "for": { "type": "string", "enum": names } }, "required": ["for"] }),
         };
         let all = waiting.iter().filter(|k| !is_known(k)).flat_map(|k| k.tools.clone()).collect();
-        out.push(Arc::new(More { now: Mutex::new(Kits { waiting, fresh: vec![] }), all, spec }));
+        let available = std::iter::once(MORE).chain(waiting.iter().flat_map(|k| k.tools.iter().map(|t| t.spec().name))).collect();
+        out.push(Arc::new(More { now: Mutex::new(Kits { waiting, fresh: vec![] }), all, spec, available }));
     }
     out
 }
@@ -73,6 +78,10 @@ impl More {
 impl Tool for More {
     fn spec(&self) -> ToolSpec {
         self.spec.clone()
+    }
+
+    fn available_names(&self) -> Vec<&'static str> {
+        self.available.clone()
     }
 
     fn deed(&self) -> Deed {
@@ -129,7 +138,8 @@ mod tests {
     fn tools_wait_until_they_are_asked_for_or_were_used_before() {
         let tools = waiting(kits(), &HashSet::new());
         assert_eq!(names(&tools), [MORE]);
-        assert!(tools[0].spec().about.ends_with("\n- sums: numbers"), "an empty kit is not offered");
+        assert!(tools[0].spec().about.ends_with("\n- sums: numbers (calculate)"), "an empty kit is not offered");
+        assert_eq!(tools[0].available_names(), [MORE, super::super::CALCULATE]);
         assert!(tools[0].brings().is_empty());
         tools[0].called("read_file");
         assert!(tools[0].brings().is_empty());

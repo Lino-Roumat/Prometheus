@@ -21,7 +21,7 @@ async function openWork(turn: Locator) {
 }
 const question = (words: string, choice: string) => ({ questions: [{ question: words, choices: [{ name: choice }, { name: 'Other' }] }] })
 const where = question('Where should the boat go?', 'Forest')
-const projectWarning = 'The project’s files are longer than the model’s memory, so only the parts closest to your question were read.'
+const projectWarning = 'Some project file content was not included automatically. The model was given only a selection.'
 
 async function saved(page: Page, address: string) {
   const start: Start = await (await page.request.post(`${address}/api/call/start`, { data: {} })).json()
@@ -101,7 +101,7 @@ test('question-only records in a linked repository have no work card and only on
     await expect(turns.first()).toContainText('What you added is longer than the model’s memory')
     await expect(turns.first()).toContainText('1 picture in the project could not be shown to this model.')
     await expect(turns.first()).toContainText('the 2 oldest messages were left out')
-    await expect(turns.first()).toContainText('one fact was left out')
+    await expect(turns.first()).toContainText('One saved fact was not included automatically in this answer.')
     await expect(turns.last().getByText(projectWarning, { exact: true })).toHaveCount(1)
   }
   await verify()

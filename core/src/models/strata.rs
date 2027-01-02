@@ -9,6 +9,7 @@ use super::{efforts, launch, short_name, App, Look, Model, Route, GLANCE, LOADIN
 use crate::problem::{Problem, Result};
 use crate::wire::{http, Dialect};
 use async_trait::async_trait;
+use futures_util::stream::{FuturesOrdered, StreamExt};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -54,14 +55,20 @@ enum Server {
 
 impl Strata {
     async fn server(&self) -> Option<Server> {
-        for url in &self.addresses {
-            let Ok(v) = http::get(&format!("{url}/api/health"), None, GLANCE).await else { continue };
+        // Start probes together, but retain the configured priority if both services respond.
+        // On success the remaining probes are dropped; no stale discovery or model state is cached.
+        let mut probes: FuturesOrdered<_> = self.addresses.iter().map(|url| async move {
+            let v = http::get(&format!("{url}/api/health"), None, GLANCE).await.ok()?;
             if v["service"] == "strata" {
-                return Some(Server::Terminal(url.clone()));
+                Some(Server::Terminal(url.clone()))
+            } else if v["ok"] == true && v["uptimeSec"].is_number() {
+                Some(Server::Desktop(url.clone()))
+            } else {
+                None
             }
-            if v["ok"] == true && v["uptimeSec"].is_number() {
-                return Some(Server::Desktop(url.clone()));
-            }
+        }).collect();
+        while let Some(found) = probes.next().await {
+            if found.is_some() { return found; }
         }
         None
     }
@@ -211,6 +218,48 @@ mod tests {
         let mut m = Model::local(&Strata { addresses: vec![] }, id, id);
         set_levels(&mut m, &[Some(id), family]);
         (m.efforts.join(" "), m.top)
+    }
+
+    #[tokio::test]
+    async fn concurrent_health_probes_keep_address_priority_and_fall_back() {
+        use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, sync::oneshot};
+        async fn request(socket: &mut tokio::net::TcpStream) {
+            let mut head = Vec::new();
+            let mut chunk = [0; 512];
+            while !head.ends_with(b"\r\n\r\n") {
+                let n = socket.read(&mut chunk).await.unwrap();
+                assert!(n > 0 && head.len() + n <= 8192);
+                head.extend_from_slice(&chunk[..n]);
+            }
+        }
+        for valid_first in [true, false] {
+            let first = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let second = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addresses = vec![format!("http://{}", first.local_addr().unwrap()), format!("http://{}", second.local_addr().unwrap())];
+            let (send, other_started) = oneshot::channel();
+            let reply = async |socket: &mut tokio::net::TcpStream, body: &str| {
+                let wire = format!("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+                socket.write_all(wire.as_bytes()).await.unwrap();
+            };
+            tokio::spawn(async move {
+                let (mut socket, _) = first.accept().await.unwrap();
+                request(&mut socket).await;
+                // This reply depends on the second probe starting, so purely sequential probing fails.
+                other_started.await.unwrap();
+                reply(&mut socket, if valid_first { r#"{"ok":true,"uptimeSec":1}"# } else { "{}" }).await;
+            });
+            tokio::spawn(async move {
+                let (mut socket, _) = second.accept().await.unwrap();
+                request(&mut socket).await;
+                reply(&mut socket, r#"{"service":"strata"}"#).await;
+                send.send(()).unwrap();
+            });
+            let app = Strata { addresses: addresses.clone() };
+            match app.server().await.unwrap() {
+                Server::Desktop(url) => assert!(valid_first && url == addresses[0]),
+                Server::Terminal(url) => assert!(!valid_first && url == addresses[1]),
+            }
+        }
     }
 
     #[test]

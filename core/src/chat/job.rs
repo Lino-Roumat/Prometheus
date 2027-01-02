@@ -13,7 +13,7 @@ use crate::tools::{Deed, Next, Tools};
 use crate::wire::{begun, half};
 use crate::{build, cards, files, github, inside, skills, threads};
 use serde_json::Value;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
@@ -30,6 +30,8 @@ pub struct Job {
     pub effort: String,
     /// How long it waited for the person, or for its turn at the model app. Neither is work.
     pub waited: Mutex<Duration>,
+    pub provider_prepare_ms: AtomicU64,
+    pub preparation_ms: AtomicU64,
     /// The other chats whose words are new to the model in its next round, for the screen.
     pub hears: Mutex<Vec<String>>,
     /// A folder was made for what this question asks for.
@@ -73,6 +75,8 @@ impl Job {
 
     pub async fn run(mut self, stop: CancellationToken, draft: &Mutex<Draft>) {
         let started = Instant::now();
+        // A background job must wait for its model turn before appearing to work.
+        if matches!(self.all.store.job_number(&self.answer), Ok(None)) { self.phase(Phase::Preparing); }
         let mut tools = vec![];
         let mut receipt = None;
         let offered = tokio::select! {
@@ -89,6 +93,7 @@ impl Job {
                 None
             }
             Some(Ok(Plan::Answer(offered))) => {
+                self.preparation_ms.fetch_add(started.elapsed().as_millis() as u64, Ordering::Relaxed);
                 tools = offered;
                 tokio::select! {
                     biased;
@@ -209,8 +214,10 @@ impl Job {
         let turn = turn.await;
         *self.waited.lock().unwrap() += since.elapsed();
         self.all.let_threads_go(&self.chat);
-        self.phase(if self.model.place == Place::Local && !self.model.loaded { Phase::Loading } else { Phase::Reading });
+        self.phase(if self.model.place == Place::Local && !self.model.loaded { Phase::Loading } else { Phase::Preparing });
+        let prepared = Instant::now();
         let (route, key) = hub.prepare(&self.model, || self.phase(Phase::Opening)).await?;
+        self.provider_prepare_ms.fetch_add(prepared.elapsed().as_millis() as u64, Ordering::Relaxed);
         Ok(Desk { route, key, turn: Some(turn) })
     }
 
@@ -245,12 +252,13 @@ impl Job {
         if self.review {
             tools.extend(github.into_iter().chain(files));
             tools.retain(|t| super::review::allowed(t.spec().name));
-            tools.extend(self.skills(&tools)?);
+            tools.extend(self.skills(&tools, &history)?);
             tools.retain(|t| super::review::allowed(t.spec().name));
             return Ok(Plan::Answer(tools));
         }
         let cards = cards::offered(&self.all, &self.answer)?;
-        if self.all.store.task_of(&self.answer)?.is_some_and(|q| q.written_by.as_deref() == Some(QUESTIONS)) {
+        let task = self.all.store.task_of(&self.answer)?;
+        if task.as_ref().is_some_and(|q| q.written_by.as_deref() == Some(QUESTIONS)) {
             // it only decides something for its threads
             tools.extend(cards.into_iter().chain(files));
             tools.retain(|t| t.deed() == Deed::Looked);
@@ -258,7 +266,7 @@ impl Job {
         }
         tools.extend(threads::telling(&self.all, &chat, &self.model, &history)?);
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort, &history)?;
-        let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
+        let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &history)?;
         if self.is_max() && !self.compare && !tools.is_empty() {
             tools.push(Arc::new(crate::tools::Calculate));
         }
@@ -266,13 +274,19 @@ impl Job {
         if !folder {
             tools.extend(build::Start::offered(&self.all, &chat, &self.model, &history)?);
         }
-        if self.compare || (!folder && self.build.is_none()) {
+        // Use the compact directory for ordinary local chats too. No intent router: the model chooses when to expand.
+        let compact = self.model.place == Place::Local && task.as_ref().is_some_and(|q| q.written_by.is_none());
+        if self.compare || (!compact && !folder && self.build.is_none()) {
             tools.extend([github, cards, files, threads, inside].into_iter().flatten());
-            tools.extend(self.skills(&tools)?);
+            tools.extend(self.skills(&tools, &history)?);
             return Ok(Plan::Answer(tools));
         }
+        // Preserve the initial thread approval policy and named-chat hints in ordinary project chats.
+        let threads = if !folder && self.build.is_none() { tools.extend(threads); vec![] } else { threads };
         let (quiz, ask): (Tools, Tools) = cards.into_iter().partition(|t| t.spec().name == cards::QUIZ);
-        let used = history.into_iter().flat_map(|m| m.steps).map(|s| s.tool).collect();
+        // Keep groups used in the transcript available for providers that validate historic tool calls.
+        // Unused groups remain compact and discoverable.
+        let used = history.iter().flat_map(|m| &m.steps).map(|s| s.tool.clone()).collect();
         tools.extend(ask.into_iter().chain(files));
         let kits = vec![
             Kit { name: "github", about: github::about(&github), tools: github },
@@ -281,12 +295,12 @@ impl Job {
             Kit { name: "quiz", about: cards::ABOUT, tools: quiz },
         ];
         tools.extend(waiting(kits, &used));
-        tools.extend(self.skills(&tools)?);
+        tools.extend(self.skills(&tools, &history)?);
         Ok(Plan::Answer(tools))
     }
 
-    fn skills(&self, tools: &Tools) -> Result<Tools> {
-        skills::offered(&self.all.store, &self.all.store.message(&self.answer)?, &self.model, tools)
+    fn skills(&self, tools: &Tools, history: &[crate::store::Message]) -> Result<Tools> {
+        skills::offered(&self.all.store, &self.all.store.message(&self.answer)?, &self.model, tools, history)
     }
 
     pub fn save(&self, draft: &Mutex<Draft>) -> Result<()> {

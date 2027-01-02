@@ -118,6 +118,32 @@ async fn long_files_give_the_parts_that_fit_the_question_and_it_is_said() {
     assert_eq!(t.chat(&chat).await["messages"][0]["body"], "Who keeps the lighthouse?");
 }
 
+
+#[tokio::test]
+async fn local_tools_get_relevant_project_context_without_unrelated_files() {
+    let t = Trial::new(&["strata"]).await;
+    let p = project(&t, json!({ "name": "Sea", "instructions": "Use clear language." })).await;
+    for n in 0..12 {
+        add_text(&t, &p, &format!("note-{n}.md"), &format!("Unrelated text {n} with marker background-noise. {}", "A long paragraph. ".repeat(100))).await;
+    }
+    add_text(&t, &p, "keeper.md", &format!("{}The lighthouse keeper is Maren.\n{}", "A sentence of filler.\n".repeat(80), "Another sentence.\n".repeat(80))).await;
+    let other = project(&t, json!({ "name": "Separate" })).await;
+    add_text(&t, &other, "secret.md", "Lighthouse name is never-shared-here.").await;
+    let (chat, answer) = ask_in(&t, &p, QWEN, "Who keeps the lighthouse?").await;
+    assert!(answer["filesLeft"]["partial"].as_i64().unwrap() >= 12);
+    let requests = t.world.state.questions("strata");
+    let messages = &requests.last().unwrap()["messages"];
+    let all = messages.to_string();
+    assert!(all.contains("keeper is Maren") && all.contains("Use clear language."));
+    assert!(!all.contains("background-noise") && !all.contains("never-shared-here"));
+    assert!(all.contains("read_project_file") && all.contains("note-11.md"));
+    // The omitted text remains readable on demand through the existing tool.
+    t.ask(Some(&chat), QWEN, r#"Use: read_project_file {"name":"note-11.md"}"#).await;
+    let result = t.done(&chat).await;
+    assert!(result["steps"].as_array().unwrap().iter().any(|s| s["tool"] == "read_project_file" && s["state"] == "done"), "{result}");
+    assert!(t.world.state.questions("strata").last().unwrap()["messages"].to_string().contains("background-noise"));
+}
+
 #[tokio::test]
 async fn pictures_go_to_models_that_see_and_others_say_so() {
     let t = Trial::new(&["ollama"]).await;

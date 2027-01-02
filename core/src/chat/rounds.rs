@@ -2,7 +2,7 @@
 //! and goes on until it asks for nothing more. Long tasks take many rounds, so this also keeps the
 //! conversation small enough and gets a model going again that was cut off.
 
-use super::count::Count;
+use super::count::{preparing, Count};
 use super::draft::{held, Draft};
 use super::fit::{cost, described, fit, make_room, Hold};
 use super::job::{Desk, Job};
@@ -164,19 +164,18 @@ impl Job {
 
     pub async fn bench(&self, tools: &mut Tools) -> Result<Bench> {
         let desk = self.sit_down().await?;
-        make_room(tools, desk.route.memory);
-        let hold = Hold::new(desk.route.memory, tools);
+        self.phase(Phase::Preparing);
+        let hold = preparing(&self.preparation_ms, || { make_room(tools, desk.route.memory); Hold::new(desk.route.memory, tools) });
         Ok(Bench { eyes: None, plan: None, session: self.session.clone(), desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
     }
 
     /// Goes on until the model asks for nothing more. `patience` is how many times more rounds than usual it may take.
     pub async fn rounds(&self, draft: &Mutex<Draft>, bench: &mut Bench, mut tools: Tools, patience: usize, read: Read<'_>) -> Result<Said> {
         bench.hold.beside(bench.desk.route.memory, &tools);
-        let mut turns = read(&bench.hold, &tools)?;
+        let mut turns = preparing(&self.preparation_ms, || { self.phase(Phase::Preparing); read(&bench.hold, &tools) })?;
         let (mut round, mut silent, mut cuts, mut refusals, mut checks, mut failed, mut before) = (0, 0, 0, 0, 0, 0, String::new());
         let mut ended = None;
         loop {
-            self.phase(Phase::Reading);
             let limit = tools.iter().map(|t| t.rounds()).max().unwrap_or(0) * patience;
             let route = &bench.desk.route;
             let request = Request {
@@ -192,6 +191,7 @@ impl Job {
                 tools: tools.iter().map(|t| t.spec()).collect(),
                 no_more_tools: round >= limit || silent > 1 || ended.is_some(),
             };
+            self.phase(Phase::Reading);
             let end = self.listen(&request, draft, &tools).await;
             let last = request.no_more_tools;
             turns = request.turns;
@@ -201,7 +201,7 @@ impl Job {
                     (self.all.tell)(Event::Models);
                     tools.clear();
                     bench.hold.beside(bench.desk.route.memory, &tools);
-                    turns = read(&bench.hold, &tools)?;
+                    turns = preparing(&self.preparation_ms, || { self.phase(Phase::Preparing); read(&bench.hold, &tools) })?;
                     continue;
                 }
                 // our guess of what fits was too high
@@ -209,9 +209,9 @@ impl Job {
                     refusals += 1;
                     bench.hold.refused(&turns);
                     if round == 0 && checks == 0 {
-                        turns = read(&bench.hold, &tools).map_err(|_| p)?;
+                        turns = preparing(&self.preparation_ms, || { self.phase(Phase::Preparing); read(&bench.hold, &tools) }).map_err(|_| p)?;
                     } else {
-                        fit(&mut turns, bench.hold.memory()).map_err(|_| p)?;
+                        preparing(&self.preparation_ms, || { self.phase(Phase::Preparing); fit(&mut turns, bench.hold.memory()) }).map_err(|_| p)?;
                     }
                     continue;
                 }
@@ -219,7 +219,13 @@ impl Job {
             };
             bench.hold.counted(&turns, &tools, end.read);
             let mut wrote = held(draft).end_round();
-            held(draft).usage = bench.count.add(&end, &wrote, bench.desk.route.memory, || turns.iter().map(cost).sum::<u64>() + described(&tools));
+            let mut usage = bench.count.add(&end, &wrote, bench.desk.route.memory, || turns.iter().map(cost).sum::<u64>() + described(&tools));
+            if let Some(timing) = &mut usage.timing {
+                let read = std::sync::atomic::Ordering::Relaxed;
+                timing.preparation_ms = Some(self.preparation_ms.load(read));
+                timing.provider_prepare_ms = Some(self.provider_prepare_ms.load(read));
+            }
+            held(draft).usage = usage;
             if last {
                 wrote.calls.clear();
             }
@@ -241,7 +247,7 @@ impl Job {
                     keep(&wrote.text);
                     turns.push(Turn::new("assistant", wrote.text));
                     turns.push(aside(words));
-                    fit(&mut turns, bench.hold.memory())?;
+                    preparing(&self.preparation_ms, || { self.phase(Phase::Preparing); fit(&mut turns, bench.hold.memory()) })?;
                     continue;
                 }
             }
@@ -263,7 +269,7 @@ impl Job {
                         turns.push(aside(GO_ON));
                     }
                 }
-                fit(&mut turns, bench.hold.memory())?;
+                preparing(&self.preparation_ms, || { self.phase(Phase::Preparing); fit(&mut turns, bench.hold.memory()) })?;
                 continue;
             }
             (round, silent) = (round + 1, 0);
@@ -290,7 +296,7 @@ impl Job {
             } else if let Some(words) = threads::meanwhile(self, false)? {
                 turns.push(aside(words));
             }
-            fit(&mut turns, bench.hold.memory())?;
+            preparing(&self.preparation_ms, || { self.phase(Phase::Preparing); fit(&mut turns, bench.hold.memory()) })?;
         }
     }
 

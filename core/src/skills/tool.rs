@@ -58,13 +58,14 @@ fn reads(s: &Skill, model: &Model) -> bool {
 }
 
 /// Nothing when no skill fits this chat.
-pub fn offered(store: &Arc<Store>, answer: &Message, model: &Model, tools: &Tools) -> Result<Tools> {
-    let history = store.history(&answer.id, model.place == Place::Cloud)?;
+pub fn offered(store: &Arc<Store>, answer: &Message, model: &Model, tools: &Tools, history: &[Message]) -> Result<Tools> {
     let all: Vec<Skill> = store.skills()?.into_iter().filter(|s| s.on && !(s.stays && model.place == Place::Cloud)).collect();
-    let mut names: Vec<&'static str> = tools.iter().map(|t| t.spec().name).collect();
+    let mut names: Vec<&'static str> = tools.iter().flat_map(|t| t.available_names()).collect();
     names.push(USE);
+    names.sort_unstable();
+    names.dedup();
     let (folder, runs) = (names.contains(&"read_file"), names.contains(&"run"));
-    let by_person = |s: &Skill| history.iter().rposition(|m| m.skill.as_ref().is_some_and(|u| u.name == s.name)).filter(|n| !left_out(&history, answer, &s.name, *n));
+    let by_person = |s: &Skill| history.iter().rposition(|m| m.skill.as_ref().is_some_and(|u| u.name == s.name)).filter(|n| !left_out(history, answer, &s.name, *n));
     let (started, mut skills): (Vec<Skill>, Vec<Skill>) = all.iter().cloned().partition(|s| by_person(s).is_some());
     let started: Vec<Skill> = started.into_iter().filter(|s| reads(s, model)).collect();
     skills.retain(|s| s.alone && fits(s.needs, folder, runs) && !answer.without.contains(&s.name));

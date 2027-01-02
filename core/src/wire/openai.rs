@@ -1,4 +1,4 @@
-use super::{http, lines, text, think::Splitter, tools::Calls, Clock, Dialect, Ended, Piece, Request, Turn};
+use super::{http, lines, text, think::Splitter, tools::Calls, Clock, Dialect, Ended, Piece, ProviderTiming, Request, Turn};
 use crate::problem::{Problem, Result};
 use serde_json::{json, Value};
 use std::time::Instant;
@@ -103,7 +103,8 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
     let mut finished: Option<String> = None;
     let mut read = None;
     let mut credit_nanos = None;
-    let (mut written, mut unseen, mut writing_ms) = (None, 0, None);
+    let (mut written, mut unseen) = (None, 0);
+    let mut timing = ProviderTiming::default();
     let (mut clock, mut thought_aloud) = (Clock::default(), false);
     let result = lines(reply, |line| {
         let Some(data) = line.strip_prefix("data:").map(str::trim) else { return Ok(false) };
@@ -134,8 +135,14 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
             }
         }
         // llama.cpp counts what it still remembered apart
-        let timed = v.pointer("/timings/prompt_n").and_then(Value::as_u64).map(|n| n + v.pointer("/timings/cache_n").and_then(Value::as_u64).unwrap_or(0));
-        writing_ms = v.pointer("/timings/predicted_ms").and_then(Value::as_f64).map(|ms| ms as u64).or(writing_ms);
+        let evaluated = v.pointer("/timings/prompt_n").and_then(Value::as_u64);
+        let cached = v.pointer("/timings/cache_n").and_then(Value::as_u64);
+        let timed = evaluated.map(|n| n.saturating_add(cached.unwrap_or(0)));
+        timing.evaluated_tokens = evaluated.or(timing.evaluated_tokens);
+        timing.cached_tokens = cached.or_else(|| v.pointer("/usage/prompt_tokens_details/cached_tokens").and_then(Value::as_u64)).or(timing.cached_tokens);
+        let ms = |path: &str| v.pointer(path).and_then(Value::as_f64).filter(|n| n.is_finite() && *n >= 0.0).map(|n| n as u64);
+        timing.prompt_ms = ms("/timings/prompt_ms").or(timing.prompt_ms);
+        timing.generation_ms = ms("/timings/predicted_ms").or(timing.generation_ms);
         unseen = v.pointer("/usage/completion_tokens_details/reasoning_tokens").and_then(Value::as_u64).unwrap_or(unseen);
         written = v.pointer("/usage/completion_tokens").or_else(|| v.pointer("/timings/predicted_n")).and_then(Value::as_u64).or(written);
         read = v.pointer("/usage/prompt_tokens").and_then(Value::as_u64).or(timed).or(read);
@@ -159,5 +166,5 @@ pub async fn stream(r: &Request, on: &mut (dyn FnMut(Piece) + Send)) -> Result<E
         on(Piece::Sealed(sealed));
     }
     let unseen = if thought_aloud { 0 } else { unseen };
-    Ok(Ended { credit_nanos, stuck: false, cut_short, during: calls.end(cut_short, on), read, written, unseen, writing_ms: writing_ms.or(clock.ms()) })
+    Ok(Ended { credit_nanos, stuck: false, cut_short, during: calls.end(cut_short, on), read, written, unseen, writing_ms: timing.generation_ms.or(clock.ms()), timing, ..Ended::default() })
 }

@@ -24,6 +24,7 @@ mod shots;
 mod skills;
 mod steps;
 mod threads;
+mod usage;
 mod versions;
 mod zipped;
 
@@ -36,7 +37,10 @@ pub use found::{Said, Scope};
 pub use gone::Gone;
 pub use links::{Act, Copy, Link, Version};
 pub use memory::{Fact, Kind, Lesson, Memory, MemoryStep};
-pub use messages::{FilesLeft, Finish, Message, NewAnswer, NewQuestion, State, Usage};
+pub use messages::{FilesLeft, Finish, Message, NewAnswer, NewQuestion, State};
+pub use usage::Usage;
+#[cfg(test)]
+pub use usage::UsageTiming;
 pub use ready::Goes;
 pub use notes::Note;
 pub use projects::{Project, ProjectChange, Pull, Repo};

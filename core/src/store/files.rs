@@ -161,6 +161,22 @@ impl Store {
         Ok(file)
     }
 
+    /// Matching imported text in this project only. FTS limits candidates before any
+    /// document bodies or image data cross into the chat prompt. Join live ownership:
+    /// removing a file or moving a chat must never expose unrelated content here.
+    pub(crate) fn project_file_matches(&self, project: &str, query: &str, limit: usize) -> Result<Vec<String>> {
+        if query.is_empty() { return Ok(vec![]); }
+        let db = self.db();
+        let mut stmt = db.prepare_cached("SELECT i.source FROM catalog
+            JOIN catalog_ids i ON i.slot=catalog.rowid AND i.kind='document'
+            JOIN project_files p ON p.file_id=i.source AND p.project_id=?1
+            JOIN files f ON f.id=p.file_id AND f.kind='text'
+            WHERE catalog MATCH ?2
+            ORDER BY bm25(catalog,6.0,1.0), i.source LIMIT ?3")?;
+        let rows = stmt.query_map(params![project, query, limit as i64], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
     pub fn has_file(&self, id: &str) -> Result<bool> {
         Ok(self.db().query_row("SELECT EXISTS (SELECT 1 FROM files WHERE id = ?1)", [id], |r| r.get(0))?)
     }

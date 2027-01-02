@@ -178,7 +178,7 @@ export interface Message {
   told: Told[]
 }
 
-export type Phase = 'waiting' | 'opening' | 'loading' | 'reading'
+export type Phase = 'waiting' | 'opening' | 'loading' | 'preparing' | 'reading'
 
 export interface Progress {
   messageId: string
@@ -350,6 +350,7 @@ export interface Words {
 }
 
 export interface Usage {
+  timing?: import("./chat/usageTiming").UsageTiming | null
   creditNanos?: number | null
   input: number
   output: number

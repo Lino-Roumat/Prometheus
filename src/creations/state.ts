@@ -6,6 +6,7 @@ import { call } from '../host'
 import { findItems, isBuilt, isPart, type Item, type Version } from '../panel/items'
 import { titleOf, whatIs } from '../panel/Card'
 import { scan } from './scan'
+import { Inventory, Parsed } from './inventory'
 import { linkedCrafts, offers, type Offer } from './linked'
 import { newest } from './newest'
 import { matching, once } from './once'
@@ -45,8 +46,13 @@ interface Makers {
 /** Code without a name of its own is only an example now and then. Everything else that a model makes is listed. */
 const isShown = (item: Item) => !isPart(item) && (item.kind !== 'code' || (item.named && !!item.name))
 
+// Include retained versions when bounding both caches in text code units.
+const sizeOf = (made: Made[]) => made.reduce((size, { item }) => size + 256 + item.versions.reduce((n, v) => n + 128 + v.content.length, 0), 0)
+const parsed = new Parsed<Made[]>(4 * 1024 * 1024, sizeOf)
+
 function inChats(chats: Makers['chats']): Made[] {
-  return chats.flatMap(({ chatId, answers, versions }) => {
+  return chats.flatMap(chat => parsed.get(chat.chatId, chat, () => {
+    const { chatId, answers, versions } = chat
     const when = new Map(answers.map((a) => [a.id, a.createdAt]))
     const { items } = findItems(answers.map((a) => ({ ...a, role: 'assistant', state: a.ended ? 'done' : 'stopped' }) as unknown as Message), null, versions)
     const own = new Set(answers.filter((a) => !a.copied).map((a) => a.id))
@@ -56,7 +62,7 @@ function inChats(chats: Makers['chats']): Made[] {
       const last = item.versions.at(-1)!
       return { item, chatId, at: last.held?.at ?? when.get(last.messageId)! }
     })
-  })
+  }))
 }
 
 /** Files of projects that a model wrote. */
@@ -71,10 +77,10 @@ interface Known { revision: string; found: Made[]; marks: Map<string, Mark> }
 /** What was found the last time, to have something to show at once. For one project, or for all under ''. */
 const before = new Map<string, Known>()
 
-function find(projectId: string, current: () => boolean) {
+function find(projectId: string, current: () => boolean, chatCraftsOnly = false) {
   const linked: Offer[] = []
   return scan(
-    (from) => call<Makers>('creations', { from, summary: true, projectId: projectId || null }),
+    (from) => call<Makers>('creations', { from, summary: true, projectId: projectId || null, chatCraftsOnly }),
     (first): Known => {
       linked.length = 0
       return { revision: first.revision, found: [], marks: new Map(first.marked.map((m) => [m.id, m])) }
@@ -164,27 +170,40 @@ export function useCreations(projectId = '') {
   return { all: there.filter((c) => !c.archived), archived: there.filter((c) => c.archived), looking: looking && !known?.found.length, mark }
 }
 
+const inventories = new Inventory<Known>(2, value => sizeOf(value.found) + 128 * value.marks.size)
+
+/** A project model already has its project files, so only scan Crafts from chat answers. */
+function inventory(projectId: string, current: () => boolean) {
+  return inventories.get(projectId, current, () => call<string>('creations', { from: 0, revisionOnly: true }),
+    here => find(projectId, here, !!projectId))
+}
+
 /** Tells the core what there is, for a model that looks for something. */
 export function useAnswering() {
   useEffect(() => {
     let mounted = true
     const answer = ({ ask, projectId, whole }: Wanted) => {
-      const until = performance.now() + 20_000 // the core stops waiting after PATIENCE
+      // Project inventory is the preflight request (SHORT), not a whole Craft read (PATIENCE).
+      const until = performance.now() + (projectId && !whole ? 5_000 : 20_000)
       const current = () => mounted && performance.now() < until
       const about = ({ item, chatId, at, pinned, archived, inFiles }: Creation) => ({
         id: item.id, name: titleOf(item), named: !!item.name, kind: whatIs(item), is: item.kind, language: item.language, chatId, projectId: inFiles, at, pinned, archived,
         shared: item.versions.some((v) => v.held), content: item.id === whole ? item.versions.at(-1)!.content : null,
       })
-      void attempt(find(projectId ?? '', current)).then((known) => {
-        // in its project, a file is found among the files already
-        if (!known || !current()) return
-        const rows = all(known).filter(c => !c.play && (!projectId || !c.inFiles))
-        const selected = rows.find(c => c.item.id === whole && c.inFiles)
-        void attempt((async () => {
+      void attempt((async () => {
+        while (current()) {
+          const known = await inventory(projectId ?? '', current)
+          // in its project, a file is found among the files already
+          if (!known || !current()) return
+          const rows = all(known).filter(c => !c.play && (!projectId || !c.inFiles))
+          const selected = rows.find(c => c.item.id === whole && c.inFiles)
           const content = selected && await contentOf(selected)
-          if (current()) await call('creations_found', { ask, all: rows.map(c => selected === c ? { ...about(c), content } : about(c)) })
-        })())
-      })
+          if (!current()) return
+          const accepted = await call<boolean | null>('creations_found', { ask, revision: known.revision,
+            all: rows.map(c => selected === c ? { ...about(c), content } : about(c)) })
+          if (accepted !== false) return
+        }
+      })())
     }
     makers.add(answer)
     return () => {

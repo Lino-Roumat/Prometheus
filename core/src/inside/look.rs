@@ -253,12 +253,10 @@ impl Look {
 #[async_trait]
 impl Tool for Look {
     fn spec(&self) -> ToolSpec {
-        // a model that is told the facts with every question looked them up again to answer "hi"
-        let told = self.0.knows_facts();
-        let kinds: Vec<&str> = KINDS.into_iter().filter(|k| !told || *k != "memory").collect();
+        let kinds = KINDS;
         ToolSpec {
             name: "look_in_prometheus",
-            about: "Shows what is in Prometheus, with the names and values the other _prometheus tools need. With the exact name of one conversation, project or skill it shows what is in that.".into(),
+            about: "Shows what is in Prometheus, with the names and values the other _prometheus tools need. With the exact name of one conversation, project or skill it shows what is in that. For saved memory, use it only if relevant facts were not already given.".into(),
             inputs: json!({ "type": "object", "properties": {
                 "what": { "type": "string", "enum": kinds },
                 "words": { "type": "string", "description": "Only what has these words in it, or one exact name. Leave out for everything." }

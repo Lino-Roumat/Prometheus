@@ -48,7 +48,7 @@ export function useStatus(m: Message, running: Progress | null, asks: boolean, e
   if (running) {
     if (m.steps.some((s) => s.state === 'asking')) return { mood: 'ask', words: text.agent.ask.label }
     const now = runs(m)
-    const phase = running.phase ?? 'reading'
+    const phase = running.phase ?? 'preparing'
     // it writes down what a tool should do, so there is no step of it yet
     const { calling } = running
     if (calling && (!now || isPass(now))) return step({ ...calling, id: '', round: 0, state: 'running', bodyAt: 0, thinkingAt: 0, totalMs: null })
