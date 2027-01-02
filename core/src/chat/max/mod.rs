@@ -1,8 +1,4 @@
-//! Max: the most a model can do, however long it takes. A model that answers once gives its first idea. With Max
-//! it answers the same question many times over, each time without knowing the other answers. Then it compares them,
-//! improves the best one, and looks for mistakes until it finds none any more. What the model has in it comes out
-//! that way, and it makes up for much of what a larger one does better. What it never learned stays unknown, so it
-//! may look things up first, and it calculates with a tool instead of in its head.
+//! Explicit /compare on local Max only. Normal Max uses the model’s highest supported effort.
 //!
 //! - `mod.rs`: the course of it, and one pass.
 //! - `judge.rs`: choosing between answers, looking for mistakes, and repairing them.
@@ -30,7 +26,7 @@ use crate::models::Place;
 use crate::problem::{Problem, Result};
 use crate::store::StepState;
 use crate::tools::{Calculate, Deed, Next, Tools, CALCULATE};
-use crate::wire::{self, Piece, Request, Turn};
+use crate::wire::Turn;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -48,9 +44,6 @@ const PATIENCE: usize = 4;
 /// A model app that breaks down once in an hour of work gets another chance.
 const REST: Duration = Duration::from_secs(5);
 const BROKEN: [&str; 7] = ["connection_lost", "unreachable", "server_error", "not_running", "timed_out", "load_failed", "no_room"];
-/// A message longer than this is never only small talk.
-const SHORT: usize = 80;
-
 pub struct Max<'a> {
     job: &'a Job,
     draft: &'a Mutex<Draft>,
@@ -77,10 +70,6 @@ impl Job {
 
     pub async fn write_max(&self, draft: &Mutex<Draft>, mut tools: Tools) -> Result<Written> {
         let mut bench = self.bench(&mut tools).await?;
-        if self.is_talk(&bench).await? {
-            let said = self.rounds(draft, &mut bench, tools, 1, &|hold, tools| self.read(hold, tools)).await?;
-            return Ok(Written { but: said.but(), next: said.next, desk: bench.desk });
-        }
         // a small model can lose itself in its thoughts, and nobody is watching
         bench.most = bench.desk.route.memory.map(|m| m as u32);
         let own: Tools = if self.review || tools.is_empty() { vec![] } else { vec![Arc::new(Calculate)] };
@@ -97,29 +86,7 @@ impl Job {
         Ok(Written { but: None, next, desk: max.bench.desk })
     }
 
-    /// "Thanks!" needs no eight answers. Asked only when the message is short, and anything unclear is work.
-    async fn is_talk(&self, bench: &Bench) -> Result<bool> {
-        let store = &self.all.store;
-        let asked = store.messages_before(&self.answer)?.pop().filter(|q| q.files.is_empty() && q.brings.is_empty() && q.written_by.is_none());
-        let Some(words) = asked.map(|q| q.body).filter(|w| w.chars().count() <= SHORT) else { return Ok(false) };
-        let route = &bench.desk.route;
-        let request = Request {
-            dialect: route.dialect,
-            url: route.url.clone(),
-            key: bench.desk.key.clone(),
-            model: route.model.clone(),
-            turns: vec![Turn::new("user", words::is_talk(&words))],
-            effort: self.model.effort("off"),
-            memory: route.ask_memory,
-            max_tokens: Some(400),
-            temperature: Some(0.0),
-            tools: vec![],
-            no_more_tools: false,
-        };
-        let mut said = String::new();
-        wire::stream(&request, &mut |p| if let Piece::Text(t) = p { said.push_str(&t) }).await.map_err(|p| p.app(&self.model.source_name))?;
-        Ok(said.trim_start_matches(|c: char| !c.is_alphabetic()).to_lowercase().starts_with("yes"))
-    }
+
 }
 
 impl Max<'_> {

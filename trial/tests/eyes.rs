@@ -36,7 +36,7 @@ fn page(html: &str) -> Value {
     json!([{ "name": "game.html", "html": html }])
 }
 fn written(html: &str) -> String {
-    format!("Write this: Here it is.\n\n```html game.html\n{html}\n```")
+    format!("/check Write this: Here it is.\n\n```html game.html\n{html}\n```")
 }
 fn steps(m: &Value) -> Vec<(&str, &str)> {
     m["steps"].as_array().unwrap().iter().map(|s| (s["tool"].as_str().unwrap(), s["state"].as_str().unwrap())).collect()
@@ -184,7 +184,7 @@ async fn a_game_among_the_files_of_a_project_is_played_when_it_changed() {
     let file = p.t.call("add_file", json!({ "name": "rpg.html", "mime": "text/plain", "size": GAME.len(), "text": GAME })).await["id"].clone();
     p.t.call("add_project_file", json!({ "id": project, "file": file })).await;
     let change = |from: &str, to: &str| format!("change_project_file {}", json!({ "name": "rpg.html", "old_text": from, "new_text": to }));
-    let words = format!("Use: {} when told {}", change("<canvas>", "<canvas id=a>"), change("id=a", "id=b"));
+    let words = format!("/check Use: {} when told {}", change("<canvas>", "<canvas id=a>"), change("id=a", "id=b"));
     let id = p.t.call("ask", json!({ "projectId": project, "text": words, "model": QWEN, "effort": "off" })).await["chat"]["id"].as_str().unwrap().to_string();
     let made = |html: &str| json!([{ "name": "rpg.html", "html": html, "file": true }]);
     assert_eq!(p.finds(made(GAME)).await.1, [file.as_str().unwrap()]);
@@ -241,4 +241,14 @@ async fn a_model_that_sees_mistakes_everywhere_is_not_asked() {
     }
     // what it could do is nothing the person chose
     assert!(!p.t.call("start", json!({})).await["settings"].to_string().contains("eyes:"));
+}
+
+#[tokio::test]
+async fn an_example_does_not_run_just_because_it_contains_a_game() {
+    let p = Play::new(&["strata"]).await;
+    let text = written(GAME).replacen("/check", "Explain /check.", 1);
+    let id = p.t.ask(None, QWEN, &text).await;
+    let m = p.t.done(&id).await;
+    assert!(m["body"].as_str().unwrap().contains(GAME), "{m}");
+    assert!(steps(&m).is_empty() && p.all().is_empty(), "{m}");
 }

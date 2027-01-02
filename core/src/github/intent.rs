@@ -13,7 +13,7 @@ pub fn audit(question: &str) -> bool {
     AUDIT.is_match(question) && CODE.is_match(question)
 }
 
-pub const GUIDE: &str = "For a repository audit, inspect the linked folder with list_files, then read_file on relevant source and tests. Follow imports. Use find_text and continue long reads from the indicated line. GitHub metadata alone is not a code review. Cite paths, distinguish checked from unexamined areas, and flag checks you did not run. Do not edit or send anything for a read-only audit.";
+pub const GUIDE: &str = "Repository metadata alone cannot establish source behavior. Cite paths, distinguish checked from unexamined areas, and flag checks you did not run. Do not edit or send anything for a read-only audit.";
 
 #[cfg(test)]
 mod tests {

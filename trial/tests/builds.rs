@@ -109,7 +109,7 @@ async fn the_model_can_begin_one_by_itself() {
     let m = t.done(&id).await;
     assert_eq!((m["steps"][0]["state"].as_str(), m["steps"][1]["state"].as_str()), (Some("done"), Some("done")), "{m}");
     let at = folder(&t, &id).await.unwrap();
-    assert!(m["steps"].as_array().unwrap().iter().all(|s| s["tool"] != "plan" && s["tool"] != "to_do"));
+    assert_eq!(m["steps"].as_array().unwrap().len(), 2, "{m}");
     assert!(at.ends_with("Plant helper") && at.join("index.html").exists());
     assert_eq!((versions(&t, &id).await.len(), m["changes"]["changes"].as_array().unwrap().len()), (1, 1));
 }
@@ -311,6 +311,19 @@ async fn existing_work_is_context_and_a_small_fix_can_be_direct() {
     t.ask(Some(&id), QWEN, &format!("Fix this small bug. {}", uses(&[("edit_file", json!({"path":"index.html","old_text":"One","new_text":"Two"}))]))).await;
     let m = t.done(&id).await;
     assert_eq!(m["steps"][0]["tool"], "edit_file", "{m}");
-    assert!(m["steps"].as_array().unwrap().iter().all(|s| s["tool"] != "plan" && s["tool"] != "to_do"));
+    assert_eq!(m["steps"].as_array().unwrap().len(), 1, "{m}");
     assert_eq!(fs::read_to_string(path).unwrap(), PAGE.replace("One", "Two"));
+}
+
+#[tokio::test]
+async fn model_size_and_an_earlier_example_do_not_hide_workspace_tools() {
+    let t = trial().await;
+    let model = "strata::gemma4-12b";
+    let id = t.ask(None, model, &format!("Write this: Example.\n\n```html example.html\n{PAGE}\n```")).await;
+    assert!(t.done(&id).await["body"].as_str().unwrap().contains("Dragon cards"));
+    t.ask(Some(&id), model, "Explain this example.").await;
+    let m = t.done(&id).await;
+    assert!(tools(&t).iter().any(|name| name == "start_building"));
+    assert_eq!(m["steps"], json!([]));
+    assert!(folder(&t, &id).await.is_none());
 }

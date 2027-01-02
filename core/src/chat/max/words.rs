@@ -89,11 +89,6 @@ pub const REVIEWS: [&str; 3] = [
 pub const REVIEWED: &str = " If everything is right already, change nothing and say so in one sentence.";
 pub const TELL: &str = "All of the work is done now. Write your last message to me about the whole task: what you made or changed, how I can try it, and what you could not check. Say it as if this were your first message to me, without a word about looking it over.";
 
-/// Asked before all of this, of short messages only.
-pub fn is_talk(words: &str) -> String {
-    format!("Somebody writes this in a chat: \"{words}\"\n\nIs it only a greeting, thanks, praise or small talk? It is not when there is something to answer, find out or do. It is also not when it says yes or tells to go on, as in \"yes\", \"ok\", \"do it\" or \"continue\". Reply with yes or no.")
-}
-
 /// The first letter after the last "Best", or the last one in the last line.
 fn best_in(said: &str, of: usize) -> Option<usize> {
     let lines: Vec<&str> = said.lines().filter(|l| !l.trim().is_empty()).collect();

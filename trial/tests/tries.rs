@@ -83,7 +83,7 @@ impl Work {
 #[tokio::test]
 async fn a_page_is_tried_before_the_answer_ends_and_its_mistakes_go_back_to_the_model() {
     let w = Work::new().await;
-    let id = w.say(None, &format!("Use: {} when told {}", uses(&[page("js/game.js", "let a"), page("index.html", "<script src=js/game.js></script>")]), uses(&[page("js/game.js", "let b")]))).await;
+    let id = w.say(None, &format!("/check Use: {} when told {}", uses(&[page("js/game.js", "let a"), page("index.html", "<script src=js/game.js></script>")]), uses(&[page("js/game.js", "let b")]))).await;
     let asked = w.screen(&[broken("a is not there (js/game.js, line 1)"), fine()]).await;
     let m = w.t.done(&id).await;
     assert_eq!(asked, [("<script src=js/game.js></script>".to_string(), None), ("<script src=js/game.js></script>".to_string(), None)]);
@@ -97,7 +97,7 @@ async fn a_page_is_tried_before_the_answer_ends_and_its_mistakes_go_back_to_the_
 #[tokio::test]
 async fn a_model_that_changes_nothing_more_comes_to_its_end() {
     let w = Work::new().await;
-    let id = w.say(None, &format!("Use: {}", uses(&[page("index.html", "<p>")]))).await;
+    let id = w.say(None, &format!("/check Use: {}", uses(&[page("index.html", "<p>")]))).await;
     let asked = w.screen(&[broken("x is not defined")]).await;
     let m = w.t.done(&id).await;
     assert_eq!((asked.len(), steps(&m).len(), &m["state"]), (1, 2, &json!("done")), "{m}");
@@ -129,7 +129,7 @@ async fn it_plays_a_page_itself_and_no_play_button_comes_for_one_that_breaks() {
 async fn a_page_nobody_can_open_and_a_file_that_is_no_page_stop_nothing() {
     let w = Work::new().await;
     // no screen answers here
-    let id = w.say(None, &format!("Use: {}", uses(&[page("index.html", "<p>"), page("notes.md", "hi"), ("try_page", json!({ "page": "notes.md" }))]))).await;
+    let id = w.say(None, &format!("/check Use: {}", uses(&[page("index.html", "<p>"), page("notes.md", "hi"), ("try_page", json!({ "page": "notes.md" }))]))).await;
     let m = w.t.done(&id).await;
     assert_eq!(steps(&m), [("write_file", "done"), ("write_file", "done"), ("try_page", "failed"), ("try_page", "done")], "{m}");
     assert_eq!((&m["steps"][3]["shown"]["unopened"], &m["state"]), (&json!(true), &json!("done")));
@@ -213,7 +213,7 @@ async fn a_failed_check_needs_a_fresh_pass_before_play() {
 #[tokio::test]
 async fn a_fourth_page_is_named_and_can_still_be_checked() {
     let w = Work::new().await;
-    let id = w.say(None, &format!("Use: {}", uses(&[page("a.html", "A"), page("b.html", "B"), page("c.html", "C"), page("d.html", "D")]))).await;
+    let id = w.say(None, &format!("/check Use: {}", uses(&[page("a.html", "A"), page("b.html", "B"), page("c.html", "C"), page("d.html", "D")]))).await;
     let asked = w.screen(&[fine(), fine(), fine()]).await;
     let m = w.t.done(&id).await;
     assert_eq!(asked.len(), 3);
@@ -248,7 +248,7 @@ async fn checking_one_page_does_not_hide_another_that_shares_a_script() {
     for name in ["a.html", "b.html"] {
         fs::write(w.at.join(name), format!("<script src=app.js></script>{name}")).unwrap();
     }
-    let id = w.say(None, &format!("Use: {}", uses(&[page("app.js", "let x"), ("try_page", json!({"page":"a.html"}))]))).await;
+    let id = w.say(None, &format!("/check Use: {}", uses(&[page("app.js", "let x"), ("try_page", json!({"page":"a.html"}))]))).await;
     let asked = w.screen(&[fine(), fine()]).await;
     assert!(asked[0].0.ends_with("a.html") && asked[1].0.ends_with("b.html"));
     assert_eq!(steps(&w.t.done(&id).await).len(), 3);

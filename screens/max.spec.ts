@@ -10,7 +10,7 @@ async function max(page: Page) {
 test('with Max it answers many times, and gives the best one', async ({ page, open }) => {
   await open('strata')
   await max(page)
-  await ask(page, 'Tries: one | two | three | the right one | five')
+  await ask(page, '/compare Tries: one | two | three | the right one | five')
   await expect(answer(page).getByText('Press Stop at any time')).toBeVisible()
   await expect(answer(page).getByText('the right one', { exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(answer(page).getByText('Press Stop at any time')).toHaveCount(0)
@@ -28,7 +28,7 @@ test('with Max it answers many times, and gives the best one', async ({ page, op
 test('stopping Max gives the best answer so far', async ({ page, open }) => {
   await open('strata')
   await max(page)
-  await ask(page, 'slowly Tries: first of them | second')
+  await ask(page, '/compare slowly Tries: first of them | second')
   await expect(answer(page).getByText('Trying again, attempt 3 of 8').first()).toBeVisible()
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
   await expect(answer(page).getByText('first of them', { exact: true })).toBeVisible()
@@ -52,7 +52,7 @@ test.describe(() => {
     test.setTimeout(120_000)
     await open('strata')
     await max(page)
-    await ask(page, `Tries: ${[...Object.values(PAGES), GOOD].join(' | ')}`)
+    await ask(page, `/compare Tries: ${[...Object.values(PAGES), GOOD].join(' | ')}`)
     // the person can go on writing meanwhile
     await box(page).click()
     await expect(answer(page).getByText('Trying out 7 versions of what it made').first()).toBeVisible({ timeout: 20_000 })

@@ -62,17 +62,17 @@ async fn a_lost_reply_is_reconciled_without_a_second_post() {
 }
 
 #[tokio::test]
-async fn an_audit_that_only_lists_files_gets_one_reminder_and_a_warning_if_still_unread() {
+async fn the_model_chooses_whether_to_read_more_and_missing_evidence_is_reported() {
     for continues in [true, false] {
         let b = Boat::new().await;
-        let more = if continues { r#" when told read_file {"path":"src/old.js"}"# } else { "" };
+        let more = if continues { r#" then read_file {"path":"src/old.js"}"# } else { "" };
         let v = b.t.call("ask", json!({"projectId": b.project, "model": QWEN, "effort": "off",
             "text": format!("Audit this repository. Use: list_files {{}}{more}")})).await;
         let m = b.t.done(v["chat"]["id"].as_str().unwrap()).await;
         let requests = b.t.world.state.questions("strata");
         let reminders = requests.iter().filter(|r| r["messages"].as_array().unwrap().last().unwrap()["content"]
             .as_str().is_some_and(|s| s.starts_with("Not done yet."))).count();
-        assert_eq!(reminders, 1);
+        assert_eq!(reminders, 0);
         if continues {
             assert_eq!(states(&m), ["done", "done"]);
             assert!(m["problem"].is_null());

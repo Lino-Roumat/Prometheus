@@ -44,7 +44,7 @@ async fn even_max_and_skills_cannot_change_a_folder_or_remote() {
         let steps = m["steps"].as_array().unwrap();
         assert_eq!(steps.iter().filter(|s| s["state"] == "failed").count(), 10, "{steps:?}");
         assert!(m["body"].as_str().unwrap().contains("Blocked `edit_file`"));
-        assert_eq!(effort == "max", steps.iter().any(|s| s["tool"] == "max"));
+        assert!(!steps.iter().any(|s| s["tool"] == "max"));
         assert_eq!(b.read("src/old.js"), "local work\n");
         assert!(!b.at.join("new.js").exists() && !b.at.join(".skills").exists());
         assert_eq!(b.git(&["rev-parse", "HEAD"]), head);
@@ -216,4 +216,13 @@ async fn a_thread_that_did_a_review_asks_before_it_changes_things() {
     b.t.call("reply", json!({"id":asking(&m).unwrap()["id"],"yes":false})).await;
     b.t.done(&main).await;
     assert!(!b.at.join("new.js").exists());
+}
+
+#[tokio::test]
+async fn a_listing_reports_the_gap_without_forcing_another_pass() {
+    let b = Boat::new().await;
+    let m = ask(&b, "off", r#"Audit this project. Use: list_files {} when told read_file {"path":"src/old.js"}"#).await;
+    assert_eq!(states(&m), ["done"], "{m}");
+    assert_eq!(m["steps"][0]["tool"], "list_files");
+    assert_eq!(m["problem"]["code"], "github_unread");
 }

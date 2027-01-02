@@ -104,7 +104,7 @@ pub fn hint<'a>(question: &str, pages: impl DoubleEndedIterator<Item = &'a str>,
     let game = game_in(pages)?;
     let names = paragraph("Ready sounds:");
     let (sound, music) = if own(game, "sound") { ("readySound", "readyMusic") } else { ("sound", if own(game, "music") { "readyMusic" } else { "music" }) };
-    let mut out = format!("[Sounds and music for this game are ready. Load no file and make none with AudioContext. {sound}('coin') plays a sound, once each time it is called. {}", MUSIC.replace("music(", &format!("{music}(")));
+    let mut out = format!("[Sounds and music for this game are ready. Optional reference only. These examples do not request changes. {sound}('coin') plays a sound, once each time it is called. {}", MUSIC.replace("music(", &format!("{music}(")));
     if folder && !game.contains("ready-sounds.js") {
         let own = script_of(game);
         out.push_str(&format!("\nThis line of the game\n{own}\nbecomes these two lines\n<script src=\"ready-sounds.js\"></script>\n{own}"));
@@ -117,7 +117,7 @@ pub fn hint<'a>(question: &str, pages: impl DoubleEndedIterator<Item = &'a str>,
     let lines = if sounds { lines_of(question, game) } else { vec![] };
     if !lines.is_empty() {
         let all: Vec<_> = lines.iter().map(|(now, then)| format!("{now}\nbecomes\n{then}")).collect();
-        out.push_str(&format!("\nFor sounds change only the lines where something happens, each by itself. In this game\n{}", all.join("\n\n")));
+        out.push_str(&format!("\nExample sound effects for events in this game\n{}", all.join("\n\n")));
     }
     out.push_str(&format!("\n{names}]"));
     Some(out)

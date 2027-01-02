@@ -20,6 +20,9 @@ use tokio_util::sync::CancellationToken;
 
 pub struct Job {
     pub review: bool,
+    /// Optional per-turn workflows. Neither can be inherited from chat history.
+    pub check_output: bool,
+    pub compare: bool,
     pub all: Answers,
     pub chat: String,
     pub answer: String,
@@ -90,7 +93,7 @@ impl Job {
                 tokio::select! {
                     biased;
                     _ = stop.cancelled() => None,
-                    r = async { if self.is_max() { self.write_max(draft, tools.clone()).await } else { self.write(draft, tools.clone()).await } } => Some(r),
+                    r = async { if self.compare { self.write_max(draft, tools.clone()).await } else { self.write(draft, tools.clone()).await } } => Some(r),
                 }
             }
         };
@@ -215,7 +218,10 @@ impl Job {
         let history = self.all.store.history(&self.answer, self.model.place == Place::Cloud)?;
         let chat = self.all.store.chat(&self.chat)?;
         self.review = super::review::requested(&history, chat.project_id.is_some());
-        self.build = crate::build::asked(&history, false);
+        let command = build::command(&history);
+        self.check_output = !self.review && command == Some("/check");
+        self.compare = !self.review && command == Some("/compare") && self.is_max();
+        self.build = build::asked(&history, false).filter(|_| !self.review);
         let direct = history.last().filter(|q| !self.review && self.model.place == Place::Local
             && q.is_from_person() && !q.copied && q.files.is_empty() && q.skill.is_none());
         if let Some((q, forget)) = direct.and_then(|q| super::after::request(&q.body).map(|forget| (q, forget))) {
@@ -229,7 +235,9 @@ impl Job {
             self.begun = build::prepare(&self.all, &chat, &self.model, &history)?;
         }
         let (mut tools, github, session) = self.all.toolbox.offered(&chat, &self.model)?;
-        self.build = build::asked(&history, session.as_ref().is_some_and(|s| s.is_there())).filter(|_| !self.review);
+        if self.build.is_some() && session.as_ref().is_some_and(|s| s.is_there()) {
+            self.build = build::asked(&history, true);
+        }
         self.session = session;
         let files = files::offered(&self.all, &chat, &self.model, self.review).await?;
         tools.extend(threads::searching(&self.all, &chat, &self.model)?);
@@ -251,12 +259,14 @@ impl Job {
         tools.extend(threads::telling(&self.all, &chat, &self.model, &history)?);
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort, &history)?;
         let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
+        if self.is_max() && !self.compare && !tools.is_empty() {
+            tools.push(Arc::new(crate::tools::Calculate));
+        }
         let folder = tools.iter().any(|t| t.writes_files());
         if !folder {
             tools.extend(build::Start::offered(&self.all, &chat, &self.model, &history)?);
         }
-        // Max takes its time anyway, and has to know all of its tools
-        if self.is_max() || (!folder && self.build.is_none()) {
+        if self.compare || (!folder && self.build.is_none()) {
             tools.extend([github, cards, files, threads, inside].into_iter().flatten());
             tools.extend(self.skills(&tools)?);
             return Ok(Plan::Answer(tools));
