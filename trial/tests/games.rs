@@ -151,8 +151,9 @@ async fn a_page_in_a_project_gets_only_its_pieces() {
     let w = Work::new(&[("README.md", "A game\n")]).await;
     let page = "<!doctype html>\n<title>Frog</title>\n<script src=\"game-deck.js\"></script>\n<script>GameDeck.create([1])</script>\n";
     let m = w.all(&[("write_file", json!({ "path": "frog/index.html", "text": page }))]).await;
-    // written, and then tried by itself
-    assert_eq!(states(&m), ["done"; 2], "{m}");
+    // Loading a library does not request a playtest.
+    assert_eq!(states(&m), ["done"], "{m}");
+    assert_eq!(m["steps"][0]["tool"], "write_file");
     let deck = w.read("frog/game-deck.js").unwrap();
     assert_eq!(deck, "// libraries/game-deck.js\n");
     assert!(m["body"].as_str().unwrap().contains("frog/game-deck.js"), "the model is told: {m}");

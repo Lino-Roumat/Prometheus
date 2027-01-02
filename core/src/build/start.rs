@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-const ABOUT: &str = "Create a workspace for a requested app, game or website. Adds file and testing tools. Only for implementation, never for discussion, roadmaps or examples.";
+const ABOUT: &str = "Create a new workspace for a requested app, game or website. Earlier inline pages are not copied. Adds file and testing tools. Only for implementation, never for discussion, roadmaps or examples.";
 
 /// Something was made in the words of an answer. That chat goes on in this way.
 pub(crate) fn in_words(history: &[Message]) -> bool {
@@ -36,11 +36,14 @@ pub struct Build {
 
 /// Only a direct command on this turn opts into the bundled checklist and repair loop.
 /// Previous builds, quoted examples and replies to questions never opt in.
-pub(crate) fn asked(history: &[Message], there: bool) -> Option<Build> {
+pub(crate) fn command(history: &[Message]) -> Option<&str> {
     let q = history.last().filter(|q| q.is_from_person() && q.written_by.is_none() && !q.copied && q.skill.is_none())?;
     let (command, request) = q.body.trim().split_once(char::is_whitespace)?;
-    if request.trim().is_empty() { return None }
-    let what = match command {
+    (!request.trim().is_empty()).then_some(command)
+}
+
+pub(crate) fn asked(history: &[Message], there: bool) -> Option<Build> {
+    let what = match command(history)? {
         "/build-game" => What::Game,
         "/build-app" => What::App,
         _ => return None,
@@ -88,7 +91,7 @@ struct Now {
 impl Start {
     /// For a chat that builds nothing yet.
     pub fn offered(all: &Answers, chat: &Chat, model: &Model, history: &[Message]) -> Result<Tools> {
-        let fits = can(model) && history.last().is_some_and(Message::is_from_person) && !in_words(history) && all.store.works_in(&chat.id)?.is_none();
+        let fits = can(model) && history.last().is_some_and(Message::is_from_person) && all.store.works_in(&chat.id)?.is_none();
         Ok(if fits { vec![Arc::new(Start { all: all.clone(), chat: chat.clone(), local: model.place == Place::Local, now: Mutex::default() })] } else { vec![] })
     }
 

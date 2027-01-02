@@ -17,7 +17,7 @@ export const tour = {
   optionalPlans: ['Planning is optional', 'Ask for a roadmap or an explanation without starting a build. Your model decides when to use tools. For a guided checklist, start with /build-game or /build-app.'],
   safeRepair: ['Keep your edits during repairs', 'If a repair makes a game or app worse, Prometheus checks each file before restoring it. Files you changed or moved stay as you left them.'],
   mobilePlayExample: 'Tiny Dungeon',
-  privatePlans: ['Local plans stay on this device', 'When you switch to a cloud model, it starts fresh without earlier local messages, files or checklists. Attach a file again if you want to share it.'],
+  modelChoices: ['Your model chooses when to test', 'For automatic page checks, start a request with /check. Max now uses the highest available effort. Use /compare with a local model on Max to compare several answers.'],
   smarterPlanning: ['Smarter planning', 'For bigger builds, open Plan to follow the work and What must work to see the checks. Small edits keep just the checklist.'],
   buildSteps: ['Lay out the board', 'Connect the cards', 'Run the checks'],
   oneActivity: ['All activity in one click', 'Open the status to see every step, without a second history button. The checklist stays in the activity timeline.'],

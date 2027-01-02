@@ -155,7 +155,7 @@ export const en = {
     medium: ['Medium', 'Good for most questions'],
     high: ['High', 'Slower, for hard problems'],
     xhigh: ['X-High', 'Thinks the longest'],
-    max: ['Max', 'Up to 40 rounds, can take hours'],
+    max: ['Max', 'Highest model effort. Use /compare for multiple attempts locally.'],
   },
   /** Under a level that can't be chosen. */
   noEffort: { model: 'This model doesn’t have it', cloud: 'Only for models on this PC' },

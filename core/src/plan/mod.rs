@@ -9,7 +9,7 @@
 //! 3. **Repair** (`going.rs`): what doesn't work goes back to the model for as long as it gets better, and the best version
 //!    stays. The list then says what works and what doesn't.
 //!
-//! It is only for models that can write a whole game, see `able`.
+//! Enabled by an explicit guided build or the model requesting verification.
 
 mod going;
 pub(crate) mod open;
@@ -29,7 +29,7 @@ use crate::problem::{Problem, Result};
 use crate::store::{Message, Step, StepState};
 use crate::wire::{self, Piece, Request, Turn};
 use crate::build::{Build, What};
-use crate::models::{Model, Place};
+use crate::models::Place;
 use crate::tools::Tools;
 use crate::App;
 use going::{Best, Turnout};
@@ -58,10 +58,6 @@ fn context(history: &[Message]) -> Vec<Point> {
     points::context(plans.map(|s| (&s.shown, s.state == StepState::Done)))
 }
 
-/// The smallest models often write unreliable checks.
-fn able(model: &Model) -> bool {
-    !crate::skills::is_tiny(model)
-}
 
 /// Use only the current, provider-visible request.
 fn wish(history: &[Message]) -> String {
@@ -76,9 +72,6 @@ fn left(bench: &Bench, talk: &[Turn]) -> Option<u64> {
 impl Job {
     /// Writes the plan, before the first word. Returns what the model reads about it with the question.
     pub(crate) async fn plan(&self, bench: &mut Bench, build: Option<Build>, draft: &Mutex<Draft>, tools: &mut Tools) -> Result<Option<String>> {
-        if !able(&self.model) {
-            return Ok(None);
-        }
         let Some(build) = build else { return Ok(None) };
         let history = self.all.store.history(&self.answer, self.model.place == Place::Cloud)?;
         let before = if build.begins { vec![] } else { context(&history) };
@@ -123,13 +116,15 @@ impl Job {
 
     /// The model found out by itself that this is something to build, see `core/src/build/start.rs`.
     pub(crate) async fn plan_late(&self, tools: &mut Tools, bench: &mut Bench, draft: &Mutex<Draft>) -> Result<Option<String>> {
-        if bench.session.is_some() || bench.eyes.is_none() {
+        if self.review || self.compare || bench.session.is_some() {
             return Ok(None);
         }
         let Some((session, verify)) = tools.iter().find_map(|t| t.began()) else { return Ok(None) };
         bench.session = Some(session);
-        let build = verify.map(|what| Build { what, begins: true });
-        self.plan(bench, build, draft, tools).await
+        let Some(what) = verify else { return Ok(None) };
+        if bench.plan.is_some() { return Ok(None) }
+        bench.eyes.get_or_insert_with(Default::default);
+        self.plan(bench, Some(Build { what, begins: true }), draft, tools).await
     }
 
     /// The list as it is now. The person may have changed it meanwhile.

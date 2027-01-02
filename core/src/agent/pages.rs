@@ -1,5 +1,4 @@
-//! Trying out a page of the project, see `core/src/eyes/screen.rs`. A model that forgets is reminded: whatever it
-//! changed is tried before its answer ends.
+//! Models can try project pages directly. Guided checks also try changed pages before completion.
 
 use super::look::{spec, walk, word};
 use super::place::Place;
@@ -133,7 +132,7 @@ fn told(page: &str, html: &str, scripted: bool, t: &Tried) -> (String, bool) {
         None => {}
     }
     if !well {
-        out.push("Repair it, then try it again.".into());
+        out.push("The page failed this check.".into());
     } else if !scripted && t.blocked.is_empty() {
         out.push("This doesn't show whether it does what it should. Play it with script to see that.".into());
     }
@@ -299,7 +298,7 @@ mod tests {
         assert!(well && said.contains("nothing broke. Its buttons") && said.contains("It shows: Score: 0") && said.contains("stood still") && said.contains("with script"), "{said}");
         let bad = Tried { trouble: vec!["x is not defined (game.js, line 3)".into()], ..Tried::default() };
         let (said, well) = told("game.html", "", false, &bad);
-        assert!(!well && said.contains("\n- x is not defined (game.js, line 3)") && said.ends_with("Repair it, then try it again."), "{said}");
+        assert!(!well && said.contains("\n- x is not defined (game.js, line 3)") && said.ends_with("The page failed this check."), "{said}");
         // without the internet it can't be judged
         let (said, well) = told("map.html", "", false, &Tried { blocked: vec!["https://maps.example.com/a.js".into()], ..bad });
         assert!(!well && said.contains("offline test blocked") && !said.contains("nothing broke"), "{said}");

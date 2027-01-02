@@ -48,7 +48,7 @@ test('what was made is tried out before the answer ends, also when the window is
   })
   await open('strata')
   await folder(page)
-  await ask(page, uses(['write_file', { path: 'row.js', text: ROW }], ['write_file', { path: 'index.html', text: GAME.replace('js/row.js', 'row.js').replace('<link rel="stylesheet" href="css/look.css">', '') }]))
+  await ask(page, '/check ' + uses(['write_file', { path: 'row.js', text: ROW }], ['write_file', { path: 'index.html', text: GAME.replace('js/row.js', 'row.js').replace('<link rel="stylesheet" href="css/look.css">', '') }]))
   await unfold(page)
   await expect(steps(page)).toContainText('Tried out index.html, nothing broke')
   await steps(page).getByRole('button', { name: 'Tried out index.html' }).click()
@@ -155,7 +155,7 @@ test('the last automatic check names pages left out of the batch', async ({ page
   await open('strata')
   await folder(page)
   const files = ['a.html', 'b.html', 'c.html', 'd.html']
-  await ask(page, uses(...files.map((path): [string, object] => ['write_file', { path, text: '<h1>Boat</h1>' }])))
+  await ask(page, '/check ' + uses(...files.map((path): [string, object] => ['write_file', { path, text: '<h1>Boat</h1>' }])))
   await unfold(page)
   await steps(page).getByRole('button', { name: /1 other page skipped/ }).click()
   await expect(steps(page)).toContainText('Ask to test d.html')

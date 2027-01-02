@@ -5,6 +5,10 @@ use common::*;
 use serde_json::{json, Value};
 use std::fs;
 
+async fn compare(t: &Trial, model: &str, text: &str) -> String {
+    ask(t, model, &format!("/compare {text}")).await
+}
+
 async fn ask(t: &Trial, model: &str, text: &str) -> String {
     let v = t.call("ask", json!({ "text": text, "model": model, "effort": "max" })).await;
     v["chat"]["id"].as_str().unwrap().into()
@@ -22,7 +26,7 @@ fn count(m: &Value, what: &str) -> usize {
 #[tokio::test]
 async fn it_tries_again_and_takes_the_best() {
     let t = Trial::new(&["strata"]).await;
-    let id = ask(&t, QWEN, "Tries: one | two | three | the right one | five").await;
+    let id = compare(&t, QWEN, "Tries: one | two | three | the right one | five").await;
     let m = t.done(&id).await;
     assert_eq!((m["state"].as_str(), m["body"].as_str(), &m["problem"]), (Some("done"), Some("the right one"), &Value::Null), "{m}");
     assert_eq!((count(&m, "try"), count(&m, "compare"), count(&m, "improve"), count(&m, "check")), (8, 3, 1, 3));
@@ -41,7 +45,7 @@ async fn it_tries_again_and_takes_the_best() {
 #[tokio::test]
 async fn it_repairs_what_it_finds_until_nothing_is_wrong() {
     let t = Trial::new(&["strata"]).await;
-    let m = t.done(&ask(&t, QWEN, "Tries: with a flaw").await).await;
+    let m = t.done(&compare(&t, QWEN, "Tries: with a flaw").await).await;
     assert_eq!(m["body"], "with a right");
     // all tries were the same, so nothing was compared before the repair, which had to win twice
     assert_eq!(passes(&m)[8..], ["check", "improve", "compare", "compare", "check", "check", "check"]);
@@ -50,7 +54,7 @@ async fn it_repairs_what_it_finds_until_nothing_is_wrong() {
 #[tokio::test]
 async fn a_repair_that_makes_it_worse_is_not_taken() {
     let t = Trial::new(&["strata"]).await;
-    let m = t.done(&ask(&t, QWEN, "Badly. Tries: right but a flaw").await).await;
+    let m = t.done(&compare(&t, QWEN, "Badly. Tries: right but a flaw").await).await;
     assert_eq!(m["body"], "right but a flaw");
     assert!(passes(&m).len() <= 40, "it ends some time");
 }
@@ -58,7 +62,7 @@ async fn a_repair_that_makes_it_worse_is_not_taken() {
 #[tokio::test]
 async fn a_program_it_only_wrote_is_run() {
     let t = Trial::new(&["strata"]).await;
-    let m = t.done(&ask(&t, QWEN, "Tries: ```js\nconsole.log(6 * 7)\n```\nThat is 41.").await).await;
+    let m = t.done(&compare(&t, QWEN, "Tries: ```js\nconsole.log(6 * 7)\n```\nThat is 41.").await).await;
     assert_eq!(m["body"], "It is 42, and that is right", "{m}");
     assert_eq!(count(&m, "try"), 8);
 }
@@ -73,7 +77,7 @@ async fn small_talk_gets_a_plain_answer() {
 #[tokio::test]
 async fn stopping_gives_the_best_so_far() {
     let t = Trial::new(&["strata"]).await;
-    let id = ask(&t, QWEN, "slowly Tries: one | two").await;
+    let id = compare(&t, QWEN, "slowly Tries: one | two").await;
     t.until(&id, |m, _| count(m, "try") > 1).await;
     t.call("stop", json!({ "id": id })).await;
     let m = t.done(&id).await;
@@ -84,7 +88,7 @@ async fn stopping_gives_the_best_so_far() {
 #[tokio::test]
 async fn it_may_look_things_up_first_and_the_other_tries_know_them() {
     let t = Trial::with(&["strata"], vec![std::sync::Arc::new(prometheus_trial::sim::LookUp::default())]).await;
-    let m = t.done(&ask(&t, QWEN, r#"Use: look_up {"word":"tides"}"#).await).await;
+    let m = t.done(&compare(&t, QWEN, r#"Use: look_up {"word":"tides"}"#).await).await;
     assert_eq!((m["state"].as_str(), count(&m, "try")), (Some("done"), 8), "{m}");
     let asked = t.world.state.questions("strata");
     let again: Vec<&Value> = asked.iter().filter(|b| b.to_string().contains("This was looked up for it")).collect();
@@ -111,7 +115,7 @@ async fn work_in_a_folder_is_looked_over_and_repaired() {
         "Use: write_file {} Review: Use: read_file {} then edit_file {} Review: Use: read_file {}",
         json!({ "path": "a.txt", "text": "one flaw" }), json!({ "path": "a.txt" }), json!({ "path": "a.txt", "old_text": "flaw", "new_text": "sail" }), json!({ "path": "a.txt" })
     );
-    let v = t.call("ask", json!({ "projectId": project, "text": words, "model": QWEN, "effort": "max" })).await;
+    let v = t.call("ask", json!({ "projectId": project, "text": format!("/compare {words}"), "model": QWEN, "effort": "max" })).await;
     let m = t.done(v["chat"]["id"].as_str().unwrap()).await;
     assert_eq!(fs::read_to_string(folder.path().join("a.txt")).unwrap().trim(), "one sail", "{m}");
     // the first look changed something, and after it two in a row found nothing
@@ -130,7 +134,7 @@ async fn a_change_to_a_project_file_is_looked_over_and_repaired() {
         "Use: change_project_file {} Review: Use: show_project_file {} then change_project_file {}",
         json!({ "name": "plan.md", "old_text": "Act 1", "new_text": "Act 1 flaw" }), json!({ "name": "plan.md" }), json!({ "name": "plan.md", "old_text": "flaw", "new_text": "sails" })
     );
-    let v = t.call("ask", json!({ "projectId": project, "text": words, "model": QWEN, "effort": "max" })).await;
+    let v = t.call("ask", json!({ "projectId": project, "text": format!("/compare {words}"), "model": QWEN, "effort": "max" })).await;
     let m = t.done(v["chat"]["id"].as_str().unwrap()).await;
     assert_eq!(passes(&m), ["try", "review", "review", "review"], "{m}");
     let files = t.call("projects", json!({})).await[0]["files"].clone();
@@ -140,17 +144,26 @@ async fn a_change_to_a_project_file_is_looked_over_and_repaired() {
 #[tokio::test]
 async fn it_may_ask_the_person_first_and_works_on_what_they_say() {
     let t = Trial::new(&["strata"]).await;
-    let id = ask(&t, QWEN, r#"Use: ask_person {"questions":[{"question":"Which one?","choices":[{"name":"The old boat"},{"name":"The new boat"}]}]}"#).await;
+    let id = compare(&t, QWEN, r#"Use: ask_person {"questions":[{"question":"Which one?","choices":[{"name":"The old boat"},{"name":"The new boat"}]}]}"#).await;
     let is_asking = |s: &&Value| s["state"] == "asking";
     let step = t.until(&id, |m, _| m["steps"].as_array().unwrap().iter().any(|s| is_asking(&s))).await["steps"].as_array().unwrap().iter().find(is_asking).unwrap().clone();
     t.call("answer_card", json!({ "id": step["id"], "at": 0, "given": { "picked": [1] }, "model": QWEN, "effort": "max" })).await;
     let last = t.done(&id).await;
     let all = t.chat(&id).await["messages"].as_array().unwrap().clone();
-    // the question ends the first answer at once, and all of the work goes into the one after it
+    // A card reply supplies context, never a new command to compare answers.
     assert_eq!((all.len(), passes(&all[1]), all[1]["state"].as_str()), (4, vec!["try"], Some("done")), "{}", all[1]);
-    assert_eq!((count(&last, "try"), last["state"].as_str()), (8, Some("done")), "{last}");
+    assert_eq!((count(&last, "try"), last["state"].as_str()), (0, Some("done")), "{last}");
     let asked = t.world.state.questions("strata");
-    let again = asked.iter().rfind(|b| b.to_string().contains("How to go at it this time")).unwrap();
-    let said = again["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
+    let said = asked.last().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
     assert!(said.contains("My answers:\nWhich one? The new boat"), "{said}");
+}
+
+#[tokio::test]
+async fn max_can_answer_a_long_question_directly() {
+    let t = Trial::new(&["strata"]).await;
+    let id = ask(&t, QWEN, "Explain how the player moves around the map and what happens when they enter a town. Write this: Simple answer.").await;
+    let m = t.done(&id).await;
+    assert_eq!(m["body"], "Simple answer.");
+    assert!(passes(&m).is_empty());
+    assert_eq!(t.world.state.questions("strata").iter().filter(|q| q["messages"].is_array()).count(), 1);
 }

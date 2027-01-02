@@ -13,7 +13,7 @@ use crate::eyes::Eyes;
 use crate::models::Place;
 use crate::plan::Going;
 use crate::problem::Result;
-use crate::store::{new_id, StepState};
+use crate::store::new_id;
 use crate::threads;
 use crate::tools::{Missing, Next, Tools, CALCULATE};
 use crate::wire::{self, Ended, Request, ToolCall, Turn};
@@ -103,7 +103,6 @@ pub struct Written {
 
 /// What an answer is written with, from its first round to its last.
 pub struct Bench {
-    reminded: bool,
     /// None when the games of this answer are not played, see `core/src/eyes`.
     pub eyes: Option<Eyes>,
     /// The list of what must work, when a game or an app is built, see `core/src/plan`.
@@ -151,7 +150,7 @@ type Read<'a> = &'a (dyn Fn(&Hold, &Tools) -> Result<Vec<Turn>> + Send + Sync);
 impl Job {
     pub async fn write(&self, draft: &Mutex<Draft>, mut tools: Tools) -> Result<Written> {
         let mut bench = self.bench(&mut tools).await?;
-        bench.eyes = (!self.review).then(Eyes::default);
+        bench.eyes = (self.check_output || self.build.is_some()).then(Eyes::default);
         let plan = if self.review { None } else { self.plan(&mut bench, self.build, draft, &mut tools).await? };
         let read = |hold: &Hold, tools: &Tools| {
             let mut turns = self.read(hold, tools)?;
@@ -163,17 +162,11 @@ impl Job {
         Ok(Written { but: said.but(), next: said.next, desk: bench.desk })
     }
 
-    fn listed_only(&self) -> Result<bool> {
-        let steps = self.all.store.message(&self.answer)?.steps;
-        Ok(steps.iter().any(|s| matches!(s.tool.as_str(), "list_files" | "list_github" | "read_github" | "find_text"))
-            && !steps.iter().any(super::review::read))
-    }
-
     pub async fn bench(&self, tools: &mut Tools) -> Result<Bench> {
         let desk = self.sit_down().await?;
         make_room(tools, desk.route.memory);
         let hold = Hold::new(desk.route.memory, tools);
-        Ok(Bench { reminded: false, eyes: None, plan: None, session: self.session.clone(), desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
+        Ok(Bench { eyes: None, plan: None, session: self.session.clone(), desk, hold, count: Count::default(), steps: 0, most: None, effort: self.model.effort(&self.effort) })
     }
 
     /// Goes on until the model asks for nothing more. `patience` is how many times more rounds than usual it may take.
@@ -304,16 +297,12 @@ impl Job {
     /// What the model is told when it wants to end its answer and something is still missing, and whether that counts
     /// as a check.
     async fn missing(&self, tools: &Tools, said: &str, bench: &mut Bench, turns: &[Turn], draft: &Mutex<Draft>) -> Result<Option<(String, bool)>> {
-        // One reminder after a listing, never after a refusal or a request for clarification.
-        if self.review && tools.iter().any(|t| t.spec().name == "read_file") && !bench.reminded && !said.trim_end().ends_with('?') && self.listed_only()?
-            && !self.all.store.message(&self.answer)?.steps.iter().any(|s| s.state == StepState::Refused)
-        {
-            bench.reminded = true;
-            return Ok(Some((format!("{LOOKED} No files were read. For this audit use read_file on relevant source and tests, then cite paths. If blocked, explain the limits. Do not edit or send anything."), true)));
-        }
         if let Some(words) = threads::meanwhile(self, true)? {
             return Ok(Some((words, false)));
         }
+        // Previewing generated code and requesting repairs require an explicit choice.
+        // Direct tool calls and verification required to authorize Play are handled separately.
+        if bench.eyes.is_none() { return Ok(None) }
         for t in tools {
             match t.missing(said).await {
                 None => {}

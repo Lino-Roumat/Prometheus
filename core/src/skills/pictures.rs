@@ -61,14 +61,14 @@ fn steps(game: &str, question: &str, folder: bool) -> String {
     let asked = question.to_lowercase();
     let name = names().find(|n| asked.contains(n)).unwrap_or("skeleton");
     all.push(match line_of(game, name) {
-        Some((now, then)) => format!("Change only the lines that draw somebody or something. In this game such a line is\n{now}\nand it becomes\n{then}"),
-        None => format!("Where the game draws somebody or something, draw a ready picture instead:\n{way}"),
+        Some((now, then)) => format!("Example drawing line in this game\n{now}\nand it becomes\n{then}"),
+        None => format!("Example drawing code:\n{way}"),
     });
     if !folder && !game.contains("ready-sprites.js") {
         all.push("sprite is there already: Prometheus adds it when the page opens. So you don't find it in the game, and you add no script for it".into());
     }
     let list: String = all.iter().enumerate().map(|(n, s)| format!("{}. {s}\n", n + 1)).collect();
-    format!("[Pixel pictures for this game are ready. Don't make them from rectangles or signs. To use them:\n{list}sprite('slime', 'purple') is the same in another colour. {WALK}")
+    format!("[Pixel pictures for this game are ready. Optional reference only. These examples do not request changes.\n{list}sprite('slime', 'purple') is the same in another colour. {WALK}")
 }
 
 fn own() -> &'static str {

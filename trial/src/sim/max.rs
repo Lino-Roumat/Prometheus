@@ -3,7 +3,7 @@
 //!
 //! In a question, "Tries: a | b | c" gives another answer each time. Whoever compares takes the first one that holds
 //! "right". Whoever checks finds something wrong in each one that holds "flaw", and repairing makes it "right".
-//! Told what its program prints, a model says that and "right". "Badly" makes it "worse" instead. "hello" is small talk.
+//! Told what its program prints, a model says that and "right". "Badly" makes it "worse" instead.
 
 use super::script::last_question;
 use super::Shared;
@@ -30,9 +30,6 @@ fn between<'a>(q: &'a str, from: &str, to: &str) -> Option<&'a str> {
 }
 
 pub fn said(b: &Value, q: &str, state: &Shared) -> Option<String> {
-    if q.starts_with("Somebody writes this in a chat") {
-        return Some(if q.contains("hello") { "Yes." } else { "No." }.into());
-    }
     if q.contains("Don't answer this yourself now.") {
         let all: Vec<&str> = q.split("=== Answer ").skip(1).collect();
         let best = all.iter().position(|a| a.contains("right")).unwrap_or(0);

@@ -37,7 +37,7 @@ function draw() {
 }
 </script></body></html>`
 
-const written = (html: string) => `Write this: Here is your dungeon.\n\n\`\`\`html dungeon.html\n${html}\n\`\`\``
+const written = (html: string) => `/check Write this: Here is your dungeon.\n\n\`\`\`html dungeon.html\n${html}\n\`\`\``
 
 /** A game of cards, which has no drawing and no keys. */
 const cards = (script: string) => `<!doctype html><html><head><title>Card Clash</title><style>
@@ -71,7 +71,7 @@ test('a card game that does not start is repaired, also when the change comes wi
   test.slow()
   await open('strata')
   const wrong = cards('')
-  await ask(page, `Write this: Here is your card game.\n\n\`\`\`html cards.html\n${wrong}\n\`\`\`\nwhen told\nThe log was missing.\n\n\`\`\`html cards.html\nconst says = document.getElementById('says')\n=======\nconst says = document.getElementById('says')\n${LOG}\n>>>>>>> REPLACE\n\`\`\``)
+  await ask(page, `/check Write this: Here is your card game.\n\n\`\`\`html cards.html\n${wrong}\n\`\`\`\nwhen told\nThe log was missing.\n\n\`\`\`html cards.html\nconst says = document.getElementById('says')\n=======\nconst says = document.getElementById('says')\n${LOG}\n>>>>>>> REPLACE\n\`\`\``)
   await unfold(page)
   await expect(steps(page)).toContainText('Played cards.html and found 1 problem')
   await expect(steps(page)).toContainText('Played cards.html, all fine')
@@ -104,14 +104,14 @@ test('a game made in a chat is played, and what is wrong with it is repaired bef
 test('a game that begins right behind a sentence is there and played, and a change goes into it', async ({ page, open }) => {
   test.slow()
   await open('strata')
-  await ask(page, `Write this: It works in one file: \`\`\`html\n${dungeon('#ffe066')}\n\`\`\``)
+  await ask(page, `/check Write this: It works in one file: \`\`\`html\n${dungeon('#ffe066')}\n\`\`\``)
   await unfold(page)
   await expect(steps(page)).toContainText('Played Dungeon, all fine')
   await expect(answer(page)).toContainText('It works in one file:')
   await expect(answer(page)).not.toContainText('getContext')
   const panel = page.getByRole('complementary', { name: 'Side panel' })
   await expect(panel.frameLocator('iframe').getByRole('button', { name: 'Enter the dungeon' })).toBeVisible()
-  await ask(page, 'Write this: The line is green now.\n\n```html\n<<<<<<< SEARCH\n#hud { color: #ffe066; padding: 8px; }\n=======\n#hud { color: #8ce99a; padding: 8px; }\n>>>>>>> REPLACE\n```')
+  await ask(page, '/check Write this: The line is green now.\n\n```html\n<<<<<<< SEARCH\n#hud { color: #ffe066; padding: 8px; }\n=======\n#hud { color: #8ce99a; padding: 8px; }\n>>>>>>> REPLACE\n```')
   await expect(panel).toContainText('2 of 2', { timeout: 60_000 })
   await expect(panel.frameLocator('iframe').locator('#hud')).toHaveCSS('color', 'rgb(140, 233, 154)')
 })
@@ -131,7 +131,7 @@ test('a model that can judge pictures looks at a game that runs well, and a plai
   expect(await start.getAttribute('src')).not.toBe(await later.getAttribute('src'))
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/looked.png` })
 
-  await ask(page, 'Write this: Here is your page.\n\n```html card.html\n<h1>Happy birthday</h1>\n<button>Open</button>\n```')
+  await ask(page, '/check Write this: Here is your page.\n\n```html card.html\n<h1>Happy birthday</h1>\n<button>Open</button>\n```')
   await expect(answer(page).locator('.under')).toBeVisible({ timeout: 60_000 })
   await expect(answer(page)).toContainText('Here is your page.')
   await expect(answer(page).locator('.steps')).toHaveCount(0)
@@ -149,12 +149,12 @@ test('a game among the files of a project is played when a part of it was change
     .map(([name, words]) => ({ name: name!, mimeType: 'text/plain', buffer: Buffer.from(words!) })))
   await expect(page.getByRole('complementary', { name: 'About this project' }).getByRole('listitem')).toHaveCount(3)
 
-  await ask(page, uses(['change_project_file', { name: 'notes.txt', text: 'Ask Bo.' }]))
+  await ask(page, '/check ' + uses(['change_project_file', { name: 'notes.txt', text: 'Ask Bo.' }]))
   await unfold(page)
   await expect(steps(page)).not.toContainText('Played')
   const turns = page.getByRole('article')
   const turnCount = await turns.count()
-  await ask(page, uses(['change_project_file', { name: 'game.js', old_text: '#ffd43b', new_text: '#51cf66' }]))
+  await ask(page, '/check ' + uses(['change_project_file', { name: 'game.js', old_text: '#ffd43b', new_text: '#51cf66' }]))
   await expect(turns).toHaveCount(turnCount + 1)
   await expect(answer(page).locator('.under')).toBeVisible({ timeout: 60_000 })
   const status = answer(page).locator('.step-line')
@@ -174,7 +174,7 @@ test('a change to a game that did not fit is written again, and the one after it
   await ask(page, written(dungeon('#ffe066')))
   await unfold(page)
   const swap = (from: string, to: string) => `\`\`\`html dungeon.html\n<<<<<<< SEARCH\n${from}\n=======\n${to}\n>>>>>>> REPLACE\n\`\`\``
-  await ask(page, `Write this: The hero is green now.\n\n${swap("  pen.fillStyle = 'gold'", "  pen.fillStyle = 'green'")}\nwhen told\nNow it is in.\n\n${swap("  pen.fillStyle = '#ffd43b'", "  pen.fillStyle = '#51cf66'")}`)
+  await ask(page, `/check Write this: The hero is green now.\n\n${swap("  pen.fillStyle = 'gold'", "  pen.fillStyle = 'green'")}\nwhen told\nNow it is in.\n\n${swap("  pen.fillStyle = '#ffd43b'", "  pen.fillStyle = '#51cf66'")}`)
   await expect(answer(page)).toContainText('Now it is in.', { timeout: 30_000 })
   await unfold(page)
   await steps(page).getByRole('button', { name: 'The change to dungeon.html didn’t fit' }).click()
