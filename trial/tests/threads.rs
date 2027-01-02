@@ -324,5 +324,6 @@ async fn a_chat_with_a_game_in_it_can_start_threads_too() {
     let m = g.t.until(&main, |m, _| asking(m).is_some() || m["state"] == "done").await;
     assert_eq!(asking(&m).map(|s| &s["shown"]["threads"][0]["name"]), Some(&json!("The knight")), "{m}");
     let offered = g.t.world.state.questions("strata").last().unwrap()["tools"].to_string();
-    assert!(offered.contains("start_threads") && !offered.contains("_prometheus") && !offered.contains("give_quiz"), "{offered}");
+    assert!(offered.contains("start_threads") && offered.contains("ask_person"), "{offered}");
+    assert!(!m["steps"].as_array().unwrap().iter().any(|s| s["tool"] == "plan"));
 }

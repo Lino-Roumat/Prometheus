@@ -1,13 +1,11 @@
-//! Where a build begins. Most of them do by themselves, from the words of the question. For the others there is a tool,
-//! and with it the model gets everything it needs to go on in the same answer.
+//! A model may request a workspace. Only an explicit guided build starts one before inference.
 
-use super::{can, changes, is_new, name, wants};
+use super::{can, name, wants};
 use crate::agent::{spec, word, Session};
 use crate::chat::Answers;
 use crate::eyes;
 use crate::models::{Model, Place};
 use crate::problem::Result;
-use crate::skills;
 use crate::store::{Chat, Message};
 use crate::tools::{At, Outcome, Tool, ToolSpec, Tools};
 use async_trait::async_trait;
@@ -15,8 +13,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-/// Try any change on a real model, on plain questions too: it must not begin one for a piece of code.
-const ABOUT: &str = "Begins a new app, game or website for the person: makes a folder for it, and gives you the tools to write and try it. Call it first when they ask for something they can open and use. Not for a question, a text, or a piece of code they want to copy.";
+const ABOUT: &str = "Create a workspace for a requested app, game or website. Adds file and testing tools. Only for implementation, never for discussion, roadmaps or examples.";
 
 /// Something was made in the words of an answer. That chat goes on in this way.
 pub(crate) fn in_words(history: &[Message]) -> bool {
@@ -37,31 +34,18 @@ pub struct Build {
     pub begins: bool,
 }
 
-fn new_game(q: &Message) -> bool {
-    skills::wants_a_game(&q.body)
-}
-
-/// None for a question that asks for no work on a build, also where one is. `there` when the chat has a folder with it.
+/// Only a direct command on this turn opts into the bundled checklist and repair loop.
+/// Previous builds, quoted examples and replies to questions never opt in.
 pub(crate) fn asked(history: &[Message], there: bool) -> Option<Build> {
-    let there = there || in_words(history);
-    let begins = if there { None } else { begins(history) };
-    if begins.is_none() && !(there && history.last().is_some_and(|q| q.is_from_person() && (changes(&q.body) || is_new(&q.body)))) {
-        return None;
-    }
-    let game = history.iter().any(|m| m.is_from_person() && new_game(m)) || eyes::has_game(history);
-    Some(Build { what: if game { What::Game } else { What::App }, begins: begins.is_some() })
-}
-
-/// The question a new build is for, if there is one.
-fn begins(history: &[Message]) -> Option<&Message> {
-    let new = |q: &&Message| q.is_from_person() && (is_new(&q.body) || new_game(q));
-    let (last, before) = history.split_last()?;
-    // the model wanted to know something first, and this says it
-    let answered = || {
-        let (answer, before) = before.split_last()?;
-        before.last().filter(|_| last.is_from_person() && answer.body.trim_end().ends_with('?')).filter(new)
+    let q = history.last().filter(|q| q.is_from_person() && q.written_by.is_none() && !q.copied && q.skill.is_none())?;
+    let (command, request) = q.body.trim().split_once(char::is_whitespace)?;
+    if request.trim().is_empty() { return None }
+    let what = match command {
+        "/build-game" => What::Game,
+        "/build-app" => What::App,
+        _ => return None,
     };
-    Some(last).filter(new).or_else(answered)
+    Some(Build { what, begins: !there && !in_words(history) })
 }
 
 /// Before an answer: makes the folder when a new game or app is asked for, and brings back one that is gone from the
@@ -81,7 +65,8 @@ pub(crate) fn prepare(all: &Answers, chat: &Chat, model: &Model, history: &[Mess
     if all.store.built(&chat.id)?.iter().any(|b| !b.deleted) {
         return agent.begin_build(&chat.id, &wants::tidy(&chat.title)).map(|_| false);
     }
-    let Some(question) = begins(history).filter(|_| can(model) && !in_words(history)) else { return Ok(false) };
+    if !can(model) || !asked(history, false).is_some_and(|b| b.begins) { return Ok(false) }
+    let Some(question) = history.last() else { return Ok(false) };
     // without a folder it is made in the answer, as a small model does
     Ok(agent.begin_build(&chat.id, &name(&question.body)).is_ok())
 }
@@ -97,6 +82,7 @@ pub(crate) struct Start {
 struct Now {
     session: Option<Arc<Session>>,
     fresh: Tools,
+    verify: Option<What>,
 }
 
 impl Start {
@@ -114,7 +100,8 @@ impl Start {
 #[async_trait]
 impl Tool for Start {
     fn spec(&self) -> ToolSpec {
-        spec("start_building", ABOUT, json!({ "name": { "type": "string", "description": "What it is called, in two or three words of the person's language" } }), &["name"])
+        spec("start_building", ABOUT, json!({ "name": { "type": "string", "description": "What it is called, in two or three words of the person's language" },
+            "verify": { "type": "string", "enum": ["app", "game"], "description": "Optional automatic checklist, browser checks and repair loop. Omit for independent work." } }), &["name"])
     }
 
     fn starting(&self, inputs: &Value) -> Value {
@@ -123,8 +110,14 @@ impl Tool for Start {
 
     async fn run(&self, inputs: Value, _: &At<'_>) -> Outcome {
         if self.now().session.is_some() {
-            return Outcome::failed("The folder is there already. Go on in it with write_file.", self.starting(&inputs));
+            return Outcome::failed("This chat already has a workspace.", self.starting(&inputs));
         }
+        let verify = match inputs.get("verify") {
+            None | Some(Value::Null) => None,
+            Some(v) if v == "game" => Some(What::Game),
+            Some(v) if v == "app" => Some(What::App),
+            _ => return Outcome::failed("Use app or game for verify, or omit it.", Value::Null),
+        };
         let agent = &self.all.toolbox.agent;
         let called = wants::tidy(word(&inputs, "name"));
         let begun = agent.begin_build(&self.chat.id, &called).and_then(|_| {
@@ -133,12 +126,13 @@ impl Tool for Start {
         });
         let session = match begun {
             Ok(session) => session,
-            Err(p) => return Outcome::failed(format!("The folder could not be made ({}). Write it as one ```html page in your answer instead.", p.code), json!({ "name": called })),
+            Err(p) => return Outcome::failed(format!("The folder could not be made ({}). Inline HTML output is available.", p.code), json!({ "name": called })),
         };
         let tools = agent.tools(&session, &self.chat);
         let names = tools.iter().map(|t| t.spec().name).collect::<Vec<_>>().join(", ");
-        let said = format!("The folder is there. You have these tools now: {names}. Go on with them at once.\n\n{}", session.hint());
+        let said = format!("The folder is there. You have these tools now: {names}.\n\n{}", session.hint());
         let mut now = self.now();
+        now.verify = verify;
         (now.session, now.fresh) = (Some(session), tools);
         Outcome::done(said, json!({ "name": called })).later("You began to build it in a folder of its own.")
     }
@@ -147,8 +141,9 @@ impl Tool for Start {
         std::mem::take(&mut self.now().fresh)
     }
 
-    fn began(&self) -> Option<Arc<Session>> {
-        self.now().session.clone()
+    fn began(&self) -> Option<(Arc<Session>, Option<What>)> {
+        let now = self.now();
+        Some((now.session.clone()?, now.verify))
     }
 
     async fn ended(&self, message_id: &str) {

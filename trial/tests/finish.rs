@@ -70,16 +70,13 @@ async fn a_long_job_without_a_folder_is_finished_in_one_answer() {
 }
 
 #[tokio::test]
-async fn a_list_is_there_without_a_folder_and_the_model_is_reminded_as_long_as_it_gets_on() {
+async fn an_open_list_does_not_force_another_turn() {
     let s = Shelf::new().await;
     let list = |v: Value| ("to_do", v);
     let first = uses(&[list(json!({ "steps": ["Sprites", "Sounds", "Shop"] }))]);
     let m = s.ask(&format!("Use: {first} when told {}", uses(&[list(json!({ "done": [1] }))]))).await;
-    // it was told, did one more, was told again, and then nothing changed any more
-    assert_eq!((&m["state"], steps(&m)), (&json!("done"), 2), "{m}");
-    let told = s.told("These steps of your list");
-    assert_eq!(told.len(), 2, "{told:?}");
-    assert!(told[0].contains("1. Sprites; 2. Sounds; 3. Shop.") && told[1].contains("still open: 2. Sounds; 3. Shop."), "{told:?}");
+    assert_eq!((&m["state"], steps(&m)), (&json!("done"), 1), "{m}");
+    assert!(s.told("These steps of your list").is_empty());
 
     // one that asks something waits for the answer
     s.ask(&format!("Is the shop first? Use: {first}")).await;
@@ -88,13 +85,13 @@ async fn a_list_is_there_without_a_folder_and_the_model_is_reminded_as_long_as_i
 }
 
 #[tokio::test]
-async fn a_list_is_asked_for_when_there_is_work_and_not_for_a_plain_question() {
+async fn a_list_is_optional_for_both_work_and_questions() {
     let s = Shelf::new().await;
-    for (words, wanted) in [("Change the page:\n- a red title\n- a shop\n- a score", true), ("For the game:\n- a shop\n- a score\n- music", true), ("What do you think of these names?\n- Ada\n- Bram\n- Cleo", false)] {
+    for words in ["Change the page:\n- a red title\n- a shop\n- a score", "For the game:\n- a shop\n- a score\n- music", "What do you think of these names?\n- Ada\n- Bram\n- Cleo"] {
         s.ask(words).await;
         let last = s.t.world.state.questions("strata").pop().unwrap();
         assert!(last["tools"].to_string().contains("\"to_do\""));
-        assert_eq!(last["messages"].to_string().contains("(These are 3 things."), wanted, "{words}");
+        assert!(!last["messages"].to_string().contains("(These are 3 things."), "{words}");
     }
 }
 
@@ -158,7 +155,7 @@ async fn waiting_for_another_chat_is_not_work() {
 #[tokio::test]
 async fn a_small_build_does_not_inherit_the_project_list() {
     let s = Shelf::new().await;
-    s.ask("Make me an app. Points: A blue clock\nWrite this: Done.").await;
+    s.ask("/build-app Make me an app. Points: A blue clock\nWrite this: Done.").await;
     let last = s.t.world.state.questions("strata").pop().unwrap();
     assert!(last["messages"].to_string().contains("This is the plan"));
     assert!(!last["tools"].to_string().contains("\"to_do\""));

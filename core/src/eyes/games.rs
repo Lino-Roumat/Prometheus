@@ -1,6 +1,6 @@
 //! Which of the pages an answer made are games. Playing every page would only make people wait.
 
-use crate::store::{Message, Step};
+use crate::store::Step;
 use regex::{Regex, RegexSet};
 use serde::Deserialize;
 use std::sync::LazyLock;
@@ -43,11 +43,6 @@ pub fn has_block(answer: &str, languages: &[&str]) -> bool {
         }
     }
     false
-}
-
-/// A chat with a game in its words, however it was made.
-pub fn has_game(history: &[Message]) -> bool {
-    history.iter().any(|m| m.role == "assistant" && has_page(&m.body) && is_game(&m.body))
 }
 
 /// The project's file a step changed or made.

@@ -28,7 +28,7 @@ ${CARDS.map((c) => `<button class="card">${c} dragon</button>`).join('\n')}
 test('a game is watched while it is written into its folder, played, changed and taken back', async ({ page, open }) => {
   test.setTimeout(60_000)
   await open('strata,wide')
-  await ask(page, `Make me a card game with dragons. Use: ${use('write_file', { path: 'game.js', text: "document.getElementById('said').textContent = 'Three cards for you'" })} then slow ${use('write_file', { path: 'index.html', text: PAGE })}`)
+  await ask(page, `Make me a card game with dragons. Use: start_building {"name":"Card game"} then ${use('write_file', { path: 'game.js', text: "document.getElementById('said').textContent = 'Three cards for you'" })} then slow ${use('write_file', { path: 'index.html', text: PAGE })}`)
   await expect(panel(page)).toContainText(/Writing line \d+/)
   await expect(way(page, 'Code')).toHaveAttribute('aria-pressed', 'true')
   await done(page)
@@ -56,7 +56,7 @@ test('a game is watched while it is written into its folder, played, changed and
 
 test('deleting the chat says that the files stay', async ({ page, open }) => {
   await open('strata,wide')
-  await ask(page, `Build me a budget app. Use: ${use('write_file', { path: 'index.html', text: '<!doctype html><title>Budget</title><h1>Budget</h1>' })}`)
+  await ask(page, `Build me a budget app. Use: start_building {"name":"Budget app"} then ${use('write_file', { path: 'index.html', text: '<!doctype html><title>Budget</title><h1>Budget</h1>' })}`)
   await done(page)
   const row = page.getByRole('navigation', { name: 'Main' }).locator('.chat-row, li').filter({ hasText: /budget|waves/i }).first()
   await row.hover()

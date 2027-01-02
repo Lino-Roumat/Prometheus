@@ -228,8 +228,8 @@ async fn a_chat_build_is_not_an_authorized_project_folder() {
     t.call("sources", json!({})).await;
     t.connect_online().await;
     let id = t.ask(None, QWEN, r#"Make me an app. Points: LocalGoal931
-Use: write_file {"path":"clock.js","text":"const secret = 'LocalCode932'"}"#).await;
-    assert_eq!(t.done(&id).await["steps"][0]["state"], "done");
+Use: start_building {"name":"clock"} then write_file {"path":"clock.js","text":"const secret = 'LocalCode932'"}"#).await;
+    assert_eq!(t.done(&id).await["steps"][1]["state"], "done");
     t.ask(Some(&id), ONLINE, r#"Use: read_file {"path":"clock.js"}"#).await;
     t.done(&id).await;
     let attempts = t.world.state.online_attempts.lock().unwrap();

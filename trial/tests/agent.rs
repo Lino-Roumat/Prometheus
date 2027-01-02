@@ -149,7 +149,7 @@ async fn it_looks_something_up_and_works_in_the_same_answer() {
     assert_eq!(states(&m), ["done", "done"], "{m}");
     assert_eq!((w.read("knots.txt").unwrap().as_str(), changes(&m)), ("reef knot\n", vec![("changed", "knots.txt")]));
     let told = w.t.world.state.questions("strata")[0]["messages"][0]["content"].to_string();
-    assert!(told.contains("You can search the web") && told.contains("in the folder of the person's project"), "{told}");
+    assert!(told.contains("You can search the web") && told.contains("Project folder:"), "{told}");
 }
 
 #[tokio::test]

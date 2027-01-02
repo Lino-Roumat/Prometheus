@@ -109,10 +109,7 @@ impl Agent {
             Arc::new(change::Delete(session.clone())),
             Arc::new(pages::TryPage(session.clone())),
         ];
-        // Builds add their own request-scoped ToDo only after counting new outcomes.
-        if session.build.is_none() {
-            tools.push(Arc::new(ToDo::new(self.store.clone(), true)));
-        }
+        tools.push(Arc::new(ToDo::new(self.store.clone())));
         // a page that was built for the chat is beside it already
         if session.build.is_none() || session.runner.is_some() {
             tools.push(Arc::new(show::ShowApp(session.clone())));

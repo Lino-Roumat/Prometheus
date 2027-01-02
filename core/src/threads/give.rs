@@ -27,15 +27,14 @@ const LONG: usize = 2000;
 const ALONE: usize = 24;
 
 /// For a conversation the person started.
-const OWN: &str = "The work of this chat you do yourself, right here, also when it has a few parts, such as a plan, an outline or a scene. But when the person wants several long texts, such as the chapters of a guide or a book, don't write those here: call start_threads right away with one thread for each text, all in one call. The same when the person asks for threads or agents.";
-const OWN_ASKS: &str = " They see that list and decide, and if they say no, you do all of it here.";
+const OWN: &str = "start_threads is optional for independent jobs. Keep the scope of each job within the person's request.";
+const OWN_ASKS: &str = " The person can review or decline the proposed jobs.";
 
 /// For a thread, and for any chat while it is on a job. That was already cut to size, and while it waits for a yes, everyone waits.
 const GIVEN: &str = "Do all of the job of this chat yourself, right here, also when it has several parts. The threads the person asked for before are at work already, and this chat is one of them. Call start_threads only when the job itself says in so many words to use threads or agents, or the person does so after it: then one thread for each part, all in one call.";
 const GIVEN_ASKS: &str = " The person sees that list and decides, and if they say no, you do all of it here.";
 
-/// Small models would rather guess than ask, and a guess costs the work of every thread.
-const UNKNOWN: &str = " This project is new and says nothing yet about what it is. When the person wants work on something of theirs and doesn't say what it is about, start nothing and write no draft: ask them first, with ask_person.";
+const UNKNOWN: &str = " This project has no background information yet.";
 
 /// Whether a question has this title in it. One word alone, such as "Music", means the conversation only in quotes.
 fn calls(question: &str, title: &str) -> bool {

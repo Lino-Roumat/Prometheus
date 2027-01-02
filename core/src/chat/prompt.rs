@@ -31,14 +31,14 @@ fn clicked(said: &str) -> String {
 /// Kept short on purpose: small local models pay for every extra word in speed and attention.
 fn instructions(files: bool, history: &[Message], shared: &[String]) -> String {
     let today = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc()).date();
-    let first = format!("Today is {today}. Answer in the language of the question, in Markdown.");
+    let first = format!("Today is {today}. Answer in the language of the question, in Markdown. Follow the requested scope. Tool access does not imply a request to act. For explanation or planning alone, leave files unchanged. Choose tools and verification as needed. Report unverified results honestly.");
     if files {
         return first;
     }
     let linked = |m: &Message| m.role == "user" && m.files.iter().any(|f| f.link.as_ref().is_some_and(|l| l.creation.is_some()) && !shared.contains(&f.id));
     let changes = if history.iter().any(|m| m.role == "assistant" && m.body.contains("```") || linked(m)) { CHANGES } else { WHOLE };
     // without the first of these sentences a small model answers "hi" with a web page
-    format!("{first} Most questions only need words. When asked to make something, write a web page, app, game or chart as one ```html file, a diagram as ```mermaid, a document as ```markdown Its title, and any other file with its name after the language, like ```python main.py. The ```html file runs without internet, but Chart.js, D3, three.js, Phaser, React and Tailwind load from their usual address, and localStorage is kept. {changes}")
+    format!("{first} Most questions only need words. For inline creations, format a web page, app, game or chart as one ```html file, a diagram as ```mermaid, a document as ```markdown Its title, and any other file with its name after the language, like ```python main.py. The ```html file runs without internet, but Chart.js, D3, three.js, Phaser, React and Tailwind load from their usual address, and localStorage is kept. {changes}")
 }
 
 /// The creations the person linked that belong to this project, so that a tool changes them for every chat in it.
@@ -247,10 +247,6 @@ pub fn turns(store: &Store, answer: &Message, model: &Model, memory: Option<u64>
     let memory = if tools.is_empty() { memory } else { memory.map(|m| m / 4 * 3) };
     // before the files, which measure how much room is left
     let topic = history.iter().rev().find(|m| m.is_from_person()).map_or("", |m| m.body.as_str());
-    if !review && model.place == Place::Local && skills::wants_a_game(topic) {
-        let guide = if folder { skills::IN_A_FOLDER.as_str() } else { skills::OWN };
-        system.text.push_str(&format!("\n\n{guide}"));
-    }
     let facts = recall::add(&mut system.text, store, project.as_ref().map(|p| p.id.as_str()), model, memory, tools, topic)?;
     // Both local and online chats get these before project instructions and before files are fitted.
     if let Some(serde_json::Value::String(words)) = store.setting("instructions")? {
