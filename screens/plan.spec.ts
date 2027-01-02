@@ -55,7 +55,7 @@ begin()
 </script></body></html>`
 const WRONG = 'fight.enemy -= card.damage || 0'
 const RIGHT = 'fight.enemy -= card.hits'
-const WISH = 'Make me a card battle game. It needs:\n- cards that hurt the enemy\n- gold that is kept when I close it\n\n'
+const WISH = '/build-game Make me a card battle game. It needs:\n- cards that hurt the enemy\n- gold that is kept when I close it\n\n'
 const change = (from: string, to: string) => `\`\`\`html cards.html\n<<<<<<< SEARCH\ndocument.getElementById('strike').onclick = () => { ${from}; show() }\n=======\ndocument.getElementById('strike').onclick = () => { ${to}; show() }\n>>>>>>> REPLACE\n\`\`\``
 const written = (play: string, told = '') => `${WISH}Write this: Here is your card game.\n\n\`\`\`html cards.html\n${cards(play)}\n\`\`\`${told && `\nwhen told\n${told}`}`
 

@@ -75,7 +75,7 @@ pub trait Tool: Send + Sync {
     }
 
     /// The work in a folder that this tool began.
-    fn began(&self) -> Option<Arc<Session>> {
+    fn began(&self) -> Option<(Arc<Session>, Option<crate::build::What>)> {
         None
     }
 

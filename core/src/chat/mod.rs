@@ -33,7 +33,6 @@ pub use max::MAX;
 pub use parts::closest;
 pub(crate) use prompt::CHANGES;
 pub use title::from_question as first_title;
-pub(crate) use wishes::{wish, Wish};
 
 use crate::events::{Calling, Phase, Tell};
 use crate::eyes::MadePage;

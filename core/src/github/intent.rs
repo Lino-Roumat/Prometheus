@@ -1,16 +1,7 @@
-//! Make the GitHub tools available on the first turn when the question names them.
-//! This only changes tool discovery. It never grants access or authorizes a write.
+//! Read-only repository audit guidance.
 
 use regex::Regex;
 use std::sync::LazyLock;
-
-pub fn requested(question: &str) -> bool {
-    static REPO: LazyLock<Regex> = LazyLock::new(|| Regex::new(
-        r"(?i)\b(github|repos?|repositor(?:y|ies)|pull[ -]requests?|prs?|dépôts?|depot|issues?\s*#\d+|ci checks)\b"
-    ).unwrap());
-    // Tool arguments and pasted JSON often contain repository names.
-    REPO.is_match(question.split('{').next().unwrap_or_default())
-}
 
 pub fn audit(question: &str) -> bool {
     static AUDIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(
@@ -29,12 +20,6 @@ mod tests {
     use super::*;
     #[test]
     fn recognize_requests_without_matching_parts_of_other_words() {
-        for q in ["Can you open PR #4?", "Audit this repository", "Audite ce dépôt", "What's on GitHub?", "list my repos"] {
-            assert!(requested(q));
-        }
-        for q in ["Print a report", "prepare a reply", "Use: list_github {}"] {
-            assert!(!requested(q));
-        }
         assert!(audit("Give this repo a full audit"));
         assert!(audit("Analyse ce projet"));
         assert!(!audit("Review PR #3"));

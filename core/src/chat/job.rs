@@ -11,7 +11,7 @@ use crate::store::{Finish, NewAnswer, NewQuestion, State, ANSWERS, QUESTIONS};
 use crate::tools::more::{waiting, Kit};
 use crate::tools::{Deed, Next, Tools};
 use crate::wire::{begun, half};
-use crate::{build, cards, eyes, files, github, inside, skills, threads};
+use crate::{build, cards, files, github, inside, skills, threads};
 use serde_json::Value;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -251,57 +251,27 @@ impl Job {
         tools.extend(threads::telling(&self.all, &chat, &self.model, &history)?);
         let threads = threads::offered(&self.all, &chat, &self.model, &self.effort, &history)?;
         let inside = inside::offered(&self.all, &chat, &self.model, &self.effort, &self.answer)?;
-        // told to make the enemies of a game faster, a small model changed things in Prometheus instead
-        let there = eyes::has_game(&history);
-        // asked for a card game, a model on this PC looked for one in the other chats, took that for its own, and changed
-        // it instead of the one it had just written
-        let here = self.model.place == Place::Local;
-        let game = there || here && history.iter().rev().any(|q| q.is_from_person() && skills::wants_a_game(&q.body));
         let folder = tools.iter().any(|t| t.writes_files());
         if !folder {
             tools.extend(build::Start::offered(&self.all, &chat, &self.model, &history)?);
         }
         // Max takes its time anyway, and has to know all of its tools
-        if self.is_max() || !(game || folder) {
+        if self.is_max() || (!folder && self.build.is_none()) {
             tools.extend([github, cards, files, threads, inside].into_iter().flatten());
             tools.extend(self.skills(&tools)?);
             return Ok(Plan::Answer(tools));
         }
         let (quiz, ask): (Tools, Tools) = cards.into_iter().partition(|t| t.spec().name == cards::QUIZ);
-        let wants_repo = history.last().is_some_and(|q| q.role == "user" && q.written_by.is_none()
-            && (github::intent::requested(&q.body) || github::intent::audit(&q.body)));
-        // what an answer used while it made the game was a detour, and doesn't bring the same tools again
-        let mut used: std::collections::HashSet<_> = history.into_iter().filter(|m| !(there && eyes::has_page(&m.body))).flat_map(|m| m.steps).map(|s| s.tool).collect();
-        if wants_repo {
-            if let Some(first) = github.first() {
-                used.insert(first.spec().name.to_owned());
-            }
-        }
-        // a small one also asked again and again, or opened one kit after the other, instead of beginning. Told to make
-        // the hero green, it asked which green. When the game is there, the person sees at once what they got
-        let small = game && here && !build::can(&self.model);
-        let local = here && (game || self.all.store.works_in(&self.chat)?.is_some_and(|w| w.chat.is_some()));
-        tools.extend(ask.into_iter().filter(|_| !(small && (there || used.contains(cards::ASK)))).chain(files));
-        let mut kits = vec![
+        let used = history.into_iter().flat_map(|m| m.steps).map(|s| s.tool).collect();
+        tools.extend(ask.into_iter().chain(files));
+        let kits = vec![
             Kit { name: "github", about: github::about(&github), tools: github },
             Kit { name: threads::KIT, about: threads::ABOUT, tools: threads },
             Kit { name: "prometheus", about: inside::ABOUT, tools: inside },
             Kit { name: "quiz", about: cards::ABOUT, tools: quiz },
         ];
-        if small && !folder {
-            // it can tell other conversations something there, so it has to know how work is shared out as well. Without
-            // the tool it said that it can't start threads
-            kits.retain(|k| k.name == threads::KIT || k.tools.iter().any(|t| used.contains(t.spec().name)));
-            tools.extend(kits.into_iter().flat_map(|k| k.tools));
-        } else {
-            // building is all it does there, and a model that saw them changed Prometheus instead of the game
-            kits.retain(|k| !local || !["prometheus", "quiz"].contains(&k.name) || k.tools.iter().any(|t| used.contains(t.spec().name)));
-            tools.extend(waiting(kits, &used));
-        }
-        // it has the single-page instructions. A skill matching a word such as "add" would lead it away
-        if !small {
-            tools.extend(self.skills(&tools)?);
-        }
+        tools.extend(waiting(kits, &used));
+        tools.extend(self.skills(&tools)?);
         Ok(Plan::Answer(tools))
     }
 
@@ -345,9 +315,6 @@ impl Job {
 
     /// Shows the page of a build while the model writes it into its file.
     pub fn show_page(&self, draft: &Mutex<Draft>) {
-        if !self.session.as_ref().is_some_and(|s| s.is_build()) {
-            return;
-        }
         let mut d = held(draft);
         if d.calling.as_ref().is_none_or(|(tool, _)| tool != "write_file") {
             return;

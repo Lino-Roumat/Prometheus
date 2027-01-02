@@ -229,6 +229,12 @@ impl Hold {
         }
     }
 
+    /// Separate verification calls have no tool schemas. Keep the measured token
+    /// correction and any limit learned from a refusal on an unknown model.
+    pub fn without_tools(&self, limit: Option<u64>) -> Option<u64> {
+        limit.or(self.memory).map(|m| (m as f64 / self.times) as u64)
+    }
+
     pub fn memory(&self) -> Option<u64> {
         self.memory.map(|m| (m as f64 / self.times) as u64)
     }

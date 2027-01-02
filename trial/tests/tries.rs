@@ -137,14 +137,14 @@ async fn a_page_nobody_can_open_and_a_file_that_is_no_page_stop_nothing() {
 }
 
 #[tokio::test]
-async fn a_list_with_open_steps_is_gone_on_with() {
+async fn the_model_controls_when_to_resume_open_steps() {
     let w = Work::new().await;
-    let id = w.say(None, &format!("Use: {} when told {}", uses(&[("to_do", json!({ "steps": ["Draw the sail", "Add the mast"] })), ("to_do", json!({ "done": [1] }))]), uses(&[("to_do", json!({ "done": [2] }))]))).await;
+    let id = w.say(None, &format!("Use: {} then {}", uses(&[("to_do", json!({ "steps": ["Draw the sail", "Add the mast"] })), ("to_do", json!({ "done": [1] }))]), uses(&[("to_do", json!({ "done": [2] }))]))).await;
     let m = w.t.done(&id).await;
     assert_eq!(steps(&m), [("to_do", "done"); 3], "{m}");
     assert_eq!(m["steps"][2]["shown"]["parts"], json!([{ "name": "Draw the sail", "done": true }, { "name": "Add the mast", "done": true }]));
     let told = w.questions().last().unwrap()["messages"].to_string();
-    assert!(told.contains("These steps of your list are still open: 2. Add the mast."), "{told}");
+    assert!(!told.contains("These steps of your list are still open: 2. Add the mast."), "{told}");
 
     // told once, and the next answer can go on with what is left
     let id = w.say(None, &format!("Use: {}", uses(&[("to_do", json!({ "steps": ["Paint", "Dry"], "done": [1] }))]))).await;
@@ -155,12 +155,12 @@ async fn a_list_with_open_steps_is_gone_on_with() {
 }
 
 #[tokio::test]
-async fn many_wishes_ask_for_a_list() {
+async fn many_wishes_do_not_force_a_list() {
     let w = Work::new().await;
     let asked = |w: &Work| w.questions().last().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].to_string();
     let id = w.say(None, "Hello, please:\n- draw a sail\n- add a mast\n- paint it red").await;
     w.t.done(&id).await;
-    assert!(asked(&w).contains("(These are 3 things. Write them down with to_do first, then begin.)"), "{}", asked(&w));
+    assert!(!asked(&w).contains("(These are 3 things. Write them down with to_do first, then begin.)"), "{}", asked(&w));
     // it is not a part of what the person wrote, and a short question goes without it
     assert!(!w.t.chat(&id).await["messages"][0]["body"].to_string().contains("Write them down"));
     w.say(Some(&id), "Hello again").await;
