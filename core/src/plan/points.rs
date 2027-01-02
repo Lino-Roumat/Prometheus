@@ -173,7 +173,7 @@ pub fn context<'a>(plans: impl Iterator<Item = (&'a serde_json::Value, bool)>) -
 
 /// Current outcomes take priority. Require an explicit selection for an earlier point, even when
 /// the planner echoes the numbered background. A failed planner must never revive the previous list.
-pub fn current(wish: &str, listed: Option<Vec<Point>>, said: &str, before: &[Point]) -> (Vec<Point>, usize) {
+pub fn current(wish: &str, listed: Option<Vec<Point>>, said: &str, before: &[Point]) -> Vec<Point> {
     let mut seen = std::collections::HashSet::new();
     let mut all: Vec<_> = match listed {
         Some(points) => points.into_iter().filter(|p| seen.insert(plain(&p.text))).collect(),
@@ -190,7 +190,7 @@ pub fn current(wish: &str, listed: Option<Vec<Point>>, said: &str, before: &[Poi
             seen.insert(plain(&p.text));
             all.push(p);
         } else {
-            return (all, 0);
+            return all;
         }
     }
     // Previous requirements and the universal game checks are not new work.
@@ -202,7 +202,7 @@ pub fn current(wish: &str, listed: Option<Vec<Point>>, said: &str, before: &[Poi
         seen.insert(plain(&p.text)).then_some(p)
     });
     all.extend(affected.take(room).cloned());
-    (all, requested)
+    all
 }
 
 /// The list as the person wrote it now. A point that reads the same keeps what is known about it.
@@ -214,16 +214,13 @@ pub fn changed(before: &[Point], now: &[String]) -> Vec<Point> {
 mod tests {
     use super::*;
 
-    fn current(wish: &str, listed: Option<Vec<Point>>, said: &str, before: &[Point]) -> Vec<Point> {
-        super::current(wish, listed, said, before).0
-    }
 
     #[test]
-    fn only_distinct_current_outcomes_count_toward_planning() {
+    fn checklist_deduplicates_before_including_retests() {
         let old = of_list("- Save the game\n- Load the game").unwrap();
-        let (points, requested) = super::current("Change the cloak", None, "- Dark cloak\n- Dark cloak!\nRETEST 1\nRETEST 2", &old);
-        assert_eq!((points.len(), requested), (3, 1));
-        assert_eq!(super::current("", None, "- Price 1.5\n- Price 15\n- Blue bottle", &old).1, 3);
+        let points = current("Change the cloak", None, "- Dark cloak\n- Dark cloak!\nRETEST 1\nRETEST 2", &old);
+        assert_eq!(points.len(), 3);
+        assert_eq!(super::current("", None, "- Price 1.5\n- Price 15\n- Blue bottle", &old).len(), 3);
     }
 
     fn texts(all: &[Point]) -> Vec<&str> {

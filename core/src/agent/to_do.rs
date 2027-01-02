@@ -106,7 +106,8 @@ impl ToDo {
 
     fn update(&self, inputs: &Value, message: &str) -> Result<(String, Value), String> {
         let new = parts(&inputs["steps"]);
-        let mut now = self.parts().clone();
+        let mut saved = self.parts();
+        let mut now = saved.clone();
         if !self.build && now.is_none() && new.is_empty() {
             let online = self.store.message(message).map_or(true, |m| m.place != Some(crate::models::Place::Local));
             now = self.store.history(message, online).ok().and_then(|all| left(&all));
@@ -126,9 +127,9 @@ impl ToDo {
             Some(next) if began => format!("List saved. First open step: {next}"),
             Some(next) => format!("{} of {} steps are done. Next: {next}", all.len() - left.len(), all.len()),
         };
-        let mut shown = json!({ "parts": all, "began": began && !self.build });
-        if self.build { shown["buildPlan"] = json!(true); }
-        *self.parts() = Some(all);
+        let mut shown = json!({ "parts": all, "began": began && saved.is_none() });
+        if self.build { shown["buildPlan"] = json!(true); shown["modelPlan"] = json!(true); }
+        *saved = Some(all);
         Ok((said, shown))
     }
 }
@@ -137,17 +138,10 @@ impl ToDo {
 impl Tool for ToDo {
     fn spec(&self) -> ToolSpec {
         let inputs = json!({
-            "steps": { "type": "array", "items": { "type": "string" }, "description": "All steps in order, each in a few plain words. Only once." },
-            "done": { "type": "array", "items": { "type": "integer" }, "description": "Numbers of the steps that are done now" },
+            "steps": { "type": "array", "items": { "type": "string" }, "description": "Full list of up to 12 steps. Resend to add, remove, rename or reorder. Unchanged completed steps stay done." },
+            "done": { "type": "array", "items": { "type": "integer" }, "description": "One-based numbers in the current or revised list." },
         });
-        if self.build {
-            return spec(TO_DO, "Break the implementation into short ordered actions using steps once. Tick off completed actions by number with done. Pair these updates with file calls. Do not copy requirements, add testing steps or make a separate call just for progress.", inputs, &[]);
-        }
-        spec(TO_DO, "Optional progress list visible to the person. Set steps once and mark completed steps by number.", inputs, &[])
-    }
-    fn alongside(&self) -> bool {
-        // Multiple updates in the same model response must run in order.
-        !self.build
+        spec(TO_DO, "Optional plan visible to the person. Choose your own steps. If using a plan, update it as work progresses with done or revise steps when needed.", inputs, &[])
     }
     async fn run(&self, inputs: Value, at: &At<'_>) -> Outcome {
         match self.update(&inputs, at.message_id) {

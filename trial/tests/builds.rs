@@ -290,7 +290,7 @@ async fn ordinary_words_never_start_a_workspace_or_a_plan() {
         assert_eq!(m["steps"], json!([]), "{request}: {m}");
         assert!(folder(&t, &id).await.is_none());
         let sent = told(&t);
-        for instruction in ["This is the plan", "call ask_person first", "You write all of the code."] {
+        for instruction in ["Verification checklist.", "call ask_person first", "You write all of the code."] {
             assert!(!sent.contains(instruction), "{request}: {instruction}");
         }
     }

@@ -153,10 +153,11 @@ async fn waiting_for_another_chat_is_not_work() {
 }
 
 #[tokio::test]
-async fn a_small_build_does_not_inherit_the_project_list() {
+async fn a_small_build_can_choose_a_plan_without_creating_one() {
     let s = Shelf::new().await;
-    s.ask("/build-app Make me an app. Points: A blue clock\nWrite this: Done.").await;
+    let m = s.ask("/build-app Make me an app. Points: A blue clock\nWrite this: Done.").await;
     let last = s.t.world.state.questions("strata").pop().unwrap();
-    assert!(last["messages"].to_string().contains("This is the plan"));
-    assert!(!last["tools"].to_string().contains("\"to_do\""));
+    assert!(last["messages"].to_string().contains("Verification checklist."));
+    assert!(last["tools"].to_string().contains("\"to_do\""));
+    assert!(!m["steps"].as_array().unwrap().iter().any(|s| s["tool"] == "to_do"));
 }

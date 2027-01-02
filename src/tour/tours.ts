@@ -5,7 +5,6 @@ import type { View } from '../store'
 import { text } from '../text'
 import { PlanningPicture } from './activityUsage'
 
-import { MobilePlayPicture } from './mobilePlay'
 
 const t = text.tour
 
@@ -27,15 +26,15 @@ export interface Tour {
 
 export const tours: Tour[] = [
   {
+    version: '1.56.2',
+    stops: [{ words: t.editablePlans, picture: PlanningPicture }],
+  },
+  {
     version: '1.56.1',
     stops: [{ words: t.modelChoices, picture: PlanningPicture }],
   },
   {
     version: '1.56.0',
     stops: [{ words: t.optionalPlans, picture: PlanningPicture }],
-  },
-  {
-    version: '1.55.12',
-    stops: [{ words: t.safeRepair, picture: MobilePlayPicture }],
   },
 ]

@@ -16,7 +16,6 @@ pub(crate) mod open;
 mod points;
 mod tries;
 mod words;
-mod work;
 
 pub use going::Going;
 pub use points::{Is, Point};
@@ -89,7 +88,7 @@ impl Job {
             let ask = if build.begins { words::ask_for_points(&wish) } else { words::ask_what_changes(&wish, &before, listed.is_some()) };
             self.reply(bench, ask, "off", LIST).await.unwrap_or_default()
         };
-        let (mut all, requested) = points::current(&wish, listed, &said, &before);
+        let mut all = points::current(&wish, listed, &said, &before);
         if build.begins && build.what == What::Game {
             all.splice(0..0, points::of_every_game());
         }
@@ -99,18 +98,12 @@ impl Job {
         if all.is_empty() {
             return Ok(None);
         }
-        let mut going = Going::new(id);
-        let mut prompt = words::before(&all, build.begins);
-        // A project shelf may have offered a general list before the build was recognized.
-        let offered = tools.len();
-        tools.retain(|t| t.spec().name != crate::agent::TO_DO);
-        if requested >= 3 {
-            going.work = Some(self.start_work(bench, draft, build, tools, &mut prompt)?);
+        let prompt = words::before(&all, build.begins);
+        // Keep the existing tool permissions. Only its timeline presentation changes.
+        if let Some(tool) = tools.iter_mut().find(|t| t.spec().name == crate::agent::TO_DO) {
+            *tool = std::sync::Arc::new(crate::agent::ToDo::for_build(self.all.store.clone()));
         }
-        if going.work.is_some() || tools.len() != offered {
-            bench.hold.beside(bench.desk.route.memory, tools);
-        }
-        bench.plan = Some(going);
+        bench.plan = Some(Going::new(id));
         Ok(Some(prompt))
     }
 
@@ -160,7 +153,6 @@ impl Job {
         // Capture the candidate before verification can overlap a manual save.
         let files = bench.session.as_ref().filter(|_| made.folder.is_some()).and_then(|s| s.keep());
         let before = self.points(&going.plan)?;
-        self.progress(going, None)?;
         let mut points = before.clone();
         let mut step = self.begin(bench, draft, CHECK, json!({ "name": made.name, "itself": true, "of": points.len() }))?;
         let opened = self.look_at_points(bench, made, &mut points).await;
@@ -179,7 +171,6 @@ impl Job {
             return Ok(None);
         }
         self.know(&going.plan, &points)?;
-        self.progress(going, Some(&points))?;
         let count = |is| points.iter().filter(|p| p.is == Some(is)).count();
         (step.0.shown["works"], step.0.shown["broken"]) = (json!(count(Is::Works)), json!(count(Is::Broken)));
         step.0.shown["points"] = json!(points.iter().map(|p| json!({ "text": p.text, "own": p.own, "is": p.is, "saw": p.saw, "why": p.why })).collect::<Vec<_>>());
@@ -226,7 +217,6 @@ impl Job {
             }
         }
         self.know(&going.plan, &points)?;
-        self.progress(going, Some(&points))?;
         Ok((!quiet).then(|| {
             let mut said = words::over(&points, back);
             if !back {

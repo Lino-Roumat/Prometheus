@@ -85,7 +85,7 @@ pub fn faults_in(said: &str) -> Vec<(usize, String)> {
 /// What the builder reads with the question. `begins` when there is nothing yet.
 pub fn before(points: &[Point], begins: bool) -> String {
     let all = list(points.iter().enumerate());
-    let first = if begins { "This is the plan, which the person sees. Each point is really tried when you are done, so build all of them now:" } else { "This is the plan, which the person sees. Each point is really tried when you are done, including any affected earlier behavior listed here:" };
+    let first = if begins { "Verification checklist. Choose how to implement these outcomes:" } else { "Verification checklist. Includes affected earlier behavior to preserve:" };
     let open: Vec<String> = points.iter().enumerate().filter(|(_, p)| !p.saw.is_empty() && p.why.is_some()).map(|(n, p)| format!("Point {} did not work until now: {}", n + 1, p.why.as_deref().unwrap_or(""))).collect();
     [format!("({first}\n{all}"), open.join("\n")].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n") + ")"
 }
