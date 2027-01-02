@@ -75,7 +75,11 @@ impl Job {
 
     pub async fn run(mut self, stop: CancellationToken, draft: &Mutex<Draft>) {
         let started = Instant::now();
-        self.phase(Phase::Preparing);
+        // Background jobs must not appear to be working before they get their model turn.
+        // Their first non-waiting phase comes from sit_down, after the coordinator finishes.
+        if matches!(self.all.store.job_number(&self.answer), Ok(None)) {
+            self.phase(Phase::Preparing);
+        }
         let mut tools = vec![];
         let mut receipt = None;
         let offered = tokio::select! {
@@ -286,6 +290,15 @@ impl Job {
             tools.extend(self.skills(&tools, &history)?);
             return Ok(Plan::Answer(tools));
         }
+        // Ordinary project chats need the thread tool's approval policy and named-chat
+        // disambiguation on the first request. Keep this small schema immediately visible.
+        // Folder/build chats retain the pre-existing lazy thread group.
+        let threads = if !folder && self.build.is_none() {
+            tools.extend(threads);
+            vec![]
+        } else {
+            threads
+        };
         let (quiz, ask): (Tools, Tools) = cards.into_iter().partition(|t| t.spec().name == cards::QUIZ);
         // Keep groups used in the transcript available for providers that validate historic tool calls.
         // Unused groups remain compact and discoverable.
