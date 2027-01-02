@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 const CHECKS: &str = "check({ point: 3, what: 'A card hurts the enemy', read: () => hp, act: async () => {}, want: 'falls' })\ncheck({ point: 4, what: 'The purse is kept', read: () => gold, act: async () => {}, want: 'rises', reopen: async () => {} })";
-const ASKS: &str = "/build-game Make me a game. It needs:\n- cards that hurt\n- a purse that is kept\n\n";
+const ASKS: &str = "/build-game Make me a game. It needs:\n- A hand is shown\n- A turn can end\n- cards that hurt\n- a purse that is kept\n\n";
 
 struct Play {
     t: Trial,
@@ -115,7 +115,9 @@ async fn each_point_is_tried_and_what_does_not_work_is_repaired() {
     let id = p.t.ask(None, QWEN, &answer("<canvas></canvas>", "<canvas id=good></canvas>")).await;
     p.plays(&bad).await;
     let first = p.t.world.state.questions("strata").into_iter().find(|q| q.to_string().contains("Verification checklist.")).unwrap().to_string();
-    assert!(first.contains("1. The player can move or act right after the start") && first.contains("3. cards that hurt") && first.contains("4. a purse that is kept"), "{first}");
+    assert!(first.contains("1. A hand is shown") && first.contains("3. cards that hurt") && first.contains("4. a purse that is kept"), "{first}");
+    let current = p.t.call("chat", json!({"id": id})).await;
+    assert_eq!(list(&current["messages"][1]).iter().map(|p| p.0).collect::<Vec<_>>(), ["A hand is shown", "A turn can end", "cards that hurt", "a purse that is kept"]);
     let (script, kept) = p.proves(proof(false, "30", "30")).await;
     assert!(script.starts_with("return await prove(\ncheck({ point: 3") && kept.is_empty(), "{script}");
     // the page is closed and opened again with what it kept
@@ -132,7 +134,7 @@ async fn each_point_is_tried_and_what_does_not_work_is_repaired() {
     let m = p.t.whole(&id).await;
     assert_eq!(steps(&m), [("plan", "done"), ("play_game", "done"), ("check_plan", "failed"), ("play_game", "done"), ("check_plan", "done")], "{m}");
     assert_eq!(list(&m)[2..], [("cards that hurt", Some("works")), ("a purse that is kept", Some("works"))]);
-    // nobody wrote a check for what every game needs, so nobody says that it works
+    // nobody wrote a check for the hand, so nobody says that it works
     assert_eq!(list(&m)[0].1, Some("unclear"));
     let saw = &m["steps"][2]["shown"];
     assert_eq!((&saw["works"], &saw["broken"], &saw["points"][2]["saw"][0]["after"]), (&json!(1), &json!(1), &json!("30")));
@@ -259,13 +261,15 @@ async fn in_a_folder_the_files_of_the_best_version_come_back() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_model_can_opt_into_checks_when_starting_a_build() {
-    let p = with_files().await;
-    let page = game("one", "check({ point: 1, what: 'It says when', read: () => 1, act: async () => {}, want: 'rises' })", "");
-    let id = p.t.ask(None, QWEN, &format!("My plants need water. Points: it says when\nUse: start_building {{\"name\":\"plants\",\"verify\":\"app\"}} then write_file {}", json!({ "path": "index.html", "text": page }))).await;
-    let Asked::Try { ask, kept: None, .. } = p.next().await else { panic!("not tried: {:?}", p.all()) };
-    p.answers(ask, json!({})).await;
-    p.proves(proof(true, "1", "2")).await;
-    assert_eq!(list(&p.t.whole(&id).await), [("it says when", Some("works"))]);
+    for (kind, wish, point) in [("app", "My plants need water.", "it says when"), ("game", "Make a quiet puzzle.", "tiles can be matched")] {
+        let p = with_files().await;
+        let page = game("one", "check({ point: 1, what: 'The requested result', read: () => 1, act: async () => {}, want: 'rises' })", "");
+        let id = p.t.ask(None, QWEN, &format!("{wish} Points: {point}\nUse: start_building {} then write_file {}", json!({ "name": "work", "verify": kind }), json!({ "path": "index.html", "text": page }))).await;
+        let Asked::Try { ask, kept: None, .. } = p.next().await else { panic!("not tried: {:?}", p.all()) };
+        p.answers(ask, json!({})).await;
+        p.proves(proof(true, "1", "2")).await;
+        assert_eq!(list(&p.t.whole(&id).await), [(point, Some("works"))]);
+    }
 }
 
 #[tokio::test]

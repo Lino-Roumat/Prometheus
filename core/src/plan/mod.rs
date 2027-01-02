@@ -27,7 +27,7 @@ use crate::events::Event;
 use crate::problem::{Problem, Result};
 use crate::store::{Message, Step, StepState};
 use crate::wire::{self, Piece, Request, Turn};
-use crate::build::{Build, What};
+use crate::build::Build;
 use crate::models::Place;
 use crate::tools::Tools;
 use crate::App;
@@ -88,10 +88,7 @@ impl Job {
             let ask = if build.begins { words::ask_for_points(&wish) } else { words::ask_what_changes(&wish, &before, listed.is_some()) };
             self.reply(bench, ask, "off", LIST).await.unwrap_or_default()
         };
-        let mut all = points::current(&wish, listed, &said, &before);
-        if build.begins && build.what == What::Game {
-            all.splice(0..0, points::of_every_game());
-        }
+        let all = points::current(&wish, listed, &said, &before);
         step.0.shown["points"] = json!(all);
         let id = step.0.id.clone();
         self.end(step, if all.is_empty() { StepState::Failed } else { StepState::Done })?;
@@ -114,10 +111,10 @@ impl Job {
         }
         let Some((session, verify)) = tools.iter().find_map(|t| t.began()) else { return Ok(None) };
         bench.session = Some(session);
-        let Some(what) = verify else { return Ok(None) };
+        if verify.is_none() { return Ok(None) }
         if bench.plan.is_some() { return Ok(None) }
         bench.eyes.get_or_insert_with(Default::default);
-        self.plan(bench, Some(Build { what, begins: true }), draft, tools).await
+        self.plan(bench, Some(Build { begins: true }), draft, tools).await
     }
 
     /// The list as it is now. The person may have changed it meanwhile.

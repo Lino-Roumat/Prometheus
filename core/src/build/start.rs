@@ -29,7 +29,6 @@ pub enum What {
 /// What the last question has to do with building.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Build {
-    pub what: What,
     /// Nothing is there yet. Otherwise something that is there is changed.
     pub begins: bool,
 }
@@ -43,12 +42,8 @@ pub(crate) fn command(history: &[Message]) -> Option<&str> {
 }
 
 pub(crate) fn asked(history: &[Message], there: bool) -> Option<Build> {
-    let what = match command(history)? {
-        "/build-game" => What::Game,
-        "/build-app" => What::App,
-        _ => return None,
-    };
-    Some(Build { what, begins: !there && !in_words(history) })
+    if !matches!(command(history)?, "/build-game" | "/build-app") { return None }
+    Some(Build { begins: !there && !in_words(history) })
 }
 
 /// Before an answer: makes the folder when a new game or app is asked for, and brings back one that is gone from the

@@ -9,14 +9,14 @@ use super::script::last_question;
 use super::Shared;
 use serde_json::Value;
 
-pub const ASIDES: [&str; 5] = ["Now look at your work", "Now test your work", "Now think of the person", "All of the work is done", "Your JavaScript was run now"];
+pub const ASIDES: [&str; 3] = ["Review your work against the request", "Summarize your work", "Your JavaScript was run now"];
 
 fn text(m: &Value) -> &str {
     m["content"].as_str().unwrap_or("")
 }
 
 pub fn is_review(m: &Value) -> bool {
-    ASIDES[..3].iter().any(|a| text(m).starts_with(a))
+    text(m).starts_with(ASIDES[0])
 }
 
 /// What the question asks for now: at first what stands before "Review:", and then what follows each of them.
@@ -45,7 +45,7 @@ pub fn said(b: &Value, q: &str, state: &Shared) -> Option<String> {
     if let Some(prints) = text(last).strip_prefix("Your JavaScript was run now, and this is what it really prints:\n") {
         return Some(format!("It is {}, and that is right", prints.lines().next()?));
     }
-    if text(last).starts_with(ASIDES[3]) {
+    if text(last).starts_with(ASIDES[1]) {
         return Some("Everything is made, and this is how to try it.".into());
     }
     let tries = q.split_once("Tries:")?.1.split("\n\n[").next()?.split("\n\nUse calculate").next()?;

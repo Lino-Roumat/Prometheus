@@ -34,6 +34,11 @@ async fn it_tries_again_and_takes_the_best() {
     assert!(m["steps"].as_array().unwrap().iter().all(|s| s["state"] == "done" && s["totalMs"].is_number()));
 
     let asked = t.world.state.questions("strata");
+    let prompts = asked.iter().map(|b| b["messages"].to_string()).collect::<Vec<_>>().join("\n");
+    for preset in ["How to go at it this time", "First decide what a perfect answer", "Solve it yourself first", "List everything that was asked", "Use calculate for every number"] {
+        assert!(!prompts.contains(preset), "{preset}");
+    }
+    assert!(prompts.contains("Decide how to evaluate the candidates") && prompts.contains("Choose how to verify the answer"));
     assert!(asked.iter().filter(|b| b["reasoning_effort"].is_string()).all(|b| b["reasoning_effort"] == "xhigh" || b["max_tokens"] == 400), "as hard as it can");
     // nobody hears about these steps later, neither this model nor another one
     t.call("ask", json!({ "chatId": id, "text": "And then?", "model": QWEN, "effort": "off" })).await;

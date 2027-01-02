@@ -55,7 +55,7 @@ begin()
 </script></body></html>`
 const WRONG = 'fight.enemy -= card.damage || 0'
 const RIGHT = 'fight.enemy -= card.hits'
-const WISH = '/build-game Make me a card battle game. It needs:\n- cards that hurt the enemy\n- gold that is kept when I close it\n\n'
+const WISH = '/build-game Make me a card battle game. It needs:\n- The hand can be played\n- A new fight begins fresh\n- cards that hurt the enemy\n- gold that is kept when I close it\n\n'
 const change = (from: string, to: string) => `\`\`\`html cards.html\n<<<<<<< SEARCH\ndocument.getElementById('strike').onclick = () => { ${from}; show() }\n=======\ndocument.getElementById('strike').onclick = () => { ${to}; show() }\n>>>>>>> REPLACE\n\`\`\``
 const written = (play: string, told = '') => `${WISH}Write this: Here is your card game.\n\n\`\`\`html cards.html\n${cards(play)}\n\`\`\`${told && `\nwhen told\n${told}`}`
 
@@ -75,7 +75,7 @@ test('a rule that does nothing is found in the page itself and repaired', async 
     await expect(activity.getByRole('button', { name: /steps? done$/ })).toHaveCount(0)
     await expect(list(page).getByRole('button', { name: 'What must work · 4 points' })).toBeVisible()
     await readOnly(page)
-    await expect(list(page)).toContainText('cards that hurt the enemy')
+    await expect(list(page).getByRole('listitem')).toHaveText([/The hand can be played/, /A new fight begins fresh/, /cards that hurt the enemy/, /gold that is kept when I close it/])
     const plan = await savedPlan(page, address)
     await changePlan(page, address, plan.id, pointsOf(plan).map(p => p.text))
   } finally { resume() }
@@ -109,7 +109,7 @@ test('what still does not work is on the read-only list, and saved plan changes 
   const plan = await savedPlan(page, address)
   const points = pointsOf(plan).map(p => p.text).filter(p => p !== 'gold that is kept when I close it')
   await changePlan(page, address, plan.id, [...points, 'a boss at the end'])
-  await expect(list(page).getByRole('listitem')).toHaveText([/You can move or act/, /After the end a new game can begin/, /cards that hurt the enemy/, /a boss at the end/])
+  await expect(list(page).getByRole('listitem')).toHaveText([/The hand can be played/, /A new fight begins fresh/, /cards that hurt the enemy/, /a boss at the end/])
   await expect(list(page)).toContainText('2 of 4 points work')
   await readOnly(page)
   // Reopen the same saved conversation after reload, not an unsaved screen draft.
@@ -117,7 +117,7 @@ test('what still does not work is on the read-only list, and saved plan changes 
   await page.locator('.chat-link').first().click()
   await steps(page)
   await expect(list(page)).toContainText('2 of 4 points work')
-  await expect(list(page).getByRole('listitem')).toHaveText([/You can move or act/, /After the end a new game can begin/, /cards that hurt the enemy/, /a boss at the end/])
+  await expect(list(page).getByRole('listitem')).toHaveText([/The hand can be played/, /A new fight begins fresh/, /cards that hurt the enemy/, /a boss at the end/])
   await list(page).getByRole('button', { name: 'cards that hurt the enemy (doesn’t work)' }).click()
   await expect(list(page)).toContainText('It stayed at “30”.')
   await readOnly(page)
