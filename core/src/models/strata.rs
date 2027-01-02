@@ -223,6 +223,15 @@ mod tests {
     #[tokio::test]
     async fn concurrent_health_probes_keep_address_priority_and_fall_back() {
         use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, sync::oneshot};
+        async fn request(socket: &mut tokio::net::TcpStream) {
+            let mut head = Vec::new();
+            let mut chunk = [0; 512];
+            while !head.ends_with(b"\r\n\r\n") {
+                let n = socket.read(&mut chunk).await.unwrap();
+                assert!(n > 0 && head.len() + n <= 8192);
+                head.extend_from_slice(&chunk[..n]);
+            }
+        }
         for valid_first in [true, false] {
             let first = TcpListener::bind("127.0.0.1:0").await.unwrap();
             let second = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -234,16 +243,14 @@ mod tests {
             };
             tokio::spawn(async move {
                 let (mut socket, _) = first.accept().await.unwrap();
-                let mut head = [0; 1024];
-                socket.read(&mut head).await.unwrap();
+                request(&mut socket).await;
                 // This reply depends on the second probe starting, so purely sequential probing fails.
                 other_started.await.unwrap();
                 reply(&mut socket, if valid_first { r#"{"ok":true,"uptimeSec":1}"# } else { "{}" }).await;
             });
             tokio::spawn(async move {
                 let (mut socket, _) = second.accept().await.unwrap();
-                let mut head = [0; 1024];
-                socket.read(&mut head).await.unwrap();
+                request(&mut socket).await;
                 reply(&mut socket, r#"{"service":"strata"}"#).await;
                 send.send(()).unwrap();
             });
