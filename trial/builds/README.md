@@ -1,6 +1,6 @@
 # The five test builds
 
-They show how good Prometheus really is at building games and apps, with real models in the installed app. Run them again after every step of the [roadmap](../../ROADMAP.md), always with the same words.
+Use these tasks to compare game and app builds with real models in the installed app. Keep the prompts and model settings the same across runs. These tasks measure build quality. They do not cover requests to discuss or plan a project without building it.
 
 ## How to run one
 
