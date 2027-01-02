@@ -27,7 +27,8 @@ export function useUsageTip(shown: boolean, show: (open: boolean) => void) {
     const move = (e: PointerEvent) => {
       if (e.pointerType === 'touch' || ring.contains(document.activeElement) || ring.contains(e.target as Node)) return
       const r = ring.getBoundingClientRect(), c = box.getBoundingClientRect()
-      const between = (e.clientY >= c.bottom && e.clientY <= r.top) || (e.clientY >= r.bottom && e.clientY <= c.top)
+      // A diagonal path to a wide card can leave the ring at its side before crossing the gap.
+      const between = (e.clientY >= c.bottom && e.clientY <= r.bottom) || (e.clientY >= r.top && e.clientY <= c.top)
       if (between &&
         e.clientX >= Math.min(c.left, r.left) && e.clientX <= Math.max(c.right, r.right)) return
       show(false)

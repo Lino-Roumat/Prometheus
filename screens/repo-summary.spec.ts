@@ -101,7 +101,7 @@ test('question-only records in a linked repository have no work card and only on
     await expect(turns.first()).toContainText('What you added is longer than the model’s memory')
     await expect(turns.first()).toContainText('1 picture in the project could not be shown to this model.')
     await expect(turns.first()).toContainText('the 2 oldest messages were left out')
-    await expect(turns.first()).toContainText('one fact was left out')
+    await expect(turns.first()).toContainText('One saved fact was not included automatically in this answer.')
     await expect(turns.last().getByText(projectWarning, { exact: true })).toHaveCount(1)
   }
   await verify()

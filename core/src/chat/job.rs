@@ -169,13 +169,7 @@ impl Job {
             if !self.all.gate.someone_waits(&self.model.source) {
                 tokio::select! {
                     _ = stop.cancelled() => {}
-                    _ = async {
-                        // The person often sends a follow-up immediately. Leave the last model prefix
-                        // alone while they do; a waiting real answer cancels this grace period.
-                        tokio::time::sleep(Duration::from_millis(750)).await;
-                        self.name(&desk.route, desk.key.clone(), &body).await;
-                        self.learn(&desk.route, desk.key.clone()).await
-                    } => {}
+                    _ = async { self.name(&desk.route, desk.key.clone(), &body).await; self.learn(&desk.route, desk.key.clone()).await } => {}
                 }
             }
         }
